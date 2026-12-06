@@ -1,30 +1,36 @@
 {
-  "taskId": "K2-df2-adaptive",
-  "status": "PENDING",
-  "before": {
-    "branches": [],
-    "worktrees": []
-  },
-  "after": {
-    "branches": [],
-    "worktrees": []
-  },
-  "deletedBranches": [],
-  "removedWorktrees": [],
-  "keptBranches": [
-    "main",
-    "feat/k2-df2-adaptive"
+ "taskId": "K2-df2-adaptive",
+ "before": {
+  "branches": [
+   "feat/k2-df2-conf"
   ],
-  "toolsDocsOnly": [],
-  "bundleVerify": "PENDING",
-  "zipCrc": "PENDING",
-  "dirtyWorktrees": [],
-  "remoteMutated": false,
-  "postState": {
-    "branches": [
-      "main",
-      "feat/k2-df2-adaptive"
-    ],
-    "worktrees": []
-  }
+  "worktrees": [
+   "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k2-pr"
+  ]
+ },
+ "after": {
+  "branches": [],
+  "worktrees": []
+ },
+ "deletedBranches": [
+  "feat/k2-df2-conf"
+ ],
+ "removedWorktrees": [
+  "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k2-pr"
+ ],
+ "keptBranches": [
+  "main"
+ ],
+ "toolsDocsOnly": [
+  "docs/workflow/tasks/K2-df2-adaptive"
+ ],
+ "bundleVerify": "PASS",
+ "dirtyWorktrees": [],
+ "remoteMutated": false,
+ "postState": {
+  "branches": [
+   "main"
+  ]
+ },
+ "bundle": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-06_session\\merge-028\\bundles\\feat_k2-df2-conf.bundle"
 }

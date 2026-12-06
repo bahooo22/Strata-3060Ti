@@ -366,3 +366,6 @@
 {"time": "2026-12-06T14:51:01+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
 {"time": "2026-12-06T14:51:01+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
 {"time": "2026-12-06T14:51:01+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-06T14:51:20+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/K2-df2-adaptive/CLEANUP_REPORT.json", "status": "PASS"}
+{"time": "2026-12-06T14:51:24+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/K5-spec-k/CLEANUP_REPORT.json", "status": "PASS"}
+{"time": "2026-12-06T14:51:29+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/K7-kv-auto/CLEANUP_REPORT.json", "status": "PASS"}

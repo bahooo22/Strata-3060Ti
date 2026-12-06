@@ -1,30 +1,36 @@
 {
-  "taskId": "K7-kv-auto",
-  "status": "PENDING",
-  "before": {
-    "branches": [],
-    "worktrees": []
-  },
-  "after": {
-    "branches": [],
-    "worktrees": []
-  },
-  "deletedBranches": [],
-  "removedWorktrees": [],
-  "keptBranches": [
-    "main",
-    "feat/k7-kv-auto"
+ "taskId": "K7-kv-auto",
+ "before": {
+  "branches": [
+   "feat/k7-kv-auto"
   ],
-  "toolsDocsOnly": [],
-  "bundleVerify": "PENDING",
-  "zipCrc": "PENDING",
-  "dirtyWorktrees": [],
-  "remoteMutated": false,
-  "postState": {
-    "branches": [
-      "main",
-      "feat/k7-kv-auto"
-    ],
-    "worktrees": []
-  }
+  "worktrees": [
+   "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k7-pr"
+  ]
+ },
+ "after": {
+  "branches": [],
+  "worktrees": []
+ },
+ "deletedBranches": [
+  "feat/k7-kv-auto"
+ ],
+ "removedWorktrees": [
+  "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k7-pr"
+ ],
+ "keptBranches": [
+  "main"
+ ],
+ "toolsDocsOnly": [
+  "docs/workflow/tasks/K7-kv-auto"
+ ],
+ "bundleVerify": "PASS",
+ "dirtyWorktrees": [],
+ "remoteMutated": false,
+ "postState": {
+  "branches": [
+   "main"
+  ]
+ },
+ "bundle": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-06_session\\merge-028\\bundles\\feat_k7-kv-auto.bundle"
 }
