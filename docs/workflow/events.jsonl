@@ -342,3 +342,6 @@
 {"time": "2026-12-06T13:50:17+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "H", "name": "ALGORITHM", "path": "docs/workflow/tasks/K7-kv-auto/algorithm.json", "status": null}
 {"time": "2026-12-06T13:50:17+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "H", "name": "ALGORITHM_DIAGRAM", "path": "docs/workflow/tasks/K7-kv-auto/algorithm.mmd", "status": null}
 {"time": "2026-12-06T13:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-06T13:54:37+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K2-df2-adaptive/PATCH.diff", "status": null}
+{"time": "2026-12-06T13:54:37+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K5-spec-k/PATCH.diff", "status": null}
+{"time": "2026-12-06T13:54:37+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K7-kv-auto/PATCH.diff", "status": null}

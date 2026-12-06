@@ -2456,9 +2456,9 @@
         "PATCH": {
           "path": "docs/workflow/tasks/K2-df2-adaptive/PATCH.diff",
           "author": "H",
-          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "sha256": "dc2ba99b5e9d646c9aa0cfbd4eb82c1bab25bc45ea3d58333fe3c3605d15fb75",
           "status": null,
-          "recordedAt": "2026-12-06T13:50:15+00:00"
+          "recordedAt": "2026-12-06T13:54:37+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/K2-df2-adaptive/DOC_IMPL.md",
@@ -2494,7 +2494,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T13:50:16+00:00"
+      "updatedAt": "2026-12-06T13:54:37+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2634,9 +2634,9 @@
         "PATCH": {
           "path": "docs/workflow/tasks/K5-spec-k/PATCH.diff",
           "author": "H",
-          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "sha256": "0f28f544cf887375a78c959661a6f94dc872041239892b67f64963e97a8f40d3",
           "status": null,
-          "recordedAt": "2026-12-06T13:50:16+00:00"
+          "recordedAt": "2026-12-06T13:54:37+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/K5-spec-k/DOC_IMPL.md",
@@ -2672,7 +2672,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T13:50:16+00:00"
+      "updatedAt": "2026-12-06T13:54:37+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2762,9 +2762,9 @@
         "PATCH": {
           "path": "docs/workflow/tasks/K7-kv-auto/PATCH.diff",
           "author": "H",
-          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "sha256": "34e4ba4996195494fc3182a96026bde6f5022a1a52ad8bc6505353ecea939611",
           "status": null,
-          "recordedAt": "2026-12-06T13:50:16+00:00"
+          "recordedAt": "2026-12-06T13:54:37+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/K7-kv-auto/DOC_IMPL.md",
@@ -2800,7 +2800,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T13:50:17+00:00"
+      "updatedAt": "2026-12-06T13:54:37+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
