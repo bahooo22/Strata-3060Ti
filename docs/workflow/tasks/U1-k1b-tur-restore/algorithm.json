@@ -1,0 +1,22 @@
+{
+  "taskId": "U1-k1b-tur-restore",
+  "title": "Алгоритм реализации",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт",
+      "shape": "start"
+    },
+    {
+      "id": "finish",
+      "label": "Завершение",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "finish"
+    }
+  ]
+}

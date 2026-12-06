@@ -2352,12 +2352,39 @@
           "sha256": "0c533540122a1f0cb8cf36f09ca5b598ebf823663d24cc42557bbe0b50b8316f",
           "status": null,
           "recordedAt": "2026-12-06T01:43:50+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/UPSTREAM-209BE8E61/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "e55a5f57330ee4252ea7859602dd6508d5b6aaefa6be48b84f77a559f5504d32",
+          "status": null,
+          "recordedAt": "2026-12-06T22:18:29+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-209BE8E61/reviews/architecture-review-028-N.md",
+          "author": "N",
+          "sha256": "d67c616eaf9cb9d786f873c5e12129baaa8550474d409474d0e2534ae8a2d20b",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-06T22:18:29+00:00"
         }
       },
       "metrics": {},
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/UPSTREAM-209BE8E61/reviews/architecture-review-028-N.md"
       },
       "integration": {
         "verdict": "pending"
@@ -2366,7 +2393,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T01:41:05+00:00",
-      "updatedAt": "2026-12-06T01:43:50+00:00"
+      "updatedAt": "2026-12-06T22:18:29+00:00"
     },
     "K1-prefix-cache": {
       "taskId": "K1-prefix-cache",
@@ -3160,7 +3187,7 @@
     },
     "K2b-df2-agent-profile": {
       "taskId": "K2b-df2-agent-profile",
-      "gate": "G2",
+      "gate": "CLEANUP",
       "baseSha": "0a5ebdaf001b5cb57286789ab260c2eef434bb89",
       "branch": "feat/k2b-df2-agent-profile",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -3192,21 +3219,168 @@
           "sha256": "8769f7979ec5cdc41a0d2b3f0ccaccaedc52675e16faa4f21dfd1c94124d6396",
           "status": null,
           "recordedAt": "2026-12-06T16:37:54+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/PATCH.diff",
+          "author": "H",
+          "sha256": "4193cb32fc722fdb822c6a35bfb5b34782035a364f55e17ba45eaa946a9e3aee",
+          "status": null,
+          "recordedAt": "2026-12-06T16:52:09+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "3e16f3478e4b4c73fa6d82eedb2edaf4530b0cc40accabe028aa79522e64d5d5",
+          "status": null,
+          "recordedAt": "2026-12-06T16:52:28+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/algorithm.json",
+          "author": "H",
+          "sha256": "de1adfd83cb435bd66897dd655729affaf59a3ac501478ecbb8a50544249a62a",
+          "status": "generated",
+          "recordedAt": "2026-12-06T16:52:16+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "ea4b5ee9e68c30d11d676d07d2e21772772c7ec04416da78033fc7f73c3b5b41",
+          "status": "generated",
+          "recordedAt": "2026-12-06T16:52:16+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "15925a6754d7f2d07e7c74a84d0c8c12824d2727247fca91a24efe25f013c33d",
+          "status": null,
+          "recordedAt": "2026-12-06T18:56:22+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "5fc4ec91b2dbf47133b61d6f5b0513088b43c839ecf420d3b88f10a0c211e9ab",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-06T18:56:52+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "ce55299338eb2fd57921dd8cf257c3a619e831906824fa34a98fe7d8f6b8d2f5",
+          "status": null,
+          "recordedAt": "2026-12-06T18:57:01+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "b84e27f95f5a307e16680b2c51ecbc5a55f1bf9808be7c32e54086004543a18b",
+          "status": "ARCHIVED",
+          "recordedAt": "2026-12-06T19:00:55+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/K2b-df2-agent-profile/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "2932457ddfb3fcf29d670951732c5da4ea364203ab809fce48659cad18f4ce1a",
+          "status": "PASS",
+          "recordedAt": "2026-12-06T19:01:38+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "window": "32k",
+          "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv q4_0; prefill 4096; cache 4096 + prompt-cache 512/tail; selq4; conf auto; agent 5 turns, gen 256",
+          "baseline": {
+            "window": "32k",
+            "profile": "тот же сценарий на старом ядре: S2-профиль без DF2",
+            "total_s": 61.7
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "total_s": 76.3,
+              "note": "выброс: туры 1/3 pp 5,5/4,7 (подвисание restore)"
+            },
+            {
+              "window": "32k",
+              "total_s": 55.5
+            },
+            {
+              "window": "32k",
+              "total_s": 56.0
+            }
+          ],
+          "decision": "pass",
+          "decisionNote": "медиана правила 56,0 с против цели 61,7; контроль с живым DF2 = 55,8 с -> правило не даёт выигрыша (no_change по смыслу), DF2 в агенте стал нейтрален (selq4 + conf auto)"
+        },
+        "160k": {
+          "profile": "ориентир merge-028 (DF2 Q8 conf 0.8) -> K2b: ctx 163840; kv q4_0; chunk 4096; DF2 selq4 conf auto; 26k/256",
+          "baseline": {
+            "window": "160k",
+            "profile": "ориентир merge-028 (DF2 Q8 conf 0.8) -> K2b: ctx 163840; kv q4_0; chunk 4096; DF2 selq4 conf auto; 26k/256",
+            "pp_tok_s": 1196.8,
+            "tg_tok_s": 62.4,
+            "profileNote": "числа baseline сняты на merge-028; профиль K2b новее (selq4+conf auto), сверка ориентировочная"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1198.7,
+              "tg_tok_s": 58.7,
+              "drafts": "21/26",
+              "slots": 1309
+            }
+          ],
+          "decision": "no_change",
+          "decisionNote": "pp +0,16 %; tg −5,9 % — в разбросе серии tg (60–96 на прошлых прогонах), одиночный замер"
+        },
+        "200k": {
+          "profile": "ориентир merge-028 (DF2 Q8 conf 0.8) -> K2b: ctx 204800; kv q4_0; chunk 4096; DF2 selq4 conf auto; 26k/256",
+          "baseline": {
+            "window": "200k",
+            "profile": "ориентир merge-028 (DF2 Q8 conf 0.8) -> K2b: ctx 204800; kv q4_0; chunk 4096; DF2 selq4 conf auto; 26k/256",
+            "pp_tok_s": 1200.8,
+            "tg_tok_s": 50.1,
+            "profileNote": "числа baseline сняты на merge-028; профиль K2b новее (selq4+conf auto), сверка ориентировочная"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1195.4,
+              "tg_tok_s": 51.8,
+              "drafts": "24/34",
+              "slots": 1131,
+              "cache_hit_pct": 71.2
+            }
+          ],
+          "decision": "no_change",
+          "decisionNote": "pp −0,45 %; tg +3,4 % — шум одного прогона"
+        }
+      },
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/K2b-df2-agent-profile/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "ARCHIVED",
+        "at": "2026-12-06T19:01:10+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-06T16:37:53+00:00",
-      "updatedAt": "2026-12-06T16:37:54+00:00"
+      "updatedAt": "2026-12-06T19:01:38+00:00"
     },
     "K1b-prefill-delta": {
       "taskId": "K1b-prefill-delta",
@@ -3257,6 +3431,27 @@
       },
       "createdAt": "2026-12-06T16:37:54+00:00",
       "updatedAt": "2026-12-06T16:37:55+00:00"
+    },
+    "U1-k1b-tur-restore": {
+      "taskId": "U1-k1b-tur-restore",
+      "gate": "G0",
+      "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
+      "branch": "feat/k1b-tur-restore",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {},
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T22:38:11+00:00",
+      "updatedAt": "2026-12-06T22:38:11+00:00"
     }
   }
 }
