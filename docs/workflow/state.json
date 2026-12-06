@@ -2487,12 +2487,39 @@
           "sha256": "cbaceb87d27e69e333f2f9e2111c3bd04cf5122e9915410ff1137cfc11a54eb0",
           "status": null,
           "recordedAt": "2026-12-06T14:49:36+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/FAST_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "d55428e46ecf6f1543262c4ba0d6e974dbc68c0d9a918167b4a70c7e2cf3a29f",
+          "status": null,
+          "recordedAt": "2026-12-06T14:50:06+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "5145fad0d1411aa55822bb5e14d5e787b48c73a8d29d68226549e5e44c3c5030",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-06T14:50:07+00:00"
         }
       },
       "metrics": {},
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/K2-df2-adaptive/REVIEW_REPORT.md"
       },
       "integration": {
         "verdict": "pending"
@@ -2501,7 +2528,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T14:49:36+00:00"
+      "updatedAt": "2026-12-06T14:50:07+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2672,12 +2699,39 @@
           "sha256": "dac591732ffccf8c8488f0e610bfd513b33af117708345e14b8533f488602221",
           "status": null,
           "recordedAt": "2026-12-06T14:49:36+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/K5-spec-k/FAST_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "edff753c46edee84d1506b9b939024a90337acb263353cf67a432c1edc49e507",
+          "status": null,
+          "recordedAt": "2026-12-06T14:50:07+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/K5-spec-k/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "f526419bdf300d6b874f3041f1ed25b38d453bf116b99c22de0b998cb168dc07",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-06T14:50:07+00:00"
         }
       },
       "metrics": {},
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/K5-spec-k/REVIEW_REPORT.md"
       },
       "integration": {
         "verdict": "pending"
@@ -2686,7 +2740,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T14:49:36+00:00"
+      "updatedAt": "2026-12-06T14:50:07+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2807,12 +2861,39 @@
           "sha256": "87c7f6fb6f96db1474f35b3000055475ee12d620485f397863841625b060b67c",
           "status": null,
           "recordedAt": "2026-12-06T14:49:36+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/K7-kv-auto/FAST_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "57cbeda6aeb1bc585d949d54ba3f670b4b180d1c46854e7603d549aabf7b6c84",
+          "status": null,
+          "recordedAt": "2026-12-06T14:50:08+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/K7-kv-auto/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "6a3565495ec5e7d4a82987ac356b7da07cf188519f84a43c2ba725e136c19e95",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-06T14:50:08+00:00"
         }
       },
       "metrics": {},
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/K7-kv-auto/REVIEW_REPORT.md"
       },
       "integration": {
         "verdict": "pending"
@@ -2821,7 +2902,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T14:49:36+00:00"
+      "updatedAt": "2026-12-06T14:50:08+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
