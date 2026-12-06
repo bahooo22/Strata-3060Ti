@@ -345,3 +345,6 @@
 {"time": "2026-12-06T13:54:37+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K2-df2-adaptive/PATCH.diff", "status": null}
 {"time": "2026-12-06T13:54:37+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K5-spec-k/PATCH.diff", "status": null}
 {"time": "2026-12-06T13:54:37+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/K7-kv-auto/PATCH.diff", "status": null}
+{"time": "2026-12-06T14:49:36+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/K2-df2-adaptive/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-06T14:49:36+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/K5-spec-k/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-06T14:49:36+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/K7-kv-auto/DECISION_RECORD.md", "status": null}

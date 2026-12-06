@@ -2480,6 +2480,13 @@
           "sha256": "f4ee70f074351910a0ea1c75415ba64de6e84f1d4ea0799f7285f9e19d8491fc",
           "status": null,
           "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "cbaceb87d27e69e333f2f9e2111c3bd04cf5122e9915410ff1137cfc11a54eb0",
+          "status": null,
+          "recordedAt": "2026-12-06T14:49:36+00:00"
         }
       },
       "metrics": {},
@@ -2494,7 +2501,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T13:54:37+00:00"
+      "updatedAt": "2026-12-06T14:49:36+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2658,6 +2665,13 @@
           "sha256": "e425d341d1d4b99f0f4bda42ae5c0d6941ff36df979c169d42daad502f98ce86",
           "status": null,
           "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/K5-spec-k/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "dac591732ffccf8c8488f0e610bfd513b33af117708345e14b8533f488602221",
+          "status": null,
+          "recordedAt": "2026-12-06T14:49:36+00:00"
         }
       },
       "metrics": {},
@@ -2672,7 +2686,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T13:54:37+00:00"
+      "updatedAt": "2026-12-06T14:49:36+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2786,6 +2800,13 @@
           "sha256": "a9eae00544ab6cba0fefe50de29075bc2208fe87549f7f6532caf89fd42422f2",
           "status": null,
           "recordedAt": "2026-12-06T13:50:17+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/K7-kv-auto/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "87c7f6fb6f96db1474f35b3000055475ee12d620485f397863841625b060b67c",
+          "status": null,
+          "recordedAt": "2026-12-06T14:49:36+00:00"
         }
       },
       "metrics": {},
@@ -2800,7 +2821,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T13:54:37+00:00"
+      "updatedAt": "2026-12-06T14:49:36+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
