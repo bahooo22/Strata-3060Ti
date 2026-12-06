@@ -354,3 +354,11 @@
 {"time": "2026-12-06T14:50:07+00:00", "taskId": "K5-spec-k", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
 {"time": "2026-12-06T14:50:08+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/K7-kv-auto/FAST_RUN_REPORT.json", "status": null}
 {"time": "2026-12-06T14:50:08+00:00", "taskId": "K7-kv-auto", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-06T14:50:16+00:00", "taskId": "K2-df2-adaptive", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\K2-df2-adaptive\\metrics.template.json"}
+{"time": "2026-12-06T14:50:16+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K5-spec-k", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\K5-spec-k\\metrics.template.json"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\K7-kv-auto\\metrics.template.json"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}

@@ -2420,7 +2420,7 @@
     },
     "K2-df2-adaptive": {
       "taskId": "K2-df2-adaptive",
-      "gate": "G3",
+      "gate": "G4",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k2-df2-adaptive",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2503,7 +2503,67 @@
           "recordedAt": "2026-12-06T14:50:07+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "window": "32k",
+          "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+          "baseline": {
+            "window": "32k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+            "total_s": 99.7
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "total_s": 93.5
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            }
+          ],
+          "decision": "pass",
+          "decisionNote": "медиана 90,3 с против 99,7 (conf 0.8), -9,4 %"
+        },
+        "160k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "160k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1196.8,
+            "tg_tok_s": 62.4
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1199.9,
+              "tg_tok_s": 59.6
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "200k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1200.8,
+            "tg_tok_s": 50.1
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1202.3,
+              "tg_tok_s": 58.8
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
         "verdict": "CODE_APPROVED",
         "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
@@ -2528,7 +2588,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T14:50:07+00:00"
+      "updatedAt": "2026-12-06T14:50:16+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2632,7 +2692,7 @@
     },
     "K5-spec-k": {
       "taskId": "K5-spec-k",
-      "gate": "G3",
+      "gate": "G4",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k5-spec-k",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2715,7 +2775,67 @@
           "recordedAt": "2026-12-06T14:50:07+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "window": "32k",
+          "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+          "baseline": {
+            "window": "32k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+            "total_s": 99.7
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "total_s": 93.5
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            }
+          ],
+          "decision": "pass",
+          "decisionNote": "медиана 90,3 с против 99,7 (conf 0.8), -9,4 %"
+        },
+        "160k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "160k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1196.8,
+            "tg_tok_s": 62.4
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1199.9,
+              "tg_tok_s": 59.6
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "200k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1200.8,
+            "tg_tok_s": 50.1
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1202.3,
+              "tg_tok_s": 58.8
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
         "verdict": "CODE_APPROVED",
         "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
@@ -2740,7 +2860,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T14:50:07+00:00"
+      "updatedAt": "2026-12-06T14:50:17+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2794,7 +2914,7 @@
     },
     "K7-kv-auto": {
       "taskId": "K7-kv-auto",
-      "gate": "G3",
+      "gate": "ARCHIVED",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k7-kv-auto",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2877,7 +2997,67 @@
           "recordedAt": "2026-12-06T14:50:08+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "window": "32k",
+          "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+          "baseline": {
+            "window": "32k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 32768; kv fp16 (auto); spec 6 (auto->6); DFlash2 conf 0.35 (auto); agent 5 turns, gen 256",
+            "total_s": 99.7
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "total_s": 93.5
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            },
+            {
+              "window": "32k",
+              "total_s": 90.3
+            }
+          ],
+          "decision": "pass",
+          "decisionNote": "медиана 90,3 с против 99,7 (conf 0.8), -9,4 %"
+        },
+        "160k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "160k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 163840; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1196.8,
+            "tg_tok_s": 62.4
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1199.9,
+              "tg_tok_s": 59.6
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+          "baseline": {
+            "window": "200k",
+            "profile": "qwen4-abiray IQ4_XS; ctx 204800; kv q4_0; chunk 4096; spec 6; DFlash2; 17956 промпт / 256 ген",
+            "pp_tok_s": 1200.8,
+            "tg_tok_s": 50.1
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1202.3,
+              "tg_tok_s": 58.8
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
         "verdict": "CODE_APPROVED",
         "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
@@ -2896,13 +3076,14 @@
         "report": "docs/workflow/tasks/K7-kv-auto/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "ARCHIVED",
+        "at": "2026-12-06T14:50:17+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T14:50:08+00:00"
+      "updatedAt": "2026-12-06T14:50:17+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
