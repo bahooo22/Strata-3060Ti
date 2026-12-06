@@ -2420,7 +2420,7 @@
     },
     "K2-df2-adaptive": {
       "taskId": "K2-df2-adaptive",
-      "gate": "G2",
+      "gate": "G3",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k2-df2-adaptive",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2452,6 +2452,34 @@
           "sha256": "6bed4499a6a6f4d97fbeb352a30d394e7c9a67f609700aeda69adb8318399190",
           "status": null,
           "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/PATCH.diff",
+          "author": "H",
+          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:15+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "4f121ddde0683a6e1cbd8074489b7bc4b18e543896148ea638822c9de8fdd0dc",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:15+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/algorithm.json",
+          "author": "H",
+          "sha256": "8321338f0539f379f0b57d1938af3ceb99b3b74a66e2559cafd34c61931e0178",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:15+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/algorithm.mmd",
+          "author": "H",
+          "sha256": "f4ee70f074351910a0ea1c75415ba64de6e84f1d4ea0799f7285f9e19d8491fc",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
         }
       },
       "metrics": {},
@@ -2466,7 +2494,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T03:03:58+00:00"
+      "updatedAt": "2026-12-06T13:50:16+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2570,7 +2598,7 @@
     },
     "K5-spec-k": {
       "taskId": "K5-spec-k",
-      "gate": "G2",
+      "gate": "G3",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k5-spec-k",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2602,6 +2630,34 @@
           "sha256": "01c5b758f7de3336deea60ad975dcc98c0d6bf9e28465a94229cf7e602e35a4b",
           "status": null,
           "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/K5-spec-k/PATCH.diff",
+          "author": "H",
+          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/K5-spec-k/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "e8d680270a5223de5a7b4403b6b8c2053b120a171dec892a82751c8d8f16ba0e",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/K5-spec-k/algorithm.json",
+          "author": "H",
+          "sha256": "95272de6a76ff147b3fc578ebd1325c7c7f07a960318f0167ddf856b06ab48a2",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/K5-spec-k/algorithm.mmd",
+          "author": "H",
+          "sha256": "e425d341d1d4b99f0f4bda42ae5c0d6941ff36df979c169d42daad502f98ce86",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
         }
       },
       "metrics": {},
@@ -2616,7 +2672,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T03:04:00+00:00"
+      "updatedAt": "2026-12-06T13:50:16+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2670,7 +2726,7 @@
     },
     "K7-kv-auto": {
       "taskId": "K7-kv-auto",
-      "gate": "G2",
+      "gate": "G3",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k7-kv-auto",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2702,6 +2758,34 @@
           "sha256": "5cbb7bfef31739ae691b156ee3fd4fc612acfa0f60f3aafa92fe7cd234025aaa",
           "status": null,
           "recordedAt": "2026-12-06T03:04:01+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/K7-kv-auto/PATCH.diff",
+          "author": "H",
+          "sha256": "e77f852fc06439800f23c708131d40410c8c981b85aade84860baf3f0cf79bef",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/K7-kv-auto/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "70dfad5a12f0d4e02dd390864764046097b1ccefae4c7df4b1912adda8948a05",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:16+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/K7-kv-auto/algorithm.json",
+          "author": "H",
+          "sha256": "ed1492ffef2e2757ca49c95a0a029fbc98b082f20b7b1fb6be483ebeebd6cbf9",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:17+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/K7-kv-auto/algorithm.mmd",
+          "author": "H",
+          "sha256": "a9eae00544ab6cba0fefe50de29075bc2208fe87549f7f6532caf89fd42422f2",
+          "status": null,
+          "recordedAt": "2026-12-06T13:50:17+00:00"
         }
       },
       "metrics": {},
@@ -2716,7 +2800,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T03:04:02+00:00"
+      "updatedAt": "2026-12-06T13:50:17+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
