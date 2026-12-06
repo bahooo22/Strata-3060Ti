@@ -2420,7 +2420,7 @@
     },
     "K2-df2-adaptive": {
       "taskId": "K2-df2-adaptive",
-      "gate": "ARCHIVED",
+      "gate": "CLEANUP",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k2-df2-conf",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2505,9 +2505,9 @@
         "CLEANUP_REPORT": {
           "path": "docs/workflow/tasks/K2-df2-adaptive/CLEANUP_REPORT.json",
           "author": "A",
-          "sha256": "e08c1d9f0238a295db730c54d2c0ec1795a47c913ed97417e86b1af7758a61c8",
+          "sha256": "9f5df7bef78b2eefd1fae604a866f897ecd8e7ca2879abc9b4a762446b207cf4",
           "status": "PASS",
-          "recordedAt": "2026-12-06T14:52:02+00:00"
+          "recordedAt": "2026-12-06T14:52:13+00:00"
         }
       },
       "metrics": {
@@ -2596,7 +2596,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T14:52:02+00:00"
+      "updatedAt": "2026-12-06T14:52:13+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2700,7 +2700,7 @@
     },
     "K5-spec-k": {
       "taskId": "K5-spec-k",
-      "gate": "ARCHIVED",
+      "gate": "CLEANUP",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k5-spec-auto",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -2785,9 +2785,9 @@
         "CLEANUP_REPORT": {
           "path": "docs/workflow/tasks/K5-spec-k/CLEANUP_REPORT.json",
           "author": "A",
-          "sha256": "d539f38365609bb7e7cf778cfffe406c1526a245478e631bfabc1dd7c942943c",
+          "sha256": "bcd56ba8ae69acf4aa169214f79f19c7d5d8477fff3859df5819817a06ae3cff",
           "status": "PASS",
-          "recordedAt": "2026-12-06T14:52:02+00:00"
+          "recordedAt": "2026-12-06T14:52:13+00:00"
         }
       },
       "metrics": {
@@ -2876,7 +2876,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T14:52:02+00:00"
+      "updatedAt": "2026-12-06T14:52:13+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",
@@ -2930,7 +2930,7 @@
     },
     "K7-kv-auto": {
       "taskId": "K7-kv-auto",
-      "gate": "ARCHIVED",
+      "gate": "CLEANUP",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
       "branch": "feat/k7-kv-auto",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -3015,9 +3015,9 @@
         "CLEANUP_REPORT": {
           "path": "docs/workflow/tasks/K7-kv-auto/CLEANUP_REPORT.json",
           "author": "A",
-          "sha256": "d55062b0c246af32c37b8f0b52ea59661206fe9a09bcf44b48c2aa13f96dbfd6",
+          "sha256": "206dbe2f0711cb72b5112da477ca02e62468094b6c18af9dfe3960a461f2785f",
           "status": "PASS",
-          "recordedAt": "2026-12-06T14:52:02+00:00"
+          "recordedAt": "2026-12-06T14:52:13+00:00"
         }
       },
       "metrics": {
@@ -3106,7 +3106,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:01+00:00",
-      "updatedAt": "2026-12-06T14:52:02+00:00"
+      "updatedAt": "2026-12-06T14:52:13+00:00"
     },
     "K8-prefetch-next": {
       "taskId": "K8-prefetch-next",
