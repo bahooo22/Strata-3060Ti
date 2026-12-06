@@ -2367,6 +2367,406 @@
       },
       "createdAt": "2026-12-06T01:41:05+00:00",
       "updatedAt": "2026-12-06T01:43:50+00:00"
+    },
+    "K1-prefix-cache": {
+      "taskId": "K1-prefix-cache",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k1-prefix-cache",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K1-prefix-cache/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "1bdb10650526d3a75bc9f202d2723d47d40b8446db4825a7458744cb64aaf9e7",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:57+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K1-prefix-cache/idea.json",
+          "author": "A",
+          "sha256": "ef719af47eaa0b8819205583f913f73bbeed79730ca3c48686acd5c02ec653a6",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:57+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K1-prefix-cache/idea-flow.mmd",
+          "author": "A",
+          "sha256": "9630a88a60734aacbdc3dac7f0919c5cc943f91e0a11361f77688929f9baf341",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:57+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K1-prefix-cache/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "755e52abfc4675df5b4bafc5b0ee2d891e5fdf17499da6d3928bb0243cede3a3",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:57+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:03:57+00:00",
+      "updatedAt": "2026-12-06T03:03:57+00:00"
+    },
+    "K2-df2-adaptive": {
+      "taskId": "K2-df2-adaptive",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k2-df2-adaptive",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "3b9fa988a895bfb5866e4679310f0509da7acc05e4b32143f04ce1ce9b06f6a7",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:57+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/idea.json",
+          "author": "A",
+          "sha256": "dd6143314fd4ceb48da012a1a97e83abca1d360fb204c3a2ea0df820b357d522",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/idea-flow.mmd",
+          "author": "A",
+          "sha256": "63f92295677afe90187fd97bada876dff6a58bde63a2b32b03effb136391861a",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K2-df2-adaptive/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "6bed4499a6a6f4d97fbeb352a30d394e7c9a67f609700aeda69adb8318399190",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:03:57+00:00",
+      "updatedAt": "2026-12-06T03:03:58+00:00"
+    },
+    "K3-ple-prefill": {
+      "taskId": "K3-ple-prefill",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k3-ple-prefill",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K3-ple-prefill/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "b5da1ca1b897c4fd31d2a6a8837b6a2861c2b8faa29ecead45c5b441a27573e5",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K3-ple-prefill/idea.json",
+          "author": "A",
+          "sha256": "5556ed35460458695600389c7900942193478169b23f35ed1adc0848cd31588c",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K3-ple-prefill/idea-flow.mmd",
+          "author": "A",
+          "sha256": "0305207b028f3657ee6441e531ce09cd67c88148a58f0b71f2ad431b58494532",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K3-ple-prefill/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "7fdfb4aadeb7474023cc7002de3800e27c0b221b635d125c3fc1d0f4e432ff47",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:58+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:03:58+00:00",
+      "updatedAt": "2026-12-06T03:03:59+00:00"
+    },
+    "K4-fused-2048": {
+      "taskId": "K4-fused-2048",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k4-fused-2048",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K4-fused-2048/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "12f569258de87851ac17bd84659f476ca044a7d751341a2416a370dc231b0c9d",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:59+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K4-fused-2048/idea.json",
+          "author": "A",
+          "sha256": "a70f43743ed48c7fe87120d466ed1445a68026ae179dcf70f40e9352a5edc741",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:59+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K4-fused-2048/idea-flow.mmd",
+          "author": "A",
+          "sha256": "b306d38f4bd9b5a0c8a3c05cafd82d1793b2f24a78baeca006f7a8d766c744f0",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:59+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K4-fused-2048/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "5abcf74ee26761a82c2627bb1389d82ea2d8e70f71bd759376c14f01e8b6849e",
+          "status": null,
+          "recordedAt": "2026-12-06T03:03:59+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:03:59+00:00",
+      "updatedAt": "2026-12-06T03:03:59+00:00"
+    },
+    "K5-spec-k": {
+      "taskId": "K5-spec-k",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k5-spec-k",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K5-spec-k/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "ebcef07622efb1f02f20f7c02e74e1f694485ff283a58830fbd5873871459360",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K5-spec-k/idea.json",
+          "author": "A",
+          "sha256": "d6a2f258394c56b0b3565ca1c6b10d7acf50c58b0aa41851694ccc07d5e1246e",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K5-spec-k/idea-flow.mmd",
+          "author": "A",
+          "sha256": "d7ae8e24c3091113f47c5ebfad87ced732a35f75d595432e8d24cb60a4957e9b",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K5-spec-k/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "01c5b758f7de3336deea60ad975dcc98c0d6bf9e28465a94229cf7e602e35a4b",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:04:00+00:00",
+      "updatedAt": "2026-12-06T03:04:00+00:00"
+    },
+    "K6-learned-profile": {
+      "taskId": "K6-learned-profile",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k6-learned-profile",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K6-learned-profile/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "6b2da6a785e2c6358e6f39f99dd175b7ee5324757e2c6b9af063ed9ad7bc2987",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K6-learned-profile/idea.json",
+          "author": "A",
+          "sha256": "ab5edbc77deb86ae751597574c3f0cd6cf613ecde05d58b12c1064a33e9cd0f7",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:00+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K6-learned-profile/idea-flow.mmd",
+          "author": "A",
+          "sha256": "db913267d820f22c27eb9a5527819c1d41afbe0a4fcea7d62cba742703bbbd73",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K6-learned-profile/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "76b6ad505c253ce3aabc8705483d07a64facb8a1eccb62a9bfbd3adf515d83d7",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:04:00+00:00",
+      "updatedAt": "2026-12-06T03:04:01+00:00"
+    },
+    "K7-kv-auto": {
+      "taskId": "K7-kv-auto",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k7-kv-auto",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K7-kv-auto/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "efca426d705bf40608880cd7624f94cedeeab1e9f9b073bd06270cdb18765da3",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K7-kv-auto/idea.json",
+          "author": "A",
+          "sha256": "207ba65ae2fe746d24b51dcbfeb88bb3ead8b63a4076bc949756400d6a80654b",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K7-kv-auto/idea-flow.mmd",
+          "author": "A",
+          "sha256": "c8ee79b015cd0635c2456d6c5bb1555e53be4af0760cd2a059714eea855dcfd3",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K7-kv-auto/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "5cbb7bfef31739ae691b156ee3fd4fc612acfa0f60f3aafa92fe7cd234025aaa",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:01+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:04:01+00:00",
+      "updatedAt": "2026-12-06T03:04:02+00:00"
+    },
+    "K8-prefetch-next": {
+      "taskId": "K8-prefetch-next",
+      "gate": "G2",
+      "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
+      "branch": "feat/k8-prefetch-next",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/K8-prefetch-next/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "186558edb022e1389c13dd04b1a7a0e7ea2c6cc292542556920a54fddfd0fb17",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:02+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/K8-prefetch-next/idea.json",
+          "author": "A",
+          "sha256": "996577ac7015a118763ad9a3e09f926e8a437773db11f4fb35c67b5b585998b1",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:02+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/K8-prefetch-next/idea-flow.mmd",
+          "author": "A",
+          "sha256": "d2c6dd7bd24bfb39bf57d8a033e3a6ae819be78f1d54638d59119cfeafe9a0b1",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:02+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/K8-prefetch-next/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "9e69dedf15d1885d37cf3e17c7d103bd6b1de663f17dee6b47885e84080801a9",
+          "status": null,
+          "recordedAt": "2026-12-06T03:04:02+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-06T03:04:02+00:00",
+      "updatedAt": "2026-12-06T03:04:02+00:00"
     }
   }
 }

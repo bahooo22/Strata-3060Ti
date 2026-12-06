@@ -271,3 +271,59 @@
 {"time": "2026-12-06T01:43:41+00:00", "taskId": "UPSTREAM-209BE8E61", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/UPSTREAM-209BE8E61/DOC_IMPL.md", "status": null}
 {"time": "2026-12-06T01:43:50+00:00", "taskId": "UPSTREAM-209BE8E61", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/UPSTREAM-209BE8E61/PATCH.diff", "status": null}
 {"time": "2026-12-06T01:43:50+00:00", "taskId": "UPSTREAM-209BE8E61", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k1-prefix-cache"}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K1-prefix-cache/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K1-prefix-cache/idea.json", "status": null}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K1-prefix-cache/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K1-prefix-cache/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K1-prefix-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K2-df2-adaptive", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k2-df2-adaptive"}
+{"time": "2026-12-06T03:03:57+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K2-df2-adaptive/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K2-df2-adaptive/idea.json", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K2-df2-adaptive/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K2-df2-adaptive", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K2-df2-adaptive/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K3-ple-prefill", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k3-ple-prefill"}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K3-ple-prefill", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K3-ple-prefill/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K3-ple-prefill", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K3-ple-prefill/idea.json", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K3-ple-prefill", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K3-ple-prefill/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:03:58+00:00", "taskId": "K3-ple-prefill", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K3-ple-prefill/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K3-ple-prefill", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K3-ple-prefill", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k4-fused-2048"}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K4-fused-2048/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K4-fused-2048/idea.json", "status": null}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K4-fused-2048/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K4-fused-2048/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:03:59+00:00", "taskId": "K4-fused-2048", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k5-spec-k"}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K5-spec-k/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K5-spec-k/idea.json", "status": null}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K5-spec-k/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K5-spec-k/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K6-learned-profile", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k6-learned-profile"}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K6-learned-profile", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K6-learned-profile/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:04:00+00:00", "taskId": "K6-learned-profile", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K6-learned-profile/idea.json", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K6-learned-profile", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K6-learned-profile/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K6-learned-profile", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K6-learned-profile/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K6-learned-profile", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K6-learned-profile", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k7-kv-auto"}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K7-kv-auto/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K7-kv-auto/idea.json", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K7-kv-auto/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K7-kv-auto/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:04:01+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "ba23311b377269e4732d77ae62db430ec3913782", "branch": "feat/k8-prefetch-next"}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/K8-prefetch-next/TASK_IDEA.md", "status": null}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "artifact", "actor": "A", "name": "IDEA", "path": "docs/workflow/tasks/K8-prefetch-next/idea.json", "status": null}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "artifact", "actor": "A", "name": "IDEA_DIAGRAM", "path": "docs/workflow/tasks/K8-prefetch-next/idea-flow.mmd", "status": null}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/K8-prefetch-next/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-06T03:04:02+00:00", "taskId": "K8-prefetch-next", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}

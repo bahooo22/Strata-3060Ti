@@ -1,0 +1,22 @@
+{
+  "taskId": "K2-df2-adaptive",
+  "title": "Алгоритм реализации",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт",
+      "shape": "start"
+    },
+    {
+      "id": "finish",
+      "label": "Завершение",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "finish"
+    }
+  ]
+}
