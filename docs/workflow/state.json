@@ -2420,9 +2420,9 @@
     },
     "K2-df2-adaptive": {
       "taskId": "K2-df2-adaptive",
-      "gate": "G4",
+      "gate": "ARCHIVED",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
-      "branch": "feat/k2-df2-adaptive",
+      "branch": "feat/k2-df2-conf",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
       "artifacts": {
         "TASK_IDEA": {
@@ -2582,13 +2582,14 @@
         "report": "docs/workflow/tasks/K2-df2-adaptive/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "ARCHIVED",
+        "at": "2026-12-06T14:51:01+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:03:57+00:00",
-      "updatedAt": "2026-12-06T14:50:16+00:00"
+      "updatedAt": "2026-12-06T14:51:01+00:00"
     },
     "K3-ple-prefill": {
       "taskId": "K3-ple-prefill",
@@ -2692,9 +2693,9 @@
     },
     "K5-spec-k": {
       "taskId": "K5-spec-k",
-      "gate": "G4",
+      "gate": "ARCHIVED",
       "baseSha": "ba23311b377269e4732d77ae62db430ec3913782",
-      "branch": "feat/k5-spec-k",
+      "branch": "feat/k5-spec-auto",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
       "artifacts": {
         "TASK_IDEA": {
@@ -2854,13 +2855,14 @@
         "report": "docs/workflow/tasks/K5-spec-k/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "ARCHIVED",
+        "at": "2026-12-06T14:51:01+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-06T03:04:00+00:00",
-      "updatedAt": "2026-12-06T14:50:17+00:00"
+      "updatedAt": "2026-12-06T14:51:01+00:00"
     },
     "K6-learned-profile": {
       "taskId": "K6-learned-profile",

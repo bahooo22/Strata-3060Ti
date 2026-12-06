@@ -362,3 +362,7 @@
 {"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
 {"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
 {"time": "2026-12-06T14:50:17+00:00", "taskId": "K7-kv-auto", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-06T14:51:01+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-06T14:51:01+00:00", "taskId": "K2-df2-adaptive", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-06T14:51:01+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-06T14:51:01+00:00", "taskId": "K5-spec-k", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
