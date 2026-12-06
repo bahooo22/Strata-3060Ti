@@ -12,14 +12,13 @@
   "branches": [],
   "worktrees": []
  },
- "deletedBranches": [
-  "feat/k7-kv-auto"
- ],
+ "deletedBranches": [],
  "removedWorktrees": [
   "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k7-pr"
  ],
  "keptBranches": [
-  "main"
+  "main",
+  "feat/k7-kv-auto"
  ],
  "toolsDocsOnly": [
   "docs/workflow/tasks/K7-kv-auto"

@@ -12,14 +12,13 @@
   "branches": [],
   "worktrees": []
  },
- "deletedBranches": [
-  "feat/k5-spec-auto"
- ],
+ "deletedBranches": [],
  "removedWorktrees": [
   "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k5-pr"
  ],
  "keptBranches": [
-  "main"
+  "main",
+  "feat/k5-spec-auto"
  ],
  "toolsDocsOnly": [
   "docs/workflow/tasks/K5-spec-k"

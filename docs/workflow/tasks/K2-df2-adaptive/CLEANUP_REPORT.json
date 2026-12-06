@@ -12,14 +12,13 @@
   "branches": [],
   "worktrees": []
  },
- "deletedBranches": [
-  "feat/k2-df2-conf"
- ],
+ "deletedBranches": [],
  "removedWorktrees": [
   "C:\\Projects\\Strata-3060Ti\\tmp\\wt-k2-pr"
  ],
  "keptBranches": [
-  "main"
+  "main",
+  "feat/k2-df2-conf"
  ],
  "toolsDocsOnly": [
   "docs/workflow/tasks/K2-df2-adaptive"
