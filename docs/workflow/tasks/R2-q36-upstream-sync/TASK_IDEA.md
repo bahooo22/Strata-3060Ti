@@ -26,3 +26,14 @@
 (q36_route_adapter.cuh), divergence trace (opt-in), прочие форк-хуки — проверить список по диффу 209..main.
 Приёмка: Huihui агент reused>0 (как на up028), скорость не хуже форк-эталона (123,7 с U6/189,4 базовый),
 q36 190k needle OK; q4lite не затронут.
+
+## Сравнение сборок (07.12, ночь)
+- R2-сборка = форк + upstream q36_engine.cu: reuse ЕСТЬ (reused 16384/20480), но агент медленный:
+  195,3 с, pp 280–370, tg 12–14; лог: «ignoring --super-chunk (not an option of this engine)», слотов 9,
+  «prompt experts on the fused int8 kernels».
+- Форк-сборка (наш q36): агент 123,7 с (с нашim U6-ring), pp 630–730, tg 22; слотов 28;
+  «super-chunk 8 x 2048», «prompt experts on the native grouped kernels».
+Вывод: форк-линия q36 НОВЕЕ по производительности (super-chunk, native grouped, больше слотов), upstream — по
+reuse (GDN-ring). Лучшее из двух = форк-линия + перенос upstream-механизма: Ckpt-ring (conv/S/hlast, без KV —
+память МБ вместо 242,8 МиБ), ckpt_save/maybe/at_or_below/resume, resume_len/pick_session, вызовы ckpt_maybe.
+Наш U6-ring затем заменяется (ARCHIVED).
