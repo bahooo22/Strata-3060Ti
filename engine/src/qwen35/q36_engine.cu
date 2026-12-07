@@ -2097,6 +2097,130 @@ struct Engine {
         CK(cudaStreamSynchronize(st));   // (the pinned word is reused)
     }
 
+    // ---- U6 (STRATA_Q36_CONV_CACHE_MIB): prompt checkpoints — a session's state at a prompt's end in pinned host RAM,
+    // so the next request of the same conversation resumes from it.  The sessions alone cannot: a state cannot step back,
+    // and match_len resumes only a held state that IS a prefix of the new prompt.
+    struct PromptCkpt {
+        uint8_t* host = nullptr;
+        int64_t pos = 0;
+        int32_t rdelta = 0;
+        std::vector<int32_t> live;
+        std::vector<ImgKey> imgs;
+        uint64_t used = 0;
+        bool valid = false;
+    };
+    std::vector<PromptCkpt> pck;
+    size_t pck_cap = 0;
+
+    size_t ckpt_kvq_layer() const {
+        const auto& g = m->g;
+        return (size_t) g.n_head_kv * ctx * g.head_dim / 32 * (size_t) kv_block_bytes(kv_type);
+    }
+    size_t ckpt_kvf_layer() const {
+        const auto& g = m->g;
+        return (size_t) g.n_head_kv * ctx * g.head_dim * sizeof(float);
+    }
+    size_t ckpt_conv_bytes() const { const auto& g = m->g; return (size_t) g.ssm_conv_channels * (g.ssm_d_conv - 1) * sizeof(float); }
+    size_t ckpt_s_bytes() const { const auto& g = m->g; return (size_t) g.ssm_v_heads * g.ssm_state_size * g.ssm_state_size * sizeof(float); }
+    size_t ckpt_hlast_bytes() const { return (size_t) m->g.n_embd * sizeof(float); }
+
+    size_t ckpt_one_bytes() const {
+        if (sess.empty()) return 0;
+        const Sess& s0 = sess[0];
+        size_t n = ckpt_hlast_bytes();
+        for (size_t li = 0; li < s0.kq.size(); ++li) {
+            if (s0.kq[li]) n += 2 * ckpt_kvq_layer();          // K and V
+            if (s0.kc[li]) n += 2 * ckpt_kvf_layer();
+            if (s0.conv[li]) n += ckpt_conv_bytes();
+            if (s0.S[li]) n += ckpt_s_bytes();
+        }
+        return n;
+    }
+
+    /// Save the current session's state (the caller has just finished reading `live`).  No-op when disabled.
+    void ckpt_save(const std::vector<int32_t>& live, const std::vector<ImgKey>& imgs) {
+        if (pck_cap == 0) return;
+        const size_t bytes = ckpt_one_bytes();
+        if (bytes == 0) { pck_cap = 0; return; }
+        if (pck.empty()) {
+            pck.resize(pck_cap);
+            for (auto& c : pck) {
+                if (cudaHostAlloc((void**) &c.host, bytes, cudaHostAllocDefault) != cudaSuccess) {
+                    (void) cudaGetLastError();
+                    for (auto& x : pck) if (x.host) { cudaFreeHost(x.host); x.host = nullptr; }
+                    pck.clear();
+                    pck_cap = 0;
+                    std::fprintf(stderr, "strata-q36: prompt checkpoints: %.1f MiB of pinned RAM is not available (off)\n",
+                                 bytes / 1048576.0);
+                    return;
+                }
+            }
+            std::fprintf(stderr, "strata-q36: prompt checkpoints: %zu slot(s) x %.1f MiB pinned RAM (STRATA_Q36_CONV_CACHE_MIB)\n",
+                         pck_cap, bytes / 1048576.0);
+        }
+        PromptCkpt* c = nullptr;
+        for (auto& x : pck) if (!x.valid) { c = &x; break; }
+        if (c == nullptr) { c = &pck[0]; for (auto& x : pck) if (x.used < c->used) c = &x; }
+        const Sess& s0 = sess[(size_t) cur];
+        uint8_t* q = c->host;
+        for (size_t li = 0; li < s0.kq.size(); ++li) {
+            if (s0.kq[li]) { CK(cudaMemcpyAsync(q, s0.kq[li], ckpt_kvq_layer(), cudaMemcpyDeviceToHost, st)); q += ckpt_kvq_layer(); }
+            if (s0.vq[li]) { CK(cudaMemcpyAsync(q, s0.vq[li], ckpt_kvq_layer(), cudaMemcpyDeviceToHost, st)); q += ckpt_kvq_layer(); }
+            if (s0.kc[li]) { CK(cudaMemcpyAsync(q, s0.kc[li], ckpt_kvf_layer(), cudaMemcpyDeviceToHost, st)); q += ckpt_kvf_layer(); }
+            if (s0.vc[li]) { CK(cudaMemcpyAsync(q, s0.vc[li], ckpt_kvf_layer(), cudaMemcpyDeviceToHost, st)); q += ckpt_kvf_layer(); }
+            if (s0.conv[li]) { CK(cudaMemcpyAsync(q, s0.conv[li], ckpt_conv_bytes(), cudaMemcpyDeviceToHost, st)); q += ckpt_conv_bytes(); }
+            if (s0.S[li]) { CK(cudaMemcpyAsync(q, s0.S[li], ckpt_s_bytes(), cudaMemcpyDeviceToHost, st)); q += ckpt_s_bytes(); }
+        }
+        CK(cudaMemcpyAsync(q, s0.hlast, ckpt_hlast_bytes(), cudaMemcpyDeviceToHost, st));
+        CK(cudaStreamSynchronize(st));
+        c->pos = pos;
+        c->rdelta = sess[(size_t) cur].rdelta;
+        c->live = live;
+        c->imgs = imgs;
+        c->used = ++use_clock;
+        c->valid = true;
+    }
+
+    /// The best stored checkpoint whose whole live token list starts `ids`; -1 when none.
+    int ckpt_find(const std::vector<int32_t>& ids, const std::vector<ImgKey>& imgs, size_t& len) const {
+        if (!imgs.empty()) return -1;   // vision prompts are not checkpointed
+        int best = -1; size_t bl = 0;
+        for (size_t i = 0; i < pck.size(); ++i) {
+            const PromptCkpt& c = pck[i];
+            if (!c.valid || !c.imgs.empty()) continue;
+            if (c.live.empty() || c.live.size() > ids.size()) continue;
+            if (!std::equal(c.live.begin(), c.live.end(), ids.begin())) continue;
+            if (c.live.size() > bl) { bl = c.live.size(); best = (int) i; }
+        }
+        len = bl;
+        return best;
+    }
+
+    /// Restore checkpoint i into the current session.
+    bool ckpt_load(size_t i, std::string& err) {
+        if (i >= pck.size() || !pck[i].valid) { err = "prompt checkpoint: invalid slot"; return false; }
+        PromptCkpt& c = pck[i];
+        Sess& s0 = sess[(size_t) cur];
+        const uint8_t* q = c.host;
+        for (size_t li = 0; li < s0.kq.size(); ++li) {
+            if (s0.kq[li]) { CK(cudaMemcpyAsync(s0.kq[li], q, ckpt_kvq_layer(), cudaMemcpyHostToDevice, st)); q += ckpt_kvq_layer(); }
+            if (s0.vq[li]) { CK(cudaMemcpyAsync(s0.vq[li], q, ckpt_kvq_layer(), cudaMemcpyHostToDevice, st)); q += ckpt_kvq_layer(); }
+            if (s0.kc[li]) { CK(cudaMemcpyAsync(s0.kc[li], q, ckpt_kvf_layer(), cudaMemcpyHostToDevice, st)); q += ckpt_kvf_layer(); }
+            if (s0.vc[li]) { CK(cudaMemcpyAsync(s0.vc[li], q, ckpt_kvf_layer(), cudaMemcpyHostToDevice, st)); q += ckpt_kvf_layer(); }
+            if (s0.conv[li]) { CK(cudaMemcpyAsync(s0.conv[li], q, ckpt_conv_bytes(), cudaMemcpyHostToDevice, st)); q += ckpt_conv_bytes(); }
+            if (s0.S[li]) { CK(cudaMemcpyAsync(s0.S[li], q, ckpt_s_bytes(), cudaMemcpyHostToDevice, st)); q += ckpt_s_bytes(); }
+        }
+        CK(cudaMemcpyAsync(s0.hlast, q, ckpt_hlast_bytes(), cudaMemcpyHostToDevice, st));
+        CK(cudaStreamSynchronize(st));
+        pos = c.pos;
+        s0.pos = c.pos;
+        s0.live = c.live;
+        s0.imgs = c.imgs;
+        set_delta(c.rdelta);
+        c.used = ++use_clock;
+        return true;
+    }
+
     void init(const Model& model, int ctx_, int tmax_, int n_sessions = 1, bool vision_ = false, int kv_type_ = KV_F32) {
         m = &model;
         ctx = ctx_;
@@ -2376,6 +2500,18 @@ struct Engine {
             }
         }
         for (Sess& ss : sess) alloc_session(ss);
+        {   // U6: prompt checkpoints (off unless STRATA_Q36_CONV_CACHE_MIB): N slots of the state size, pinned host RAM
+            const char* cc = std::getenv("STRATA_Q36_CONV_CACHE_MIB");
+            const long long cc_mib = cc != nullptr ? std::atoll(cc) : 0;
+            if (cc_mib > 0) {
+                const size_t one = ckpt_one_bytes();
+                if (one > 0) pck_cap = (size_t) std::max<long long>(1, (long long) ((cc_mib << 20) / (long long) one));
+                if (pck_cap > 0)
+                    std::fprintf(stderr, "strata-q36: prompt checkpoints: %lld MiB -> %zu slot(s) of %.1f MiB\n",
+                                 cc_mib, pck_cap, (double) one / 1048576.0);
+            }
+        }
+
         if (n_sess > 1) {   // the batch rows' tables: per state index the session pointers, on the device
             const size_t ns = sess[0].conv.size();
             std::vector<float*> hc(ns * (size_t) n_sess), hs(hc), hk(hc), hv(hc);
@@ -5327,6 +5463,19 @@ struct Serve {
             }
         }
         E.select(s);
+        if (E.pck_cap > 0) {   // U6: a stored prompt checkpoint beats the held session when it covers more of the prompt
+            size_t cl = 0;
+            const int ci = E.ckpt_find(ids, ir.imgs, cl);
+            if (ci >= 0 && cl > reuse) {
+                std::string ce;
+                if (!E.ckpt_load((size_t) ci, ce)) {
+                    std::printf("ERR %s\n", ce.c_str());
+                    std::fflush(stdout);
+                    return;
+                }
+                reuse = cl;
+            }
+        }
         if (reuse == 0) {
             E.reset();
             ss.live.clear();
@@ -5366,6 +5515,7 @@ struct Serve {
             ss.imgs.clear();
         }
         E.sess[(size_t) E.cur].pos = E.pos;
+        if (E.pck_cap > 0 && got == fresh) E.ckpt_save(ids, ss.imgs);   // U6: the prompt's end, before any generation
         const double prompt_ms = ms_since(t0);
         if (cancelled) {
             std::printf("DONE 0 %zu %.1f 0.0 cancel 0 0 %zu 0 0 0 0 0.0 %lld 0\n", ids.size(), prompt_ms, reuse, (long long) got);
