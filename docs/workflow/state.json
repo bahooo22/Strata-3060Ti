@@ -3595,6 +3595,56 @@
       },
       "createdAt": "2026-12-07T04:19:52+00:00",
       "updatedAt": "2026-12-07T04:21:35+00:00"
+    },
+    "U5-ple-vram-cache": {
+      "taskId": "U5-ple-vram-cache",
+      "gate": "G2",
+      "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
+      "branch": "feat/u5-ple-vram-cache",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "ec6502feb4bc29c877ad8e2977ba718b426e1475578a89706ec1cd1a746dc12b",
+          "status": null,
+          "recordedAt": "2026-12-07T04:29:26+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/idea.json",
+          "author": "A",
+          "sha256": "e55de9025c7abd8d7f2b637ba3b4c1c4b6bdad24e2fa90c8173ee1bf07bf9dee",
+          "status": "generated",
+          "recordedAt": "2026-12-07T04:29:26+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/idea-flow.mmd",
+          "author": "A",
+          "sha256": "baac685c26928636165945531d947ff786fe13efb6c9a36555de4f4a760cb276",
+          "status": "generated",
+          "recordedAt": "2026-12-07T04:29:26+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "ec87401c1e5bff350f9e74cf345eded942d9e7dc77ad5563fb8bc69c72b31fae",
+          "status": null,
+          "recordedAt": "2026-12-07T04:29:32+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-07T04:29:26+00:00",
+      "updatedAt": "2026-12-07T04:29:32+00:00"
     }
   }
 }
