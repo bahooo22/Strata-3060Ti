@@ -2097,11 +2097,12 @@ struct Engine {
         CK(cudaStreamSynchronize(st));   // (the pinned word is reused)
     }
 
-    // ---- U6 (STRATA_Q36_CONV_CACHE_MIB): prompt checkpoints — a session's state at a prompt's end in pinned host RAM,
+    // ---- U6 (STRATA_Q36_CONV_CACHE_MIB): prompt checkpoints — a session's state at a prompt's end in host RAM,
     // so the next request of the same conversation resumes from it.  The sessions alone cannot: a state cannot step back,
     // and match_len resumes only a held state that IS a prefix of the new prompt.
     struct PromptCkpt {
         uint8_t* host = nullptr;
+        bool pinned = true;
         int64_t pos = 0;
         int32_t rdelta = 0;
         std::vector<int32_t> live;
@@ -2129,7 +2130,7 @@ struct Engine {
         const Sess& s0 = sess[0];
         size_t n = ckpt_hlast_bytes();
         for (size_t li = 0; li < s0.kq.size(); ++li) {
-            if (s0.kq[li]) n += 2 * ckpt_kvq_layer();          // K and V
+            if (s0.kq[li]) n += 2 * ckpt_kvq_layer();
             if (s0.kc[li]) n += 2 * ckpt_kvf_layer();
             if (s0.conv[li]) n += ckpt_conv_bytes();
             if (s0.S[li]) n += ckpt_s_bytes();
@@ -2147,16 +2148,21 @@ struct Engine {
             for (auto& c : pck) {
                 if (cudaHostAlloc((void**) &c.host, bytes, cudaHostAllocDefault) != cudaSuccess) {
                     (void) cudaGetLastError();
-                    for (auto& x : pck) if (x.host) { cudaFreeHost(x.host); x.host = nullptr; }
+                    c.host = (uint8_t*) std::malloc(bytes);   // pageable fallback: the copies work, they are a little slower
+                    c.pinned = false;
+                }
+                if (c.host == nullptr) {
+                    for (auto& x : pck)
+                        if (x.host) { if (x.pinned) cudaFreeHost(x.host); else std::free(x.host); x.host = nullptr; }
                     pck.clear();
                     pck_cap = 0;
-                    std::fprintf(stderr, "strata-q36: prompt checkpoints: %.1f MiB of pinned RAM is not available (off)\n",
+                    std::fprintf(stderr, "strata-q36: prompt checkpoints: %.1f MiB of host RAM is not available (off)\n",
                                  bytes / 1048576.0);
                     return;
                 }
             }
-            std::fprintf(stderr, "strata-q36: prompt checkpoints: %zu slot(s) x %.1f MiB pinned RAM (STRATA_Q36_CONV_CACHE_MIB)\n",
-                         pck_cap, bytes / 1048576.0);
+            std::fprintf(stderr, "strata-q36: prompt checkpoints: %zu slot(s) x %.1f MiB host RAM (%s; STRATA_Q36_CONV_CACHE_MIB)\n",
+                         pck_cap, bytes / 1048576.0, pck[0].pinned ? "pinned" : "pageable");
         }
         PromptCkpt* c = nullptr;
         for (auto& x : pck) if (!x.valid) { c = &x; break; }
