@@ -5521,7 +5521,7 @@ struct Serve {
             ss.imgs.clear();
         }
         E.sess[(size_t) E.cur].pos = E.pos;
-        if (E.pck_cap > 0 && got == fresh) E.ckpt_save(ids, ss.imgs);   // U6: the prompt's end, before any generation
+        // (U6: the checkpoint is taken at the request's end, when the reply is part of the held state)
         const double prompt_ms = ms_since(t0);
         if (cancelled) {
             std::printf("DONE 0 %zu %.1f 0.0 cancel 0 0 %zu 0 0 0 0 0.0 %lld 0\n", ids.size(), prompt_ms, reuse, (long long) got);
@@ -5621,6 +5621,7 @@ struct Serve {
         }
         E.sess[(size_t) E.cur].pos = E.pos;
         const double decode_ms = ms_since(d0);
+        if (E.pck_cap > 0) E.ckpt_save(ss.live, ss.imgs);   // U6: the request's end (prompt + reply) - the prefix a later turn extends
         std::printf("DONE %lld %zu %.1f %.1f %s %lld %lld %zu 0 0 0 0 0.0 %lld 0\n", produced, ids.size(), prompt_ms,
                     decode_ms, finish, accepted, offered, reuse, (long long) fresh);
         std::fflush(stdout);
