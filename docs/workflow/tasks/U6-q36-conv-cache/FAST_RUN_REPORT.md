@@ -1,10 +1,15 @@
-# FAST_RUN_REPORT
+# FAST_RUN_REPORT U6-q36-conv-cache (промежуточный, v1 чекпойнтов)
 
-- window: 32k
-- runs: >=3
-- hardware:
-- build_flags:
-- median:
-- spread:
-- sanity_threshold:
-- delta_vs_32k_baseline:
+Сборка: `G:/tmp/build-u6/strata-q36.exe` (ветка feat/u6-q36-conv-cache @ main с фиксом R1); конфиг Huihui:
+kv q4_0, super-chunk 8, att 256, reserve 512, prefill 2048, mtp 0; `STRATA_Q36_CONV_CACHE_MIB=1024` (4 слота pageable).
+
+| сценарий | было | стало | дельта |
+|---|---|---|---|
+| агентный S2, 5 туров, 32k | 189,4 с, 0 reused | **123,7 с**, reused=16384 на турах 2–5 | **−34,7 %** |
+| один ход 19k после 19k | 0 reused, 28–32 с | reused 16384, read 3009, **8,1 с** | −72 % |
+
+Механика: снимок KV/conv/S/hlast на каждой prefill-дельте (последний чанк не снимаем — хвост шаблона
+расходится на 4 токенах), find по полному префиксу live, restore. Снимок — pageable (pinned 242 МиБ на 8-ГБ WDDM
+не даётся), поэтому restore ~1 с.
+Не взято: цель ≤100 с; остаток — чтение дельты 3,4–9,3k на 450–620 tok/s и tg ~22 (дрфтер выключен).
+Попытка chunk 4096 дала хуже (202 с) — чекпойнты 4096-границ не матчатся так же часто; вернулись к 2048.
