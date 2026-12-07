@@ -3801,6 +3801,13 @@
           "sha256": "8549642ce08d3f9f36875e35055871bf6745239f87a6289881ff8b39761b2446",
           "status": null,
           "recordedAt": "2026-12-07T11:15:24+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/R1-q36-v028-regress/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "24f51f254904f9b5b56ba43b1246bbee19cd3b77b73f0a3847e59fef02d727e2",
+          "status": null,
+          "recordedAt": "2026-12-07T13:29:09+00:00"
         }
       },
       "metrics": {},
@@ -3815,7 +3822,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-07T11:15:24+00:00",
-      "updatedAt": "2026-12-07T11:15:24+00:00"
+      "updatedAt": "2026-12-07T13:29:09+00:00"
     }
   }
 }
