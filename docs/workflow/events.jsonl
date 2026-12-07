@@ -464,3 +464,4 @@
 {"time": "2026-12-07T11:15:24+00:00", "taskId": "R1-q36-v028-regress", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/R1-q36-v028-regress/TASK_IDEA.md", "status": null}
 {"time": "2026-12-07T13:29:09+00:00", "taskId": "R1-q36-v028-regress", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/R1-q36-v028-regress/DECISION_RECORD.md", "status": null}
 {"time": "2026-12-07T15:33:19+00:00", "taskId": "U6-q36-conv-cache", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/U6-q36-conv-cache/TASK_IDEA.md", "status": null}
+{"time": "2026-12-07T15:55:18+00:00", "taskId": "U6-q36-conv-cache", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/U6-q36-conv-cache/FAST_RUN_REPORT.md", "status": null}
