@@ -4239,7 +4239,6 @@ struct Engine {
             rows_deferred = false;
             CK(cudaMemcpyAsync(hlast, hmain, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
             pos += 1;
-            ckpt_maybe();
             after_rows(1);
             on_chunk(1);
             return 1;
@@ -5486,6 +5485,7 @@ struct Serve {
         bool cancelled = false;
         E.route_stats_reset();
         const int64_t got = E.process(ids.data() + reuse, fresh, [&](int64_t done) -> bool {
+            if (E.ckpt_n > 0 && done < fresh) E.ckpt_save(sess[(size_t) E.cur], E.pos);   // a prefill delta boundary: the tail template markers differ between turns
             std::printf("PP %lld %lld %.0f %.1f\n", (long long) done, (long long) fresh, ms_since(t0),
                         (double) done / std::max(1e-9, ms_since(t0) / 1000.0));
             std::fflush(stdout);
