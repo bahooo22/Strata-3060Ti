@@ -460,3 +460,5 @@
 {"time": "2026-12-07T08:44:13+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/CLEANUP_REPORT.json", "status": "PASS"}
 {"time": "2026-12-07T08:44:14+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "ARCHIVED", "to": "CLEANUP"}
 {"time": "2026-12-07T08:47:25+00:00", "taskId": "U6-q36-conv-cache", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/U6-q36-conv-cache/TASK_IDEA.md", "status": null}
+{"time": "2026-12-07T11:15:24+00:00", "taskId": "R1-q36-v028-regress", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "31d56e3ce787d7baca5dbe02e8c2d2f642b28356", "branch": "feat/r1-q36-regress"}
+{"time": "2026-12-07T11:15:24+00:00", "taskId": "R1-q36-v028-regress", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/R1-q36-v028-regress/TASK_IDEA.md", "status": null}
