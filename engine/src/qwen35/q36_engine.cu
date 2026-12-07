@@ -2185,19 +2185,6 @@ struct Engine {
         }
         return true;
     }
-    /// The length a request can resume session ss at: the whole held run when it starts the prompt, else the newest
-    /// checkpoint at or below the longest common prefix; 0 when no checkpoint that low (the caller then resets).
-    size_t resume_len(const Engine::Sess& ss, const std::vector<int32_t>& ids, const std::vector<ImgKey>& imgs) const {
-        size_t L = match_len(ss, ids, imgs);
-        if (L == 0 || ids.empty()) return 0;
-        if (ckpt_n <= 0 || ckpt_bytes == 0)
-            return (L == ss.live.size() && L < ids.size()) ? L : 0;
-        const size_t last = ids.size() - 1;   // the last prompt token is always read (its logits pick the first)
-        if (L > last) L = last;
-        if (L == ss.live.size()) return L;    // the held run is exactly this prefix: its own state resumes it
-        const int64_t p = ckpt_at_or_below(ss, L);
-        return p > 0 ? (size_t) p : 0;
-    }
     void init(const Model& model, int ctx_, int tmax_, int n_sessions = 1, bool vision_ = false, int kv_type_ = KV_F32) {
         m = &model;
         ctx = ctx_;
@@ -2490,8 +2477,7 @@ struct Engine {
             if (const char* e = std::getenv("STRATA_Q36_CKPT_EVERY")) ckpt_every = std::max<int64_t>(1, std::atoll(e));
             if (const char* n = std::getenv("STRATA_Q36_CKPT_N")) ckpt_n = std::max(0, std::atoi(n));
             if (ckpt_n > 0 && ckpt_bytes > 0)
-                std::fprintf(stderr, "strata-q36: GDN checkpoints: %d slot(s) x %.2f MiB every %lld tokens (STRATA_Q36_CKPT_N/EVERY)
-",
+                std::fprintf(stderr, "strata-q36: GDN checkpoints: %d slot(s) x %.2f MiB every %lld tokens (STRATA_Q36_CKPT_N/EVERY)\n",
                              ckpt_n, (double) ckpt_bytes / 1048576.0, (long long) ckpt_every);
             else
                 ckpt_n = 0;
@@ -5318,14 +5304,34 @@ struct Serve {
 
     /// The length of session ss's held tokens when they are a proper start of `ids` with the same pictures, else 0.
     size_t match_len(const Engine::Sess& ss, const std::vector<int32_t>& ids, const std::vector<ImgKey>& imgs) const {
-        const size_t L = ss.live.size();
-        if (L == 0 || L >= ids.size() || !std::equal(ss.live.begin(), ss.live.end(), ids.begin())) return 0;
-        std::vector<ImgKey> in_live;
-        for (const ImgKey& k : imgs) {
-            if (k.cell + k.n <= (int64_t) L) in_live.push_back(k);
-            else if (k.cell < (int64_t) L) return 0;   // the held tokens end inside a picture
+        size_t L = 0;
+        const size_t n = std::min(ss.live.size(), ids.size());
+        while (L < n && ss.live[L] == ids[L]) ++L;      // the longest common prefix (a held run is rarely a whole prompt)
+        for (const ImgKey& k : imgs) {                  // (a prefix ending inside a picture cannot be resumed there)
+            if (k.cell >= (int64_t) L) continue;
+            if (k.cell + k.n > (int64_t) L) L = k.cell > 0 ? (size_t) k.cell : 0;
         }
-        return in_live == ss.imgs ? L : 0;
+        if (L == 0) return 0;
+        std::vector<ImgKey> arriving, held;
+        for (const ImgKey& k : imgs)
+            if (k.cell + k.n <= (int64_t) L) arriving.push_back(k);
+        for (const ImgKey& k : ss.imgs)
+            if (k.cell + k.n <= (int64_t) L) held.push_back(k);
+        return arriving == held ? L : 0;
+    }
+
+    /// The length a request can resume session ss at: the whole held run when it starts the prompt, else the newest
+    /// checkpoint at or below the longest common prefix; 0 when no checkpoint that low (the caller then resets).
+    size_t resume_len(const Engine::Sess& ss, const std::vector<int32_t>& ids, const std::vector<ImgKey>& imgs) const {
+        size_t L = match_len(ss, ids, imgs);
+        if (L == 0 || ids.empty()) return 0;
+        if (E.ckpt_n <= 0 || E.ckpt_bytes == 0)
+            return (L == ss.live.size() && L < ids.size()) ? L : 0;
+        const size_t last = ids.size() - 1;   // the last prompt token is always read (its logits pick the first)
+        if (L > last) L = last;
+        if (L == ss.live.size()) return L;    // the held run is exactly this prefix: its own state resumes it
+        const int64_t p = E.ckpt_at_or_below(ss, L);
+        return p > 0 ? (size_t) p : 0;
     }
 
     /// The session a request alone takes: the one holding the longest start of its prompt, else an empty one, else the
@@ -5461,8 +5467,7 @@ struct Serve {
             // after it dropped (the attention K / V of the prefix stays in its cells: nothing to copy there)
             int32_t rd = 0;
             if (!E.ckpt_resume(ss, (int64_t) reuse, rd)) {
-                std::printf("ERR the session's checkpoint at %zu is gone
-", reuse);
+                std::printf("ERR the session's checkpoint at %zu is gone\n", reuse);
                 std::fflush(stdout);
                 return;
             }
@@ -5507,6 +5512,7 @@ struct Serve {
             ss.imgs.clear();
         }
         E.sess[(size_t) E.cur].pos = E.pos;
+        if (E.ckpt_n > 0 && got == fresh) E.ckpt_save(ss, E.pos);   // the prompt's end is a boundary every later turn repeats
         const double prompt_ms = ms_since(t0);
         if (cancelled) {
             std::printf("DONE 0 %zu %.1f 0.0 cancel 0 0 %zu 0 0 0 0 0.0 %lld 0\n", ids.size(), prompt_ms, reuse, (long long) got);
