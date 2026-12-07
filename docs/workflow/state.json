@@ -3584,9 +3584,9 @@
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/U6-q36-conv-cache/FAST_RUN_REPORT.md",
           "author": "A",
-          "sha256": "8aad879c0c5c436880476f09e8824c40c6e9ddc13d6cd3d68b1c6342436b51be",
+          "sha256": "720e559c86a1c084cadbe06dfc3bae0b57a261197a452c5e4982fe1cdc71d7ee",
           "status": null,
-          "recordedAt": "2026-12-07T17:13:45+00:00"
+          "recordedAt": "2026-12-07T17:33:36+00:00"
         }
       },
       "metrics": {},
@@ -3601,7 +3601,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-07T04:19:52+00:00",
-      "updatedAt": "2026-12-07T17:13:45+00:00"
+      "updatedAt": "2026-12-07T17:33:36+00:00"
     },
     "U5-ple-vram-cache": {
       "taskId": "U5-ple-vram-cache",
@@ -3830,6 +3830,35 @@
       },
       "createdAt": "2026-12-07T11:15:24+00:00",
       "updatedAt": "2026-12-07T13:29:09+00:00"
+    },
+    "R2-q36-upstream-sync": {
+      "taskId": "R2-q36-upstream-sync",
+      "gate": "G0",
+      "baseSha": "31d56e3ce787d7baca5dbe02e8c2d2f642b28356",
+      "branch": "feat/r2-q36-sync",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/R2-q36-upstream-sync/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "fba477ce892248374f9dbef603babb33e8d95ece4f5a9d9c6b91f7deefc81dff",
+          "status": null,
+          "recordedAt": "2026-12-07T17:33:36+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-07T17:33:36+00:00",
+      "updatedAt": "2026-12-07T17:33:36+00:00"
     }
   }
 }
