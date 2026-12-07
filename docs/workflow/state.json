@@ -3434,11 +3434,68 @@
     },
     "U1-k1b-tur-restore": {
       "taskId": "U1-k1b-tur-restore",
-      "gate": "G0",
+      "gate": "G3",
       "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
       "branch": "feat/k1b-tur-restore",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
-      "artifacts": {},
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/idea.json",
+          "author": "A",
+          "sha256": "dcf8c038b96343610af1714317c758cf4750d4da7d5a9bf239d35540399388ce",
+          "status": "generated",
+          "recordedAt": "2026-12-06T22:38:57+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/idea-flow.mmd",
+          "author": "A",
+          "sha256": "8f4c3f02f9ca2d5a28393ce148dfc00171e326712fd523caf03325e147a5c24e",
+          "status": "generated",
+          "recordedAt": "2026-12-06T22:38:57+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "165437ed57ef8641059dd0af2f3aa850583b0bc7d0815a197bea54f17621cbdc",
+          "status": null,
+          "recordedAt": "2026-12-06T22:38:57+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "c4b4cf2ef7ec6c728e7adefd278b0a6790de5fedfecb34f8a9c977ea8f3eecd3",
+          "status": null,
+          "recordedAt": "2026-12-06T22:39:08+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/PATCH.diff",
+          "author": "H",
+          "sha256": "c70926605dc71fbe561c8703779144fd1f1689ee244c530cf33c36727b1c6db6",
+          "status": null,
+          "recordedAt": "2026-12-06T23:22:22+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "cddff0e92d9fe243e95aae6cf82ed86e40bacc9e168fd1d679a8c9dbd59b261d",
+          "status": null,
+          "recordedAt": "2026-12-06T23:22:22+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/algorithm.json",
+          "author": "H",
+          "sha256": "f21afc011198dfd2901ee771d68807b25d0218b221ad52c8795f6de0bea98b2a",
+          "status": "generated",
+          "recordedAt": "2026-12-06T23:22:22+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/U1-k1b-tur-restore/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "20e30e08c73574e8ff434ca7f56eaa3b2754854617bd77fa97937e851f506bf3",
+          "status": "generated",
+          "recordedAt": "2026-12-06T23:22:22+00:00"
+        }
+      },
       "metrics": {},
       "review": {
         "verdict": "pending",
@@ -3451,7 +3508,72 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-06T22:38:11+00:00",
-      "updatedAt": "2026-12-06T22:38:11+00:00"
+      "updatedAt": "2026-12-06T23:22:22+00:00"
+    },
+    "U4-chunk8192": {
+      "taskId": "U4-chunk8192",
+      "gate": "G0",
+      "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
+      "branch": "feat/u4-chunk8192",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/U4-chunk8192/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "724e2f97bd2b1adc8a592db531090248a4fc8cc576ad44cf0699402965dc49f1",
+          "status": null,
+          "recordedAt": "2026-12-07T03:20:42+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/U4-chunk8192/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "ee2755ee77947350780dd06820b05c339665b4d433f2247700ee99abd6ba7aae",
+          "status": null,
+          "recordedAt": "2026-12-07T03:20:43+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-07T03:10:25+00:00",
+      "updatedAt": "2026-12-07T03:20:43+00:00"
+    },
+    "U6-q36-conv-cache": {
+      "taskId": "U6-q36-conv-cache",
+      "gate": "G0",
+      "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
+      "branch": "feat/u6-q36-conv-cache",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/U6-q36-conv-cache/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "b3335e76f49d384098002a504a6df6ea1cde5d19c5067d1defcb1c1c7ed27b5e",
+          "status": null,
+          "recordedAt": "2026-12-07T04:19:53+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-07T04:19:52+00:00",
+      "updatedAt": "2026-12-07T04:19:53+00:00"
     }
   }
 }
