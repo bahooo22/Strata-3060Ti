@@ -443,3 +443,19 @@
 {"time": "2026-12-07T04:29:26+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
 {"time": "2026-12-07T04:29:32+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/U5-ple-vram-cache/IMPL_PLAN.md", "status": null}
 {"time": "2026-12-07T04:29:32+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-07T08:32:42+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/U5-ple-vram-cache/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-07T08:43:27+00:00", "taskId": "U5-ple-vram-cache", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\U5-ple-vram-cache\\metrics.json"}
+{"time": "2026-12-07T08:43:36+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/U5-ple-vram-cache/PATCH.diff", "status": null}
+{"time": "2026-12-07T08:43:36+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/U5-ple-vram-cache/DOC_IMPL.md", "status": null}
+{"time": "2026-12-07T08:43:37+00:00", "taskId": "U5-ple-vram-cache", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/U5-ple-vram-cache/algorithm.json", "output": "docs/workflow/tasks/U5-ple-vram-cache/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-07T08:43:37+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-07T08:43:37+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-07T08:43:37+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-07T08:43:44+00:00", "taskId": "U5-ple-vram-cache", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-07T08:43:44+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/INTEGRATION_REPORT.md", "status": "ARCHIVED"}
+{"time": "2026-12-07T08:43:54+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-07T08:43:54+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-07T08:44:00+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/CLEANUP_REPORT.json", "status": "PASS"}
+{"time": "2026-12-07T08:44:06+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/CLEANUP_REPORT.json", "status": "PASS"}
+{"time": "2026-12-07T08:44:13+00:00", "taskId": "U5-ple-vram-cache", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/U5-ple-vram-cache/CLEANUP_REPORT.json", "status": "PASS"}
+{"time": "2026-12-07T08:44:14+00:00", "taskId": "U5-ple-vram-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "ARCHIVED", "to": "CLEANUP"}

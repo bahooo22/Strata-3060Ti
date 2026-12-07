@@ -3598,7 +3598,7 @@
     },
     "U5-ple-vram-cache": {
       "taskId": "U5-ple-vram-cache",
-      "gate": "G2",
+      "gate": "CLEANUP",
       "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
       "branch": "feat/u5-ple-vram-cache",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -3630,21 +3630,163 @@
           "sha256": "ec87401c1e5bff350f9e74cf345eded942d9e7dc77ad5563fb8bc69c72b31fae",
           "status": null,
           "recordedAt": "2026-12-07T04:29:32+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "7d3aec14a2b974ff4ece32ae6a589019a22ccc74baad99f2aaac24a334b1bfa6",
+          "status": null,
+          "recordedAt": "2026-12-07T08:32:42+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/PATCH.diff",
+          "author": "H",
+          "sha256": "7547c5d8128e939398e1945de867f9f681f527d7aed95ecfcbd2357dc947a93f",
+          "status": null,
+          "recordedAt": "2026-12-07T08:43:36+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "0b2c547cdfc2ad55b248937bfd0bc0e66e5b432ebe22435769c40559ed26494b",
+          "status": null,
+          "recordedAt": "2026-12-07T08:43:36+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/algorithm.json",
+          "author": "H",
+          "sha256": "31bf0466d2783da6950fb60e51cf13d2caa294b2095a902a5baecee4793512b4",
+          "status": "generated",
+          "recordedAt": "2026-12-07T08:43:37+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "e1626330c4f2e0a04ec02bd6f78bacb6832c4b51770e8d39e5f6ba08c9632b59",
+          "status": "generated",
+          "recordedAt": "2026-12-07T08:43:37+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "40fdd7c3e266e12937203d8d19ff5fa00b16cf7e6340aa167fefbe8929bcd856",
+          "status": null,
+          "recordedAt": "2026-12-07T08:43:37+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "ec19c0e842c90053efd509f774927e33054d6386299533fbf7d0d1403541f7b3",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-07T08:43:44+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "cef3695e84529a9da05d6b88cb0b0d3843459d1e339432f946119cb33ffdd1ca",
+          "status": "ARCHIVED",
+          "recordedAt": "2026-12-07T08:43:44+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/U5-ple-vram-cache/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "a738babaabea8c77a1e4cad58f5dbd427d19d1e13195da3fa2ca5fc90b653bc5",
+          "status": "PASS",
+          "recordedAt": "2026-12-07T08:44:13+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "200k": {
+          "profile": "qwen4-abiray; ctx 204800; kv q4_0; chunk 8192; prompt 26000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+          "baseline": {
+            "window": "200k",
+            "profile": "qwen4-abiray; ctx 204800; kv q4_0; chunk 8192; prompt 26000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+            "pp_tok_s": 1561.7,
+            "tg_tok_s": 70.2
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1558.2,
+              "tg_tok_s": 54.1,
+              "note": "кэш 64 МиБ: pp −0,2 %; tg-разница — разброс драфтов (138 vs 220 попыток)"
+            }
+          ],
+          "decision": "no_change"
+        },
+        "32k": {
+          "window": "32k",
+          "profile": "qwen4-abiray; ctx 32768; kv q4_0; chunk 8192; prompt 18000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+          "baseline": {
+            "window": "32k",
+            "profile": "qwen4-abiray; ctx 32768; kv q4_0; chunk 8192; prompt 18000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+            "pp_tok_s": 1529.6,
+            "tg_tok_s": 64.3
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "pp_tok_s": 1524.9,
+              "tg_tok_s": 64.0
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 1512.9,
+              "tg_tok_s": 66.7
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 1521.9,
+              "tg_tok_s": 65.6
+            }
+          ],
+          "decision": "flag",
+          "decisionNote": "кэш 64 МиБ: pp −0,4…−1,0 % — эффекта нет (host row cache достаточно)"
+        },
+        "160k": {
+          "profile": "qwen4-abiray; ctx 163840; kv q4_0; chunk 8192; prompt 26000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+          "baseline": {
+            "window": "160k",
+            "profile": "qwen4-abiray; ctx 163840; kv q4_0; chunk 8192; prompt 26000 / 256 gen; A/B только STRATA_PLE_VRAM_MIB",
+            "pp_tok_s": 1578.1,
+            "tg_tok_s": 67.4
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1572.4,
+              "tg_tok_s": 70.3
+            }
+          ],
+          "decision": "no_change"
+        }
+      },
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/U5-ple-vram-cache/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "ARCHIVED",
+        "at": "2026-12-07T08:43:54+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-07T04:29:26+00:00",
-      "updatedAt": "2026-12-07T04:29:32+00:00"
+      "updatedAt": "2026-12-07T08:44:14+00:00"
     }
   }
 }
