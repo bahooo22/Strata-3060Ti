@@ -5499,6 +5499,7 @@ struct Serve {
         bool cancelled = false;
         E.route_stats_reset();
         const int64_t got = E.process(ids.data() + reuse, fresh, [&](int64_t done) -> bool {
+            if (E.pck_cap > 0 && done < fresh) E.ckpt_save(std::vector<int32_t>(ids.begin(), ids.begin() + (long) done), {});   // U6: a chunk boundary inside the prompt
             std::printf("PP %lld %lld %.0f %.1f\n", (long long) done, (long long) fresh, ms_since(t0),
                         (double) done / std::max(1e-9, ms_since(t0) / 1000.0));
             std::fflush(stdout);
@@ -5525,7 +5526,7 @@ struct Serve {
             ss.imgs.clear();
         }
         E.sess[(size_t) E.cur].pos = E.pos;
-        if (E.pck_cap > 0 && got == fresh) E.ckpt_save(ids, ss.imgs);   // U6: the prompt's end - the prefix a later turn repeats
+        // (U6: prompt checkpoints are taken per prefill chunk below - the last chunk may end inside the template's tail)
         const double prompt_ms = ms_since(t0);
         if (cancelled) {
             std::printf("DONE 0 %zu %.1f 0.0 cancel 0 0 %zu 0 0 0 0 0.0 %lld 0\n", ids.size(), prompt_ms, reuse, (long long) got);
