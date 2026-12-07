@@ -2140,6 +2140,7 @@ struct Engine {
 
     /// Save the current session's state (the caller has just finished reading `live`).  No-op when disabled.
     void ckpt_save(const std::vector<int32_t>& live, const std::vector<ImgKey>& imgs) {
+        std::fprintf(stderr, "u6dbg: save live=%zu cap=%zu\n", live.size(), pck_cap);
         if (pck_cap == 0) return;
         const size_t bytes = ckpt_one_bytes();
         if (bytes == 0) { pck_cap = 0; return; }
@@ -2199,6 +2200,7 @@ struct Engine {
             if (c.live.size() > bl) { bl = c.live.size(); best = (int) i; }
         }
         len = bl;
+        std::fprintf(stderr, "u6dbg: find ids=%zu best=%d len=%zu slots=%zu\n", ids.size(), best, bl, pck.size());
         return best;
     }
 
