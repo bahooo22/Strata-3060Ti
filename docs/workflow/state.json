@@ -3548,7 +3548,7 @@
     },
     "U6-q36-conv-cache": {
       "taskId": "U6-q36-conv-cache",
-      "gate": "G0",
+      "gate": "G2",
       "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0",
       "branch": "feat/u6-q36-conv-cache",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -3559,6 +3559,27 @@
           "sha256": "b3335e76f49d384098002a504a6df6ea1cde5d19c5067d1defcb1c1c7ed27b5e",
           "status": null,
           "recordedAt": "2026-12-07T04:19:53+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/U6-q36-conv-cache/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "ced51829dfa530fd74f28c42b42153b31e6ecac65dd504fa618ddcebd7ad7f24",
+          "status": null,
+          "recordedAt": "2026-12-07T04:21:30+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/U6-q36-conv-cache/idea.json",
+          "author": "A",
+          "sha256": "9c4e51264fca3cd7699aa80db475c4cd18ed4c8872dd7deef4fc9d01bb6e2c01",
+          "status": "generated",
+          "recordedAt": "2026-12-07T04:21:35+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/U6-q36-conv-cache/idea-flow.mmd",
+          "author": "A",
+          "sha256": "31e1b1cb5d662b2084e98c4318316aea104248fbaec50f3ebb2e2874183c162c",
+          "status": "generated",
+          "recordedAt": "2026-12-07T04:21:35+00:00"
         }
       },
       "metrics": {},
@@ -3573,7 +3594,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-07T04:19:52+00:00",
-      "updatedAt": "2026-12-07T04:19:53+00:00"
+      "updatedAt": "2026-12-07T04:21:35+00:00"
     }
   }
 }

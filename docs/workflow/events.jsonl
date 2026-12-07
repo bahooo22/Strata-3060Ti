@@ -433,3 +433,7 @@
 {"time": "2026-12-07T03:20:43+00:00", "taskId": "U4-chunk8192", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/U4-chunk8192/DECISION_RECORD.md", "status": null}
 {"time": "2026-12-07T04:19:52+00:00", "taskId": "U6-q36-conv-cache", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "6abbbc9d48e796c7da6eff7dadaec5e0575525d0", "branch": "feat/u6-q36-conv-cache"}
 {"time": "2026-12-07T04:19:53+00:00", "taskId": "U6-q36-conv-cache", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/U6-q36-conv-cache/TASK_IDEA.md", "status": null}
+{"time": "2026-12-07T04:21:30+00:00", "taskId": "U6-q36-conv-cache", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/U6-q36-conv-cache/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-07T04:21:35+00:00", "taskId": "U6-q36-conv-cache", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/U6-q36-conv-cache/idea.json", "output": "docs/workflow/tasks/U6-q36-conv-cache/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-07T04:21:35+00:00", "taskId": "U6-q36-conv-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-07T04:21:35+00:00", "taskId": "U6-q36-conv-cache", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
