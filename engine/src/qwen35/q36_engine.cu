@@ -1884,6 +1884,23 @@ struct Engine {
     // ---- sessions: the conversation states.  One for a single-request engine; --batch N keeps N, each with its own
     // recurrent state and KV cache, so N requests run at once: their rows share one decode window (forward_rows).  The
     // members conv / S / kc / vc / pos / hlast above are the CURRENT session's (select() swaps them).
+// ---- GDN checkpoints (STRATA_Q36_CKPT_N / STRATA_Q36_CKPT_EVERY), ported from the upstream q36 engine:
+    // the recurrent state (conv / S / hlast) is snapshotted at every interval multiple, and a new prompt whose
+    // prefix matches the held run resumes from the newest checkpoint at or below the common prefix.  The attention
+    // K/V of the prefix stays in its cells (cells past the resume point are rewritten by the reread before anything
+    // reads them), so a checkpoint does not carry the K/V at all: its memory is the recurrent state only.
+    struct Ckpt {
+        int64_t pos = -1;      // -1: this ring slot holds no checkpoint
+        int32_t rdelta = 0;
+        std::vector<float> host;   // ckpt_bytes / 4 floats, pageable host memory
+    };
+    int ckpt_n = 0;                    // STRATA_Q36_CKPT_N (ring depth; 0: the feature is off)
+    int64_t ckpt_every = 4096;         // STRATA_Q36_CKPT_EVERY (tokens between checkpoints)
+    int ckpt_layers = 0;               // GDN layers checkpointed (the MTP block has none)
+    size_t ckpt_conv_bytes = 0;        // per GDN layer: C * (dconv - 1) floats
+    size_t ckpt_S_bytes = 0;           // per GDN layer: v_heads * state_size^2 floats
+    size_t ckpt_h_bytes = 0;           // hlast, once per checkpoint
+    size_t ckpt_bytes = 0;             // one checkpoint (0: nothing to save: the feature stays off)
     struct Sess {
         std::vector<float*> conv, S, kc, vc;
         std::vector<uint8_t*> kq, vq;
@@ -1894,6 +1911,9 @@ struct Engine {
         std::vector<ImgKey> imgs;           // the pictures among them
         bool active = false;                // a batch slot is decoding in it
         uint64_t used = 0;                  // when it was last used (the LRU pick)
+        std::vector<Ckpt> ckpts;            // the GDN checkpoint ring (empty until the feature is on and a save happens)
+        int ckpt_next = 0;                  // the ring's next slot
+        int64_t ckpt_last_k = -1;           // the last interval multiple a checkpoint was taken at
     };
     std::vector<Sess> sess;
     int n_sess = 1, cur = 0;
@@ -2097,6 +2117,87 @@ struct Engine {
         CK(cudaStreamSynchronize(st));   // (the pinned word is reused)
     }
 
+/// The newest GDN checkpoint of session ss at or below `l` (its position), or -1.
+    int64_t ckpt_at_or_below(const Sess& ss, size_t l) const {
+        int64_t best = -1;
+        for (const Ckpt& c : ss.ckpts)
+            if (c.pos > best && (size_t) c.pos <= l) best = c.pos;
+        return best;
+    }
+    /// One checkpoint of session ss at position `p`: every GDN layer's conv and S (and hlast) to host memory on
+    /// the engine stream, the bytes complete once the stream is idle, then the position recorded and the ring advanced.
+    void ckpt_save(Sess& ss, int64_t p) {
+        if (ckpt_n <= 0 || ckpt_bytes == 0) return;
+        if (ss.ckpts.empty()) ss.ckpts.resize((size_t) ckpt_n);
+        Ckpt& c = ss.ckpts[(size_t) (ss.ckpt_next % ckpt_n)];
+        c.host.resize(ckpt_bytes / sizeof(float));
+        float* d = c.host.data();
+        size_t off = 0;
+        for (size_t l = 0; l < ss.conv.size(); ++l) {
+            if (ss.conv[l] == nullptr) continue;
+            CK(cudaMemcpyAsync(d + off / 4, ss.conv[l], ckpt_conv_bytes, cudaMemcpyDeviceToHost, st));
+            off += ckpt_conv_bytes;
+            CK(cudaMemcpyAsync(d + off / 4, ss.S[l], ckpt_S_bytes, cudaMemcpyDeviceToHost, st));
+            off += ckpt_S_bytes;
+        }
+        CK(cudaMemcpyAsync(d + off / 4, ss.hlast, ckpt_h_bytes, cudaMemcpyDeviceToHost, st));
+        CK(cudaStreamSynchronize(st));   // the host bytes are complete before the checkpoint is recorded
+        c.pos = p;
+        c.rdelta = ss.rdelta;
+        ss.ckpt_next = (ss.ckpt_next + 1) % ckpt_n;
+        ss.ckpt_last_k = p / std::max<int64_t>(1, ckpt_every);
+    }
+    /// The current session crossed a multiple of STRATA_Q36_CKPT_EVERY: take a checkpoint (once per multiple).
+    void ckpt_maybe() {
+        if (ckpt_n <= 0 || ckpt_bytes == 0 || warming) return;
+        Sess& ss = sess[(size_t) cur];
+        if (pos <= 0) return;
+        const int64_t k = pos / ckpt_every;
+        if (k <= ss.ckpt_last_k) return;
+        ckpt_save(ss, pos);
+    }
+    /// Session ss resumes at the GDN checkpoint at `p`: its conv / S / hlast bytes back into the layers, the position and
+    /// the rotary offset restored, and any checkpoints strictly past `p` invalidated so a diverged branch never resumes
+    /// from stale suffix state.  False: no such checkpoint.
+    bool ckpt_resume(Sess& ss, int64_t p, int32_t& rdelta) {
+        const Ckpt* c = nullptr;
+        for (const Ckpt& ck : ss.ckpts)
+            if (ck.pos == p && !ck.host.empty()) { c = &ck; break; }
+        if (c == nullptr) return false;
+        size_t off = 0;
+        for (size_t l = 0; l < ss.conv.size(); ++l) {
+            if (ss.conv[l] == nullptr) continue;
+            CK(cudaMemcpyAsync(ss.conv[l], c->host.data() + off / 4, ckpt_conv_bytes, cudaMemcpyHostToDevice, st));
+            off += ckpt_conv_bytes;
+            CK(cudaMemcpyAsync(ss.S[l], c->host.data() + off / 4, ckpt_S_bytes, cudaMemcpyHostToDevice, st));
+            off += ckpt_S_bytes;
+        }
+        CK(cudaMemcpyAsync(ss.hlast, c->host.data() + off / 4, ckpt_h_bytes, cudaMemcpyHostToDevice, st));
+        CK(cudaStreamSynchronize(st));
+        ss.pos = p;
+        rdelta = c->rdelta;
+        for (Ckpt& ck : ss.ckpts)
+            if (ck.pos > p) ck.pos = -1;
+        ss.ckpt_last_k = p / std::max<int64_t>(1, ckpt_every);
+        if (&ss == &sess[(size_t) cur]) {   // the engine's own copies of the position / offset (the decode graphs read the latter)
+            pos = p;
+            set_delta(c->rdelta);
+        }
+        return true;
+    }
+    /// The length a request can resume session ss at: the whole held run when it starts the prompt, else the newest
+    /// checkpoint at or below the longest common prefix; 0 when no checkpoint that low (the caller then resets).
+    size_t resume_len(const Engine::Sess& ss, const std::vector<int32_t>& ids, const std::vector<ImgKey>& imgs) const {
+        size_t L = match_len(ss, ids, imgs);
+        if (L == 0 || ids.empty()) return 0;
+        if (ckpt_n <= 0 || ckpt_bytes == 0)
+            return (L == ss.live.size() && L < ids.size()) ? L : 0;
+        const size_t last = ids.size() - 1;   // the last prompt token is always read (its logits pick the first)
+        if (L > last) L = last;
+        if (L == ss.live.size()) return L;    // the held run is exactly this prefix: its own state resumes it
+        const int64_t p = ckpt_at_or_below(ss, L);
+        return p > 0 ? (size_t) p : 0;
+    }
     void init(const Model& model, int ctx_, int tmax_, int n_sessions = 1, bool vision_ = false, int kv_type_ = KV_F32) {
         m = &model;
         ctx = ctx_;
@@ -2376,6 +2477,25 @@ struct Engine {
             }
         }
         for (Sess& ss : sess) alloc_session(ss);
+        {   // GDN checkpoints (STRATA_Q36_CKPT_N / STRATA_Q36_CKPT_EVERY): the recurrent state only
+            const auto& gg = m->g;
+            ckpt_conv_bytes = (size_t) gg.ssm_conv_channels * (gg.ssm_d_conv - 1) * sizeof(float);
+            ckpt_S_bytes = (size_t) gg.ssm_v_heads * gg.ssm_state_size * gg.ssm_state_size * sizeof(float);
+            ckpt_h_bytes = (size_t) gg.n_embd * sizeof(float);
+            int n_gdn = 0;
+            for (const Layer& L : m->layers)
+                if (!L.attn) ++n_gdn;
+            ckpt_layers = n_gdn;
+            ckpt_bytes = (size_t) n_gdn * (ckpt_conv_bytes + ckpt_S_bytes) + ckpt_h_bytes;
+            if (const char* e = std::getenv("STRATA_Q36_CKPT_EVERY")) ckpt_every = std::max<int64_t>(1, std::atoll(e));
+            if (const char* n = std::getenv("STRATA_Q36_CKPT_N")) ckpt_n = std::max(0, std::atoi(n));
+            if (ckpt_n > 0 && ckpt_bytes > 0)
+                std::fprintf(stderr, "strata-q36: GDN checkpoints: %d slot(s) x %.2f MiB every %lld tokens (STRATA_Q36_CKPT_N/EVERY)
+",
+                             ckpt_n, (double) ckpt_bytes / 1048576.0, (long long) ckpt_every);
+            else
+                ckpt_n = 0;
+        }
         if (n_sess > 1) {   // the batch rows' tables: per state index the session pointers, on the device
             const size_t ns = sess[0].conv.size();
             std::vector<float*> hc(ns * (size_t) n_sess), hs(hc), hk(hc), hv(hc);
@@ -4133,6 +4253,7 @@ struct Engine {
             rows_deferred = false;
             CK(cudaMemcpyAsync(hlast, hmain, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
             pos += 1;
+            ckpt_maybe();
             after_rows(1);
             on_chunk(1);
             return 1;
@@ -4167,6 +4288,8 @@ struct Engine {
                 }
                 CK(cudaMemcpyAsync(hlast, hsuper + (size_t) (T - 1) * N, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
                 pos += T;
+            ckpt_maybe();
+            ckpt_maybe();
                 CK(cudaStreamSynchronize(st));
                 if (!on_chunk(i + T)) {
                     if (m->hybrid) rebalance(hybrid_swaps_after_prompt);
@@ -4195,6 +4318,7 @@ struct Engine {
             }
             CK(cudaMemcpyAsync(hlast, hmain + (size_t) (T - 1) * N, (size_t) N * 4, cudaMemcpyDeviceToDevice, st));
             pos += T;
+            ckpt_maybe();
             CK(cudaStreamSynchronize(st));
             mtab_now = nullptr;
             map_on = false;
@@ -5212,7 +5336,7 @@ struct Serve {
         for (int i = 0; i < E.n_sess; ++i) {
             const Engine::Sess& ss = E.sess[(size_t) i];
             if (ss.active) continue;
-            const size_t l = match_len(ss, ids, imgs);
+            const size_t l = resume_len(ss, ids, imgs);
             if (l > bl) { bl = l; best = i; }
             if (ss.live.empty() && free_empty < 0) free_empty = i;
             if (lru < 0 || ss.used < E.sess[(size_t) lru].used) lru = i;
@@ -5312,13 +5436,13 @@ struct Serve {
         // ---- the session: the held state continues when the request extends it (the recurrent state cannot step back)
         const int s = adm ? slot : pick_session(ids, ir.imgs);
         Engine::Sess& ss = E.sess[(size_t) s];
-        size_t reuse = match_len(ss, ids, ir.imgs);
+        size_t reuse = resume_len(ss, ids, ir.imgs);
         if (adm) {   // another session holding more of this prompt (the conversation was read alone): copy its state
             int src = -1;
             size_t best = reuse;
             for (int i = 0; i < E.n_sess; ++i) {
                 if (i == s || E.sess[(size_t) i].active) continue;
-                const size_t l = match_len(E.sess[(size_t) i], ids, ir.imgs);
+                const size_t l = resume_len(E.sess[(size_t) i], ids, ir.imgs);
                 if (l > best) { best = l; src = i; }
             }
             if (src >= 0) {
@@ -5331,6 +5455,23 @@ struct Serve {
             E.reset();
             ss.live.clear();
             ss.imgs.clear();
+        }
+        else if (reuse < ss.live.size()) {
+            // a GDN checkpoint at or below the divergence: its recurrent state back into conv / S / hlast, and the tokens
+            // after it dropped (the attention K / V of the prefix stays in its cells: nothing to copy there)
+            int32_t rd = 0;
+            if (!E.ckpt_resume(ss, (int64_t) reuse, rd)) {
+                std::printf("ERR the session's checkpoint at %zu is gone
+", reuse);
+                std::fflush(stdout);
+                return;
+            }
+            (void) rd;   // (ckpt_resume sets the engine's rotary offset itself)
+            ss.live.resize(reuse);
+            std::vector<ImgKey> hold;
+            for (const ImgKey& k : ss.imgs)
+                if (k.cell + k.n <= (int64_t) reuse) hold.push_back(k);
+            ss.imgs.swap(hold);
         }
         if (smp.deterministic) E.restore_placement();   // #4604: the same placement as after load
         if (geni) E.set_images(ir.rows, ir.cell_row, ir.mrope, (int64_t) ids.size(), ir.delta);
