@@ -3556,9 +3556,9 @@
         "TASK_IDEA": {
           "path": "docs/workflow/tasks/U6-q36-conv-cache/TASK_IDEA.md",
           "author": "A",
-          "sha256": "b3335e76f49d384098002a504a6df6ea1cde5d19c5067d1defcb1c1c7ed27b5e",
+          "sha256": "87d0312b2fb42bb4ec80f6d9f59cca3bc49c20c77ce9c570983857d3cc33a4ca",
           "status": null,
-          "recordedAt": "2026-12-07T04:19:53+00:00"
+          "recordedAt": "2026-12-07T08:47:25+00:00"
         },
         "IMPL_PLAN": {
           "path": "docs/workflow/tasks/U6-q36-conv-cache/IMPL_PLAN.md",
@@ -3594,7 +3594,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-07T04:19:52+00:00",
-      "updatedAt": "2026-12-07T04:21:35+00:00"
+      "updatedAt": "2026-12-07T08:47:25+00:00"
     },
     "U5-ple-vram-cache": {
       "taskId": "U5-ple-vram-cache",
