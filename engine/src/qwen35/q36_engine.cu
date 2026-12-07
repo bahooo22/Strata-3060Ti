@@ -2201,6 +2201,8 @@ struct Engine {
         }
         len = bl;
         std::fprintf(stderr, "u6dbg: find ids=%zu best=%d len=%zu slots=%zu\n", ids.size(), best, bl, pck.size());
+        if (best < 0) for (const auto& c : pck) { if (!c.valid || c.live.empty()) continue; size_t i = 0; while (i < c.live.size() && i < ids.size() && c.live[i] == ids[i]) ++i;
+            std::fprintf(stderr, "u6dbg: first-diff at %zu of live=%zu ids=%zu (live[%zu]=%d ids[%zu]=%d)\n", i, c.live.size(), ids.size(), i, i < c.live.size() ? c.live[i] : -1, i, i < ids.size() ? ids[i] : -1); }
         return best;
     }
 
