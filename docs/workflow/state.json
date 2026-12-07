@@ -3787,6 +3787,35 @@
       },
       "createdAt": "2026-12-07T04:29:26+00:00",
       "updatedAt": "2026-12-07T08:44:14+00:00"
+    },
+    "R1-q36-v028-regress": {
+      "taskId": "R1-q36-v028-regress",
+      "gate": "G0",
+      "baseSha": "31d56e3ce787d7baca5dbe02e8c2d2f642b28356",
+      "branch": "feat/r1-q36-regress",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/R1-q36-v028-regress/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "8549642ce08d3f9f36875e35055871bf6745239f87a6289881ff8b39761b2446",
+          "status": null,
+          "recordedAt": "2026-12-07T11:15:24+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-07T11:15:24+00:00",
+      "updatedAt": "2026-12-07T11:15:24+00:00"
     }
   }
 }
