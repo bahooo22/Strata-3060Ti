@@ -65,8 +65,6 @@ const char* name_of(int t) {
         case 19: return "IQ1_S";
         case 29: return "IQ1_M";
         case 42: return "Q2_0";
-        case 10: return "Q2_K";
-        case 11: return "Q3_K";
         case 12: return "Q4_K";
         case 13: return "Q5_K";
         case 7: return "Q5_1";
