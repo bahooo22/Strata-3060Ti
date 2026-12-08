@@ -672,6 +672,7 @@ int main(int argc, char** argv) {
 #if defined(STRATA_Q4_OPT) && !defined(__HIP_PLATFORM_AMD__) && !defined(__HIPCC__)
     check_moe_sh9(s, rng, do_bench);
 #endif
+    }
     if (do_bench && !sh9_only) bench(s, rng);
     std::printf("native_grouped_parity: %d failures\n", g_fail);
     cudaStreamDestroy(s);
