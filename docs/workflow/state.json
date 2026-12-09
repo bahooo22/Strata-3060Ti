@@ -4084,6 +4084,281 @@
       },
       "createdAt": "2026-12-08T05:54:20+00:00",
       "updatedAt": "2026-12-08T09:57:51+00:00"
+    },
+    "UPSTREAM-3F72FA282": {
+      "taskId": "UPSTREAM-3F72FA282",
+      "gate": "G3",
+      "baseSha": "3f72fa282604d2405e00a73c928c5076bc0c0df0",
+      "branch": "sync/upstream-3f72fa282",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/idea.json",
+          "author": "A",
+          "sha256": "c4191bef465737a48de08aa2693f25581723653a00e9a52c36bd30e6a2c9df19",
+          "status": null,
+          "recordedAt": "2026-12-08T13:55:47+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/idea-flow.mmd",
+          "author": "A",
+          "sha256": "c1a87cbc0cab3c9f7d7b2c77aa315abd5d4ba473646666e43feea3e79d372edf",
+          "status": null,
+          "recordedAt": "2026-12-08T13:55:47+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "11f9e3af7e18a79317cc6d258457977060e1612d71d879a7292f3e8d2e45381d",
+          "status": null,
+          "recordedAt": "2026-12-08T13:55:47+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/merge-plan.json",
+          "author": "H",
+          "sha256": "bbc13c3968976fb2246388f23f8245c5d72e2e1ae00ba60667bf786c0697b735",
+          "status": null,
+          "recordedAt": "2026-12-08T13:55:55+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/algorithm.json",
+          "author": "H",
+          "sha256": "0d3ffe3382272c71badac8c6caafea1e1df924e1045227bacf6f755345f4a672",
+          "status": null,
+          "recordedAt": "2026-12-08T13:56:05+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/algorithm.mmd",
+          "author": "H",
+          "sha256": "1b29b008acfb8f530467914319d484a3fe0cf590f513db49ccb4b717ee1351f1",
+          "status": null,
+          "recordedAt": "2026-12-08T13:56:05+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "ccad49952cc6a3038db9867640e2f335a3b4d1d14c45f22267c06da5ad5ef302",
+          "status": null,
+          "recordedAt": "2026-12-08T13:56:06+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/UPSTREAM-3F72FA282/PATCH.diff",
+          "author": "H",
+          "sha256": "d32a0859f177f5ad7160dff7ecb04d566215d393d902c5eedc0300953d20d40c",
+          "status": null,
+          "recordedAt": "2026-12-08T13:56:07+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-08T13:55:37+00:00",
+      "updatedAt": "2026-12-08T13:56:08+00:00"
+    },
+    "UPSTREAM-3C18849D1": {
+      "taskId": "UPSTREAM-3C18849D1",
+      "gate": "MERGED",
+      "baseSha": "3c18849d1ec6a9d737c05a691b0f339f502da6e5",
+      "branch": "sync/upstream-3c18849d1",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/idea.json",
+          "author": "A",
+          "sha256": "522f1931b8d8686c989157ad26d15ff8da07cc032e160ba561df00e5e81d0e1e",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:15+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/idea-flow.mmd",
+          "author": "A",
+          "sha256": "d7ad71d2853ba02ee9ab3f8b6429e219da18c8f6627c759bf9946018dc22dbd0",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:15+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/algorithm.json",
+          "author": "H",
+          "sha256": "7243785f0ad1c380a21da561106591d2d2c03ad308d6906f4738f4e72ca14f43",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:16+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/algorithm.mmd",
+          "author": "H",
+          "sha256": "dbd3717942d337c0375b318fecc4bc5a1f46b5bf196da9c11ceb1301796907b1",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:16+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "ba75260131ee897556b8347ef02668641c6f7e5c26beb1cbd6c7e943b11bc9c9",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:15+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/merge-plan.json",
+          "author": "H",
+          "sha256": "2c1be3ab7a6cb283b646a1dd9a68f844e3b5d907ef04cf9f5d97e20cde642588",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:15+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "b1ce352d03362fe97b34982d732809610fc67d9a40485ff1ad39394cf7c85191",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:16+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/PATCH.diff",
+          "author": "H",
+          "sha256": "932dd4904fb35ef15c76be1e51260df2f417eb36fd6dae9f40b8a505b52ce375",
+          "status": null,
+          "recordedAt": "2026-12-09T08:53:17+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/FAST_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "239347a2c59d7637a99beddb8e8664cef8b96ddbe59eeb6f3b10de5b0dac9055",
+          "status": null,
+          "recordedAt": "2026-12-09T09:10:08+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/FULL_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "ec303e7d4872b457618f27130c584383fe17d88eaf53e582821928b13b44cd67",
+          "status": null,
+          "recordedAt": "2026-12-09T09:10:08+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "57c876139469727fb59a63f8e8e468464145899c206df4b74b798a4919425f9b",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-09T09:10:09+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/INTEGRATION_REPORT.json",
+          "author": "A",
+          "sha256": "ebafdb60deac4e2e3729fafe0244b179ed2878c7455588f17f63fc4effcb727c",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-09T09:10:38+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/UPSTREAM-3C18849D1/UPSTREAM_PR_CHECK.json",
+          "author": "A",
+          "sha256": "36d3f06409c22fb347c57d9d732d4b732aa91a7c4c09ca0330a0a9bef7ab3286",
+          "status": "pass",
+          "recordedAt": "2026-12-09T09:10:38+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "q4lite/q36, промпт ~31.5k, ген 256; пары в тишине",
+          "baseline": {
+            "window": "32k",
+            "pp_tok_s": 690.0,
+            "tg_tok_s": 23.1,
+            "wall_s": 49.1,
+            "profile": "q4lite/q36, промпт ~31.5k, ген 256; пары в тишине"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "pp_tok_s": 694.8,
+              "tg_tok_s": 23.0,
+              "wall_s": 48.8
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 690.6,
+              "tg_tok_s": 22.2,
+              "wall_s": 49.2
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 691.3,
+              "tg_tok_s": 22.7,
+              "wall_s": 49.1
+            }
+          ],
+          "decision": "flag"
+        },
+        "160k": {
+          "profile": "q4lite kv q4_0; q36 no-graph",
+          "baseline": {
+            "window": "160k",
+            "pp_tok_s": 1277.7,
+            "tg_tok_s": 56.7,
+            "wall_s": 113.4,
+            "profile": "q4lite kv q4_0; q36 no-graph"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1273.8,
+              "tg_tok_s": 30.6,
+              "wall_s": 117.1
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q4lite kv q4_0; q36 no-graph",
+          "baseline": {
+            "window": "200k",
+            "pp_tok_s": 1256.8,
+            "tg_tok_s": 60.2,
+            "wall_s": 134.8,
+            "profile": "q4lite kv q4_0; q36 no-graph"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1245.6,
+              "tg_tok_s": 54.9,
+              "wall_s": 135.1
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/UPSTREAM-3C18849D1/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-09T09:10:38+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-09T08:52:56+00:00",
+      "updatedAt": "2026-12-09T09:10:38+00:00"
     }
   }
 }
