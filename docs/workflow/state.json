@@ -4359,6 +4359,203 @@
       },
       "createdAt": "2026-12-09T08:52:56+00:00",
       "updatedAt": "2026-12-09T09:10:38+00:00"
+    },
+    "UPSTREAM-7DB50583B": {
+      "taskId": "UPSTREAM-7DB50583B",
+      "gate": "MERGED",
+      "baseSha": "cf0445722762eb9eb89c8a5e6655bf9dca0a939a",
+      "branch": "sync/upstream-7db50583b",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/idea.json",
+          "author": "A",
+          "sha256": "743d207af68283b4bf44c6abd5f45d5f1cce6f234f04ab7ec6b98e612a7d6a54",
+          "status": "generated",
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/idea-flow.mmd",
+          "author": "A",
+          "sha256": "4179f8859086c898a479870d74faefd330718be6ce437c4a693f372568b099e9",
+          "status": "generated",
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/algorithm.json",
+          "author": "H",
+          "sha256": "072f20746164653c1864d7a2a349a779977b51fe5c7daac1344f50600c87f2ee",
+          "status": "generated",
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "4179f8859086c898a479870d74faefd330718be6ce437c4a693f372568b099e9",
+          "status": "generated",
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "5ad3cd0e4c1d311d3b276c20ece00a9cec2aaf641e93c93b6b46a15ee6c05e77",
+          "status": null,
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "e589b61f06566335f03b257ef89e3ce2a56952b6ceeea365681730f4c7bb9d06",
+          "status": null,
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "b847d7ac715e582569bbc631a2cc5693e45811bd576dac1ecd597f516c4878c3",
+          "status": null,
+          "recordedAt": "2026-12-10T08:07:39+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/PATCH.diff",
+          "author": "H",
+          "sha256": "fa7810d12c6495595ae2e041e1d7f68ea1fe6e77bc5f95829fa8b25fea1e6512",
+          "status": null,
+          "recordedAt": "2026-12-10T08:07:44+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/FAST_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "76d0831547d23f7d9f1057d5bbbb7a360b2c792732999d80a256a820d8a36f5a",
+          "status": null,
+          "recordedAt": "2026-12-10T09:53:54+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "b8b7528a4dbde187026684f7cbd474f896c6706c0a396009c6411e16d0fcd84f",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-10T09:53:55+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/FULL_RUN_REPORT.json",
+          "author": "A",
+          "sha256": "7d7f472c8ed48f56ccb5766ac8c37718a82a161090c31bb31564771a5c4c407c",
+          "status": null,
+          "recordedAt": "2026-12-10T09:53:55+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/INTEGRATION_REPORT.json",
+          "author": "A",
+          "sha256": "19373bd0e68055e27ff01773476a7275d8b744c635d8925ad0eeb7f1320883a9",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-10T09:53:55+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/UPSTREAM_PR_CHECK.json",
+          "author": "A",
+          "sha256": "bd9ed730d19792819ce85fee3274da434194c0419bc68a4cc1add4a2b1b54d07",
+          "status": "pass",
+          "recordedAt": "2026-12-10T09:53:55+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "q4lite abiray / q36 KAT; 32k; ген 256",
+          "baseline": {
+            "window": "32k",
+            "pp_tok_s": 1196.5,
+            "tg_tok_s": 70.8,
+            "wall_s": 31.9,
+            "profile": "q4lite abiray / q36 KAT; 32k; ген 256"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "pp_tok_s": 1206.7,
+              "tg_tok_s": 69.2,
+              "wall_s": 29.3
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 1173.9,
+              "tg_tok_s": 61.5,
+              "wall_s": 29.5
+            },
+            {
+              "window": "32k",
+              "pp_tok_s": 1196.4,
+              "tg_tok_s": 70.5,
+              "wall_s": 29.0
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q4lite abiray / KAT; 160k; ген 256",
+          "baseline": {
+            "window": "160k",
+            "pp_tok_s": 1299.0,
+            "tg_tok_s": 62.3,
+            "wall_s": 111.2,
+            "profile": "q4lite abiray / KAT; 160k; ген 256"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "pp_tok_s": 1288.5,
+              "tg_tok_s": 62.0,
+              "wall_s": 112.1
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q4lite abiray / KAT; 200k; ген 256",
+          "baseline": {
+            "window": "200k",
+            "pp_tok_s": 1239.1,
+            "tg_tok_s": 56.7,
+            "wall_s": 137.6,
+            "profile": "q4lite abiray / KAT; 200k; ген 256"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "pp_tok_s": 1232.9,
+              "tg_tok_s": 54.4,
+              "wall_s": 136.3
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/UPSTREAM-7DB50583B/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-10T09:53:55+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-10T08:07:39+00:00",
+      "updatedAt": "2026-12-10T09:53:56+00:00"
     }
   }
 }
