@@ -133,6 +133,8 @@ public:
     // host draft sources (q4_draft.hpp): off unless set (`--lookup`, `--num-draft`).  capacity: history tokens the suffix index holds (max context + slack)
     void set_lookup(const LookupCfg& cfg, size_t capacity);
     const LookupCfg& lookup() const { return lk_; }
+    // STRATA_Q4_SPEC_ADAPT: the caller adjusts the host-window width from the accept rate; clamped to 2..16
+    void set_lookup_max_t(int t);
     // runs every window size 2..lookup().max_t once (eager, capture, launch) on the empty engine so that no request pays for graph capture; leaves engine and drafter empty
     bool warm(std::string& err);
 private:

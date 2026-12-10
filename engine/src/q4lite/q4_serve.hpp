@@ -634,6 +634,20 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
         }
         proto("STAT prefetch_hit=0 h2d_mb_per_tok=%.2f ssd_mb_per_tok=0 decode_tps=%.2f prefill_tps=%.1f", cfg.h2d_mb_per_tok, made > 1 ? (made - 1) / std::max(1e-9, decode_ms / 1000.0) : 0.0,
               T0 - start > 0 ? (T0 - start) / std::max(1e-9, prompt_ms / 1000.0) : 0.0);
+        // STRATA_Q4_SPEC_ADAPT=1 (opt-in, Q8): the host lookup window follows the accept rate of this request:
+        // below 45% narrow by one, above 70% widen by one, never past the configured --lookup-max-t (all widths are warm).
+        if (spec && cfg.lookup.enabled() && sstats.ext_drafted > 0 && std::getenv("STRATA_Q4_SPEC_ADAPT")) {
+            const double arate = static_cast<double>(sstats.ext_accepted) / static_cast<double>(sstats.ext_drafted);
+            const int hi = std::min(16, std::max(2, cfg.lookup.max_t));
+            const int cur = spec->lookup().max_t;
+            int nxt = cur;
+            if (arate < 0.45 && cur > 2) nxt = cur - 1;
+            else if (arate > 0.70 && cur < hi) nxt = cur + 1;
+            if (nxt != cur) {
+                spec->set_lookup_max_t(nxt);
+                proto("SPEC3 adapt max_t=%d (was %d, rate=%.2f)", nxt, cur, arate);
+            }
+        }
         proto("DONE %d %d %.1f %.1f %s %ld %ld %d 0 0", made, T0, prompt_ms, decode_ms, finish, spec_accepted, spec_offered, start);
         (void)t_req;
     }

@@ -1694,6 +1694,11 @@ void SpecDecoder::set_lookup(const LookupCfg& cfg, size_t capacity) {
     hd_.reset(lk_.enabled() ? new HostDrafter(lk_, capacity) : nullptr);
 }
 
+void SpecDecoder::set_lookup_max_t(int t) {
+    lk_.max_t = std::min(16, std::max(2, t));
+    if (hd_) hd_->set_max_t(lk_.max_t);
+}
+
 // every window size once: the first window of a size runs eagerly (kernel warm-up), the second captures the graphs, the third launches them
 bool SpecDecoder::warm(std::string& err) {
     if (!hd_) return true;

@@ -46,6 +46,8 @@ public:
     // up to max_k draft tokens that continue the history; *src = DraftSrc of the winner, *match = its match length / confidence
     int propose(int max_k, int* out, int* src, int* match);
     const LookupCfg& cfg() const { return cfg_; }
+    // STRATA_Q4_SPEC_ADAPT: the serve loop narrows/widens the lookup window from the accept rate (2..16; the caller clamps)
+    void set_max_t(int t) { cfg_.max_t = t; }
 private:
     LookupCfg cfg_;
     size_t cap_;
