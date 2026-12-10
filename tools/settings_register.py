@@ -8,7 +8,7 @@
     python tools/settings_register.py --docs      # write docs/SETTINGS.md from the register
 
 What counts as "the engine reads it": the name is the string literal argument of a ``getenv`` call or of one of the engine's env
-helpers (``env_on``, ``env_int``, ``pipe_dbg_env`` ...) in engine/src/, engine/include/, engine/metal/src/ or sycl/src/. Calls that write or remove a
+helpers (``env_on``, ``env_int``, ``pipe_dbg_env``, the architecture switches ``q4_arch_flag`` / ``q4_arch_int`` / ``sub_on`` / ``sub_exact`` ...) in engine/src/, engine/include/, engine/metal/src/ or sycl/src/. Calls that write or remove a
 variable (``_putenv_s``, ``put_env``, ``set_env``, ``unset_env``) are not reads; they are listed as ``engine_sets``.
 
 Automatic fields (rebuilt on every run): backends, reads, parse, code_default, default_state, engine_sets, launch_sets, launch_reads,
@@ -51,9 +51,14 @@ LAUNCH_KINDS = ("launcher-flag", "setup-flag", "engine-flag", "env")
 
 NAME_RE = re.compile(r"STRATA_[A-Z0-9_]+")
 # a call whose first argument is the name literal: getenv, env_on, env_int, pipe_dbg_env, il_env_on, kva_env_flag ...
-CALL_RE = re.compile(r'(\w*(?:getenv|env\w*|\w*_env\w*)\s*\(\s*)"(STRATA_[A-Z0-9_]+)"')
+# (plus the architecture switches q4_arch_flag/q4_arch_int/sub_on/sub_exact — the upstream scanner has them)
+CALL_RE = re.compile(r'(\w*(?:getenv|env\w*|\w*_env\w*|q4_arch_flag|q4_arch_int|sub_on|sub_exact)\s*\(\s*)"(STRATA_[A-Z0-9_]+)"')
 # the q36 levers take the environment name as knob("<flag>", "STRATA_...", ...): the scanner must see those too
 KN_RE = re.compile(r'knob\s*\(\s*"[^"]*"\s*,\s*"(STRATA_[A-Z0-9_]+)"')
+# q4lite's sub_on(name, exact_name) (q4_arch_switches.hpp) reads both names
+SECOND_RE = re.compile(r'(\bsub_on\s*\(\s*)"STRATA_[A-Z0-9_]+"\s*,\s*"(STRATA_[A-Z0-9_]+)"')
+# the architecture switches (strata/core/q4_arch_switch.hpp, q4lite/q4_arch_switches.hpp): unset follows STRATA_Q4_ARCH (=1 turns them on)
+ARCH_FNS = {"q4_arch_flag", "q4_arch_int", "sub_on", "sub_exact"}
 WRITE_FN_RE = re.compile(r"put|set_env|unset|setenv")
 
 FLAG_FNS = {"env_on", "env_flag", "il_env_on", "kva_env_flag", "env_tri"}
@@ -247,6 +252,11 @@ def _analyze(lines, i, name, fn, col):
     first = lines[i][col:]
     # arguments of a helper that takes a default: env_int("X", 5)
     argm = re.match(r'[^"]*"' + re.escape(name) + r'"\s*,\s*([^),;]+(?:\([^)]*\))?[^),;]*)\)', first)
+    if short in ARCH_FNS:
+        if short == "q4_arch_int":   # q4_arch_int("X", default_val, arch_val[, lossy])
+            m = re.match(r'[^"]*"' + re.escape(name) + r'"\s*,\s*([^,)]+)', first)
+            return "int", None, (_num_clean(m.group(1).strip()) + " (STRATA_Q4_ARCH=1: the arch value)") if m else None
+        return "flag", "off", "unset follows STRATA_Q4_ARCH"
     if short in FLAG_FNS or short in INT_FNS or short in FLOAT_FNS or short == "pipe_dbg_env":
         arg = argm.group(1).strip() if argm else None
         if short == "il_env_on":
@@ -338,7 +348,7 @@ def scan_engine():
                     "backend": _backend_of(rel, states[i])[0],
                     "fn": "knob", "parse": "knob", "default_state": "", "code_default": "",
                 })
-            for m in CALL_RE.finditer(l):
+            for m in [*CALL_RE.finditer(l), *SECOND_RE.finditer(l)]:
                 fn, name = m.group(1), m.group(2)
                 if states is None:
                     states = _pp_states(lines)
