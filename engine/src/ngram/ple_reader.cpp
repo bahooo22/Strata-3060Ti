@@ -1,5 +1,6 @@
 // src/ngram/ple_reader.cpp - see include/strata/ngram/ple_reader.hpp.
 #include "strata/ngram/ple_reader.hpp"
+#include "ple_cache_policy.hpp"
 #include "strata/platform/aux_cpus.hpp"
 #include "strata/core/progress.hpp"   // #4682: a completed table read is progress for the serve watchdog
 
@@ -40,6 +41,8 @@ struct RowCache {
     std::vector<uint32_t> keys;     // sets * WAYS
     std::vector<uint8_t> data;      // sets * WAYS * rb
     std::vector<uint8_t> next;      // per-set replacement pointer
+    cache_policy::Lfu lfu;          // STRATA_PLE_CACHE_LFU=1: frequency victim instead of round-robin
+    bool lfu_on = false;
     uint64_t used = 0;
 
     void init(uint64_t rows, uint32_t row_bytes = ROW_BYTES) {
@@ -48,24 +51,34 @@ struct RowCache {
         keys.assign(sets * WAYS, EMPTY);
         data.assign(sets * WAYS * rb, 0);
         next.assign(sets, 0);
+        lfu.init(sets, WAYS);
+        lfu_on = cache_policy::lfu_enabled();
         used = 0;
     }
     static uint64_t mix(uint32_t r) {
         uint64_t x = r * 0x9E3779B97F4A7C15ull;
         return x ^ (x >> 29);
     }
-    const uint8_t* find(uint32_t row) const {
+    const uint8_t* find(uint32_t row) {
         if (sets == 0) return nullptr;
         const uint64_t s = mix(row) % sets;
         for (uint32_t w = 0; w < WAYS; ++w)
-            if (keys[s * WAYS + w] == row) return &data[(s * WAYS + w) * rb];
+            if (keys[s * WAYS + w] == row) {
+                if (lfu_on) lfu.touch(s, w);
+                return &data[(s * WAYS + w) * rb];
+            }
         return nullptr;
     }
     void insert(uint32_t row, const uint8_t* bytes) {
         if (sets == 0 || find(row) != nullptr) return;
         const uint64_t s = mix(row) % sets;
-        uint32_t w = next[s];
-        next[s] = (uint8_t) ((w + 1) % WAYS);
+        uint32_t w;
+        if (lfu_on) {
+            w = lfu.victim(s, next[s], keys.data());
+        } else {
+            w = next[s];
+            next[s] = (uint8_t) ((w + 1) % WAYS);
+        }
         if (keys[s * WAYS + w] == EMPTY) ++used;
         keys[s * WAYS + w] = row;
         std::memcpy(&data[(s * WAYS + w) * rb], bytes, rb);
