@@ -4930,6 +4930,191 @@
       },
       "createdAt": "2026-12-11T07:54:13+00:00",
       "updatedAt": "2026-12-11T08:20:40+00:00"
+    },
+    "IMG-FBC": {
+      "taskId": "IMG-FBC",
+      "gate": "ARCHIVED",
+      "baseSha": "1c63d1472e36bcd57322fe4a448ee1182c29118a",
+      "branch": "task/IMG-FBC",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-FBC/idea.json",
+          "author": "A",
+          "sha256": "b8f93e1a867f74d7199d1ba5c9c1fa29a763e4122272bebcd7d384f7893c9fa9",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-FBC/idea-flow.mmd",
+          "author": "A",
+          "sha256": "be031756ce369bfb1108c6ab4e4dc481ba1c5b0f74fbc009f197d711ebd390e6",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-FBC/algorithm.json",
+          "author": "H",
+          "sha256": "8ecc7751cef9ed02d5371fa05830971c4add4e9fe06c99c5ca81731d15a1cd1b",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-FBC/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "2eea7badf23c9718569225dc16c12c771bff8d087ec2217ba5efa6254b18d882",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-FBC/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "85e5f257e232c655038ebcbe35022e8cdfad777ba2c11b4fde930b7a2fe76536",
+          "status": null,
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-FBC/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "77c66cccf6f0c0dea4bd4e2c9db65144f155b5e2ad048f0b9492b18f858b9fe9",
+          "status": null,
+          "recordedAt": "2026-12-11T08:36:26+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-FBC/PATCH.diff",
+          "author": "H",
+          "sha256": "eb934c9b836d2a7bda7838df90d67b1da5b68aa35a942de9ae8bd8cfd458042f",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:19+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-FBC/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "e3b767e5c4c4e339b1139747efe1455fd1707e737d8fe52db223a9e7d8ccdabd",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:19+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-FBC/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "bfdaa4fd678ac095a9ac189dc432b52e07239e231245479e945776ca718f3ea6",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:20+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-FBC/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "b17f8b3077c5b83f0dacff9949fd18d45f72c4d49036db5ff27fac328596763c",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:20+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-FBC/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "43c733056105faedb3565099fc1cbf787bd8b400e7dff20973764ce1b074ea39",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T08:47:20+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-FBC/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "ab64c75f3a6cf28f4b0a8d051bb3774885cc8a984f010607eea70c50e5069d86",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:20+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "LLM untouched"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted series; LLM untouched",
+              "note": "parity"
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted series; LLM untouched",
+              "note": "parity"
+            }
+          ],
+          "decision": "no_change"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/IMG-FBC/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-11T08:47:21+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T08:36:10+00:00",
+      "updatedAt": "2026-12-11T08:47:21+00:00"
     }
   }
 }
