@@ -4556,6 +4556,380 @@
       },
       "createdAt": "2026-12-10T08:07:39+00:00",
       "updatedAt": "2026-12-10T09:53:56+00:00"
+    },
+    "DIT-STREAM-Q8": {
+      "taskId": "DIT-STREAM-Q8",
+      "gate": "MERGED",
+      "baseSha": "0e9d64b19e2fbc768b13adf1b089b8fe0681b05f",
+      "branch": "task/DIT-STREAM-Q8",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/idea.json",
+          "author": "A",
+          "sha256": "03ee4f9a907165171708785ddc1a11cd19dc05df474db51ddff239826c335fe5",
+          "status": "generated",
+          "recordedAt": "2026-12-11T06:17:23+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/idea-flow.mmd",
+          "author": "A",
+          "sha256": "96ecd9b93f0622a30a752a0d7ae66025c39c6785a3ffaaf739894450a7af6157",
+          "status": "generated",
+          "recordedAt": "2026-12-11T06:17:23+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "5e5354efe9ede8eb8a2cb01f9aa537b92f7b33fd6424a804833a2f53e76e0758",
+          "status": null,
+          "recordedAt": "2026-12-11T06:17:26+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "39bd8ba9edc315335675227dd2ec4e91d8faf16203fbba73b9de762e112b3869",
+          "status": null,
+          "recordedAt": "2026-12-11T06:17:36+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/algorithm.json",
+          "author": "H",
+          "sha256": "36bf79a7e423848eed55e6b08f4762dfe2f61bd42486d91fff7b9cc5737f861f",
+          "status": "generated",
+          "recordedAt": "2026-12-11T06:17:54+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "3d3918433fee51a67766ef230ebda6c6455fb1d8fee78a44f9d7d16a412cdaaa",
+          "status": "generated",
+          "recordedAt": "2026-12-11T06:17:54+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "d0978e02f3fe234e32b444f28b27999a6431bdc3a7f9aa32b0679747b16cac62",
+          "status": null,
+          "recordedAt": "2026-12-11T07:35:11+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/PATCH.diff",
+          "author": "H",
+          "sha256": "fe93bff971256733df26c8d40e861d13535a60c2f78484f3f203bf57c86d9a34",
+          "status": null,
+          "recordedAt": "2026-12-11T07:41:43+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "63d6648c49d9e7642d9f861f09b4ca2ec8eb33774c372d9a833b7062ef933d85",
+          "status": null,
+          "recordedAt": "2026-12-11T07:35:11+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "88650caf5b51ab15fac7d0c632bc8f4c3a14d9455f146a0da8a43cc51f0dec0f",
+          "status": null,
+          "recordedAt": "2026-12-11T07:35:11+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "772b44aea5489fb5845429af386dd4eca3550ba100e8eed96776c27fe0195f55",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T07:40:58+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "272409c9ee182cb63479eaec222d07d3f5c791261b34870a2951830edc14bc11",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-11T07:41:36+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/DIT-STREAM-Q8/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "9638e4725164a29f55cbc1fa98ed8702148c6fb41e3bf2e3a3211b565705133c",
+          "status": "pass",
+          "recordedAt": "2026-12-11T07:41:36+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted series after the 7db merge (main f601eb6e0); the LLM engine is untouched by this task",
+              "note": "q4 160k: pp -0.8%, tg -0.5% (parity); решение progress: новая возможность (Q8 DiT на 8 ГиБ), LLM-окна — паритет"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted series after the 7db merge (main f601eb6e0); the LLM engine is untouched by this task",
+              "note": "q4 200k: pp -0.5%, tg -4.1% (parity, inside run noise); решение progress: новая возможность (Q8 DiT на 8 ГиБ), LLM-окна — паритет"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/DIT-STREAM-Q8/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T07:41:37+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T06:14:27+00:00",
+      "updatedAt": "2026-12-11T07:41:49+00:00"
+    },
+    "DIT-DEQ1": {
+      "taskId": "DIT-DEQ1",
+      "gate": "ARCHIVED",
+      "baseSha": "08c5cf4add87d81b2d6fa023941b30bbfec3fcec",
+      "branch": "task/DIT-DEQ1",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/idea.json",
+          "author": "A",
+          "sha256": "05edd6af69df9f11b23243854d92acf7132406b138f338f79ffa2a011c5442a8",
+          "status": "generated",
+          "recordedAt": "2026-12-11T07:54:29+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/idea-flow.mmd",
+          "author": "A",
+          "sha256": "927b69acc2e71b276e616d6363083fec789bfc7ea9918b26162b021603860635",
+          "status": "generated",
+          "recordedAt": "2026-12-11T07:54:29+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/algorithm.json",
+          "author": "H",
+          "sha256": "ce6b7501b259775c49dddbeed39beca605acefd9a2d91a6c10a5060f98c834e7",
+          "status": "generated",
+          "recordedAt": "2026-12-11T07:54:29+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "f52abaf4597bf974d3bfd2e59a468f61288751bead4dc42f620b2bb624eb821e",
+          "status": "generated",
+          "recordedAt": "2026-12-11T07:54:29+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "afd85e8e9e60f328a0dcf2ebfdfdb9c0fc4b0574300a2ce38779f3ce51bf42b6",
+          "status": null,
+          "recordedAt": "2026-12-11T07:54:29+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "6a5a0aab12cf969ac068242745476ed49fe42d16718ebe4a733e277d5e784b4b",
+          "status": null,
+          "recordedAt": "2026-12-11T07:54:30+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/PATCH.diff",
+          "author": "H",
+          "sha256": "c14182c56ae0cb500e278c4ca2f9506011d4c9922ac78cfdb0b30926ec179c20",
+          "status": null,
+          "recordedAt": "2026-12-11T08:20:34+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "5b53e5b766e2f2cad05287dd2fc3284f59c5449e896db7fc448541b1b568813f",
+          "status": null,
+          "recordedAt": "2026-12-11T08:20:34+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "1aa6e001e485dbc645c4c90dc69a5ee7070b330460b4616135e4d76e8fb755bd",
+          "status": null,
+          "recordedAt": "2026-12-11T08:20:34+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "0386c438890548def0d3d00d03aaab75a7ef325f91b8500ae778bb9293733577",
+          "status": null,
+          "recordedAt": "2026-12-11T08:20:34+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "796c5ac6722e6838a3b8684d8ab2bd4d9c634bd27278f6f9a7a0ff961ab1174f",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T08:20:35+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/DIT-DEQ1/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "6494ff60a41d12533dd825655f61e3d342001d2e69e679688026aefde2636a92",
+          "status": null,
+          "recordedAt": "2026-12-11T08:20:40+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "DIT-STREAM-Q8 main code; LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "DIT-STREAM-Q8 main code; LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "DIT-STREAM-Q8 main code; LLM untouched"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted series (main f601eb6e0); LLM untouched",
+              "note": "q4 160k parity"
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted series (main f601eb6e0); LLM untouched",
+              "note": "q4 200k parity"
+            }
+          ],
+          "decision": "no_change"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/DIT-DEQ1/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-11T08:20:40+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T07:54:13+00:00",
+      "updatedAt": "2026-12-11T08:20:40+00:00"
     }
   }
 }
