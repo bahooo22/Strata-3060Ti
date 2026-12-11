@@ -271,7 +271,7 @@ int usage() {
 
 int main(int argc, char** argv) {
     std::string te_path, dit_path, vae_path, prompt, out_png, dump_dir, report_path, plan_arg = "auto";
-    int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0, dit_mode = 0;
+    int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0, dit_mode = 0, frames = 1;
     std::string sigmas_arg, cond_cache_arg;
     double cfg_scale = 1.0;
     std::string negative;
@@ -298,6 +298,7 @@ int main(int argc, char** argv) {
         else if (a == "--height" && (v = next())) height = std::atoi(v);
         else if (a == "--seed" && (v = next())) seed = std::strtoull(v, nullptr, 10);
         else if (a == "--steps" && (v = next())) steps = std::atoi(v);
+        else if (a == "--frames" && (v = next())) frames = std::atoi(v);
         else if (a == "--dump" && (v = next())) dump_dir = v;
         else if (a == "--report" && (v = next())) report_path = v;
         else if (a == "--threads" && (v = next())) threads = std::max(1, std::atoi(v));
@@ -329,6 +330,7 @@ int main(int argc, char** argv) {
         std::printf("STRATA-IMAGE WARM OK\n");
         return 0;
     }
+    if (frames < 1) return usage();
     if (te_path.empty() || dit_path.empty() || vae_path.empty() || !have_prompt || out_png.empty()) return usage();
     if (steps < 1 || steps > 100) {
         std::fprintf(stderr, "strata-image: --steps must be 1..100\n");
@@ -509,70 +511,87 @@ int main(int argc, char** argv) {
         stages[0].note += open_note;
     }
 
-    // ---- 8 steps
-    auto t_steps = clk::now();
+    // ---- frames: one open/encode, then N seeds (--frames N; -o is a directory then)
+    const int nframes = std::max(1, std::min(64, frames));
+    fs::path out_path(out_png);
+    if (nframes > 1) {
+        std::error_code ec;
+        fs::create_directories(out_path, ec);
+        if (ec) return fail("frames: cannot create " + out_png);
+    }
     const size_t nl = (size_t) 64 * lh * lw;
     if (qi21_dit_in_channels(dit) != 64 || qi21_dit_out_channels(dit) != 64 || qi21_dit_context_dim(dit) != C)
         return fail("the DiT's channels do not match a 64-channel latent and the text encoder's width");
-    const std::vector<float> noise = qi21_noise(seed, (uint32_t) nl);
     const std::string lshape = std::to_string(lw) + " " + std::to_string(lh) + " 64 1";
-    dump_f32(dump, "noise", noise, lshape);
-    std::vector<float> x = qi21_initial_latent(noise, sigmas[0]), vel(nl), vel_u;
-    if (cfg_scale != 1.0) vel_u.assign(nl, 0.0f);
-    double dit_gpu_ms = 0;
-    std::string step_ms;
-    for (int k = 0; k < steps; ++k) {
-        const float t = qi21_timestep(sigmas[(size_t) k]);
-        dump_f32(dump, "dit_x_" + std::to_string(k), x, lshape);
-        dump_f32(dump, "dit_t_" + std::to_string(k), std::vector<float>{t}, "1");
-        Qi21DitStats st;
-        if (cfg_scale != 1.0) {                            // CFG: the empty negative, its own prefix slot
-            err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond0.data(), L0, t, vel_u.data(), &st, 1);
-            if (!err.empty()) return fail("uncond step " + std::to_string(k) + ": " + err);
-        }
-        err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond.data(), L, t, vel.data(), &st, 0);
-        if (!err.empty()) return fail("step " + std::to_string(k) + ": " + err);
-        if (cfg_scale != 1.0)
-            for (size_t i = 0; i < nl; ++i) vel[i] = vel_u[i] + (float) cfg_scale * (vel[i] - vel_u[i]);
-        dit_st.peak_bytes = std::max(dit_st.peak_bytes, st.peak_bytes);
-        dit_st.weight_bytes = st.weight_bytes;
-        dit_st.streamed = st.streamed;
-        dit_st.slots = st.slots;
-        dit_st.blocks_copied = st.blocks_copied;
-        dit_st.bytes_copied = st.bytes_copied;
-        dit_st.full_weight_bytes = st.full_weight_bytes;
-        dit_gpu_ms += st.step_ms;
-        step_ms += (k ? " " : "") + std::to_string((int) (st.step_ms + 0.5));
-        dump_f32(dump, "vel_" + std::to_string(k), vel, lshape);
-        qi21_euler_step(x.data(), vel.data(), nl, sigmas[(size_t) k], sigmas[(size_t) k + 1]);
-    }
-    dump_f32(dump, "latent", x, lshape);
-    stages.push_back({"steps", ms_since(t_steps), dit_gpu_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(),
-                      "per step ms: " + step_ms +
-                          (dit_st.streamed ? ", dit streamed (" + std::to_string(dit_st.slots) + " slots, " +
-                                                std::to_string(dit_st.bytes_copied >> 20) + " MB copied)"
-                                          : ", dit resident")});
-
-    // ---- decode
-    auto t_dec = clk::now();
-    wan_vae_denormalize(x.data(), lh, lw);
-    dump_f32(dump, "vae_in", x, lshape);
     const int W = 16 * lw, H = 16 * lh, PC = 4;
-    std::vector<float> pic((size_t) PC * W * H);
-    err = wan_vae_decode(vae, x.data(), lh, lw, pic.data(), &vae_st);
-    if (!err.empty()) return fail("decode: " + err);
-    qi21_picture_to_unit(pic.data(), pic.size());
-    dump_f32(dump, "vae_out", pic, std::to_string(W) + " " + std::to_string(H) + " " + std::to_string(PC) + " 1");
-    stages.push_back({"decode", ms_since(t_dec), vae_st.decode_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(), ""});
+    for (int f = 0; f < nframes; ++f) {
+        const uint64_t fseed = seed + (uint64_t) f;
+        // ---- steps
+        auto t_steps = clk::now();
+        const std::vector<float> noise = qi21_noise(fseed, (uint32_t) nl);
+        if (f == 0) dump_f32(dump, "noise", noise, lshape);
+        std::vector<float> x = qi21_initial_latent(noise, sigmas[0]), vel(nl), vel_u;
+        if (cfg_scale != 1.0) vel_u.assign(nl, 0.0f);
+        double dit_gpu_ms = 0;
+        std::string step_ms;
+        for (int k = 0; k < steps; ++k) {
+            const float t = qi21_timestep(sigmas[(size_t) k]);
+            if (f == 0) {
+                dump_f32(dump, "dit_x_" + std::to_string(k), x, lshape);
+                dump_f32(dump, "dit_t_" + std::to_string(k), std::vector<float>{t}, "1");
+            }
+            Qi21DitStats st;
+            if (cfg_scale != 1.0) {                        // CFG: the empty negative, its own prefix slot
+                err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond0.data(), L0, t, vel_u.data(), &st, 1);
+                if (!err.empty()) return fail("uncond step " + std::to_string(k) + ": " + err);
+            }
+            err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond.data(), L, t, vel.data(), &st, 0);
+            if (!err.empty()) return fail("step " + std::to_string(k) + ": " + err);
+            if (cfg_scale != 1.0)
+                for (size_t i = 0; i < nl; ++i) vel[i] = vel_u[i] + (float) cfg_scale * (vel[i] - vel_u[i]);
+            dit_st.peak_bytes = std::max(dit_st.peak_bytes, st.peak_bytes);
+            dit_st.weight_bytes = st.weight_bytes;
+            dit_st.streamed = st.streamed;
+            dit_st.slots = st.slots;
+            dit_st.blocks_copied = st.blocks_copied;
+            dit_st.bytes_copied = st.bytes_copied;
+            dit_st.full_weight_bytes = st.full_weight_bytes;
+            dit_gpu_ms += st.step_ms;
+            step_ms += (k ? " " : "") + std::to_string((int) (st.step_ms + 0.5));
+            if (f == 0) dump_f32(dump, "vel_" + std::to_string(k), vel, lshape);
+            qi21_euler_step(x.data(), vel.data(), nl, sigmas[(size_t) k], sigmas[(size_t) k + 1]);
+        }
+        if (f == 0) dump_f32(dump, "latent", x, lshape);
+        stages.push_back({"steps", ms_since(t_steps), dit_gpu_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(),
+                          "per step ms: " + step_ms +
+                              (dit_st.streamed ? ", dit streamed (" + std::to_string(dit_st.slots) + " slots, " +
+                                                    std::to_string(dit_st.bytes_copied >> 20) + " MB copied)"
+                                              : ", dit resident") +
+                              (nframes > 1 ? ", frame " + std::to_string(f) + " seed " + std::to_string(fseed) : "")});
 
-    // ---- PNG
-    auto t_png = clk::now();
-    std::vector<uint8_t> px((size_t) W * H * PC);
-    qi21_picture_to_u8(pic.data(), W, H, PC, px.data());
-    err = png_write_file(out_png, px.data(), W, H, PC,
-                         qi21_parameters_text(prompt, steps, seed, width, height, fs::path(dit_path).filename().string()));
-    if (!err.empty()) return fail("png: " + err);
-    stages.push_back({"png", ms_since(t_png), -1, ours_gb(), mem.take_stage_gb(), host_peak_gb(), out_png});
+        // ---- decode
+        auto t_dec = clk::now();
+        wan_vae_denormalize(x.data(), lh, lw);
+        if (f == 0) dump_f32(dump, "vae_in", x, lshape);
+        std::vector<float> pic((size_t) PC * W * H);
+        err = wan_vae_decode(vae, x.data(), lh, lw, pic.data(), &vae_st);
+        if (!err.empty()) return fail("decode: " + err);
+        qi21_picture_to_unit(pic.data(), pic.size());
+        if (f == 0) dump_f32(dump, "vae_out", pic, std::to_string(W) + " " + std::to_string(H) + " " + std::to_string(PC) + " 1");
+        stages.push_back({"decode", ms_since(t_dec), vae_st.decode_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(), ""});
+
+        // ---- PNG
+        auto t_png = clk::now();
+        std::vector<uint8_t> px((size_t) W * H * PC);
+        qi21_picture_to_u8(pic.data(), W, H, PC, px.data());
+        char fname[32];
+        std::snprintf(fname, sizeof fname, "frame_%03d.png", f);
+        const fs::path png_path = nframes > 1 ? out_path / fname : out_path;
+        err = png_write_file(png_path.string(), px.data(), W, H, PC,
+                             qi21_parameters_text(prompt, steps, fseed, width, height, fs::path(dit_path).filename().string()));
+        if (!err.empty()) return fail("png: " + err);
+        stages.push_back({"png", ms_since(t_png), -1, ours_gb(), mem.take_stage_gb(), host_peak_gb(), png_path.string()});
+    }
 
     double total_ms = 0;
     for (const Stage& s : stages) {
@@ -596,7 +615,7 @@ int main(int argc, char** argv) {
           << ", \"dit_streamed\": " << (dit_st.streamed ? "true" : "false") << ", \"dit_slots\": " << dit_st.slots
           << ", \"dit_blocks_copied\": " << dit_st.blocks_copied << ", \"dit_bytes_copied\": " << dit_st.bytes_copied
           << ", \"dit_full_weight_gb\": " << dit_st.full_weight_bytes / 1e9
-          << ", \"steps\": " << steps << ", \"sigmas_mode\": \"" << sigmas_mode << "\", \"cfg_scale\": " << cfg_scale
+          << ", \"steps\": " << steps << ", \"frames\": " << nframes << ", \"sigmas_mode\": \"" << sigmas_mode << "\", \"cfg_scale\": " << cfg_scale
           << ", \"stages\": [";
         for (size_t i = 0; i < stages.size(); ++i) {
             const Stage& s = stages[i];

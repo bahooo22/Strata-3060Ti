@@ -44,6 +44,28 @@ def image_env() -> dict:
     return env
 
 
+def series(profile: str, prompt: str, w: int, h: int, seed: int, n: int, outdir: Path) -> float:
+    """IMG-FRAMES: one strata-image run with --frames n (one open/encode, seeds seed..seed+n-1)."""
+    sec = sakura.section(sakura.MODELS_DIR, EXE, profile=profile)
+    cmd = [str(EXE), "--te", sec["te"], "--dit", sec["dit"], "--vae", sec["vae"],
+           "--prompt", prompt, "--negative", str(sec.get("negative") or ""),
+           "--width", str(w), "--height", str(h), "--seed", str(seed), "--frames", str(n),
+           "--steps", str(sec.get("steps") or 8), "--plan", sec["plan"], "--te-mode", sec["te_mode"],
+           "--dit-mode", sec["dit_mode"], "-o", str(outdir)]
+    if sec.get("sigmas"):
+        cmd += ["--sigmas", str(sec["sigmas"])]
+    if sec.get("cfg_scale") and float(sec["cfg_scale"]) != 1.0:
+        cmd += ["--cfg-scale", str(sec["cfg_scale"])]
+    if COND_CACHE:
+        cmd += ["--cond-cache", COND_CACHE]
+    outdir.mkdir(parents=True, exist_ok=True)
+    t0 = time.monotonic()
+    r = subprocess.run(cmd, env=image_env(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        raise SystemExit("frames run failed (rc=%d): " % r.returncode + chr(10).join(r.stderr.strip().splitlines()[-6:]))
+    return time.monotonic() - t0
+
+
 def frame(profile: str, prompt: str, w: int, h: int, seed: int, out: Path) -> float:
     sec = sakura.section(sakura.MODELS_DIR, EXE, profile=profile)
     cmd = [str(EXE), "--te", sec["te"], "--dit", sec["dit"], "--vae", sec["vae"],
@@ -87,11 +109,11 @@ def build(args) -> int:
     frames = []
     times = []
     if args.motion == "vary":
+        d = work / "frames"
+        times.append(series(args.profile, args.prompt, w, h, args.seed, args.frames, d))
         for i in range(args.frames):
-            p = work / f"f{i:03d}.png"
-            times.append(frame(args.profile, args.prompt, w, h, args.seed + i, p))
-            frames.append(Image.open(p).convert("RGBA"))
-            print(f"frame {i + 1}/{args.frames}: {times[-1]:.1f} s", flush=True)
+            frames.append(Image.open(d / f"frame_{i:03d}.png").convert("RGBA"))
+        print(f"frames {args.frames}: {times[-1]:.1f} s total (--frames series)", flush=True)
     elif args.motion == "blend":
         p0, p1 = work / "fA.png", work / "fB.png"
         times.append(frame(args.profile, args.prompt, w, h, args.seed, p0))
