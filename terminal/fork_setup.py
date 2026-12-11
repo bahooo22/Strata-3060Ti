@@ -25,7 +25,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 CUDA = r"F:/CUDA/cuda-13.3/bin"
 STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
 Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", r"G:/tmp/build-sync7db/strata-q36.exe")
-QWEN4_TOKENIZER = r"C:/Projects/Strata-3060Ti/tmp/qt4-tokenizer"
+QWEN4_TOKENIZER = r"D:/Strata/packs/qwen4-abiray-iq4/tokenizer"
 Q36_TOKENIZER = r"D:/Strata/packs/qwen36-iq4xs/tokenizer"
 
 MODELS = {
@@ -37,6 +37,7 @@ MODELS = {
                   r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
                   r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
                   QWEN4_TOKENIZER],
+        "tokenizer": QWEN4_TOKENIZER,
         "arch": "qwen4exp_q4_lite",
     },
     "kat": {
@@ -45,6 +46,7 @@ MODELS = {
         "exe": Q36_EXE,
         "files": [r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
                   Q36_TOKENIZER],
+        "tokenizer": Q36_TOKENIZER,
         "arch": "qwen35moe",
     },
 }
@@ -104,11 +106,22 @@ def auto_context() -> int:
     return 32768
 
 
+def tokenizer_stop_ok(tok_dir: str) -> bool:
+    """A stripped vocab writes <|im_end|> as six ordinary tokens, so no EOS is ever seen; the pack's has it whole."""
+    try:
+        vocab = json.loads((pathlib.Path(tok_dir) / "vocab.json").read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return "<|im_end|>" in vocab
+
+
 def check(model: str) -> tuple[bool, list[str]]:
     m = MODELS[model]
     missing = [p for p in m["files"] if not present(p)]
     if not present(m["exe"]):
         missing.append(m["exe"])
+    if present(m["tokenizer"]) and not tokenizer_stop_ok(m["tokenizer"]):
+        missing.append(m["tokenizer"] + " (vocab без <|im_end|>)")
     return (not missing), missing
 
 
