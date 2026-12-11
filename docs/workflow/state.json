@@ -6745,6 +6745,141 @@
       },
       "createdAt": "2026-12-11T19:20:28+00:00",
       "updatedAt": "2026-12-11T19:20:28+00:00"
+    },
+    "IMG-GUIDE": {
+      "taskId": "IMG-GUIDE",
+      "gate": "MERGED",
+      "baseSha": "33231c9f1",
+      "branch": "task/IMG-GUIDE",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/idea.json",
+          "author": "A",
+          "sha256": "fecb1c76032127cf769a539c4c87900b32f6c4696e34076e280da02d48893cb9",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/idea-flow.mmd",
+          "author": "A",
+          "sha256": "356073e7d8498b225e705ac2b4c5995d9560dd0a5b00b85e22f76666ef134813",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/algorithm.json",
+          "author": "H",
+          "sha256": "10d6d816e3e777cb16209f8a60f3e0c1931280c5d35fde4dc52a7a0468cd3ada",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "92d8cc837e7c7f14d4f85eb2e828f71a7004f7c2f17c97541fbd553bc14de75e",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "d4693e3e2eae92486937a9b8ee119d7b0e9e49db73092d710ca94b5f7c88ee22",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "2fead3dffed72e6c76bf3716629d7b90e8e0bc5c7fac058afd89f50fd44d00f3",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/PATCH.diff",
+          "author": "A",
+          "sha256": "f704650e2b3e56867c6e2d8f95b014e6caf2dbcf417467d4c5f0058dac0e28dc",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "f3ca5ed59f876f122a1fc966f0c299e920886d9cf124edc6ca2af9bbfa372d20",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "95f1b6f7e221180d56d64409a4a281813a0297d3b45e94522618585f31126689",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "0a97ada9bed11533f492684eae20851f88d47d43903c10185d8ca339e1c60b09",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "9e07a5e021155590c77d18ab19b42aa8d2c94faf97ea42564f630a36875a8a4a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "d9239bba2299c6fa8d3d94e3549197a107c3dd77eab6327a5177f3dd508ded4f",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "0eded3b9b3cfd319f0e0934b9a0c7399c20dcd2c4f448f5d5126a1b8578dcdfc",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-GUIDE/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "bb6fcfcf5795eb8046df26668cec491753e4d2131e8f548ca3a88bdabead1f89",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:21:45+00:00"
+        }
+      },
+      "metrics": {
+        "links_200": 4,
+        "links_total": 4,
+        "sha_checked": 5,
+        "ru_en_numbers_identical": true,
+        "start_here_check": "ready"
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "report": "docs/workflow/tasks/IMG-GUIDE/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T19:21:45+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only guide"
+      },
+      "createdAt": "2026-12-11T19:21:45+00:00",
+      "updatedAt": "2026-12-11T19:21:45+00:00"
     }
   }
 }

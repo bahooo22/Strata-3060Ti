@@ -725,3 +725,4 @@
 {"time": "2026-12-11T19:15:24+00:00", "taskId": "IMG-SLOTS", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-11T19:20:28+00:00", "taskId": "IMG-WARM", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-11T19:20:28+00:00", "taskId": "IMG-PINNED", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G1", "to": "ARCHIVED"}
+{"time": "2026-12-11T19:21:45+00:00", "taskId": "IMG-GUIDE", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}

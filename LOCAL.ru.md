@@ -1,5 +1,8 @@
 # Локальные изменения этого форка
 
+Полное руководство по установке и запуску: [`docs/FORK-GUIDE.ru.md`](docs/FORK-GUIDE.ru.md)
+(English: [`docs/FORK-GUIDE.en.md`](docs/FORK-GUIDE.en.md)).
+
 Upstream: `https://github.com/Niko1221/Strata` (версия 0.2.10, база `ffa80d73`).
 Ветка форка — `main`. Локальные коммиты поверх апстрима:
 

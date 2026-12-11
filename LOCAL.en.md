@@ -1,5 +1,8 @@
 # Local changes of this fork
 
+Full setup and run guide: [`docs/FORK-GUIDE.en.md`](docs/FORK-GUIDE.en.md)
+(Russian: [`docs/FORK-GUIDE.ru.md`](docs/FORK-GUIDE.ru.md)).
+
 Upstream: `https://github.com/Niko1221/Strata` (version 0.2.10, base `ffa80d73`).
 The fork's branch is `main`. Local commits on top of upstream:
 
