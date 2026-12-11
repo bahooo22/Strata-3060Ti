@@ -23,6 +23,9 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 CUDA = r"F:/CUDA/cuda-13.3/bin"
+IMAGE_EXE = HERE.parent / "engine-image" / "strata-image.exe"
+sys.path.insert(0, str(HERE / "tools" / "image"))
+import sakura  # noqa: E402  (the fork's image profile: Sakura Qwen-Image-2.1-Turbo Uncensored)
 STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
 Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", r"G:/tmp/build-sync7db/strata-q36.exe")
 QWEN4_TOKENIZER = r"D:/Strata/packs/qwen4-abiray-iq4/tokenizer"
@@ -133,13 +136,24 @@ def show_list() -> int:
         state = "ready" if ok else "MISSING " + ", ".join(missing)
         print(f"  {name:7s} {m['title']}\n          {state}")
         print(f"          engine: {m['exe']}")
+    iok, imiss = images_ready()
+    print(f"  images  {sakura.MODEL_NAME} ({'ready' if iok else 'off: ' + ', '.join(imiss)})")
     if not ok_any:
         print("\n  nothing local is ready: the normal setup (setup.py) would download the upstream engine and a model")
         return 3
     return 0
 
 
-def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False):
+def images_ready() -> tuple[bool, list[str]]:
+    missing = [] if IMAGE_EXE.exists() else [str(IMAGE_EXE)]
+    for name in ("Q8_0", "TE4", "vae"):
+        p = sakura.path(sakura.MODELS_DIR, name)
+        if not p.exists() or p.stat().st_size != sakura.FILES[name][1]:
+            missing.append(str(p))
+    return (not missing), missing
+
+
+def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool = False):
     m = MODELS[model]
     if m["engine"] == "qwen4":
         args = ["--pack", r"D:/Strata/packs/qwen4-abiray-iq4",
@@ -162,11 +176,15 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False):
         if ctx > 32768:
             args += ["--no-graph"]
         tokenizer = Q36_TOKENIZER
-    return {"exe": m["exe"], "cwd": str(pathlib.Path(m["exe"]).parent), "args": args,
-            "tokenizer": tokenizer, "model_name": model, "arch": m["arch"],
-            "lib_dirs": [str(pathlib.Path(m["exe"]).parent), CUDA],
-            "log": str(pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{model}-{port}.log"),
-            "port": port, "lazy_load": False, "min_free_vram_mib": 0}
+    cfg = {"exe": m["exe"], "cwd": str(pathlib.Path(m["exe"]).parent), "args": args,
+           "tokenizer": tokenizer, "model_name": model, "arch": m["arch"],
+           "lib_dirs": [str(pathlib.Path(m["exe"]).parent), CUDA],
+           "log": str(pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{model}-{port}.log"),
+           "port": port, "lazy_load": False, "min_free_vram_mib": 0}
+    if images:
+        # the image job shares the GPU through gpu_policy (auto -> unload the text engine on an 8 GiB card)
+        cfg["images"] = sakura.section(sakura.MODELS_DIR, IMAGE_EXE)
+    return cfg
 
 
 def main() -> int:
@@ -177,6 +195,8 @@ def main() -> int:
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--ssd", action="store_true", help="experts stream from the SSD (--ssd-experts) instead of staying in RAM")
+    ap.add_argument("--images", choices=["auto", "on", "off"], default="auto",
+                    help="image generation through strata-image (auto: on when the program and the model files are there)")
     a = ap.parse_args()
     if a.context <= 0:
         a.context = auto_context()
@@ -188,12 +208,18 @@ def main() -> int:
         print(f"  fork model {a.model}: missing {', '.join(missing)}")
         print("  falling back to the normal setup")
         return 3
+    iok, imiss = images_ready()
     if a.check:
         print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
+        print(f"  images: {'ready' if iok else 'off (' + ', '.join(imiss) + ')'}")
         return 0
+    images_on = iok if a.images == "auto" else a.images == "on"
+    if a.images == "on" and not iok:
+        print(f"  image generation: missing {', '.join(imiss)}")
+        return 1
     if not ensure_deps():
         return 1
-    cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd)
+    cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd, images=images_on)
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}

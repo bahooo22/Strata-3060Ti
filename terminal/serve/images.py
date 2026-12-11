@@ -18,11 +18,14 @@ text engine during the job (gpu_turn):
 The process per request keeps nothing on the GPU between images: when the job ends, all of its memory is free again.
 
 The config's "images" section (written by setup --images, tools/image/install.py):
-  {"exe": "engine-image/sd-cli", "backend": "vulkan", "diffusion_model": "...Q8_0.gguf", "vae": "...",
+  {"runner": "sdcpp", "exe": "engine-image/sd-cli", "backend": "vulkan", "diffusion_model": "...Q8_0.gguf", "vae": "...",
    "llm": "...Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf", "quant": "Q8_0", "args": ["--diffusion-fa"],
    "gpu_policy": "auto", "reload": "lazy"|"eager", "max_n": 4, "max_side": 2048, "timeout_s": 3600,
    "lib_dirs": [...], "uma": false, "need_mib": null, "out_dir": null, "keep_files": 64,
    "native": false, "noise": "sdcpp"}
+   runner "strata": Strata's own pipeline through engine-image/strata-image (--te/--dit/--vae, plan te-released,
+   te-mode/dit-mode streamed): the DiT streams its block weights through the GPU from RAM/SSD.  Its fields replace
+   diffusion_model/llm with dit/te; n is 1 (one PNG per request); "quant" is a label only.
    (native: Strata's own DiT runner, tools/image/sdcpp_native; CUDA / HIP builds.  noise: "sdcpp" (default) is
    stable-diffusion.cpp's own noise; "strata" is Strata's generator, tools/image/sdcpp_noise: the same stream on every
    operating system and CPU, built into sd-cli by setup --image-noise on.  "vae_decoder": "sdcpp" (default) is
@@ -171,6 +174,22 @@ def sd_cli_args(cfg: dict, job: dict, out_pattern: str, prompt_file: str) -> lis
         model_args.append("strata_vae=1")
     if model_args:
         cmd += ["--model-args", ",".join(model_args)]
+    return cmd
+
+
+def strata_cli_args(cfg: dict, job: dict, out_png: str, prompt_file: str, report: str) -> list[str]:
+    """The strata-image command for one job: Strata's own pipeline (engine-image/strata-image.exe), the prompt from a
+    file (write_prompt: argv is readable by every local account), the DiT/TE memory modes from the config."""
+    cmd = [str(cfg["exe"]),
+           "--te", str(cfg["te"]), "--dit", str(cfg["dit"]), "--vae", str(cfg["vae"]),
+           "--prompt-file", prompt_file,
+           "--width", str(job["width"]), "--height", str(job["height"]), "--seed", str(job["seed"]),
+           "--steps", str(job["steps"]),
+           "--plan", str(cfg.get("plan") or "te-released"),
+           "--te-mode", str(cfg.get("te_mode") or "streamed"),
+           "--dit-mode", str(cfg.get("dit_mode") or "streamed"),
+           "-o", out_png, "--report", report]
+    cmd += [str(a) for a in (cfg.get("args") or [])]
     return cmd
 
 
@@ -346,7 +365,8 @@ def need_mib(cfg: dict, width: int, height: int) -> int:
     if cfg.get("need_mib"):
         return int(cfg["need_mib"])
     files = 0
-    for k in ("diffusion_model", "vae", "llm"):
+    keys = ("dit", "te", "vae") if cfg.get("runner") == "strata" else ("diffusion_model", "vae", "llm")
+    for k in keys:
         try:
             files += Path(cfg[k]).stat().st_size
         except (OSError, KeyError, TypeError):
@@ -366,9 +386,14 @@ class ImageGen:
         reload = self.cfg.get("reload") or "lazy"
         if reload not in ("lazy", "eager"):
             raise ValueError(f'images "reload" must be lazy or eager, not {reload!r}')
-        for k in ("exe", "diffusion_model", "vae", "llm"):
+        self.runner = self.cfg.get("runner") or "sdcpp"
+        if self.runner not in ("sdcpp", "strata"):
+            raise ValueError(f'images "runner" must be sdcpp or strata, not {self.runner!r}')
+        for k in self._model_keys():
             if not isinstance(self.cfg.get(k), str) or not self.cfg[k]:
                 raise ValueError(f'the config\'s "images" section needs "{k}" (run setup with --images again)')
+        if self.runner == "strata":
+            self.cfg["max_n"] = 1                     # one strata-image process writes one PNG
         if self.cfg.get("noise", "sdcpp") not in NOISES:
             raise ValueError(f'images "noise" must be one of {", ".join(NOISES)}, not {self.cfg["noise"]!r}')
         if self.cfg.get("vae_decoder", "sdcpp") not in VAE_DECODERS:
@@ -386,14 +411,18 @@ class ImageGen:
         self.last = None                           # the last job's figures (/v1/status)
         self.progress = None                       # (step, steps) of the running job
 
+    def _model_keys(self) -> tuple[str, ...]:
+        return ("exe", "dit", "te", "vae") if getattr(self, "runner", "sdcpp") == "strata" \
+            else ("exe", "diffusion_model", "vae", "llm")
+
     def missing(self) -> list[str]:
-        return [self.cfg[k] for k in ("exe", "diffusion_model", "vae", "llm") if not Path(self.cfg[k]).exists()]
+        return [self.cfg[k] for k in self._model_keys() if not Path(self.cfg[k]).exists()]
 
     def noise_problem(self) -> str | None:
         """NOISE_MISSING when the config says "noise": "strata" and the sd-cli it runs was not built with Strata's noise
         generator (its BUILD.json, written by setup, has no "noise" stamp); else None.  Without this the arg would be
         ignored and the picture would quietly get stable-diffusion.cpp's noise."""
-        if self.cfg.get("noise") != "strata":
+        if self.runner != "sdcpp" or self.cfg.get("noise") != "strata":
             return None
         try:
             meta = json.loads(Path(self.cfg["exe"]).with_name("BUILD.json").read_text(encoding="utf-8"))
@@ -405,7 +434,7 @@ class ImageGen:
         """VAE_BACKEND when the config says "vae_decoder": "strata" for a backend that has no such decoder (Vulkan,
         CPU), VAE_MISSING when the sd-cli it runs was not built with it (no "vae_decoder" stamp in its BUILD.json);
         else None.  Without this sd-cli would ignore the arg and decode with stable-diffusion.cpp's decoder."""
-        if self.cfg.get("vae_decoder") != "strata":
+        if self.runner != "sdcpp" or self.cfg.get("vae_decoder") != "strata":
             return None
         if self.cfg.get("backend") not in VAE_DECODER_BACKENDS:
             return VAE_BACKEND.format(backend=self.cfg.get("backend") or "another backend")
@@ -446,9 +475,15 @@ class ImageGen:
             self.totals["failed"] += 1
             raise ImageJobFailed(problem)
         work = Path(tempfile.mkdtemp(prefix="job-", dir=self.dir))
-        pattern = str(work / "img_%d.png")
+        prompt_file = str(write_prompt(work, job["prompt"]))
+        report_file = work / "report.json"
         try:
-            cmd = sd_cli_args(self.cfg, job, pattern, str(write_prompt(work, job["prompt"])))
+            if self.runner == "strata":
+                pattern = str(work / "img_0.png")
+                cmd = strata_cli_args(self.cfg, job, pattern, prompt_file, str(report_file))
+            else:
+                pattern = str(work / "img_%d.png")
+                cmd = sd_cli_args(self.cfg, job, pattern, prompt_file)
         except BaseException:                       # the prompt file was not made: nothing else is in the folder yet
             for p in work.iterdir():
                 with contextlib.suppress(OSError):
@@ -477,6 +512,8 @@ class ImageGen:
                         m = STEP_LINE.search(line)
                         if m:
                             self.progress = (int(m.group(1)), int(m.group(2)))
+                        elif self.runner == "strata" and line.startswith("stage steps"):
+                            self.progress = (job["steps"], job["steps"])
                 reader = threading.Thread(target=pump, daemon=True)
                 reader.start()
                 while proc.poll() is None:
@@ -504,6 +541,10 @@ class ImageGen:
                 self._say(f"image job failed: {what}\n{tail}")
                 raise ImageJobFailed(f"{what}; the end of its log:\n{tail}")
             images = [p.read_bytes() for p in outs]
+            rep = {}
+            if self.runner == "strata":
+                with contextlib.suppress(OSError, ValueError):
+                    rep = json.loads(report_file.read_text(encoding="utf-8"))
         finally:
             for p in work.iterdir():
                 with contextlib.suppress(OSError):
@@ -514,6 +555,10 @@ class ImageGen:
                    "size": f"{job['width']}x{job['height']}", "seed": job["seed"],
                    "backend": self.cfg.get("backend"), "quant": self.cfg.get("quant")}
         figures.update(log_figures(log))
+        if rep:
+            figures.update({"total_ms": rep.get("total_ms"), "dit_streamed": rep.get("dit_streamed"),
+                            "dit_slots": rep.get("dit_slots"), "dit_bytes_copied": rep.get("dit_bytes_copied"),
+                            "dit_full_weight_gb": rep.get("dit_full_weight_gb")})
         if job.get("background", "auto") != "transparent":
             t1 = time.monotonic()
             flat = [self._flatten(png) for png in images]

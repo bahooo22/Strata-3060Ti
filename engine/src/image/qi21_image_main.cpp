@@ -4,7 +4,8 @@
 //
 //   strata-image --te <Qwen3-VL text encoder .gguf> --dit <qwen-image-2.1 DiT .gguf> --vae <VAE .safetensors>
 //                --prompt TEXT -o OUT.png [--width 1024] [--height 1024] [--seed 42] [--steps 8]
-//                [--dump DIR] [--report FILE.json] [--threads N] [--plan auto|resident|te-released] [--te-mode auto|resident|streamed]
+//                [--dump DIR] [--report FILE.json] [--threads N] [--plan auto|resident|te-released]
+//                [--te-mode auto|resident|streamed] [--dit-mode auto|resident|streamed]
 //
 // The pipeline, part by part (each a tested piece of its own):
 //   tokens      Qwen2Tok + qwen_image_tokens (src/image/te/qwen2_tok.cpp; ids identical to sd.cpp's)
@@ -54,7 +55,15 @@
 #include <cuda_runtime.h>
 #endif
 
+#if defined(_WIN32)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#else
 #include <sys/resource.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -64,6 +73,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -80,9 +90,15 @@ using clk = std::chrono::steady_clock;
 double ms_since(clk::time_point t0) { return std::chrono::duration<double, std::milli>(clk::now() - t0).count(); }
 
 double host_peak_gb() {
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS_EX c{};
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&c), sizeof c)) return 0.0;
+    return (double) c.PeakWorkingSetSize / 1e9;
+#else
     struct rusage ru {};
     getrusage(RUSAGE_SELF, &ru);
     return ru.ru_maxrss * 1024.0 / 1e9;   // Linux: KiB
+#endif
 }
 
 // The driver's view of device memory in use (total - free), sampled on a thread; reset() starts a new stage.
@@ -167,7 +183,8 @@ int usage() {
     std::fprintf(stderr,
                  "usage: strata-image --te TE.gguf --dit DIT.gguf --vae VAE.safetensors --prompt TEXT -o OUT.png\n"
                  "                    [--width 1024] [--height 1024] [--seed 42] [--steps 8] [--dump DIR] [--report FILE]\n"
-                 "                    [--threads N] [--plan auto|resident|te-released] [--te-mode auto|resident|streamed]\n");
+                 "                    [--threads N] [--plan auto|resident|te-released] [--te-mode auto|resident|streamed]\n"
+                 "                    [--dit-mode auto|resident|streamed] [--prompt-file FILE (instead of --prompt)]\n");
     return 2;
 }
 
@@ -175,7 +192,7 @@ int usage() {
 
 int main(int argc, char** argv) {
     std::string te_path, dit_path, vae_path, prompt, out_png, dump_dir, report_path, plan_arg = "auto";
-    int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0;
+    int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0, dit_mode = 0;
     uint64_t seed = 42;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
@@ -186,6 +203,14 @@ int main(int argc, char** argv) {
         else if (a == "--dit" && (v = next())) dit_path = v;
         else if (a == "--vae" && (v = next())) vae_path = v;
         else if (a == "--prompt" && (v = next())) prompt = v, have_prompt = true;
+        else if (a == "--prompt-file" && (v = next())) {              // not on the command line: ps can read argv
+            std::ifstream in(v, std::ios::binary);
+            if (!in) return usage();
+            std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (!s.empty() && s.back() == '\n') s.pop_back();
+            prompt = s;
+            have_prompt = true;
+        }
         else if ((a == "-o" || a == "--output") && (v = next())) out_png = v;
         else if (a == "--width" && (v = next())) width = std::atoi(v);
         else if (a == "--height" && (v = next())) height = std::atoi(v);
@@ -197,6 +222,8 @@ int main(int argc, char** argv) {
         else if (a == "--plan" && (v = next())) plan_arg = v;
         else if (a == "--te-mode" && (v = next()))
             te_mode = !std::strcmp(v, "resident") ? 1 : !std::strcmp(v, "streamed") ? 2 : !std::strcmp(v, "auto") ? 0 : -1;
+        else if (a == "--dit-mode" && (v = next()))
+            dit_mode = !std::strcmp(v, "resident") ? 1 : !std::strcmp(v, "streamed") ? 2 : !std::strcmp(v, "auto") ? 0 : -1;
         else return usage();
     }
     if (te_path.empty() || dit_path.empty() || vae_path.empty() || !have_prompt || out_png.empty()) return usage();
@@ -221,7 +248,9 @@ int main(int argc, char** argv) {
     std::vector<Stage> stages;
     MemSampler mem;
     const size_t total = mem.total();
-    if ((plan_arg != "auto" && plan_arg != "resident" && plan_arg != "te-released") || te_mode < 0) return usage();
+    if ((plan_arg != "auto" && plan_arg != "resident" && plan_arg != "te-released") || te_mode < 0 || dit_mode < 0)
+        return usage();
+    const int dit_flags = dit_mode == 1 ? QI21_DIT_RESIDENT : dit_mode == 2 ? QI21_DIT_STREAMED : 0;
     const bool resident = plan_arg == "auto" ? total >= (size_t) 24 * 1000 * 1000 * 1000 : plan_arg == "resident";
     const char* plan = resident ? "resident" : "te-released";
     std::printf("strata-image: %dx%d, seed %llu, %d steps; device memory %.1f GB total -> plan %s%s\n", width, height,
@@ -254,7 +283,7 @@ int main(int argc, char** argv) {
     std::string open_note;
     auto open_dit_vae = [&]() -> bool {
         auto t0 = clk::now();
-        dit = qi21_dit_open(dit_path, -1, &err);
+        dit = qi21_dit_open(dit_path, -1, &err, dit_flags);
         if (!dit) return false;
         dit_live = true;
         vae = wan_vae_open(vae_path, -1, &err, threads);
@@ -336,7 +365,10 @@ int main(int argc, char** argv) {
     }
     dump_f32(dump, "latent", x, lshape);
     stages.push_back({"steps", ms_since(t_steps), dit_gpu_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(),
-                      "per step ms: " + step_ms});
+                      "per step ms: " + step_ms +
+                          (dit_st.streamed ? ", dit streamed (" + std::to_string(dit_st.slots) + " slots, " +
+                                                std::to_string(dit_st.bytes_copied >> 20) + " MB copied)"
+                                          : ", dit resident")});
 
     // ---- decode
     auto t_dec = clk::now();
@@ -367,14 +399,18 @@ int main(int argc, char** argv) {
         std::printf(" | parts' own device memory %.3f GB | driver in use %.3f GB | host peak %.3f GB | %s\n",
                     s.ours_gb, s.driver_gb, s.host_gb, s.note.c_str());
     }
-    std::printf("total %.1f ms; text encoder weights %.3f GB, DiT weights %.3f GB, VAE weights %.3f GB\n", total_ms,
-                te_st.weight_bytes / 1e9, dit_st.weight_bytes / 1e9, vae_st.weight_bytes / 1e9);
+    std::printf("total %.1f ms; text encoder weights %.3f GB, DiT weights %.3f GB (%s), VAE weights %.3f GB\n", total_ms,
+                te_st.weight_bytes / 1e9, dit_st.weight_bytes / 1e9, dit_st.streamed ? "streamed" : "resident",
+                vae_st.weight_bytes / 1e9);
     if (!report_path.empty()) {
         std::ofstream r(report_path);
         r << "{\"width\": " << width << ", \"height\": " << height << ", \"seed\": " << seed << ", \"steps\": " << steps
           << ", \"plan\": \"" << plan << "\", \"device_total_gb\": " << total / 1e9 << ", \"total_ms\": " << total_ms
           << ", \"te_weight_gb\": " << te_st.weight_bytes / 1e9 << ", \"dit_weight_gb\": " << dit_st.weight_bytes / 1e9
-          << ", \"vae_weight_gb\": " << vae_st.weight_bytes / 1e9 << ", \"stages\": [";
+          << ", \"vae_weight_gb\": " << vae_st.weight_bytes / 1e9
+          << ", \"dit_streamed\": " << (dit_st.streamed ? "true" : "false") << ", \"dit_slots\": " << dit_st.slots
+          << ", \"dit_blocks_copied\": " << dit_st.blocks_copied << ", \"dit_bytes_copied\": " << dit_st.bytes_copied
+          << ", \"dit_full_weight_gb\": " << dit_st.full_weight_bytes / 1e9 << ", \"stages\": [";
         for (size_t i = 0; i < stages.size(); ++i) {
             const Stage& s = stages[i];
             r << (i ? ", " : "") << "{\"name\": \"" << s.name << "\", \"wall_ms\": " << s.wall_ms << ", \"gpu_ms\": "

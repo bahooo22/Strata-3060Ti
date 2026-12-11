@@ -102,6 +102,25 @@ and the other way round. The config's `images.gpu_policy` decides what the text 
 Each image runs its own `sd-cli` process, so no image memory stays on the GPU between images. Loading the three files
 takes a few seconds per image from the page cache.
 
+## Fork: Sakura Qwen-Image-2.1-Turbo Uncensored through Strata's own runner
+
+The fork also serves a text-to-image model through **Strata's own pipeline** (`engine-image/strata-image.exe`,
+`engine/src/image/*`), not stable-diffusion.cpp. The profile is Sakura (`webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF`):
+the official Turbo DiT (8 steps, CFG 1, euler, Turbo sigmas), an abliterated Qwen3-VL-8B text encoder and the
+official VAE.
+
+| Piece | File | Lives in |
+| --- | --- | --- |
+| DiT Q8_0, 7.07 GiB | `Sakura-Image-2.1-Turbo-Q8_0-7.07GiB.gguf` | block weights **streamed** through VRAM from RAM/SSD; two slots at a time |
+| Text encoder 4bit, 4.68 GiB | `Sakura-TextEncoder-Qwen3VL-8B-Uncensored-4bit-4.68GiB.gguf` | layers **streamed** (two on the device), mmap pages from RAM, cold ones from the SSD |
+| VAE | `qwen_image_2.1_vae_bf16.safetensors` | weights in VRAM, activations in bands |
+
+Start it through the fork's front door (`terminal/fork_setup.py --images on`; `auto` enables it when the program
+and the three files are in `D:/Strata/models/webmp3/`), then the usual
+`POST /v1/images/generations` (one image per request, `size` up to 2048). The text engine gives the GPU up for
+the job (`gpu_policy: auto` -> unload on 8 GiB) and comes back on the next chat request. The model is under the
+Qwen Research License (non-commercial).
+
 ## History / older measurements
 
 > **Measured on:** seconds per image through the API, Q8_0, 8 steps, one `sd-cli` process per image with loading
