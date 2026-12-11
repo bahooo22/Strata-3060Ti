@@ -163,7 +163,7 @@ def start_server(a, tag: str, out: pathlib.Path) -> subprocess.Popen:
         exe = a.exe or Q36_EXE
         args = ["--native", m["native"], "--max-context", str(WINDOWS[a.window]), "--chunk", "128", "--batch", "1",
                 "--prefill", "2048", "--mtp", "0", "--draft-vocab", "8192", "--kv-type", "q4_0",
-                "--vram-reserve-mib", "512", "--att-mb", "256", "--super-chunk", m["super_chunk"]]
+                "--vram-reserve-mib", "512", "--att-mb", "256"] + (["--super-chunk", os.environ["CTX_SUPER_CHUNK"]] if os.environ.get("CTX_SUPER_CHUNK") else [])
         if a.window != "32k":
             args += ["--no-graph"]
         cfg = {"exe": exe, "cwd": str(pathlib.Path(exe).parent), "args": args, "tokenizer": Q36_TOKENIZER,
