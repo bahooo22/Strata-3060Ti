@@ -7173,6 +7173,108 @@
       },
       "createdAt": "2026-12-11T22:10:41+00:00",
       "updatedAt": "2026-12-11T22:10:41+00:00"
+    },
+    "IMG-OVERLAP": {
+      "taskId": "IMG-OVERLAP",
+      "gate": "ARCHIVED",
+      "baseSha": "90ee55145",
+      "branch": "task/IMG-OVERLAP",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "046a452515799e30867fee5113c9223c38bb066bd82b16d91b8d69167706467d",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "0ef9752833022988187e6ccca5354ef74db6a0d8a7afcc3c96c6c457e265132c",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/PATCH.diff",
+          "author": "A",
+          "sha256": "ade48379412983d6eecae66255e6407d3895715fa957b63c2069dbaabea498ec",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "741d3f5be3bbc22994bfb4902f20a3075fafad1f9f0bde7d84d3c7d810ec4b98",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "1b1bd8412bd8af3352c4811337d08ebe549eab5dcbcad7835c3d64344c85330a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "82e7ac73189dfe3e63e27cbb347b7f14da43c2d1a9f1b89a940b55727f2e7da3",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "3620e8dae6899481c9041fa8db82c03c378ce6c9532ebc3de4cd6027f07aef89",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "d5ca22baab3097b85d652687aac5c054a9a14193de0dcf4a2c8f4d1166b11af9",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-OVERLAP/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "d1f2741bc672099490f6b4416a3282fc866e018a8b81da16e54f0d4c1582801b",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:13:15+00:00"
+        }
+      },
+      "metrics": {
+        "runs_s": [
+          12.11,
+          11.86,
+          11.91
+        ],
+        "baseline_s": 11.11,
+        "delta_pct": 6.8,
+        "png_same": true,
+        "decision": "ARCHIVED"
+      },
+      "review": {
+        "verdict": "ARCHIVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": false,
+          "C3": true
+        },
+        "report": "docs/workflow/tasks/IMG-OVERLAP/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-11T22:13:15+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T22:13:15+00:00",
+      "updatedAt": "2026-12-11T22:13:15+00:00"
     }
   }
 }
