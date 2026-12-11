@@ -5300,6 +5300,205 @@
       },
       "createdAt": "2026-12-11T08:47:47+00:00",
       "updatedAt": "2026-12-11T09:01:55+00:00"
+    },
+    "IMG-VIGGLE4": {
+      "taskId": "IMG-VIGGLE4",
+      "gate": "MERGED",
+      "baseSha": "82d2bbfa5ed4547fc5703d140ec5be9c878456f9",
+      "branch": "task/IMG-VIGGLE4",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/idea.json",
+          "author": "A",
+          "sha256": "72d1e9f6c5da9aff1b5688b2bf0983058bdb86722a98c481dbdd689838db505a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T09:52:57+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/idea-flow.mmd",
+          "author": "A",
+          "sha256": "2698a2e9e40e42854723c72aeded289859297ed9a8d52e00fe8f108bd31b6915",
+          "status": "generated",
+          "recordedAt": "2026-12-11T09:52:57+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/algorithm.json",
+          "author": "H",
+          "sha256": "9c0c473eefbd8fc8735a92e7a27099ff8235b23b655f77841437ed7a86258a13",
+          "status": "generated",
+          "recordedAt": "2026-12-11T09:52:57+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "f3756a05fa6bceec4908f5dd8c442d927752b1dd970a8f42a2291bd42813b73a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T09:52:57+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "92e0d42ac8c11499a444a4290ef4d85dc17aa5e20beb8aca7f12fe7df445a38a",
+          "status": null,
+          "recordedAt": "2026-12-11T09:52:57+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "ea8c859824acc1a11b710f2e20ac0f97a2e90affcd048a9ee78f03fcb2e37357",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:47+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/PATCH.diff",
+          "author": "H",
+          "sha256": "0775b094b54eaf8b7bd203aa12900fa344e5618fe6f80910f0f796b6a22a45e4",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:41+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "f352f0f7b0072058f819a069107c36e7171876e9a18e27f2c02f9951569f9e47",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:41+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "5b361cbbc719a9a84575168420e9b33e24f85bacfdbaf775d250034efc036fc2",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:41+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "1018666194e423b76a401ed1c5a03af6d4ce730be2bba204816ddc97905e66b0",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:41+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "b933874d163590dca00d2c9639749149bd22d5da0b7b499168457b75214ad086",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-11T10:37:41+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "76c78ccf3d06b8d84375945b93a9ac83fbaaf581d15394eda8e384a60ce34785",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T10:37:42+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "6c27c38b36d1343296a84c382108ac7215b3e8c0ec6ebabff7c04edd5c26877b",
+          "status": null,
+          "recordedAt": "2026-12-11T10:37:42+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-VIGGLE4/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "df048ad506cf53e239c6c471addc55a3c5b2f77d2dab3f76966d329f4d54c146",
+          "status": "pass",
+          "recordedAt": "2026-12-11T10:37:42+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "LLM untouched"
+            }
+          ],
+          "decision": "flag"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/IMG-VIGGLE4/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T10:37:47+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T09:52:45+00:00",
+      "updatedAt": "2026-12-11T10:37:47+00:00"
     }
   }
 }

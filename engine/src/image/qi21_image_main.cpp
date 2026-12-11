@@ -193,6 +193,7 @@ int usage() {
 int main(int argc, char** argv) {
     std::string te_path, dit_path, vae_path, prompt, out_png, dump_dir, report_path, plan_arg = "auto";
     int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0, dit_mode = 0;
+    std::string sigmas_arg;
     uint64_t seed = 42;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
@@ -224,21 +225,47 @@ int main(int argc, char** argv) {
             te_mode = !std::strcmp(v, "resident") ? 1 : !std::strcmp(v, "streamed") ? 2 : !std::strcmp(v, "auto") ? 0 : -1;
         else if (a == "--dit-mode" && (v = next()))
             dit_mode = !std::strcmp(v, "resident") ? 1 : !std::strcmp(v, "streamed") ? 2 : !std::strcmp(v, "auto") ? 0 : -1;
+        else if (a == "--sigmas" && (v = next())) sigmas_arg = v;
         else return usage();
     }
     if (te_path.empty() || dit_path.empty() || vae_path.empty() || !have_prompt || out_png.empty()) return usage();
-    if (steps != 8) {
-        std::fprintf(stderr, "strata-image: --steps %d is not supported; this test program runs Turbo's 8-step "
-                             "schedule only\n", steps);
+    if (steps < 1 || steps > 100) {
+        std::fprintf(stderr, "strata-image: --steps must be 1..100\n");
         return 2;
     }
     if (width < 16 || height < 16 || width % 16 || height % 16) {
         std::fprintf(stderr, "strata-image: width and height must be multiples of 16 (got %dx%d)\n", width, height);
         return 2;
     }
-    const std::vector<float> sigmas = qi21_parse_sigmas(QI21_TURBO_SIGMAS);
+    // sigmas: the caller's, else Turbo's own for its 8 steps, else uniform flow-match 1 - i/steps
+    std::vector<float> sigmas;
+    std::string sigmas_mode;
+    if (sigmas_arg == "dynamic") {
+        // FlowMatchEulerDiscreteScheduler, use_dynamic_shifting (Viggle/Qwen-Image-2.1): mu from the latent's
+        // token count (base 256 -> 8192, shift 0.5 -> 0.9), sigma' = shift*s / (1 + (shift-1)*s)
+        for (int i = 0; i <= steps; ++i) sigmas.push_back(1.0f - (float) i / (float) steps);
+        const double seq = (double) (width / 16) * (double) (height / 16);
+        const double mu = (0.9 - 0.5) * (seq - 256.0) / (8192.0 - 256.0) + 0.5;
+        const double shift = std::exp(mu);
+        for (float& sg : sigmas) sg = (float) (shift * sg / (1.0 + (shift - 1.0) * sg));
+        sigmas_mode = "dynamic";
+        std::fprintf(stderr, "strata-image: %d steps, dynamic-shift sigmas (shift %.3f for %dx%d)\n", steps, shift,
+                     width, height);
+    } else if (!sigmas_arg.empty()) {
+        sigmas = qi21_parse_sigmas(sigmas_arg);
+        sigmas_mode = "custom";
+    } else if (steps == 8) {
+        sigmas = qi21_parse_sigmas(QI21_TURBO_SIGMAS);
+        sigmas_mode = "turbo";
+    } else {
+        for (int i = 0; i <= steps; ++i) sigmas.push_back(1.0f - (float) i / (float) steps);
+        sigmas_mode = "uniform";
+        std::fprintf(stderr, "strata-image: %d steps, uniform flow-match sigmas (give --sigmas for another schedule)\n",
+                     steps);
+    }
     if ((int) sigmas.size() != steps + 1) {
-        std::fprintf(stderr, "strata-image: the Turbo schedule did not parse\n");
+        std::fprintf(stderr, "strata-image: the schedule has %zu sigmas for %d steps (need %d)\n", sigmas.size(), steps,
+                     steps + 1);
         return 2;
     }
     const fs::path dump(dump_dir);
@@ -410,7 +437,8 @@ int main(int argc, char** argv) {
           << ", \"vae_weight_gb\": " << vae_st.weight_bytes / 1e9
           << ", \"dit_streamed\": " << (dit_st.streamed ? "true" : "false") << ", \"dit_slots\": " << dit_st.slots
           << ", \"dit_blocks_copied\": " << dit_st.blocks_copied << ", \"dit_bytes_copied\": " << dit_st.bytes_copied
-          << ", \"dit_full_weight_gb\": " << dit_st.full_weight_bytes / 1e9 << ", \"stages\": [";
+          << ", \"dit_full_weight_gb\": " << dit_st.full_weight_bytes / 1e9
+          << ", \"steps\": " << steps << ", \"sigmas_mode\": \"" << sigmas_mode << "\", \"stages\": [";
         for (size_t i = 0; i < stages.size(); ++i) {
             const Stage& s = stages[i];
             r << (i ? ", " : "") << "{\"name\": \"" << s.name << "\", \"wall_ms\": " << s.wall_ms << ", \"gpu_ms\": "

@@ -121,6 +121,10 @@ and the three files are in `D:/Strata/models/webmp3/`), then the usual
 the job (`gpu_policy: auto` -> unload on 8 GiB) and comes back on the next chat request. The model is under the
 Qwen Research License (non-commercial).
 
+Two profiles: `quality` (Sakura Q8, 8 steps, streamed — the default) and `viggle4` (Viggle
+Qwen-Image-2.1-viggle-turbo, 4-step DMD, Q4 resident, dynamic-shift sigmas; 512² 6.2 s vs 16.6 s, 768×1152 11.8 s
+vs 22.0 s; details differ — PSNR 4 vs 8 step 19 dB, judge the look yourself).
+
 ## History / older measurements
 
 > **Measured on:** seconds per image through the API, Q8_0, 8 steps, one `sd-cli` process per image with loading

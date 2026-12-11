@@ -185,6 +185,7 @@ def strata_cli_args(cfg: dict, job: dict, out_png: str, prompt_file: str, report
            "--prompt-file", prompt_file,
            "--width", str(job["width"]), "--height", str(job["height"]), "--seed", str(job["seed"]),
            "--steps", str(job["steps"]),
+           *(["--sigmas", str(cfg["sigmas"])] if cfg.get("sigmas") else []),
            "--plan", str(cfg.get("plan") or "te-released"),
            "--te-mode", str(cfg.get("te_mode") or "streamed"),
            "--dit-mode", str(cfg.get("dit_mode") or "streamed"),

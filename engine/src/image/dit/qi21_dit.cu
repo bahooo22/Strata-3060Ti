@@ -43,7 +43,7 @@ namespace {
 
 constexpr int HD = 128;
 constexpr float EPS = 1e-6f;
-const std::string PFX = "model.diffusion_model.";
+const std::string PFX = "model.diffusion_model.";   // the default namespace; some GGUFs (Viggle) drop it
 
 #define DIT_CUDA(x)                                                                                        \
     do {                                                                                                   \
@@ -82,6 +82,7 @@ struct Block {
 
 struct Qi21Dit {
     std::unique_ptr<strata::GgufFile> file;
+    std::string pfx = PFX;        // this file's tensor namespace: PFX, or "" when the file has no prefix
     int device = 0;
     int C = 0, F = 0, H = 0, in_ch = 0, out_ch = 0, ctx_dim = 0, t_dim = 0, n_layer = 0;
     bool fast_attn = false;
@@ -118,7 +119,7 @@ namespace {
 
 std::string find2(Qi21Dit* d, const std::string& name, int64_t K, int64_t N, W2& w, size_t& off, bool align,
                   std::vector<std::pair<const strata::TensorInfo*, size_t>>& plan, std::set<std::string>& used) {
-    const strata::TensorInfo* t = d->file->find(PFX + name);
+    const strata::TensorInfo* t = d->file->find(d->pfx + name);
     if (!t) return "qi21_dit: tensor " + name + " missing";
     if (t->shape.size() != 2 || (int64_t) t->shape[0] != K || (int64_t) t->shape[1] != N)
         return "qi21_dit: tensor " + name + " has an unexpected shape";
@@ -127,7 +128,7 @@ std::string find2(Qi21Dit* d, const std::string& name, int64_t K, int64_t N, W2&
         return "qi21_dit: tensor " + name + " has type " + t->type_name() + ", which the DiT does not read";
     w = {t->type, off, K, N};
     plan.emplace_back(t, off);
-    used.insert(PFX + name);
+    used.insert(d->pfx + name);
     off += rb * (size_t) N;
     if (align) off = (off + 255) / 256 * 256;
     return std::string();
@@ -135,17 +136,17 @@ std::string find2(Qi21Dit* d, const std::string& name, int64_t K, int64_t N, W2&
 
 std::string find1(Qi21Dit* d, const std::string& name, int64_t n, size_t& at, std::vector<float>& host,
                   std::set<std::string>& used) {
-    const strata::TensorInfo* t = d->file->find(PFX + name);
+    const strata::TensorInfo* t = d->file->find(d->pfx + name);
     if (!t) return "qi21_dit: tensor " + name + " missing";
     if ((int64_t) t->elements() != n) return "qi21_dit: tensor " + name + " has an unexpected size";
     at = host.size();
     host.resize(at + (size_t) n);
-    used.insert(PFX + name);
+    used.insert(d->pfx + name);
     return te_dequant_f32_host(t->type, d->file->tensor_data(*t), n, 1, host.data() + at);
 }
 
 std::string shape_of(Qi21Dit* d, const std::string& name, int64_t& ne0, int64_t& ne1) {
-    const strata::TensorInfo* t = d->file->find(PFX + name);
+    const strata::TensorInfo* t = d->file->find(d->pfx + name);
     if (!t || t->shape.size() != 2) return "qi21_dit: tensor " + name + " missing or not 2-D";
     ne0 = (int64_t) t->shape[0];
     ne1 = (int64_t) t->shape[1];
@@ -217,6 +218,7 @@ std::string to_f16_resident(Qi21Dit* d) {
 std::string open_impl(Qi21Dit* d, const std::string& path, int device, int flags) {
     const auto t0 = std::chrono::steady_clock::now();
     d->file = std::make_unique<strata::GgufFile>(path);
+    d->pfx = d->file->find(d->pfx + "img_in.weight") ? PFX : (d->file->find("img_in.weight") ? "" : PFX);
     std::set<std::string> used;
     int64_t a = 0, b = 0;
     DIT_TRY(shape_of(d, "img_in.weight", a, b));
@@ -228,7 +230,7 @@ std::string open_impl(Qi21Dit* d, const std::string& path, int device, int flags
     d->ctx_dim = (int) a;
     DIT_TRY(shape_of(d, "time_text_embed.timestep_embedder.linear_1.weight", a, b));
     d->t_dim = (int) a;
-    if (d->file->find(PFX + "transformer_blocks.0.img_mlp.gate_up.weight")) {
+    if (d->file->find(d->pfx + "transformer_blocks.0.img_mlp.gate_up.weight")) {
         DIT_TRY(shape_of(d, "transformer_blocks.0.img_mlp.gate_up.weight", a, b));
         d->F = (int) (b / 2);
     } else {                                          // the 297 layout: gate_layer + proj, out is [F, C]
@@ -238,7 +240,7 @@ std::string open_impl(Qi21Dit* d, const std::string& path, int device, int flags
     const int C = d->C, F = d->F;
     if (C % HD != 0 || (C / HD) % 8 != 0 || C > 8192) return "qi21_dit: unexpected model width";
     d->H = C / HD;
-    while (d->file->find(PFX + "transformer_blocks." + std::to_string(d->n_layer) + ".attn.to_out.0.weight")) ++d->n_layer;
+    while (d->file->find(d->pfx + "transformer_blocks." + std::to_string(d->n_layer) + ".attn.to_out.0.weight")) ++d->n_layer;
     if (d->n_layer == 0) return "qi21_dit: no transformer blocks";
 
     std::vector<std::pair<const strata::TensorInfo*, size_t>> plan;
@@ -251,18 +253,18 @@ std::string open_impl(Qi21Dit* d, const std::string& path, int device, int flags
         Block& B = d->blocks[i];
         d->plan_begin[(size_t) i] = plan.size();
         const std::string p = "transformer_blocks." + std::to_string(i) + ".";
-        const strata::TensorInfo* tq = d->file->find(PFX + p + "attn.to_q.weight");
-        const strata::TensorInfo* tk = d->file->find(PFX + p + "attn.to_k.weight");
-        const strata::TensorInfo* tv = d->file->find(PFX + p + "attn.to_v.weight");
+        const strata::TensorInfo* tq = d->file->find(d->pfx + p + "attn.to_q.weight");
+        const strata::TensorInfo* tk = d->file->find(d->pfx + p + "attn.to_k.weight");
+        const strata::TensorInfo* tv = d->file->find(d->pfx + p + "attn.to_v.weight");
         B.fused = tq && tk && tv && tq->type == tk->type && tq->type == tv->type;
         DIT_TRY(find2(d, p + "attn.to_q.weight", C, C, B.qkv, off, !B.fused, plan, used));
         DIT_TRY(find2(d, p + "attn.to_k.weight", C, C, B.k, off, !B.fused, plan, used));
         DIT_TRY(find2(d, p + "attn.to_v.weight", C, C, B.v, off, true, plan, used));
         if (B.fused) B.qkv.N = 3 * C;   // the three tensors' rows one after the other: one weight of 3C rows
         DIT_TRY(find2(d, p + "attn.to_out.0.weight", C, C, B.out, off, true, plan, used));
-        if (d->file->find(PFX + p + "img_mlp.gate_up.weight")) {
+        if (d->file->find(d->pfx + p + "img_mlp.gate_up.weight")) {
             DIT_TRY(find2(d, p + "img_mlp.gate_up.weight", C, 2 * F, B.gate_up, off, true, plan, used));
-        } else if (d->file->find(PFX + p + "img_mlp.gate_layer.weight")) {
+        } else if (d->file->find(d->pfx + p + "img_mlp.gate_layer.weight")) {
             B.mlp_fused = false;
             DIT_TRY(find2(d, p + "img_mlp.gate_layer.weight", C, F, B.gate, off, true, plan, used));
             DIT_TRY(find2(d, p + "img_mlp.proj.weight", C, F, B.up, off, true, plan, used));
@@ -286,7 +288,7 @@ std::string open_impl(Qi21Dit* d, const std::string& path, int device, int flags
     DIT_TRY(find2(d, "proj_out.weight", C, d->out_ch, d->proj_out, off, true, plan, used));
     DIT_TRY(find1(d, "txt_in.text_norm.weight", d->ctx_dim, d->text_norm, norms, used));
     for (const auto& t : d->file->tensors())
-        if (t.name.compare(0, PFX.size(), PFX) == 0 && !used.count(t.name)) d->unused.push_back(t.name);
+        if (t.name.compare(0, d->pfx.size(), d->pfx) == 0 && !used.count(t.name)) d->unused.push_back(t.name);
     d->full_weight_bytes = off;
     d->weight_bytes = off;
     d->norm_bytes = norms.size() * sizeof(float);
