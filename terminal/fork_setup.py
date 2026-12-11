@@ -54,6 +54,26 @@ def present(path: str) -> bool:
     return pathlib.Path(path).exists()
 
 
+def ensure_deps() -> bool:
+    """The venv START-HERE made has no serve packages until setup.py runs; the fork front door installs the pinned
+    runtime set itself (requirements.txt) the first time."""
+    try:
+        import jinja2  # noqa: F401
+        return True
+    except Exception:
+        pass
+    req = HERE / "requirements.txt"
+    if not req.exists():
+        print(f"  {req} not found")
+        return False
+    print("  installing the serve runtime packages (first start) ...")
+    rc = subprocess.call([sys.executable, "-m", "pip", "install", "-q", "-r", str(req)])
+    if rc != 0:
+        print("  pip install failed; run: python -m pip install -r terminal/requirements.txt")
+        return False
+    return True
+
+
 def auto_context() -> int:
     """The window this machine can actually hold (the model's metadata allows 1M).
     Rule measured on this rig: 8 GiB VRAM + 32 GiB RAM carries 204800 tokens at kv q4_0 (the 200k acceptances);
@@ -158,6 +178,8 @@ def main() -> int:
     if a.check:
         print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
         return 0
+    if not ensure_deps():
+        return 1
     cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd)
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
