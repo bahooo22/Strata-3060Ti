@@ -152,7 +152,7 @@ def start_server(a, tag: str, out: pathlib.Path) -> subprocess.Popen:
         kv = "fp16" if a.window == "32k" else "q4_0"
         args = ["--pack", m["pack"], "--native", m["trunk"], "--native-dense-gguf", m["trunk"], "--ple-gguf", m["ple"],
                 "--expert-profile", r"C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin", "--expert-cache", "auto",
-                "--spec", "2", "--prefill", a.prefill, "--ple-io", "direct", "--max-context", str(WINDOWS[a.window]),
+                "--spec", "2", "--prefill", os.environ.get("CTX_PREFILL", a.prefill), "--ple-io", "direct", "--max-context", str(WINDOWS[a.window]),
                 "--kv", kv]
         if a.window != "32k":
             args += ["--vram-reserve-mib", "512"]
