@@ -1,4 +1,4 @@
-"""tools/image/animate.py - the fork's animator: N frames from strata-image (the viggle4/quality/chatr_bf16
+"""tools/image/animate.py - the fork's animator: N frames from strata-image (the viggle4_q8/quality/chatr_bf16
 profile) packed into an APNG and a GIF.
 
 There is no video model in the fork; these are frame animations:
@@ -9,7 +9,7 @@ There is no video model in the fork; these are frame animations:
     python animate.py --prompt "..." --frames 8 --fps 4 -o out.apng
     python animate.py --prompt "..." --frames 16 --fps 8 --motion blend --size 768x1152 --profile viggle4
 
-Each frame is a full strata-image run (about 6 s per 512x512 frame on the viggle4 profile); the tool prints the
+Each frame is a full strata-image run (about 11 s per 512x512 frame on the viggle4 profile = Viggle Q8+TE8); the tool prints the
 per-frame time.  Needs Pillow for the APNG/GIF packing (terminal/requirements.txt has it).
 """
 from __future__ import annotations

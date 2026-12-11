@@ -198,7 +198,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--ssd", action="store_true", help="experts stream from the SSD (--ssd-experts) instead of staying in RAM")
     ap.add_argument("--images-profile", choices=sorted(sakura.PROFILES), default="quality",
-                    help="image profile: quality (Sakura Q8 8-step streamed), viggle4_q5 (Q5 resident), viggle4_q8 (Q8 streamed) or chatr_bf16")
+                    help="image profile: quality (Sakura Q8+TE8, 8 steps), viggle4/viggle4_q8 (Viggle Q8+TE8, 4 steps) or chatr_bf16 (BF16+TE8); viggle4_q5 is an optional low-quant probe")
     ap.add_argument("--images", choices=["auto", "on", "off"], default="auto",
                     help="image generation through strata-image (auto: on when the program and the model files are there)")
     a = ap.parse_args()

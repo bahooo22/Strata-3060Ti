@@ -121,14 +121,13 @@ and the three files are in `D:/Strata/models/webmp3/`), then the usual
 the job (`gpu_policy: auto` -> unload on 8 GiB) and comes back on the next chat request. The model is under the
 Qwen Research License (non-commercial).
 
-Profiles: `quality` (Sakura Q8, 8 steps, streamed — the default), `viggle4_q5` (Viggle
-Qwen-Image-2.1-viggle-turbo, 4-step DMD, Q5_K_M resident + the 4-bit TE — the fast mode; 512² 6.7 s,
-768×1152 12.5 s, driver 6.9 GB; `viggle4` is an alias), `viggle4_q8` (the same 4-step model at Q8_0 streamed
-+ the 8-bit TE — the maximum-quality fast mode; 512² 30.2 s cold and 768×1152 14.5 s warm, driver 2.8 GB) and
-`chatr_bf16` (ChatR base BF16 14.2 GB, streamed, 35 steps, CFG 5 — 512² in ~3.7 min at driver 3.9 GB; the slow
-maximum-quality mode). Q4 was a test probe and is no longer shipped: Q5/Q8 against it give PSNR 20.2/19.0 dB
-and SSIM 0.85/0.83 at 512² — composition and details match, the per-pixel gap is edge micro-drift of a 4-step
-DMD model; judge the look yourself.
+Profiles (the Q8+/BF16 defaults): `quality` (Sakura Q8 + the 8-bit uncensored TE, 8 steps, streamed — the
+default), `viggle4` / `viggle4_q8` (Viggle Qwen-Image-2.1-viggle-turbo 4-step DMD at Q8_0 streamed + the 8-bit
+TE — 512² 11.0 s warm, 768×1152 14.5 s, driver 2.8 GB) and `chatr_bf16` (ChatR base BF16 14.2 GB, streamed,
+35 steps, CFG 5 + the 8-bit TE — 512² in ~3.5 min at driver ~3.9 GB). The Q5/TE4 entries stay in the code for
+broad quant support, but are opt-in probes: Q5/Q8 against the old Q4 probe gave PSNR 20.2/19.0 dB and SSIM
+0.85/0.83 at 512² (composition and details match; the per-pixel gap is edge micro-drift of a 4-step DMD model),
+and lower quants are not shipped because of that quality loss.
 
 ## Animations (frame-level, no video model)
 

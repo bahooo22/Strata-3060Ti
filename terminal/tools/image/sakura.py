@@ -46,11 +46,12 @@ FILES = {
 
 # profile -> (DiT file key, dit-mode, max_side, steps, sigmas, encoder)
 PROFILES = {
-    "quality": ("Q8_0", "streamed", 2048, 8, None, "TE4"),        # Sakura Turbo 8-step
-    "viggle4": ("VIGGLE4_Q5", "resident", 1152, 4, "dynamic", "TE4"),   # alias of viggle4_q5
-    "viggle4_q5": ("VIGGLE4_Q5", "resident", 1152, 4, "dynamic", "TE4"),   # working: fast resident
-    "viggle4_q8": ("VIGGLE4_Q8", "streamed", 2048, 4, "dynamic", "TE8"),   # working: near-lossless
-    "chatr_bf16": ("CHATR_BF16", "streamed", 1152, 35, "dynamic", "TE4"),  # ChatR base BF16, CFG 5.0
+    # the Q8+/BF16 defaults; lower quants stay supported below but are not shipped (quality loss)
+    "quality": ("Q8_0", "streamed", 2048, 8, None, "TE8"),        # Sakura Turbo 8-step, 8-bit TE
+    "viggle4": ("VIGGLE4_Q8", "streamed", 2048, 4, "dynamic", "TE8"),   # alias of viggle4_q8
+    "viggle4_q5": ("VIGGLE4_Q5", "resident", 1152, 4, "dynamic", "TE4"),   # optional low-quant probe
+    "viggle4_q8": ("VIGGLE4_Q8", "streamed", 2048, 4, "dynamic", "TE8"),   # 4-step DMD, near-lossless
+    "chatr_bf16": ("CHATR_BF16", "streamed", 1152, 35, "dynamic", "TE8"),  # ChatR base BF16, CFG 5.0
 }
 
 
