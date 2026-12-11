@@ -126,6 +126,13 @@ Qwen-Image-2.1-viggle-turbo, 4-step DMD, Q4 resident, dynamic-shift sigmas; 512�
 vs 22.0 s; details differ — PSNR 4 vs 8 step 19 dB, judge the look yourself), and `chatr_bf16` (ChatR base BF16
 14.2 GB, streamed, 35 steps, CFG 5 — 512² in ~3.7 min at driver 3.9 GB; the slow maximum-quality mode).
 
+## Animations (frame-level, no video model)
+
+`terminal/tools/image/animate.py` makes APNG/GIF from strata-image frames: `--motion vary` (seed+i stills),
+`blend` (two stills cross-faded) or `zoompan` (one still, Ken Burns). Example:
+`python tools/image/animate.py --prompt "..." --frames 8 --fps 4 --motion blend -o out.apng`.
+Each frame is a full generation (~6 s on viggle4 at 512²). Not motion-coherent video.
+
 ## History / older measurements
 
 > **Measured on:** seconds per image through the API, Q8_0, 8 steps, one `sd-cli` process per image with loading

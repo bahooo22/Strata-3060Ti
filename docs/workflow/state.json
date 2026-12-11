@@ -5698,6 +5698,205 @@
       },
       "createdAt": "2026-12-11T10:38:09+00:00",
       "updatedAt": "2026-12-11T11:02:28+00:00"
+    },
+    "IMG-ANIM": {
+      "taskId": "IMG-ANIM",
+      "gate": "MERGED",
+      "baseSha": "4aacdcc850ec4bf940bd57be4d31f4155d2b6749",
+      "branch": "task/IMG-ANIM",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-ANIM/idea.json",
+          "author": "A",
+          "sha256": "7cde748ee10745976c1076f86a35499e26652428083970a0046642bc0a1773c4",
+          "status": "generated",
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-ANIM/idea-flow.mmd",
+          "author": "A",
+          "sha256": "42b487093196034c7fa89270a87c33e5e4866352b2b6810886eff2a7ed73cfb7",
+          "status": "generated",
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-ANIM/algorithm.json",
+          "author": "H",
+          "sha256": "198d80a5b181646e8afd3d4bbd692a8573d64e3245b04941154e80a508c614b1",
+          "status": "generated",
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-ANIM/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "96920f60bbb4bdbd04f299f68f767cfde6a1461fb57bb9f180d5cf17f9af9d5f",
+          "status": "generated",
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-ANIM/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "928bc230013695f9ce138229105a299c24799ba15455492eb07d27abf6b1bc04",
+          "status": null,
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-ANIM/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "c03340aa0f79ecad94b90973c63772c7f3211a114363e2b599e61edeb708604f",
+          "status": null,
+          "recordedAt": "2026-12-11T16:33:07+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-ANIM/PATCH.diff",
+          "author": "H",
+          "sha256": "8cce9cea5ea2052b75b363c58798c86272681aa323b485cf6fbd3c3454227725",
+          "status": null,
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-ANIM/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "b93471dc16270d314ef51784cbcbd2fbeb62b4c3ff0c25619bd34b8187bb28f7",
+          "status": null,
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIM/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "580001a2d04b547502348bb84c350d9eeaccd836bc39a3a68cf78b57becc0206",
+          "status": null,
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIM/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "07bf4aa353da80457609c89fcf045cfd689a9c5ecffabfc41575e97d752b3d44",
+          "status": null,
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIM/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "d5d260fc2ed53808aa2f1c0aa5a3f4e152bd497dd2bea0482c320913f4dc3966",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIM/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "829cdefb66c8fc06b527eddc1296c9a8557e490a100008874605f6484d32f8d6",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T16:40:35+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-ANIM/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "d44b81722ffe664843a9dcb4e7aa22602da8687c4dad5248047b149ec4a76bf3",
+          "status": null,
+          "recordedAt": "2026-12-11T16:40:34+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-ANIM/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "859b363e7c681011445891e6287447e9e739d7e7edf2d2ba2fc5aba961f721eb",
+          "status": "pass",
+          "recordedAt": "2026-12-11T16:40:35+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "LLM untouched"
+            }
+          ],
+          "decision": "flag"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/IMG-ANIM/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T16:40:35+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T16:33:06+00:00",
+      "updatedAt": "2026-12-11T16:40:35+00:00"
     }
   }
 }
