@@ -54,6 +54,36 @@ def present(path: str) -> bool:
     return pathlib.Path(path).exists()
 
 
+def auto_context() -> int:
+    """The window this machine can actually hold (the model's metadata allows 1M).
+    Rule measured on this rig: 8 GiB VRAM + 32 GiB RAM carries 204800 tokens at kv q4_0 (the 200k acceptances);
+    smaller cards or less RAM get 32768 at fp16."""
+    vram = 0
+    try:
+        out = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                                      text=True, timeout=10)
+        vram = max(int(x) for x in out.split() if x.strip().isdigit())
+    except Exception:
+        pass
+    ram_gib = 0
+    try:
+        import ctypes
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        m = MEMORYSTATUSEX(); m.dwLength = ctypes.sizeof(m)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            ram_gib = m.ullTotalPhys / (1024 ** 3)
+    except Exception:
+        pass
+    if vram >= 7500 and ram_gib >= 28:
+        return 204800
+    return 32768
+
+
 def check(model: str) -> tuple[bool, list[str]]:
     m = MODELS[model]
     missing = [p for p in m["files"] if not present(p)]
@@ -76,7 +106,7 @@ def show_list() -> int:
     return 0
 
 
-def serve_cfg(model: str, ctx: int, port: int):
+def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False):
     m = MODELS[model]
     if m["engine"] == "qwen4":
         args = ["--pack", r"D:/Strata/packs/qwen4-abiray-iq4",
@@ -86,6 +116,10 @@ def serve_cfg(model: str, ctx: int, port: int):
                 "--expert-profile", r"C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin", "--expert-cache", "auto", "--spec", "2", "--prefill", "4096",
                 "--ple-io", "direct", "--max-context", str(ctx),
                 "--kv", "fp16" if ctx <= 32768 else "q4_0"]
+        if ctx > 32768:
+            args += ["--vram-reserve-mib", "512"]
+        if ssd:
+            args += ["--ssd-experts"]   # colibri-style cold tier, already in generate.cpp (GPU+SSD / CPU+SSD mode)
         tokenizer = QWEN4_TOKENIZER
     else:
         args = ["--native", r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
@@ -105,11 +139,15 @@ def serve_cfg(model: str, ctx: int, port: int):
 def main() -> int:
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--model", choices=sorted(MODELS), default="abiray")
-    ap.add_argument("--context", type=int, default=32768)
+    ap.add_argument("--context", type=int, default=0, help="0 = the window this machine holds (auto_context)")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--ssd", action="store_true", help="experts stream from the SSD (--ssd-experts) instead of staying in RAM")
     a = ap.parse_args()
+    if a.context <= 0:
+        a.context = auto_context()
+        print(f"  context: {a.context} (auto for this machine)")
     if a.list:
         return show_list()
     ok, missing = check(a.model)
@@ -120,7 +158,7 @@ def main() -> int:
     if a.check:
         print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
         return 0
-    cfg = serve_cfg(a.model, a.context, a.port)
+    cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd)
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}
