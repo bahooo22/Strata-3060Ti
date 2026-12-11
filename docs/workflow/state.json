@@ -6416,6 +6416,164 @@
       },
       "createdAt": "2026-12-11T18:54:27+00:00",
       "updatedAt": "2026-12-11T18:54:27+00:00"
+    },
+    "IMG-SLOTS": {
+      "taskId": "IMG-SLOTS",
+      "gate": "MERGED",
+      "baseSha": "ae91c3841",
+      "branch": "task/IMG-SLOTS",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/idea.json",
+          "author": "A",
+          "sha256": "74dfc597b5a81ca6d33b74e4f5bd36f416a23b88fd7da38766c8d67a132b418e",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/idea-flow.mmd",
+          "author": "A",
+          "sha256": "82dc45bca8e2964a05fca5c4490db3a61dfcf11cdbb7fb426e3d445c0c0a8de4",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/algorithm.json",
+          "author": "H",
+          "sha256": "0bc8fd6ed8d441893c64c5c26b43080af1277eb5fbd428e6d973aa8235b0fd8d",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "61cf7a2883311c793cb89c4d8a62985a435e7cd3ce638dfbac5d379bb5ac37af",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "2313f3457e29d0aadea57ea4fda7dc8573bb306ebbcea0c35791e2b6cb8084a3",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "149e84645bebc1917fb298a26b4f167cf324c572de44a20304c1729d657d3d98",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/PATCH.diff",
+          "author": "A",
+          "sha256": "3dc332cd7616e735d9a0d11109f80ecb020862a9472befdba17b2e2d61970654",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "4b7d937ea0b5445df2ba37241012ac6bf213ecfb2a54dfd32ff3d9f99d7412c7",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "5ee603dc61b5236fa9a790468ab89ba2869d1fb440b060f82ef11dc90f069623",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "01fa8b12e2b0604d0676862b863faa560c631ba564d5b7277d9284c5d3675acd",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "d7566184f6f15121d6ad75974f33dd5e8d5335c0809d48901575a35781affd35",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "8456e927471d844963300d74d96188f0ba4642edd81a151dc7886ee27193176f",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "5cdee0cfeb230d86fddb443de9adb7193e92154cae0b7b69ce619db60fe5b551",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-SLOTS/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "ed0838c3403e68e47e4664558fb7b559d21b4f1c9284307afdbe0ea5b7d00bba",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:15:24+00:00"
+        }
+      },
+      "metrics": {
+        "sk768": {
+          "s4a2_s": [
+            13.14,
+            13.16
+          ],
+          "s6a2_s": [
+            12.32,
+            12.33
+          ],
+          "default6_s": 12.41,
+          "gain_pct": 5.5,
+          "steps_gain_pct": 7.6
+        },
+        "vg512": {
+          "s4a2_s": 9.74,
+          "s6a3_s": 9.63,
+          "delta_pct": -1.1
+        },
+        "chatr512_4steps_cfg": {
+          "s4_s": 68.92,
+          "s6_s": 32.75,
+          "gain_pct": 51.6
+        },
+        "png_bit_identical": true,
+        "env": {
+          "STRATA_DIT_SLOTS": "2..8",
+          "STRATA_DIT_AHEAD": "1..4, default 2"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "report": "docs/workflow/tasks/IMG-SLOTS/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T19:15:24+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only streamer"
+      },
+      "createdAt": "2026-12-11T19:15:24+00:00",
+      "updatedAt": "2026-12-11T19:15:24+00:00"
     }
   }
 }

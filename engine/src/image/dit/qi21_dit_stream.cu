@@ -45,8 +45,7 @@ struct DitStreamer {
     uint8_t* d_res = nullptr;
     uint8_t* d_slots = nullptr;
     uint8_t* pinned[2] = {nullptr, nullptr};
-    cudaEvent_t pin_ev[2] = {nullptr, nullptr}, up_ev[4] = {nullptr, nullptr, nullptr, nullptr},
-                done_ev[4] = {nullptr, nullptr, nullptr, nullptr};
+    cudaEvent_t pin_ev[2] = {nullptr, nullptr}, up_ev[8] = {}, done_ev[8] = {};   // one pair per slot
     int pin_next = 0;
     size_t blocks_copied = 0, bytes_copied = 0;
 };
@@ -102,7 +101,12 @@ DitStreamer* dit_streamer_open(const std::vector<std::vector<DitStreamItem>>& bl
         const double budget = budget_gib > 0 ? budget_gib * 1073741824.0 : 6.0 * 1073741824.0;
         const size_t room = budget > (double) resident_bytes ? (size_t) (budget - (double) resident_bytes) : 0;
         int n = slot_bytes ? (int) (room / slot_bytes) : 0;
-        n = std::max(2, std::min(4, n));
+        n = std::max(2, std::min(6, n));   // IMG-SLOTS: 6 slots win on the PCIe-bound 768 run, neutral at 512
+        if (const char* v = std::getenv("STRATA_DIT_SLOTS")) {   // IMG-SLOTS: an explicit override inside the budget
+            const int want = std::atoi(v);
+            const int cap = slot_bytes ? std::max(2, std::min(8, (int) (room / slot_bytes))) : n;
+            if (want >= 2 && want <= cap) n = want;
+        }
         s->slots = n;
     }
     auto fail = [&](const std::string& what) -> DitStreamer* {
@@ -121,7 +125,7 @@ DitStreamer* dit_streamer_open(const std::vector<std::vector<DitStreamItem>>& bl
         if (cudaEventCreateWithFlags(&s->pin_ev[b], cudaEventDisableTiming) != cudaSuccess)
             return fail("qi21_dit_stream: event");
     }
-    for (int b = 0; b < 4; ++b) {
+    for (int b = 0; b < std::min(8, std::max(2, s->slots)); ++b) {
         if (cudaEventCreateWithFlags(&s->up_ev[b], cudaEventDisableTiming) != cudaSuccess ||
             cudaEventCreateWithFlags(&s->done_ev[b], cudaEventDisableTiming) != cudaSuccess)
             return fail("qi21_dit_stream: event");
@@ -209,7 +213,7 @@ void dit_streamer_close(DitStreamer* s) {
         if (s->pinned[b]) cudaFreeHost(s->pinned[b]);
         if (s->pin_ev[b]) cudaEventDestroy(s->pin_ev[b]);
     }
-    for (int b = 0; b < 4; ++b) {
+    for (int b = 0; b < 8; ++b) {
         if (s->up_ev[b]) cudaEventDestroy(s->up_ev[b]);
         if (s->done_ev[b]) cudaEventDestroy(s->done_ev[b]);
     }

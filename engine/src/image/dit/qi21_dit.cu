@@ -461,9 +461,13 @@ std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int
     float* Hh = d->h;
     const size_t hb = sizeof(uint16_t);
     DIT_K(qi21::res_ln_mod_f16(s, X, nullptr, nullptr, d->h16, m0, (int) n, (int) C, EPS));
-    if (d->streamer) {                                  // the first two blocks' copies start before the loop
-        dit_streamer_issue(d->streamer, 0);
-        if (d->n_layer > 1) dit_streamer_issue(d->streamer, 1);
+    static const int ahead = [] {                       // IMG-SLOTS: how far the copies run ahead (default 2)
+        const char* v = std::getenv("STRATA_DIT_AHEAD");
+        const int a = v ? std::atoi(v) : 2;
+        return a < 1 ? 1 : (a > 4 ? 4 : a);
+    }();
+    if (d->streamer) {                                  // the first blocks' copies start before the loop
+        for (int k = 0; k < ahead && k < d->n_layer; ++k) dit_streamer_issue(d->streamer, k);
     }
     static const int dbg_block = [] { const char* v = std::getenv("QI21_DEBUG_BLOCK"); return v ? std::atoi(v) : -1; }();
     auto mark = [&](int i, const char* tag) -> std::string {
@@ -533,7 +537,7 @@ std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int
         DIT_K(qi21::res_ln_mod_f16(s, X, Hh, m3, last ? nullptr : d->h16, m0, (int) n, (int) C, EPS));
         if (d->streamer) {                              // the slot is free for the block two ahead
             dit_streamer_done(d->streamer, i);
-            dit_streamer_issue(d->streamer, i + 2);
+            dit_streamer_issue(d->streamer, i + ahead);
         }
         static const bool dbg_blocks = std::getenv("QI21_DEBUG_BLOCKS") != nullptr;
         if (dbg_blocks) {
