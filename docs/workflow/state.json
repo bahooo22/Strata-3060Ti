@@ -5115,6 +5115,191 @@
       },
       "createdAt": "2026-12-11T08:36:10+00:00",
       "updatedAt": "2026-12-11T08:47:21+00:00"
+    },
+    "IMG-Q4FAST": {
+      "taskId": "IMG-Q4FAST",
+      "gate": "ARCHIVED",
+      "baseSha": "e28b540c412abfe828e7c555228d4f83f2bca523",
+      "branch": "task/IMG-Q4FAST",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/idea.json",
+          "author": "A",
+          "sha256": "420e8c3ecb3e0228e3cfb84a73479dba73d6385421b90fa1cd5c0b141919de16",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:47:58+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/idea-flow.mmd",
+          "author": "A",
+          "sha256": "6e95b5c719721dd01579acb7562384890a9bb8126ea928580fa264dec027d67c",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:47:58+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/algorithm.json",
+          "author": "H",
+          "sha256": "b8f8b73e1f8da903c082cd4c591cc92e2303b6d9273e25feefa65988d3d03485",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:47:59+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "9cf13cab37456e033ad49ef665b8242dbbbb2633e0124e33df4d448dd079c7a6",
+          "status": "generated",
+          "recordedAt": "2026-12-11T08:47:59+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "3e9e400b499451ac277b33205a7fb52af5efa1915b9647d5ebc5930b2c823e55",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:59+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "a8d34a2d2de02e62a2a47ad4a4a29de2cba125aa0db1eef564f73a96b7335bf3",
+          "status": null,
+          "recordedAt": "2026-12-11T08:47:59+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "78aed7931a4aaedfe409e7a459daf015d4327043578649654f393301fb78e872",
+          "status": null,
+          "recordedAt": "2026-12-11T09:01:46+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "78d70a96d613b802a4a7a8ec25460e7f437c317608bd323e148729de7bd3012a",
+          "status": null,
+          "recordedAt": "2026-12-11T09:01:46+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/PATCH.diff",
+          "author": "H",
+          "sha256": "04eb70de14cc75180e31b2ef673e26e4945594bb3bd3d7e14f2730d2dab45bcd",
+          "status": null,
+          "recordedAt": "2026-12-11T09:01:54+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "6b74c016cffec893bdf4ae5685ee3e360a6e6a5ade1aba86e31d20e5f061f551",
+          "status": null,
+          "recordedAt": "2026-12-11T09:01:54+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "7723a88126a67c1408258338eaabd940a0d26b5414c4039cd68be9f4837616f2",
+          "status": null,
+          "recordedAt": "2026-12-11T09:01:54+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-Q4FAST/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "b08c570a1644f867910a0d5f531918d2cd624c6184ce06aaf354c2e7c017d415",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T09:01:55+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "LLM untouched"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "no_change"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "no_change"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/IMG-Q4FAST/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-11T09:01:55+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T08:47:47+00:00",
+      "updatedAt": "2026-12-11T09:01:55+00:00"
     }
   }
 }
