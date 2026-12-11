@@ -7022,6 +7022,157 @@
       },
       "createdAt": "2026-12-11T22:04:44+00:00",
       "updatedAt": "2026-12-11T22:04:44+00:00"
+    },
+    "IMG-RESBLOCKS": {
+      "taskId": "IMG-RESBLOCKS",
+      "gate": "MERGED",
+      "baseSha": "4d466fb65",
+      "branch": "task/IMG-RESBLOCKS",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/idea.json",
+          "author": "A",
+          "sha256": "7acb291a10fbabf8720a46787fdc484ae394f86fc2d15efbd3b2a1bfc082b9b6",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/idea-flow.mmd",
+          "author": "A",
+          "sha256": "dc27c7d1afdf09d94814efda206de9947d53acf718930ab7aad37e6dfef9510a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/algorithm.json",
+          "author": "H",
+          "sha256": "5dc3628c32db1861f12572c19c85bca411f4c604ebd47f8d6cc0505973d399ff",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "f8a4ab9ca93ae8b7a648f05926893524191444dc1be34d05354552d5e1a19d25",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "4c01ddb4a2ee112c0cd0adb7d9cf58795f1b3e98d23379e17fbd09118720bb69",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "e87af3a9ab1fad0f86814db2940a7e45781211042df1eebbc9e8baa83e8c81bc",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/PATCH.diff",
+          "author": "A",
+          "sha256": "8851bb596fd649e6cd59fb443b4091f657a61b5f3a1b284d0ef7de7d5aad69b3",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "16819b76d222b3b0d105c3fb6c09bbc51b7592feec61b989928f3138843eed84",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "89b99c7a777582aafb1c7d6cc7333c42f4d5992f54a63e5423f8b45dab84e326",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "d0dc231f7da759c21b77fccbd21af0fc7b3fc4b2aafeaf197c125578ff7841b4",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "680a676807ad562ca4ef44a2fad54a521b8751576cd812320e7eb8a37e31c61d",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "7ef7f998191601b8cdc41670526aba8de286871abe71ad34f7d4ebc2e297536c",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "06029f039a9f04006a199cdc873e6394a2a21d361fa010436cd454c2f8dddd92",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-RESBLOCKS/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "8ca22645a3c693ea723c7b5ce814f59cf28cb9ccef4d6005c721ed08c3b58e0d",
+          "status": "generated",
+          "recordedAt": "2026-12-11T22:10:41+00:00"
+        }
+      },
+      "metrics": {
+        "vg768": {
+          "rb0_s": 14.82,
+          "rb12_s": 14.38,
+          "rb0_steps_s": 9.52,
+          "rb12_steps_s": 8.53
+        },
+        "sk768": {
+          "rb0_s": 22.32,
+          "rb12_s": 21.56,
+          "rb0_steps_s": 17.08,
+          "rb12_steps_s": 15.69
+        },
+        "series6_512": {
+          "rb0_s": 43.88,
+          "rb12_s": 31.27,
+          "gain_pct": 28.7,
+          "png_same": true
+        },
+        "driver_rb12_gb": 7.49,
+        "default_rb": 0,
+        "env": "STRATA_DIT_RESIDENT_BLOCKS"
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "report": "docs/workflow/tasks/IMG-RESBLOCKS/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T22:10:41+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only streamer"
+      },
+      "createdAt": "2026-12-11T22:10:41+00:00",
+      "updatedAt": "2026-12-11T22:10:41+00:00"
     }
   }
 }
