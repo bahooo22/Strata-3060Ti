@@ -1,0 +1,134 @@
+#!/usr/bin/env python
+"""Fork START-HERE: serve the local Abiray (Qwen4 q4_lite) / KAT (qwen35moe) builds on the fork engines.
+
+The upstream setup.py installs the upstream engines from the signed feed; this fork keeps its own engines and
+packs on disk. This script is the fork's front door: it checks the local engine binaries and model files, writes
+the serve.server config and starts the model.
+
+    START-HERE.bat                -> this script (falls through to setup.py only when nothing local is installed)
+    START-HERE.bat --list         -> what is installed and where
+    START-HERE.bat --check        -> verify files, no server
+    START-HERE.bat --model kat    -> start KAT instead of the default
+    START-HERE.bat --port 8090
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+CUDA = r"F:/CUDA/cuda-13.3/bin"
+STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
+Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", r"G:/tmp/build-sync7db/strata-q36.exe")
+QWEN4_TOKENIZER = r"C:/Projects/Strata-3060Ti/tmp/qt4-tokenizer"
+Q36_TOKENIZER = r"D:/Strata/packs/qwen36-iq4xs/tokenizer"
+
+MODELS = {
+    "abiray": {
+        "title": "Abiray Qwen4-35B-A3B IQ4_XS (q4_lite)",
+        "engine": "qwen4",
+        "exe": STRATA_EXE,
+        "files": [r"D:/Strata/packs/qwen4-abiray-iq4",
+                  r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
+                  r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
+                  QWEN4_TOKENIZER],
+        "arch": "qwen4exp_q4_lite",
+    },
+    "kat": {
+        "title": "KAT-Coder Qwen3.6-35B-A3B IQ4_XS (qwen35moe)",
+        "engine": "q36",
+        "exe": Q36_EXE,
+        "files": [r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
+                  Q36_TOKENIZER],
+        "arch": "qwen35moe",
+    },
+}
+
+
+def present(path: str) -> bool:
+    return pathlib.Path(path).exists()
+
+
+def check(model: str) -> tuple[bool, list[str]]:
+    m = MODELS[model]
+    missing = [p for p in m["files"] if not present(p)]
+    if not present(m["exe"]):
+        missing.append(m["exe"])
+    return (not missing), missing
+
+
+def show_list() -> int:
+    ok_any = False
+    for name, m in MODELS.items():
+        ok, missing = check(name)
+        ok_any = ok_any or ok
+        state = "ready" if ok else "MISSING " + ", ".join(missing)
+        print(f"  {name:7s} {m['title']}\n          {state}")
+        print(f"          engine: {m['exe']}")
+    if not ok_any:
+        print("\n  nothing local is ready: the normal setup (setup.py) would download the upstream engine and a model")
+        return 3
+    return 0
+
+
+def serve_cfg(model: str, ctx: int, port: int):
+    m = MODELS[model]
+    if m["engine"] == "qwen4":
+        args = ["--pack", r"D:/Strata/packs/qwen4-abiray-iq4",
+                "--native", r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
+                "--native-dense-gguf", r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
+                "--ple-gguf", r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
+                "--expert-profile", r"C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin", "--expert-cache", "auto", "--spec", "2", "--prefill", "8192",
+                "--ple-io", "direct", "--max-context", str(ctx),
+                "--kv", "fp16" if ctx <= 32768 else "q4_0"]
+        tokenizer = QWEN4_TOKENIZER
+    else:
+        args = ["--native", r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
+                "--max-context", str(ctx), "--chunk", "128", "--batch", "1", "--prefill", "2048",
+                "--mtp", "0", "--draft-vocab", "8192", "--kv-type", "q4_0",
+                "--vram-reserve-mib", "512", "--att-mb", "256"]
+        if ctx > 32768:
+            args += ["--no-graph"]
+        tokenizer = Q36_TOKENIZER
+    return {"exe": m["exe"], "cwd": str(pathlib.Path(m["exe"]).parent), "args": args,
+            "tokenizer": tokenizer, "model_name": model, "arch": m["arch"],
+            "lib_dirs": [str(pathlib.Path(m["exe"]).parent), CUDA],
+            "log": str(pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{model}-{port}.log"),
+            "port": port, "lazy_load": False, "min_free_vram_mib": 0}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("--model", choices=sorted(MODELS), default="abiray")
+    ap.add_argument("--context", type=int, default=32768)
+    ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    if a.list:
+        return show_list()
+    ok, missing = check(a.model)
+    if not ok:
+        print(f"  fork model {a.model}: missing {', '.join(missing)}")
+        print("  falling back to the normal setup")
+        return 3
+    if a.check:
+        print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
+        return 0
+    cfg = serve_cfg(a.model, a.context, a.port)
+    cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
+    cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}
+    print(f"  starting {MODELS[a.model]['title']}")
+    print(f"  OpenAI base URL: http://127.0.0.1:{a.port}/v1")
+    return subprocess.call([sys.executable, "-m", "serve.server", "--engine", "strata",
+                            "--config", str(cfgp), "--port", str(a.port)], cwd=str(HERE), env=env)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
