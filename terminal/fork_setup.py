@@ -83,7 +83,7 @@ def serve_cfg(model: str, ctx: int, port: int):
                 "--native", r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
                 "--native-dense-gguf", r"D:/Strata/qwen4/trunk-abiray-iq4.gguf",
                 "--ple-gguf", r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
-                "--expert-profile", r"C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin", "--expert-cache", "auto", "--spec", "2", "--prefill", "8192",
+                "--expert-profile", r"C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin", "--expert-cache", "auto", "--spec", "2", "--prefill", "4096",
                 "--ple-io", "direct", "--max-context", str(ctx),
                 "--kv", "fp16" if ctx <= 32768 else "q4_0"]
         tokenizer = QWEN4_TOKENIZER
