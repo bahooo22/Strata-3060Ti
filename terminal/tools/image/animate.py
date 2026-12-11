@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 import sakura  # noqa: E402
 
 EXE = ROOT.parent / "engine-image" / "strata-image.exe"
+COND_CACHE = ""
 CUDA = r"F:/CUDA/cuda-13.3/bin"
 
 
@@ -54,6 +55,8 @@ def frame(profile: str, prompt: str, w: int, h: int, seed: int, out: Path) -> fl
         cmd += ["--sigmas", str(sec["sigmas"])]
     if sec.get("cfg_scale") and float(sec["cfg_scale"]) != 1.0:
         cmd += ["--cfg-scale", str(sec["cfg_scale"])]
+    if COND_CACHE:
+        cmd += ["--cond-cache", COND_CACHE]
     t0 = time.monotonic()
     r = subprocess.run(cmd, env=image_env(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if r.returncode != 0 or not out.is_file():
@@ -72,6 +75,8 @@ def zoom_crop(img, t: float):
 
 
 def build(args) -> int:
+    global COND_CACHE
+    COND_CACHE = args.cond_cache
     from PIL import Image, ImageChops
     if not EXE.is_file():
         raise SystemExit(f"no strata-image at {EXE}")
@@ -131,6 +136,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--motion", choices=["vary", "blend", "zoompan"], default="blend")
     ap.add_argument("--profile", choices=sorted(sakura.PROFILES), default="viggle4")
+    ap.add_argument("--cond-cache", default="", help="directory of the TE condition cache: a repeated prompt skips the text encoder")
     ap.add_argument("-o", "--out", default="animation.apng")
     ap.add_argument("--gif", help="GIF path (default: same name as -o with .gif)")
     ap.add_argument("--loop", type=int, default=0)
