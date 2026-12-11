@@ -34,19 +34,23 @@ FILES = {
     # the Wan-layout VAE our wan_vae reads (Unsloth's copy; the Comfy-Org file is diffusers-named)
     "vae": ("unsloth_vae/qwen_image_2.1_vae_bf16.safetensors", 675_508_656,
             "71879ffd5321e6d10c3c87513e2b474b1252efa7f3dec2969214a9bf06a6dd5c"),
-    # Viggle/Qwen-Image-2.1-viggle-turbo, 4-step DMD (Abiray's Q4 GGUF): 4 passes instead of 8
-    "VIGGLE4": ("viggle4/qwen_image_2.1_turbo_Q4_K_M.gguf", 4_189_346_592,
-                "b44de26eb38b5a62d8efc0f97e842a17c00c0cd70552e1b22ca110beb89d2196"),
+    # Viggle/Qwen-Image-2.1-viggle-turbo, 4-step DMD (Abiray GGUFs): 4 passes instead of 8; Q4 was a test probe
+    "VIGGLE4_Q5": ("viggle4/qwen_image_2.1_turbo_Q5_K_M.gguf", 5_007_399_712,
+                  "92521fe8d6e25cd8e23dae57f077cac29d07d23ee128c50e79d9b1e60343888a"),
+    "VIGGLE4_Q8": ("viggle4/qwen_image_2.1_turbo_Q8_0.gguf", 7_591_582_496,
+                  "1261d1bf9bc52e1c3f6c9b4bf6f673f4cb43fdefc1259d2b6c2b51394c593572"),
     # ChatR Qwen-Image-2.1 Uncensored, base at step 90000: 14.23 GB BF16, 35 steps, CFG 5.0
     "CHATR_BF16": ("chatr/qwen-image-2.1-step90000-BF16.gguf", 14_230_297_376,
                    "027501fd6abb571a2415e9728c128e96acdf3271222ea4fbf69f9efad4f136d3"),
 }
 
-# profile -> (DiT file key, dit-mode, max_side, steps, sigmas)
+# profile -> (DiT file key, dit-mode, max_side, steps, sigmas, encoder)
 PROFILES = {
-    "quality": ("Q8_0", "streamed", 2048, 8, None),      # Sakura Turbo 8-step, Q8 streamed
-    "viggle4": ("VIGGLE4", "resident", 1152, 4, "dynamic"),  # Viggle 4-step DMD, Q4 resident
-    "chatr_bf16": ("CHATR_BF16", "streamed", 1152, 35, "dynamic"),  # ChatR base BF16, CFG 5.0
+    "quality": ("Q8_0", "streamed", 2048, 8, None, "TE4"),        # Sakura Turbo 8-step
+    "viggle4": ("VIGGLE4_Q5", "resident", 1152, 4, "dynamic", "TE4"),   # alias of viggle4_q5
+    "viggle4_q5": ("VIGGLE4_Q5", "resident", 1152, 4, "dynamic", "TE4"),   # working: fast resident
+    "viggle4_q8": ("VIGGLE4_Q8", "streamed", 2048, 4, "dynamic", "TE8"),   # working: near-lossless
+    "chatr_bf16": ("CHATR_BF16", "streamed", 1152, 35, "dynamic", "TE4"),  # ChatR base BF16, CFG 5.0
 }
 
 
@@ -55,9 +59,10 @@ def path(models_dir: str | Path, name: str) -> Path:
 
 
 def section(models_dir: str | Path = MODELS_DIR, exe: str | Path = "", profile: str = "quality",
-            te: str = "TE4", backend: str = "cuda") -> dict:
+            te: str | None = None, backend: str = "cuda") -> dict:
     """The run config's "images" section for serve/images.py's strata runner."""
-    dit_key, dit_mode, max_side, steps, sigmas = PROFILES[profile]
+    dit_key, dit_mode, max_side, steps, sigmas, prof_te = PROFILES[profile]
+    te = te or prof_te
     cfg_scale = 5.0 if profile == "chatr_bf16" else 1.0
     cfg = {"runner": "strata", "model_name": MODEL_NAME + ("-viggle4" if profile == "viggle4" else ""),
            "exe": str(exe), "backend": backend, "profile": profile, "quant": dit_key,

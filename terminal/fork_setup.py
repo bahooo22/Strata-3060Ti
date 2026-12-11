@@ -146,8 +146,8 @@ def show_list() -> int:
 
 def images_ready(profile: str = "quality") -> tuple[bool, list[str]]:
     missing = [] if IMAGE_EXE.exists() else [str(IMAGE_EXE)]
-    dit = sakura.PROFILES[profile][0]
-    for name in (dit, "TE4", "vae"):
+    dit, te = sakura.PROFILES[profile][0], sakura.PROFILES[profile][5]
+    for name in (dit, te, "vae"):
         p = sakura.path(sakura.MODELS_DIR, name)
         if not p.exists() or p.stat().st_size != sakura.FILES[name][1]:
             missing.append(str(p))
@@ -198,7 +198,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--ssd", action="store_true", help="experts stream from the SSD (--ssd-experts) instead of staying in RAM")
     ap.add_argument("--images-profile", choices=sorted(sakura.PROFILES), default="quality",
-                    help="image profile: quality (Sakura Q8 8-step streamed) or viggle4 (4-step DMD, Q4 resident)")
+                    help="image profile: quality (Sakura Q8 8-step streamed), viggle4_q5 (Q5 resident), viggle4_q8 (Q8 streamed) or chatr_bf16")
     ap.add_argument("--images", choices=["auto", "on", "off"], default="auto",
                     help="image generation through strata-image (auto: on when the program and the model files are there)")
     a = ap.parse_args()

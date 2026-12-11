@@ -1,4 +1,3 @@
-
 {"time": "2026-11-25T00:59:04+00:00", "taskId": "CANARY-001", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "4356a467780900923cbf83d92675790e7fbeb32a", "branch": "task/CANARY-001"}
 {"time": "2026-11-25T01:00:03+00:00", "taskId": "CANARY-001", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/CANARY-001/TASK_IDEA.md", "status": null}
 {"time": "2026-11-25T01:00:04+00:00", "taskId": "CANARY-001", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
@@ -563,3 +562,161 @@
 {"time": "2026-12-10T09:53:55+00:00", "taskId": "UPSTREAM-7DB50583B", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/UPSTREAM-7DB50583B/UPSTREAM_PR_CHECK.json", "status": "pass"}
 {"time": "2026-12-10T09:53:55+00:00", "taskId": "UPSTREAM-7DB50583B", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
 {"time": "2026-12-10T09:53:56+00:00", "taskId": "UPSTREAM-7DB50583B", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
+{"time": "2026-12-11T06:14:27+00:00", "taskId": "DIT-STREAM-Q8", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "0e9d64b19e2fbc768b13adf1b089b8fe0681b05f", "branch": "task/DIT-STREAM-Q8"}
+{"time": "2026-12-11T06:17:23+00:00", "taskId": "DIT-STREAM-Q8", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/DIT-STREAM-Q8/idea.json", "output": "docs/workflow/tasks/DIT-STREAM-Q8/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T06:17:26+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/DIT-STREAM-Q8/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T06:17:26+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T06:17:36+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/DIT-STREAM-Q8/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T06:17:36+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T06:17:54+00:00", "taskId": "DIT-STREAM-Q8", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/DIT-STREAM-Q8/algorithm.json", "output": "docs/workflow/tasks/DIT-STREAM-Q8/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T06:24:21+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/DIT-STREAM-Q8/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T06:24:21+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/DIT-STREAM-Q8/PATCH.diff", "status": null}
+{"time": "2026-12-11T06:24:21+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T07:35:11+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/DIT-STREAM-Q8/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T07:35:11+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/DIT-STREAM-Q8/PATCH.diff", "status": null}
+{"time": "2026-12-11T07:35:11+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/DIT-STREAM-Q8/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T07:35:11+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/DIT-STREAM-Q8/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T07:40:58+00:00", "taskId": "DIT-STREAM-Q8", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\DIT-STREAM-Q8\\metrics.json"}
+{"time": "2026-12-11T07:40:58+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T07:40:58+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/DIT-STREAM-Q8/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T07:40:58+00:00", "taskId": "DIT-STREAM-Q8", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T07:40:59+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/DIT-STREAM-Q8/INTEGRATION_REPORT.md", "status": null}
+{"time": "2026-12-11T07:41:08+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T07:41:36+00:00", "taskId": "DIT-STREAM-Q8", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\DIT-STREAM-Q8\\metrics.json"}
+{"time": "2026-12-11T07:41:36+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/DIT-STREAM-Q8/INTEGRATION_REPORT.md", "status": "INTEGRATION_APPROVED"}
+{"time": "2026-12-11T07:41:36+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/DIT-STREAM-Q8/UPSTREAM_PR_CHECK.md", "status": "pass"}
+{"time": "2026-12-11T07:41:37+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
+{"time": "2026-12-11T07:41:43+00:00", "taskId": "DIT-STREAM-Q8", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/DIT-STREAM-Q8/PATCH.diff", "status": null}
+{"time": "2026-12-11T07:41:49+00:00", "taskId": "DIT-STREAM-Q8", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
+{"time": "2026-12-11T07:54:13+00:00", "taskId": "DIT-DEQ1", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "08c5cf4add87d81b2d6fa023941b30bbfec3fcec", "branch": "task/DIT-DEQ1"}
+{"time": "2026-12-11T07:54:29+00:00", "taskId": "DIT-DEQ1", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/DIT-DEQ1/idea.json", "output": "docs/workflow/tasks/DIT-DEQ1/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T07:54:29+00:00", "taskId": "DIT-DEQ1", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/DIT-DEQ1/algorithm.json", "output": "docs/workflow/tasks/DIT-DEQ1/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T07:54:29+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/DIT-DEQ1/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T07:54:29+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T07:54:30+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/DIT-DEQ1/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T07:54:30+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/DIT-DEQ1/PATCH.diff", "status": null}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/DIT-DEQ1/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\DIT-DEQ1\\metrics.json"}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/DIT-DEQ1/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/DIT-DEQ1/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T08:20:34+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/DIT-DEQ1/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T08:20:35+00:00", "taskId": "DIT-DEQ1", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T08:20:35+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T08:20:40+00:00", "taskId": "DIT-DEQ1", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/DIT-DEQ1/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T08:20:40+00:00", "taskId": "DIT-DEQ1", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-11T08:36:10+00:00", "taskId": "IMG-FBC", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "1c63d1472e36bcd57322fe4a448ee1182c29118a", "branch": "task/IMG-FBC"}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-FBC/idea.json", "output": "docs/workflow/tasks/IMG-FBC/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-FBC/algorithm.json", "output": "docs/workflow/tasks/IMG-FBC/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-FBC/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-FBC/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T08:36:26+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T08:47:19+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/IMG-FBC/PATCH.diff", "status": null}
+{"time": "2026-12-11T08:47:19+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/IMG-FBC/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/IMG-FBC/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/IMG-FBC/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/IMG-FBC/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/IMG-FBC/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\IMG-FBC\\metrics.json"}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T08:47:20+00:00", "taskId": "IMG-FBC", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T08:47:21+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T08:47:21+00:00", "taskId": "IMG-FBC", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-11T08:47:47+00:00", "taskId": "IMG-Q4FAST", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "e28b540c412abfe828e7c555228d4f83f2bca523", "branch": "task/IMG-Q4FAST"}
+{"time": "2026-12-11T08:47:58+00:00", "taskId": "IMG-Q4FAST", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-Q4FAST/idea.json", "output": "docs/workflow/tasks/IMG-Q4FAST/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T08:47:59+00:00", "taskId": "IMG-Q4FAST", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-Q4FAST/algorithm.json", "output": "docs/workflow/tasks/IMG-Q4FAST/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T08:47:59+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-Q4FAST/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T08:47:59+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T08:47:59+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-Q4FAST/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T08:47:59+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T09:01:46+00:00", "taskId": "IMG-Q4FAST", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\IMG-Q4FAST\\metrics.json"}
+{"time": "2026-12-11T09:01:46+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/IMG-Q4FAST/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T09:01:46+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/IMG-Q4FAST/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T09:01:54+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/IMG-Q4FAST/PATCH.diff", "status": null}
+{"time": "2026-12-11T09:01:54+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/IMG-Q4FAST/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T09:01:54+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/IMG-Q4FAST/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/IMG-Q4FAST/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T09:01:55+00:00", "taskId": "IMG-Q4FAST", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "ARCHIVED"}
+{"time": "2026-12-11T09:52:45+00:00", "taskId": "IMG-VIGGLE4", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "82d2bbfa5ed4547fc5703d140ec5be9c878456f9", "branch": "task/IMG-VIGGLE4"}
+{"time": "2026-12-11T09:52:57+00:00", "taskId": "IMG-VIGGLE4", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-VIGGLE4/idea.json", "output": "docs/workflow/tasks/IMG-VIGGLE4/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T09:52:57+00:00", "taskId": "IMG-VIGGLE4", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-VIGGLE4/algorithm.json", "output": "docs/workflow/tasks/IMG-VIGGLE4/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T09:52:57+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-VIGGLE4/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T09:52:57+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T09:52:57+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-VIGGLE4/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T09:52:58+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/IMG-VIGGLE4/PATCH.diff", "status": null}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/IMG-VIGGLE4/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/IMG-VIGGLE4/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/IMG-VIGGLE4/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/IMG-VIGGLE4/INTEGRATION_REPORT.md", "status": "INTEGRATION_APPROVED"}
+{"time": "2026-12-11T10:37:41+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/IMG-VIGGLE4/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/IMG-VIGGLE4/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/IMG-VIGGLE4/UPSTREAM_PR_CHECK.md", "status": "pass"}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\IMG-VIGGLE4\\metrics.json"}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T10:37:42+00:00", "taskId": "IMG-VIGGLE4", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T10:37:47+00:00", "taskId": "IMG-VIGGLE4", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-VIGGLE4/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T10:37:47+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T10:37:47+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
+{"time": "2026-12-11T10:37:47+00:00", "taskId": "IMG-VIGGLE4", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
+{"time": "2026-12-11T10:38:09+00:00", "taskId": "IMG-CHATR", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "8733269f11d23df417b67852f47ad08e40dceb93", "branch": "task/IMG-CHATR"}
+{"time": "2026-12-11T10:38:19+00:00", "taskId": "IMG-CHATR", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-CHATR/idea.json", "output": "docs/workflow/tasks/IMG-CHATR/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T10:38:20+00:00", "taskId": "IMG-CHATR", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-CHATR/algorithm.json", "output": "docs/workflow/tasks/IMG-CHATR/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T10:38:20+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-CHATR/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T10:38:20+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T10:38:20+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-CHATR/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T10:38:20+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T11:02:23+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/IMG-CHATR/PATCH.diff", "status": null}
+{"time": "2026-12-11T11:02:23+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/IMG-CHATR/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/IMG-CHATR/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/IMG-CHATR/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/IMG-CHATR/INTEGRATION_REPORT.md", "status": "INTEGRATION_APPROVED"}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/IMG-CHATR/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/IMG-CHATR/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/IMG-CHATR/UPSTREAM_PR_CHECK.md", "status": "pass"}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\IMG-CHATR\\metrics.json"}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T11:02:24+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T11:02:28+00:00", "taskId": "IMG-CHATR", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T11:02:28+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T11:02:28+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
+{"time": "2026-12-11T11:02:28+00:00", "taskId": "IMG-CHATR", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
+{"time": "2026-12-11T16:33:06+00:00", "taskId": "IMG-ANIM", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "4aacdcc850ec4bf940bd57be4d31f4155d2b6749", "branch": "task/IMG-ANIM"}
+{"time": "2026-12-11T16:33:07+00:00", "taskId": "IMG-ANIM", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-ANIM/idea.json", "output": "docs/workflow/tasks/IMG-ANIM/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T16:33:07+00:00", "taskId": "IMG-ANIM", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-ANIM/algorithm.json", "output": "docs/workflow/tasks/IMG-ANIM/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T16:33:07+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-ANIM/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T16:33:07+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T16:33:07+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-ANIM/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T16:33:08+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/IMG-ANIM/PATCH.diff", "status": null}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/IMG-ANIM/DOC_IMPL.md", "status": null}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/IMG-ANIM/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/IMG-ANIM/FULL_RUN_REPORT.md", "status": null}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/IMG-ANIM/INTEGRATION_REPORT.md", "status": "INTEGRATION_APPROVED"}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/IMG-ANIM/REVIEW_REPORT.md", "status": null}
+{"time": "2026-12-11T16:40:34+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/IMG-ANIM/DECISION_RECORD.md", "status": null}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/IMG-ANIM/UPSTREAM_PR_CHECK.md", "status": "pass"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\IMG-ANIM\\metrics.json"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
+{"time": "2026-12-11T16:40:35+00:00", "taskId": "IMG-ANIM", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
+{"time": "2026-12-11T16:50:15+00:00", "taskId": "IMG-HQ", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "699104692685aed78a85073d097ac0a855ffe5a2", "branch": "task/IMG-HQ"}
+{"time": "2026-12-11T16:50:32+00:00", "taskId": "IMG-HQ", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/IMG-HQ/idea.json", "output": "docs/workflow/tasks/IMG-HQ/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-11T16:50:32+00:00", "taskId": "IMG-HQ", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/IMG-HQ/algorithm.json", "output": "docs/workflow/tasks/IMG-HQ/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-11T16:50:32+00:00", "taskId": "IMG-HQ", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/IMG-HQ/TASK_IDEA.md", "status": null}
+{"time": "2026-12-11T16:50:32+00:00", "taskId": "IMG-HQ", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-11T16:50:33+00:00", "taskId": "IMG-HQ", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/IMG-HQ/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-11T16:50:33+00:00", "taskId": "IMG-HQ", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-11T17:13:52+00:00", "taskId": "IMG-HQ", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
