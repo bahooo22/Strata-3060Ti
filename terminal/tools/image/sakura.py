@@ -37,12 +37,16 @@ FILES = {
     # Viggle/Qwen-Image-2.1-viggle-turbo, 4-step DMD (Abiray's Q4 GGUF): 4 passes instead of 8
     "VIGGLE4": ("viggle4/qwen_image_2.1_turbo_Q4_K_M.gguf", 4_189_346_592,
                 "b44de26eb38b5a62d8efc0f97e842a17c00c0cd70552e1b22ca110beb89d2196"),
+    # ChatR Qwen-Image-2.1 Uncensored, base at step 90000: 14.23 GB BF16, 35 steps, CFG 5.0
+    "CHATR_BF16": ("chatr/qwen-image-2.1-step90000-BF16.gguf", 14_230_297_376,
+                   "027501fd6abb571a2415e9728c128e96acdf3271222ea4fbf69f9efad4f136d3"),
 }
 
 # profile -> (DiT file key, dit-mode, max_side, steps, sigmas)
 PROFILES = {
     "quality": ("Q8_0", "streamed", 2048, 8, None),      # Sakura Turbo 8-step, Q8 streamed
     "viggle4": ("VIGGLE4", "resident", 1152, 4, "dynamic"),  # Viggle 4-step DMD, Q4 resident
+    "chatr_bf16": ("CHATR_BF16", "streamed", 1152, 35, "dynamic"),  # ChatR base BF16, CFG 5.0
 }
 
 
@@ -54,11 +58,13 @@ def section(models_dir: str | Path = MODELS_DIR, exe: str | Path = "", profile: 
             te: str = "TE4", backend: str = "cuda") -> dict:
     """The run config's "images" section for serve/images.py's strata runner."""
     dit_key, dit_mode, max_side, steps, sigmas = PROFILES[profile]
+    cfg_scale = 5.0 if profile == "chatr_bf16" else 1.0
     cfg = {"runner": "strata", "model_name": MODEL_NAME + ("-viggle4" if profile == "viggle4" else ""),
            "exe": str(exe), "backend": backend, "profile": profile, "quant": dit_key,
            "dit": str(path(models_dir, dit_key)), "te": str(path(models_dir, te)),
            "vae": str(path(models_dir, "vae")),
            "plan": "te-released", "te_mode": "streamed", "dit_mode": dit_mode, "steps": steps,
+           "cfg_scale": cfg_scale, "negative": " " if cfg_scale != 1.0 else "",
            "gpu_policy": "auto", "reload": "lazy", "max_n": 1, "max_side": max_side, "timeout_s": 3600,
            "keep_files": 64}
     if sigmas:

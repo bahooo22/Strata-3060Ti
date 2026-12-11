@@ -110,9 +110,9 @@ struct Qi21Dit {
     float *tin = nullptr, *emb = nullptr, *te1 = nullptr, *te2 = nullptr, *mod = nullptr, *scale = nullptr;
     size_t work_bytes = 0, peak_bytes = 0;
     std::vector<void*> work;
-    // the prefix cache
-    uint64_t prefix_key = 0;
-    int64_t prefix_len = -1;
+    // the prefix cache: two slots (CFG runs cond and uncond in turn without re-reading either text)
+    uint64_t prefix_key[2] = {0, 0};
+    int64_t prefix_len[2] = {-1, -1};
 };
 
 namespace {
@@ -393,7 +393,7 @@ std::string alloc(Qi21Dit* d, int64_t T, int64_t L) {
     d->work_bytes = 0;
     d->t_cap = std::max(T, d->t_cap);
     d->l_cap = std::max(L, d->l_cap);
-    d->prefix_len = -1;                               // the cache lived in the old buffers
+    d->prefix_len[0] = d->prefix_len[1] = -1;         // the cache lived in the old buffers
     const int64_t R = std::max(d->t_cap, d->l_cap), Lc = std::max<int64_t>(d->l_cap, 1);
     const int64_t C = d->C, F = d->F, H = d->H;
     auto get = [&](auto*& p, size_t bytes) -> std::string {
@@ -415,8 +415,8 @@ std::string alloc(Qi21Dit* d, int64_t T, int64_t L) {
     DIT_TRY(get(d->q16, H * R * HD * f4));
     DIT_TRY(get(d->kw, H * (d->l_cap + d->t_cap) * HD * h2));
     DIT_TRY(get(d->vw, H * (d->l_cap + d->t_cap) * HD * h2));
-    DIT_TRY(get(d->pk, (size_t) d->n_layer * H * Lc * HD * h2));
-    DIT_TRY(get(d->pv, (size_t) d->n_layer * H * Lc * HD * h2));
+    DIT_TRY(get(d->pk, 2 * (size_t) d->n_layer * H * Lc * HD * h2));
+    DIT_TRY(get(d->pv, 2 * (size_t) d->n_layer * H * Lc * HD * h2));
     DIT_TRY(get(d->pe_img, d->t_cap * (HD / 2) * 4 * f4));
     DIT_TRY(get(d->pe_txt, Lc * (HD / 2) * 4 * f4));
     DIT_TRY(get(d->latent, d->t_cap * d->in_ch * f4));
@@ -450,7 +450,7 @@ std::string mm16(Qi21Dit* d, const W2& w, const uint16_t* x16, int64_t ldx, int6
 
 // the 32 blocks over rows [0, n) of x; prefix: the text (mod row 1, causal, K / V into the prefix cache); otherwise the
 // image tokens (mod row 0) attending [cached text K / V of the block (L rows); their own].
-std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int64_t L) {
+std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int64_t L, int slot) {
     void* s = d->stream;
     const int64_t C = d->C, F = d->F, H = d->H, D = HD;
     const float* m = d->mod + (prefix ? 4 * C : 0);
@@ -491,8 +491,9 @@ std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int
         DIT_K(qi21::qkv_post(s, qs, ks, vs, (int) ld, d->d_norm + B.nq, d->d_norm + B.nk, pe, d->q16, fast ? 1 : 0,
                              (int) n, d->kw, d->vw, (int) kvt, (int) (prefix ? 0 : L), (int) n, (int) H, EPS));
         const size_t pbytes = (size_t) L * D * hb;                    // one head's prefix rows
-        uint16_t* pkl = d->pk + (size_t) i * H * std::max<int64_t>(d->l_cap, 1) * D;
-        uint16_t* pvl = d->pv + (size_t) i * H * std::max<int64_t>(d->l_cap, 1) * D;
+        const size_t cache_off = ((size_t) slot * (size_t) d->n_layer + (size_t) i) * H * std::max<int64_t>(d->l_cap, 1) * D;
+        uint16_t* pkl = d->pk + cache_off;
+        uint16_t* pvl = d->pv + cache_off;
         if (prefix) {
             for (int64_t hh = 0; hh < H; ++hh) {
                 DIT_CUDA(cudaMemcpyAsync(pkl + hh * n * D, d->kw + hh * kvt * D, n * D * hb, cudaMemcpyDeviceToDevice,
@@ -546,7 +547,7 @@ std::string blocks_pass(Qi21Dit* d, int64_t n, bool prefix, const float* pe, int
 }
 
 std::string step_impl(Qi21Dit* d, const float* latent, int W, int Hd, const float* cond, int L, float t, float* vel,
-                      Qi21DitStats* st) {
+                      Qi21DitStats* st, int prefix_slot) {
     const int64_t T = (int64_t) W * Hd, C = d->C;
     DIT_CUDA(cudaSetDevice(d->device));
     DIT_TRY(alloc(d, T, L));
@@ -585,7 +586,8 @@ std::string step_impl(Qi21Dit* d, const float* latent, int W, int Hd, const floa
         const size_t nb = (size_t) L * d->ctx_dim * sizeof(float);
         for (size_t i = 0; i < nb; ++i) key = (key ^ p[i]) * 1099511628211ull;
     }
-    const bool run_prefix = key != d->prefix_key || d->prefix_len != L;
+    const int ps = prefix_slot == 1 ? 1 : 0;
+    const bool run_prefix = key != d->prefix_key[ps] || d->prefix_len[ps] != L;
     if (run_prefix) {
         DIT_CUDA(cudaMemcpyAsync(d->pe_txt, pe.data(), (size_t) L * per_tok * sizeof(float), cudaMemcpyHostToDevice,
                                  d->stream));
@@ -599,9 +601,9 @@ std::string step_impl(Qi21Dit* d, const float* latent, int W, int Hd, const floa
         DIT_TRY(stage("p-gelu"));
         DIT_TRY(mm(d, d->txt_in2, d->h, C, L, d->x, C));
         DIT_TRY(stage("p-in2"));
-        DIT_TRY(blocks_pass(d, L, true, d->pe_txt, 0));
-        d->prefix_key = key;
-        d->prefix_len = L;
+        DIT_TRY(blocks_pass(d, L, true, d->pe_txt, 0, ps));
+        d->prefix_key[ps] = key;
+        d->prefix_len[ps] = L;
         DIT_TRY(stage("prefix"));
     }
     DIT_CUDA(cudaEventRecord(d->ev[1], d->stream));
@@ -615,7 +617,7 @@ std::string step_impl(Qi21Dit* d, const float* latent, int W, int Hd, const floa
         DIT_CUDA(cudaStreamSynchronize(d->stream));   // tok leaves scope
     }
     DIT_TRY(stage("img_in"));
-    DIT_TRY(blocks_pass(d, T, false, d->pe_img, L));
+    DIT_TRY(blocks_pass(d, T, false, d->pe_img, L, ps));
     DIT_TRY(stage("image-blocks"));
     // head: LN(x) (1 + scale) -> proj_out
     DIT_K(qi21::res_ln_mod_f16(s, d->x, nullptr, nullptr, d->h16, d->scale, (int) T, (int) C, EPS));
@@ -673,8 +675,13 @@ int qi21_dit_context_dim(const Qi21Dit* d) { return d->ctx_dim; }
 
 std::string qi21_dit_step(Qi21Dit* d, const float* latent, int W, int H, const float* cond, int L, float t, float* velocity,
                           Qi21DitStats* stats) {
+    return qi21_dit_step_slot(d, latent, W, H, cond, L, t, velocity, stats, 0);
+}
+
+std::string qi21_dit_step_slot(Qi21Dit* d, const float* latent, int W, int H, const float* cond, int L, float t,
+                               float* velocity, Qi21DitStats* stats, int prefix_slot) {
     if (!d || W <= 0 || H <= 0 || L <= 0) return "qi21_dit: bad arguments";
-    return step_impl(d, latent, W, H, cond, L, t, velocity, stats);
+    return step_impl(d, latent, W, H, cond, L, t, velocity, stats, prefix_slot);
 }
 
 std::string qi21_dit_open_report(const Qi21Dit* d) {

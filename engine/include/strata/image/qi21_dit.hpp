@@ -52,6 +52,10 @@ int qi21_dit_context_dim(const Qi21Dit* dit);
 std::string qi21_dit_step(Qi21Dit* dit, const float* latent, int W, int H, const float* cond, int L, float t,
                           float* velocity, Qi21DitStats* stats = nullptr);
 
+// CFG: prefix_slot 0/1 keeps the text prefix pass of two conditions (cond and the empty negative) apart
+std::string qi21_dit_step_slot(Qi21Dit* dit, const float* latent, int W, int H, const float* cond, int L, float t,
+                               float* velocity, Qi21DitStats* stats, int prefix_slot);
+
 std::string qi21_dit_open_report(const Qi21Dit* dit);
 
 void qi21_dit_close(Qi21Dit* dit);

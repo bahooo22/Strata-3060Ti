@@ -194,6 +194,8 @@ int main(int argc, char** argv) {
     std::string te_path, dit_path, vae_path, prompt, out_png, dump_dir, report_path, plan_arg = "auto";
     int width = 1024, height = 1024, steps = 8, threads = 8, te_mode = 0, dit_mode = 0;
     std::string sigmas_arg;
+    double cfg_scale = 1.0;
+    std::string negative;
     uint64_t seed = 42;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
@@ -226,6 +228,8 @@ int main(int argc, char** argv) {
         else if (a == "--dit-mode" && (v = next()))
             dit_mode = !std::strcmp(v, "resident") ? 1 : !std::strcmp(v, "streamed") ? 2 : !std::strcmp(v, "auto") ? 0 : -1;
         else if (a == "--sigmas" && (v = next())) sigmas_arg = v;
+        else if (a == "--cfg-scale" && (v = next())) cfg_scale = std::atof(v);
+        else if (a == "--negative" && (v = next())) negative = v;
         else return usage();
     }
     if (te_path.empty() || dit_path.empty() || vae_path.empty() || !have_prompt || out_png.empty()) return usage();
@@ -345,6 +349,20 @@ int main(int argc, char** argv) {
     if (!err.empty()) return fail("encode: " + err);
     const std::vector<float> cond = qi21_condition(std::move(hidden), n, C, toks.weights, toks.n_system);
     const int L = n - toks.n_system;
+    // CFG: the empty negative's condition rows, encoded while the text encoder is still open
+    std::vector<float> cond0;
+    int L0 = 0;
+    if (cfg_scale != 1.0) {
+        QwenImageTokens t0;
+        err = qwen_image_tokens(*tok, negative, &t0);
+        if (!err.empty()) return fail("negative: " + err);
+        std::vector<float> h0((size_t) t0.ids.size() * C);
+        err = qwen3vl_te_encode(te, t0.ids.data(), (int) t0.ids.size(), h0.data());
+        if (!err.empty()) return fail("negative encode: " + err);
+        cond0 = qi21_condition(std::move(h0), (int) t0.ids.size(), C, t0.weights, t0.n_system);
+        L0 = (int) t0.ids.size() - t0.n_system;
+        if (L0 <= 0) return fail("the empty negative has no condition rows for CFG");
+    }
     stages.push_back({"encode", ms_since(t_enc), te_st.encode_ms, ours_gb(), mem.take_stage_gb(), host_peak_gb(),
                       std::to_string(n) + " tokens, " + std::to_string(L) + " condition rows" +
                           (te_st.streamed ? ", streamed" : ", resident")});
@@ -373,7 +391,8 @@ int main(int argc, char** argv) {
     const std::vector<float> noise = qi21_noise(seed, (uint32_t) nl);
     const std::string lshape = std::to_string(lw) + " " + std::to_string(lh) + " 64 1";
     dump_f32(dump, "noise", noise, lshape);
-    std::vector<float> x = qi21_initial_latent(noise, sigmas[0]), vel(nl);
+    std::vector<float> x = qi21_initial_latent(noise, sigmas[0]), vel(nl), vel_u;
+    if (cfg_scale != 1.0) vel_u.assign(nl, 0.0f);
     double dit_gpu_ms = 0;
     std::string step_ms;
     for (int k = 0; k < steps; ++k) {
@@ -381,10 +400,21 @@ int main(int argc, char** argv) {
         dump_f32(dump, "dit_x_" + std::to_string(k), x, lshape);
         dump_f32(dump, "dit_t_" + std::to_string(k), std::vector<float>{t}, "1");
         Qi21DitStats st;
-        err = qi21_dit_step(dit, x.data(), lw, lh, cond.data(), L, t, vel.data(), &st);
+        if (cfg_scale != 1.0) {                            // CFG: the empty negative, its own prefix slot
+            err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond0.data(), L0, t, vel_u.data(), &st, 1);
+            if (!err.empty()) return fail("uncond step " + std::to_string(k) + ": " + err);
+        }
+        err = qi21_dit_step_slot(dit, x.data(), lw, lh, cond.data(), L, t, vel.data(), &st, 0);
         if (!err.empty()) return fail("step " + std::to_string(k) + ": " + err);
+        if (cfg_scale != 1.0)
+            for (size_t i = 0; i < nl; ++i) vel[i] = vel_u[i] + (float) cfg_scale * (vel[i] - vel_u[i]);
         dit_st.peak_bytes = std::max(dit_st.peak_bytes, st.peak_bytes);
         dit_st.weight_bytes = st.weight_bytes;
+        dit_st.streamed = st.streamed;
+        dit_st.slots = st.slots;
+        dit_st.blocks_copied = st.blocks_copied;
+        dit_st.bytes_copied = st.bytes_copied;
+        dit_st.full_weight_bytes = st.full_weight_bytes;
         dit_gpu_ms += st.step_ms;
         step_ms += (k ? " " : "") + std::to_string((int) (st.step_ms + 0.5));
         dump_f32(dump, "vel_" + std::to_string(k), vel, lshape);
@@ -438,7 +468,8 @@ int main(int argc, char** argv) {
           << ", \"dit_streamed\": " << (dit_st.streamed ? "true" : "false") << ", \"dit_slots\": " << dit_st.slots
           << ", \"dit_blocks_copied\": " << dit_st.blocks_copied << ", \"dit_bytes_copied\": " << dit_st.bytes_copied
           << ", \"dit_full_weight_gb\": " << dit_st.full_weight_bytes / 1e9
-          << ", \"steps\": " << steps << ", \"sigmas_mode\": \"" << sigmas_mode << "\", \"stages\": [";
+          << ", \"steps\": " << steps << ", \"sigmas_mode\": \"" << sigmas_mode << "\", \"cfg_scale\": " << cfg_scale
+          << ", \"stages\": [";
         for (size_t i = 0; i < stages.size(); ++i) {
             const Stage& s = stages[i];
             r << (i ? ", " : "") << "{\"name\": \"" << s.name << "\", \"wall_ms\": " << s.wall_ms << ", \"gpu_ms\": "

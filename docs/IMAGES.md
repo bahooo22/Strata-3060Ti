@@ -123,7 +123,8 @@ Qwen Research License (non-commercial).
 
 Two profiles: `quality` (Sakura Q8, 8 steps, streamed — the default) and `viggle4` (Viggle
 Qwen-Image-2.1-viggle-turbo, 4-step DMD, Q4 resident, dynamic-shift sigmas; 512² 6.2 s vs 16.6 s, 768×1152 11.8 s
-vs 22.0 s; details differ — PSNR 4 vs 8 step 19 dB, judge the look yourself).
+vs 22.0 s; details differ — PSNR 4 vs 8 step 19 dB, judge the look yourself), and `chatr_bf16` (ChatR base BF16
+14.2 GB, streamed, 35 steps, CFG 5 — 512² in ~3.7 min at driver 3.9 GB; the slow maximum-quality mode).
 
 ## History / older measurements
 

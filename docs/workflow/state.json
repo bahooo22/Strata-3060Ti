@@ -5499,6 +5499,205 @@
       },
       "createdAt": "2026-12-11T09:52:45+00:00",
       "updatedAt": "2026-12-11T10:37:47+00:00"
+    },
+    "IMG-CHATR": {
+      "taskId": "IMG-CHATR",
+      "gate": "MERGED",
+      "baseSha": "8733269f11d23df417b67852f47ad08e40dceb93",
+      "branch": "task/IMG-CHATR",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-CHATR/idea.json",
+          "author": "A",
+          "sha256": "b9aadb19fb52367d67b37e94897371e7e31a5b0be035b4fbc0ba033f1b639ed5",
+          "status": "generated",
+          "recordedAt": "2026-12-11T10:38:19+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-CHATR/idea-flow.mmd",
+          "author": "A",
+          "sha256": "c82279625747baa021fd083b64829c1fd55b5525389034a8704f20a79fb33993",
+          "status": "generated",
+          "recordedAt": "2026-12-11T10:38:19+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-CHATR/algorithm.json",
+          "author": "H",
+          "sha256": "0e6f56c04e4fee52729abefec6ac1fba56ce74f0ede8dfb0525ed13c672b9e07",
+          "status": "generated",
+          "recordedAt": "2026-12-11T10:38:20+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-CHATR/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "4d59ac68b1ea939c99328facd5bdc3bfa761d6f30498ceed574e211fcc5679b6",
+          "status": "generated",
+          "recordedAt": "2026-12-11T10:38:20+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-CHATR/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "f241b1f236e0a3fcd9b5ae3cbf08df61e8a68304ac4e15e764294023f21be4be",
+          "status": null,
+          "recordedAt": "2026-12-11T10:38:20+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-CHATR/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "85745cdc01221f901b70521272a2a562beef3e6278b5bf3380b81336ad075ffb",
+          "status": null,
+          "recordedAt": "2026-12-11T10:38:20+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-CHATR/PATCH.diff",
+          "author": "H",
+          "sha256": "fcc980ee97a104959ae5a7a21b53b645a65a5dbd3acbe27a15d1ce29744a515d",
+          "status": null,
+          "recordedAt": "2026-12-11T11:02:23+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-CHATR/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "08faa98e5a94e31a78e41dffb9f0e5c4e1dde41a1071c095d2a83ea1490b2b25",
+          "status": null,
+          "recordedAt": "2026-12-11T11:02:23+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-CHATR/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "fa32a99c8f69b8255718ff4f4554b9a0e9e7e1594b61fda48ac23444bb3bfbd2",
+          "status": null,
+          "recordedAt": "2026-12-11T11:02:24+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-CHATR/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "83c428c604a45c450c63d27cb44322ab8b2dd7e7153dabfe7a9002f59547f486",
+          "status": null,
+          "recordedAt": "2026-12-11T11:02:24+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-CHATR/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "429938c1065463ea73b5234f13c3c4a0a8378187a0286abdce209383a10f665e",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-11T11:02:24+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-CHATR/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "39b54779469d3d1711537d0d2036f91d7d799c837fab659132702430d720eb1b",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-11T11:02:28+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-CHATR/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "78ad982529a9a0ae68ee543249014f4260da5bd88b8bbe21394c8db174fb3140",
+          "status": null,
+          "recordedAt": "2026-12-11T11:02:24+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-CHATR/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "5ef440f0577372c551448c7bb9512857e74bb4d6abd04073b51ff8e2eb4c9831",
+          "status": "pass",
+          "recordedAt": "2026-12-11T11:02:24+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "abiray-q4-32768",
+          "baseline": {
+            "window": "32k",
+            "profile": "abiray-q4-32768"
+          },
+          "runs": [
+            {
+              "run": 1,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 52.9,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 2,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 78.4,
+              "source": "LLM untouched"
+            },
+            {
+              "run": 3,
+              "window": "32k",
+              "tokens": 41,
+              "finish": "stop",
+              "tok_s": 72.3,
+              "source": "LLM untouched"
+            }
+          ],
+          "decision": "flag"
+        },
+        "160k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "160k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "abiray-q4-204800",
+          "baseline": {
+            "window": "200k",
+            "profile": "abiray-q4-204800"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "accepted",
+              "note": "parity"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/IMG-CHATR/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T11:02:28+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T10:38:09+00:00",
+      "updatedAt": "2026-12-11T11:02:28+00:00"
     }
   }
 }
