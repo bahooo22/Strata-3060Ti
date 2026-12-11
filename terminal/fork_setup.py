@@ -154,6 +154,20 @@ def images_ready(profile: str = "quality") -> tuple[bool, list[str]]:
     return (not missing), missing
 
 
+def warm_images(profile: str) -> None:
+    """IMG-WARM: page the image profile's weights in, in the background, so the first request is warm."""
+    if not IMAGE_EXE.is_file():
+        return
+    try:
+        sec = sakura.section(sakura.MODELS_DIR, IMAGE_EXE, profile=profile)
+        cmd = [str(IMAGE_EXE), "--warm", "--te", sec["te"], "--dit", sec["dit"], "--vae", sec["vae"]]
+        env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}
+        subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+    except Exception:
+        pass
+
+
 def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool = False,
               images_profile: str = "quality"):
     m = MODELS[model]
@@ -228,6 +242,8 @@ def main() -> int:
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}
+    if images_on:
+        warm_images(a.images_profile)                  # the first picture then reads no weights from the SSD
     print(f"  starting {MODELS[a.model]['title']}")
     print(f"  OpenAI base URL: http://127.0.0.1:{a.port}/v1")
     return subprocess.call([sys.executable, "-m", "serve.server", "--engine", "strata",

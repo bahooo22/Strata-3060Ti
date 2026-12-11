@@ -6574,6 +6574,177 @@
       },
       "createdAt": "2026-12-11T19:15:24+00:00",
       "updatedAt": "2026-12-11T19:15:24+00:00"
+    },
+    "IMG-WARM": {
+      "taskId": "IMG-WARM",
+      "gate": "MERGED",
+      "baseSha": "bc8718e7f",
+      "branch": "task/IMG-WARM",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-WARM/idea.json",
+          "author": "A",
+          "sha256": "914856364cd9c1ff1b018c8a8ff45b2f064b1a89f32155457399bd0fa1e5dcd4",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-WARM/idea-flow.mmd",
+          "author": "A",
+          "sha256": "76d54dc5d639a61d1cfeb942c6484c9b0d08d624b0cffab92e42998a17f5175f",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-WARM/algorithm.json",
+          "author": "H",
+          "sha256": "9308a10ce8d8130b4826d6404a75233c6920d9e7abeeb7b3b6c8a4ccbb24c8a2",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-WARM/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "3de50f8e7c0ba522bb6cbe86a7345a713082fa8de3920d359c5abd14c2462b7d",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-WARM/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "4f2e200a6565c47d8f0645ff58f7de2e79edaf1d797e37f7479227df84460362",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-WARM/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "ae7dfb2afdc4b7c12131cf605d4d4f05cc28a0d5c3f33467878d325b3da3f277",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-WARM/PATCH.diff",
+          "author": "A",
+          "sha256": "53208b53dd22d3d66022efc1583214d98b643cef64d7394d0be61964c7a2d2cb",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-WARM/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "ba1dec0d06b245ad4ae2c56326d82e6686e7fe5ae06f86a4fc81c1b8dacc64b9",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-WARM/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "8a40166c78b8f51ae8d0267f3b0264770c8ee8abb80c84509e596936e8cc7870",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-WARM/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "ed88dec25412ab6030bce43ea703a63642e4631c84fbfd7d8c9803ff0c33306a",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-WARM/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "bc7841bd0c34e3c8c504f436bd749f15009ddce87f74b52233e88b2fa9bbdf52",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-WARM/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "c859da0ec9eb5ab424edd6c30e396835f89d2e98f89cc47fa40e4ea9ee03a5b2",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-WARM/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "2dfad7c3015f0c42be57c22f4cfebfcdff946a338308bf4ac4f5baadd6b29ebb",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-WARM/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "9f3cadd699a950fccb4995813be3ea7e0965f6159839bd41a482a7fd15286598",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        }
+      },
+      "metrics": {
+        "warm_bytes": 16976608912,
+        "warm_s": 27.344,
+        "warm_ms_per_gb": 1611,
+        "first_run_after_warm_768_8steps": {
+          "total_s": 18.99,
+          "steps_s": 17.26
+        },
+        "observed_cold_first_run_768_s": 26.09,
+        "warm_768_s": 12.41
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "report": "docs/workflow/tasks/IMG-WARM/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-11T19:20:28+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only tooling"
+      },
+      "createdAt": "2026-12-11T19:20:28+00:00",
+      "updatedAt": "2026-12-11T19:20:28+00:00"
+    },
+    "IMG-PINNED": {
+      "taskId": "IMG-PINNED",
+      "gate": "ARCHIVED",
+      "baseSha": "bc8718e7f",
+      "branch": "",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-PINNED/DECISION_RECORD.md",
+          "author": "H",
+          "sha256": "a26213d817460f3c98f663620e9600511c328a24dc595b65d5db20ce4ffe2c6b",
+          "status": "generated",
+          "recordedAt": "2026-12-11T19:20:28+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "ARCHIVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {},
+        "report": ""
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-11T19:20:28+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-11T19:20:28+00:00",
+      "updatedAt": "2026-12-11T19:20:28+00:00"
     }
   }
 }

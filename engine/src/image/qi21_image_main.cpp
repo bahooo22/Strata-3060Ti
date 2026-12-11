@@ -262,7 +262,8 @@ int usage() {
                  "                    [--width 1024] [--height 1024] [--seed 42] [--steps 8] [--dump DIR] [--report FILE]\n"
                  "                    [--threads N] [--plan auto|resident|te-released] [--te-mode auto|resident|streamed]\n"
                  "                    [--dit-mode auto|resident|streamed] [--prompt-file FILE (instead of --prompt)]\n"
-                 "                    [--cond-cache DIR (skip the text encoder on a repeated prompt+TE)]\n");
+                 "                    [--cond-cache DIR (skip the text encoder on a repeated prompt+TE)]\n"
+                 "                    [--warm (read the TE/DiT/VAE files into the page cache and exit)]\n");
     return 2;
 }
 
@@ -275,7 +276,7 @@ int main(int argc, char** argv) {
     double cfg_scale = 1.0;
     std::string negative;
     uint64_t seed = 42;
-    bool have_prompt = false;
+    bool have_prompt = false, warm_only = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
@@ -309,7 +310,24 @@ int main(int argc, char** argv) {
         else if (a == "--cfg-scale" && (v = next())) cfg_scale = std::atof(v);
         else if (a == "--negative" && (v = next())) negative = v;
         else if (a == "--cond-cache" && (v = next())) cond_cache_arg = v;
+        else if (a == "--warm") warm_only = true;
         else return usage();
+    }
+    if (warm_only) {                                  // IMG-WARM: page the weights in before the first request
+        std::vector<char> buf(8u << 20);
+        for (const std::string* pth : {&te_path, &dit_path, &vae_path}) {
+            if (pth->empty()) continue;
+            std::ifstream in(*pth, std::ios::binary);
+            if (!in) {
+                std::fprintf(stderr, "strata-image: warm: cannot open %s\n", pth->c_str());
+                return 1;
+            }
+            size_t total = 0;
+            while (in.read(buf.data(), (std::streamsize) buf.size()) || in.gcount() > 0) total += (size_t) in.gcount();
+            std::printf("warm %s: %zu bytes\n", pth->c_str(), total);
+        }
+        std::printf("STRATA-IMAGE WARM OK\n");
+        return 0;
     }
     if (te_path.empty() || dit_path.empty() || vae_path.empty() || !have_prompt || out_png.empty()) return usage();
     if (steps < 1 || steps > 100) {
