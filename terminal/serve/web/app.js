@@ -1969,6 +1969,17 @@ async function vidSettingsLoad() {
     if (!r.ok) return;
     const j = await r.json();
     const v = j.videos || {};
+    if ($("vid-model") && Array.isArray(v.profiles)) {
+      const sel = $("vid-model");
+      sel.innerHTML = "";
+      for (const p of v.profiles) {
+        const o = document.createElement("option");
+        o.value = p.id;
+        o.textContent = p.model || p.id;
+        sel.append(o);
+      }
+      if (v.profile) sel.value = v.profile;
+    }
     if ($("vid-engine")) $("vid-engine").value = v.runner || "cli";
     if ($("vid-server-url") && v.server_url) $("vid-server-url").value = v.server_url;
     vidDaemonState(j.daemon);
@@ -1978,7 +1989,9 @@ function vidDaemonState(d) {
   if (!$("vid-daemon-state")) return;
   const on = !!(d && d.reachable);
   $("vid-daemon-state").textContent = tr("video.daemon", "sd-server daemon") + ": " +
-    (on ? tr("video.daemonOn", "running") + (d.detail ? " (" + d.detail + ")" : "") : tr("video.daemonOff", "stopped"));
+    (on ? tr("video.daemonOn", "running") + (d.profile ? " [" + d.profile + "]" : "") +
+          (d.detail ? " (" + d.detail + ")" : "")
+        : tr("video.daemonOff", "stopped"));
 }
 async function vidPost(path, body) {
   const r = await fetch(path, {method: "POST", headers: headers(true), body: JSON.stringify(body)});
@@ -1992,6 +2005,14 @@ if ($("vid-engine")) $("vid-engine").onchange = async () => {
     toast("success", tr("video.settings", "Settings"), tr("video.engineApplied", "The engine applies to the next clip"));
   } catch (e) { toast("error", tr("video.settings", "Settings"), String(e.message || e), 8000); }
 };
+if ($("vid-model")) $("vid-model").onchange = async () => {
+  try {
+    const j = await vidPost("v1/settings", {videos: {profile: $("vid-model").value}});
+    if (j.note) toast("warn", tr("video.settings", "Settings"), j.note, 9000);
+    else toast("success", tr("video.settings", "Settings"), tr("video.modelApplied", "The model applies to the next clip"));
+    vidDaemon("status");
+  } catch (e) { toast("error", tr("video.settings", "Settings"), String(e.message || e), 8000); }
+};
 if ($("vid-server-url")) $("vid-server-url").onchange = async () => {
   const u = $("vid-server-url").value.trim();
   if (!u) return;
@@ -1999,8 +2020,11 @@ if ($("vid-server-url")) $("vid-server-url").onchange = async () => {
   catch (e) { toast("error", tr("video.settings", "Settings"), String(e.message || e), 8000); }
 };
 async function vidDaemon(action) {
-  try { vidDaemonState(await vidPost("v1/videos/daemon", {action})); }
-  catch (e) { toast("error", tr("video.daemon", "sd-server daemon"), String(e.message || e), 8000); }
+  try {
+    const body = {action};
+    if (action === "start" && $("vid-model") && $("vid-model").value) body.profile = $("vid-model").value;
+    vidDaemonState(await vidPost("v1/videos/daemon", body));
+  } catch (e) { toast("error", tr("video.daemon", "sd-server daemon"), String(e.message || e), 8000); }
 }
 if ($("vid-daemon-start")) $("vid-daemon-start").onclick = () => vidDaemon("start");
 if ($("vid-daemon-stop")) $("vid-daemon-stop").onclick = () => vidDaemon("stop");
@@ -2073,6 +2097,7 @@ $("vid-form").onsubmit = async (ev) => {
   vidSave();
   const body = {prompt, size: $("vid-size").value,
                 frames: Number($("vid-frames").value || 25), fps: Number($("vid-fps").value || 24)};
+  if ($("vid-model") && $("vid-model").value) body.profile = $("vid-model").value;
   if ($("vid-steps") && Number($("vid-steps").value) > 0) body.steps = Number($("vid-steps").value);
   if ($("vid-seed").value !== "") body.seed = Number($("vid-seed").value);
   const first = $("vid-image").files && $("vid-image").files[0];

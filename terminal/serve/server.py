@@ -8700,7 +8700,12 @@ def make_handler(svc: Service):
             cancel = threading.Event()
             self._watch_client(cancel)
             print(f"[strata] video: {job['width']}x{job['height']}, {job['frames']} frames, {job['fps']} fps, "
-                  f"{job['steps']} steps, seed {job['seed']}", flush=True)
+                  f"{job['steps']} steps, seed {job['seed']}, profile {job.get('profile') or gen.cfg.get('profile')}",
+                  flush=True)
+            run_cfg = gen.cfg_for(job)
+            old_policy = gen.policy
+            if run_cfg.get("gpu_policy"):
+                gen.policy = run_cfg["gpu_policy"]      # a heavy LTX profile frees the chat engine's RAM first
             try:
                 with images_api.gpu_turn(svc, gen, job, cancel) as policy:
                     data, ext, figures = gen.run(job, cancel)
@@ -8708,6 +8713,8 @@ def make_handler(svc: Service):
                 self._json(500, {"error": {"type": "server_error", "code": "video_generation_failed",
                                            "message": str(e)}})
                 return
+            finally:
+                gen.policy = old_policy
             name = gen.store(data, ext)
             host = self.headers.get("Host") or f"{self.server.server_address[0]}:{self.server.server_address[1]}"
             scheme = "https" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else "http"
@@ -8727,6 +8734,8 @@ def make_handler(svc: Service):
             if svc.videos is not None:
                 out["videos"] = {"runner": svc.videos.runner, "model": svc.videos.model,
                                  "profile": svc.videos.cfg.get("profile"),
+                                 "profiles": [{"id": k, "model": (p or {}).get("model_name") or k}
+                                              for k, p in svc.videos.profiles.items()],
                                  "server_url": svc.videos.cfg.get("server_url"),
                                  "fps": svc.videos.cfg.get("fps"), "steps": svc.videos.cfg.get("steps"),
                                  "frames": svc.videos.cfg.get("frames"),
@@ -8755,8 +8764,21 @@ def make_handler(svc: Service):
                     raise ValueError('"videos.server_url" must start with http')
                 svc.videos.cfg["server_url"] = str(url)
                 changed["server_url"] = str(url)
+            profile = v.get("profile")
+            if profile is not None:
+                if profile not in svc.videos.profiles:
+                    raise ValueError(f'"videos.profile" must be one of {", ".join(sorted(svc.videos.profiles))}')
+                svc.videos.cfg["profile"] = profile
+                changed["profile"] = profile
             print(f"[strata] settings: videos {changed}", flush=True)
-            self._json(200, {"videos": changed})
+            out = {"videos": changed}
+            d = getattr(svc, "video_daemon", None)
+            if d is not None and changed.get("profile"):
+                st = d.status()
+                if st.get("reachable") and st.get("profile") != changed["profile"]:
+                    out["note"] = ("the daemon keeps the previous model: press Start daemon to restart it "
+                                   "with the new profile")
+            self._json(200, out)
 
         def _video_daemon(self, req):
             """POST /v1/videos/daemon {"action": "start"|"stop"|"status"}: the long-lived sd-server."""
@@ -8767,8 +8789,10 @@ def make_handler(svc: Service):
                 return
             action = str(req.get("action") or "status")
             if action == "start":
+                profile = str(req.get("profile") or svc.videos.cfg.get("profile") or "")
+                run_cfg = svc.videos.cfg_for({"profile": profile})
                 try:
-                    st = d.start()
+                    st = d.start(profile=profile, files=videos_api.daemon_files(run_cfg))
                 except OSError as e:
                     self._json(500, {"error": {"type": "server_error", "message": f"sd-server did not start: {e}"}})
                     return

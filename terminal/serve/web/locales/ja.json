@@ -322,5 +322,8 @@
   "video.daemonHelp": "バックグラウンドの sd-server を起動/停止します。稼働中のデーモンは約 27 GiB RAM を使います。状態は応答の有無を示します。エンジン変更は次回リクエストから反映されます。",
   "video.daemonOn": "稼働中",
   "video.daemonOff": "停止",
-  "video.engineApplied": "エンジンは次のクリップに適用されます"
+  "video.engineApplied": "エンジンは次のクリップに適用されます",
+  "video.videoModel": "動画モデル",
+  "video.videoModelHelp": "MiniMax-H3 Q4 — 4 ステップ、ステレオ音声付き、最速（既定、デーモン対応）。LTX-2.5 Q8（Q4 テキストエンコーダー）— 画質が高い、8 ステップ、約 3 分。LTX Q8 + Q8 エンコーダー — テキスト理解が最大、より遅い（32 GiB RAM でスワップ）。LTX hires — 320x192 の下書きを ×2 で 640x384 に、最も精細で長い。LTX は独自プロセス（DGL）で動作し、デーモン設定は適用されません。",
+  "video.modelApplied": "モデルは次のクリップに適用されます"
 }

@@ -328,5 +328,8 @@
   "video.daemonHelp": "Démarre/arrête le sd-server en arrière-plan. Un démon actif occupe ~27 Gio de RAM ; l'état indique s'il répond. Le changement de moteur s'applique aussitôt (lu à chaque requête).",
   "video.daemonOn": "actif",
   "video.daemonOff": "arrêté",
-  "video.engineApplied": "Le moteur s'applique au clip suivant"
+  "video.engineApplied": "Le moteur s'applique au clip suivant",
+  "video.videoModel": "Modèle vidéo",
+  "video.videoModelHelp": "MiniMax-H3 Q4 — 4 étapes, vidéo avec son stéréo, le plus rapide (par défaut ; fonctionne avec le démon). LTX-2.5 Q8 avec encodeur Q4 — meilleure qualité d'image, 8 étapes, ~3 min. LTX Q8 + encodeur Q8 — compréhension du texte maximale, plus lent (swap sur 32 Gio de RAM). LTX hires — ébauche 320x192 agrandie ×2 en 640x384, le plus net et le plus long. LTX tourne dans son propre processus (DGL) ; l'option démon ne s'y applique pas.",
+  "video.modelApplied": "Le modèle s'applique au clip suivant"
 }

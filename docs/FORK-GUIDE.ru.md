@@ -180,8 +180,10 @@ Q8-модель + TE Q4 (7.5 ГБ). Первый прогон читает ве�
 Долгоживущий режим: собран `sd-server.exe` (то же дерево), демон поднимается скриптом
 `terminal/tools/video/sd_server_daemon.py --start` (порт 8767, `--status` — проверка). В конфиге serve:
 `"videos": {"runner": "server", "server_url": "http://127.0.0.1:8767"}` — модель грузится один раз,
-повторные запросы не платят за загрузку. Hires для LTX: latent-апскейлер x2 (996 МБ,
-`D:/Strata/video/ltx/upscaler/`) и DGL-скрипт `ltx-2-5-spatial-upscale.dgl` (hires_steps 6).
+повторные запросы не платят за загрузку. Демон работает с выбранным профилем (MiniMax или LTX): Start
+daemon поднимает/перезапускает его под этот профиль, статус показывает активный профиль. Другой профиль
+при запущенном демоне требует перезапуска (UI скажет). LTX-2.5 идёт native-путём (и cli, и демон); hires —
+DGL-скрипт `ltx-2-5-spatial-upscale.dgl` (latent-апскейлер ×2, 996 МБ, `D:/Strata/video/ltx/upscaler/`).
 
 Image-to-video (i2av): `POST /v1/videos` принимает `image_b64` (первый кадр), `end_image_b64` (последний)
 и `strength` (0..1) — клип со звуком начинается с картинки; в UI это поля First frame / Last frame /

@@ -328,5 +328,8 @@
   "video.daemonHelp": "Inicia/para o sd-server em segundo plano. Um daemon ativo ocupa ~27 GiB de RAM; o estado mostra se responde. A troca de motor vale na hora (lida por pedido).",
   "video.daemonOn": "ativo",
   "video.daemonOff": "parado",
-  "video.engineApplied": "O motor vale para o próximo clipe"
+  "video.engineApplied": "O motor vale para o próximo clipe",
+  "video.videoModel": "Modelo de vídeo",
+  "video.videoModelHelp": "MiniMax-H3 Q4 — 4 passos, vídeo com som estéreo, o mais rápido (padrão; funciona com o daemon). LTX-2.5 Q8 com codificador Q4 — imagem melhor, 8 passos, ~3 min. LTX Q8 + codificador Q8 — compreensão máxima do texto, mais lento (swap em 32 GiB de RAM). LTX hires — rascunho 320x192 ampliado ×2 para 640x384, o mais nítido e longo. LTX roda em processo próprio (DGL); a opção de daemon não vale para ele.",
+  "video.modelApplied": "O modelo vale para o próximo clipe"
 }

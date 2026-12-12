@@ -321,6 +321,7 @@
   "video.hint": "One job at a time; a chat request waits for it (and the other way round).",
   "video.lastFrame": "Last frame",
   "video.model": "Model",
+  "video.modelApplied": "The model applies to the next clip",
   "video.profile": "Profile",
   "video.prompt": "Describe the video…",
   "video.runner": "Runner",
@@ -328,5 +329,7 @@
   "video.settings": "Settings",
   "video.steps": "Steps (empty: the profile's)",
   "video.strength": "Strength",
-  "video.title": "Make a video"
+  "video.title": "Make a video",
+  "video.videoModel": "Video model",
+  "video.videoModelHelp": "MiniMax-H3 Q4 = 4 steps, video with stereo sound, the fastest (default; works with the daemon). LTX-2.5 Q8 with the Q4 text encoder = higher picture quality, 8 steps, ~3 min. LTX Q8 + Q8 encoder = maximum text understanding, slower (swaps on 32 GiB RAM). LTX hires = a 320x192 draft upscaled x2 to 640x384, the sharpest, longest. LTX runs in its own process (DGL), the daemon option does not apply to it."
 }

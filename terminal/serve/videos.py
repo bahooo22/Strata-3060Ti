@@ -28,13 +28,25 @@ VIDEO_MIME = {".webm": "video/webm", ".mp4": "video/mp4", ".avi": "video/x-msvid
 MODEL_NAME = "MiniMax-H3"
 
 
+def daemon_files(cfg: dict) -> dict:
+    """The sd-server component files of a profile (native keys; DGL profiles map onto the same slots)."""
+    if cfg.get("engine") == "dgl":
+        return {"diffusion_model": cfg["model_path"], "llm": cfg["text_path"],
+                "vae": cfg["vae_path"], "audio_vae": cfg["audio_vae_path"]}
+    return {k: cfg[k] for k in ("diffusion_model", "vae", "audio_vae", "llm")}
+
+
 class VideoDaemon:
-    """The long-lived sd-server behind runner "server": started/stopped from the UI, one process per serve."""
+    """The long-lived sd-server behind runner "server": started/stopped from the UI, one process per serve.
+
+    One profile at a time: a start with other component files restarts the daemon (the 32 GiB rig cannot keep
+    the MiniMax and LTX sets loaded together)."""
 
     def __init__(self, exe: str, files: dict, port: int = 8767, cuda: str = r"F:/CUDA/cuda-13.3",
                  ffmpeg: str = r"C:/ffmpeg/bin/ffmpeg.exe", log=None):
         self.exe, self.files, self.port, self.cuda, self.ffmpeg, self.log = exe, files, port, cuda, ffmpeg, log
         self.proc = None
+        self.active = None                              # the profile the daemon was started with (shown in settings)
 
     def url(self) -> str:
         return f"http://127.0.0.1:{self.port}"
@@ -51,14 +63,18 @@ class VideoDaemon:
         except Exception as e:  # noqa: BLE001 - "why not" is the status
             detail = str(e)
         return {"running": self.proc is not None and self.proc.poll() is None, "reachable": up,
-                "url": self.url(), "detail": detail}
+                "url": self.url(), "detail": detail, "profile": self.active}
 
-    def start(self) -> dict:
+    def start(self, profile: str | None = None, files: dict | None = None) -> dict:
         import os
         import subprocess
+        files = files or self.files
         st = self.status()
-        if st["reachable"]:
+        if st["reachable"] and profile == self.active:
             return {**st, "started": False}
+        if st["reachable"] or (self.proc is not None and self.proc.poll() is None):
+            self.stop()                                # another profile (or a foreign process): one at a time
+        self.files, self.active = files, profile
         env = dict(os.environ)
         env["PATH"] = os.pathsep.join([f"{self.cuda}/bin", r"C:/Windows/System32", env.get("PATH", "")])
         if __import__("pathlib").Path(self.ffmpeg).is_file():
@@ -79,6 +95,7 @@ class VideoDaemon:
             if self.proc.poll() is None:
                 self.proc.kill()
         self.proc = None
+        self.active = None
         return self.status()
 
 
@@ -147,6 +164,13 @@ def parse_video_request(req: dict, cfg: dict) -> dict:
             raise VideoRequestError(f'"{key}" must carry 1 byte to 32 MiB of an image')
         return data
     image, end_image = _image("image_b64"), _image("end_image_b64")
+    profile = req.get("profile")
+    if profile is not None:
+        profiles = cfg.get("profiles") or {}
+        if profiles and profile not in profiles:
+            raise VideoRequestError(f'"profile" must be one of {", ".join(sorted(profiles))}, not {profile!r}')
+        if not isinstance(profile, str):
+            raise VideoRequestError('"profile" must be a string')
     try:
         strength = float(req.get("strength", 0.75 if image else 0.0))
     except (TypeError, ValueError):
@@ -154,7 +178,7 @@ def parse_video_request(req: dict, cfg: dict) -> dict:
     if not 0.0 <= strength <= 1.0:
         raise VideoRequestError(f'"strength" must be from 0 to 1, not {strength:g}')
     return {"prompt": prompt, "negative": negative, "width": width, "height": height, "frames": frames,
-            "fps": fps, "steps": steps, "seed": seed, "cfg_scale": cfg_scale,
+            "fps": fps, "steps": steps, "seed": seed, "cfg_scale": cfg_scale, "profile": profile,
             "image": image, "end_image": end_image, "strength": strength}
 
 
@@ -195,6 +219,7 @@ class VideoGen:
             raise ValueError(f'videos "runner" must be cli or server, not {self.runner!r}')
         if self.runner == "server" and not (self.cfg.get("server_url") or "").startswith("http"):
             raise ValueError('videos "runner": "server" needs "server_url" (http://127.0.0.1:<port>)')
+        self.profiles = self.cfg.get("profiles") or {}
         for k in ("exe", "diffusion_model", "llm", "vae", "audio_vae"):
             if not isinstance(self.cfg.get(k), str) or not self.cfg[k]:
                 raise ValueError(f'the config\'s "videos" section needs "{k}" (run setup with --video again)')
@@ -243,13 +268,36 @@ class VideoGen:
         self._prune()
         return name
 
+    def cfg_for(self, job: dict) -> dict:
+        """The config of the request's profile (MiniMax native / LTX via DGL / LTX hires), merged over the base."""
+        name = job.get("profile") or self.cfg.get("profile")
+        prof = self.profiles.get(name or "")
+        if not prof or name == self.cfg.get("profile"):
+            return self.cfg
+        merged = dict(self.cfg)
+        merged.update(prof)
+        merged["profile"] = name
+        return merged
+
+    def _missing(self, cfg: dict) -> list[str]:
+        keys = ("exe", "diffusion_model", "llm", "vae", "audio_vae")
+        if cfg.get("engine") == "dgl":
+            keys = ("exe", "model_path", "text_path", "vae_path", "audio_vae_path")
+        return [cfg[k] for k in keys if cfg.get(k) and not Path(cfg[k]).exists()]
+
+    def missing(self) -> list[str]:
+        return self._missing(self.cfg)
+
     def run(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
         """Run sd-cli (or a long-lived sd-server) for `job` (parse_video_request's dict) -> (the video's bytes,
         its extension, figures).  The caller holds the GPU turn.  VideoJobFailed when the job fails, times out
         or is cancelled."""
+        run_cfg = self.cfg_for(job)
+        if run_cfg.get("engine") == "dgl":              # LTX-2.5 and its hires pass: a DGL script with our weights
+            return self._run_dgl(run_cfg, job, cancel)
         if self.runner == "server":
-            return self._run_server(job, cancel)
-        gone = self.missing()
+            return self._run_server(run_cfg, job, cancel)
+        gone = self._missing(run_cfg)
         if gone:
             self.totals["failed"] += 1
             raise VideoJobFailed("the video model files are missing: " + ", ".join(gone))
@@ -322,12 +370,100 @@ class VideoGen:
         self.last = figures
         return data, ext, figures
 
-    def _run_server(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
+    def _run_dgl(self, cfg: dict, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
+        """LTX-2.5 (plain or hires) through a DGL script: the profile names the script, weights and hires upscaler."""
+        gone = self._missing(cfg)
+        if gone:
+            self.totals["failed"] += 1
+            raise VideoJobFailed("the video model files are missing: " + ", ".join(gone))
+        work = Path(tempfile.mkdtemp(prefix="job-", dir=self.dir))
+        if job.get("image"):
+            (work / "first.png").write_bytes(job["image"])
+            job["image_path"] = str(work / "first.png")
+        script = str(cfg.get("dgl_script_i2v") or cfg["dgl_script"]) if job.get("image_path") else str(cfg["dgl_script"])
+        if job.get("image_path") and not cfg.get("dgl_script_i2v"):
+            raise VideoJobFailed("this video profile does not accept a first frame (no image-to-video script)")
+        out_pattern = str(work / "out_%05d.avi")
+        cmd = [str(cfg["exe"]), "-M", "dgl", "--script", script,
+               "--dgl-arg", f"model_path={cfg['model_path']}", "--dgl-arg", f"text_path={cfg['text_path']}",
+               "--dgl-arg", f"vae_path={cfg['vae_path']}", "--dgl-arg", f"audio_vae_path={cfg['audio_vae_path']}",
+               "--dgl-arg", f"output_path={out_pattern}",
+               "--dgl-arg", f"prompt={job['prompt']}", "--dgl-arg", f"negative_prompt={job['negative']}",
+               "--dgl-arg", f"width={job['width']}", "--dgl-arg", f"height={job['height']}",
+               "--dgl-arg", f"frames={job['frames']}", "--dgl-arg", f"fps={job['fps']}",
+               "--dgl-arg", f"steps={job['steps']}", "--dgl-arg", f"cfg_scale={job['cfg_scale']:g}",
+               "--dgl-arg", f"seed={job['seed']}"]
+        if cfg.get("hires_model_path"):
+            cmd += ["--dgl-arg", f"hires_model_path={cfg['hires_model_path']}",
+                    "--dgl-arg", f"hires_steps={cfg.get('hires_steps') or 4}",
+                    "--dgl-arg", f"hires_scheduler_steps={cfg.get('hires_scheduler_steps') or 4}"]
+        if job.get("image_path"):
+            cmd += ["--dgl-arg", f"first_frame_path={job['image_path']}",
+                    "--dgl-arg", f"strength={job.get('strength', 0.75):g}"]
+        timeout = float(cfg.get("timeout_s") or 7200)
+        logf = work / "sd-cli.log"
+        t0 = time.monotonic()
+        with self.lock:
+            with open(logf, "w", encoding="utf-8", errors="replace") as lf:
+                try:
+                    from serve import lifeline
+                    proc = lifeline.popen(cmd, "video", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                          stdin=subprocess.DEVNULL, env=image_env(cfg),
+                                          cwd=str(work), text=True, errors="replace", bufsize=1)
+                except OSError as e:
+                    raise VideoJobFailed(f"sd-cli did not start ({cmd[0]}): {e}") from e
+                why = None
+                reader = threading.Thread(target=lambda: [lf.write(line) for line in proc.stdout], daemon=True)
+                reader.start()
+                while proc.poll() is None:
+                    if cancel is not None and cancel.is_set():
+                        why = "cancelled (the client left)"
+                    elif time.monotonic() - t0 > timeout:
+                        why = f"it ran past timeout_s ({timeout:g} s)"
+                    if why:
+                        proc.kill()
+                        break
+                    time.sleep(0.2)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=30)
+                reader.join(timeout=10)
+                with contextlib.suppress(Exception):
+                    proc.stdout.close()
+        secs = time.monotonic() - t0
+        log = logf.read_text(encoding="utf-8", errors="replace")
+        produced = sorted(p for p in work.glob("out_*") if p.suffix.lower() in (".avi", ".webm", ".mp4"))
+        try:
+            if why or proc.returncode != 0 or not produced:
+                self.totals["failed"] += 1
+                tail = "\n".join(log.strip().splitlines()[-12:])
+                what = why or (f"sd-cli exited with code {proc.returncode}" if proc.returncode
+                               else "sd-cli wrote no video")
+                self._say(f"video job failed: {what}\n{tail}")
+                raise VideoJobFailed(f"{what}; the end of its log:\n{tail}")
+            made = produced[0]
+            data = made.read_bytes()
+            ext = made.suffix.lower()
+        finally:
+            for p in work.iterdir():
+                with contextlib.suppress(OSError):
+                    p.unlink()
+            with contextlib.suppress(OSError):
+                work.rmdir()
+        figures = {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
+                   "size": f"{job['width']}x{job['height']}", "steps": job["steps"], "seed": job["seed"],
+                   "engine": "dgl", "profile": cfg.get("profile"), "hires": bool(cfg.get("hires_model_path"))}
+        self.totals["jobs"] += 1
+        self.totals["videos"] += 1
+        self.totals["seconds"] += secs
+        self.last = figures
+        return data, ext, figures
+
+    def _run_server(self, cfg: dict, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
         """POST /sdcpp/v1/vid_gen on a long-lived sd-server (the model loads once), poll the job, decode the
         result.  The server keeps the weights warm between requests — the point of the daemon."""
         import json as _json
         import urllib.request as _url
-        base = self.cfg["server_url"].rstrip("/")
+        base = (cfg.get("server_url") or f"http://127.0.0.1:{cfg.get('daemon_port') or 8767}").rstrip("/")
         body = {"prompt": job["prompt"], "width": job["width"], "height": job["height"],
                 "video_frames": job["frames"], "fps": job["fps"], "seed": job["seed"],
                 "output_format": "webm",
@@ -390,7 +526,8 @@ class VideoGen:
         secs = time.monotonic() - t0
         figures = {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
                    "size": f"{job['width']}x{job['height']}", "steps": job["steps"], "seed": job["seed"],
-                   "backend": "cuda", "runner": "server", "frame_count": res.get("frame_count")}
+                   "backend": "cuda", "runner": "server", "profile": cfg.get("profile"),
+                   "frame_count": res.get("frame_count")}
         self.totals["jobs"] += 1
         self.totals["videos"] += 1
         self.totals["seconds"] += secs

@@ -34,6 +34,48 @@ VIDEO_FILES = {
     "audio_vae": VIDEO_DIR / "vae" / "minimax_h3_audio_vae_fp32.safetensors",
     "llm": VIDEO_TE_DIR / "Sakura-MiniMax-H3-TextEncoder-Uncensored-Q4_K_M-14.05GiB.gguf",
 }
+# V2: LTX-2.5 through DGL scripts (model Q8 on C:, the Q4/Q8 text encoders and the upscaler on D:)
+VIDEO_LTX_DIR = pathlib.Path(os.environ.get("STRATA_VIDEO_LTX_DIR", r"C:/Strata/video/ltx"))
+VIDEO_LTX_TE_DIR = pathlib.Path(os.environ.get("STRATA_VIDEO_LTX_TE_DIR", r"D:/Strata/video/ltx"))
+VIDEO_LTX_FILES = {
+    "model_path": VIDEO_LTX_DIR / "ltx25_uncensored_v1.1-Q8_0.gguf",
+    "text_path_q4": VIDEO_LTX_TE_DIR / "gemma4_12b_ltx25_uncensored-Q4_K_M.gguf",
+    "text_path_q8": VIDEO_LTX_TE_DIR / "gemma4_12b_ltx25_uncensored-Q8_0.gguf",
+    "vae_path": VIDEO_LTX_DIR / "vae" / "ltx25_video_vae_conv_bf16.safetensors",
+    "audio_vae_path": VIDEO_LTX_DIR / "vae" / "ltx25_uncensored_audio_vae.safetensors",
+    "hires_model_path": VIDEO_LTX_TE_DIR / "upscaler" / "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+}
+VIDEO_DGL_DIR = pathlib.Path(os.environ.get("STRATA_VIDEO_DGL_DIR",
+                                            r"C:/Projects/Strata-3060Ti/sd.cpp/src/dgl-templates/ltx2"))
+
+
+def video_profiles() -> dict:
+    """The video models the UI offers: MiniMax-H3 (native, video+audio, 4 steps) and LTX-2.5 via DGL
+    (Q8 model; Q4 or Q8 text encoder; a hires pass with the x2 latent upscaler)."""
+    ltx = {k: str(v) for k, v in VIDEO_LTX_FILES.items()}
+    mm = {k: str(v) for k, v in VIDEO_FILES.items()}
+    dgl = lambda name: str(VIDEO_DGL_DIR / name)          # noqa: E731
+    return {
+        "video_minimax": {"engine": "native", "model_name": "MiniMax-H3 Q4_K_M",
+                          **mm, "args": ["--backend", "te=cpu", "--diffusion-fa"],
+                          "fps": 24, "steps": 4, "frames": 25},
+        "ltx_q8_te4": {"engine": "native", "model_name": "LTX-2.5 Q8 + TE Q4", "gpu_policy": "unload",
+                       "diffusion_model": ltx["model_path"], "llm": ltx["text_path_q4"],
+                       "vae": ltx["vae_path"], "audio_vae": ltx["audio_vae_path"],
+                       "args": ["--backend", "te=cpu"],
+                       "fps": 24, "steps": 8, "cfg_scale": 3.0, "frames": 25},
+        "ltx_q8_te8": {"engine": "native", "model_name": "LTX-2.5 Q8 + TE Q8 (quality)", "gpu_policy": "unload",
+                       "diffusion_model": ltx["model_path"], "llm": ltx["text_path_q8"],
+                       "vae": ltx["vae_path"], "audio_vae": ltx["audio_vae_path"],
+                       "args": ["--backend", "te=cpu"],
+                       "fps": 24, "steps": 8, "cfg_scale": 3.0, "frames": 25},
+        "ltx_hires": {"engine": "dgl", "model_name": "LTX-2.5 Q8 + x2 hires", "gpu_policy": "unload",
+                      "model_path": ltx["model_path"], "text_path": ltx["text_path_q4"],
+                      "vae_path": ltx["vae_path"], "audio_vae_path": ltx["audio_vae_path"],
+                      "hires_model_path": ltx["hires_model_path"], "hires_steps": 4, "hires_scheduler_steps": 4,
+                      "dgl_script": dgl("ltx-2-5-spatial-upscale.dgl"),
+                      "fps": 24, "steps": 8, "frames": 25},
+    }
 sys.path.insert(0, str(HERE / "tools" / "image"))
 import sakura  # noqa: E402  (the fork's image profile: Sakura Qwen-Image-2.1-Turbo Uncensored)
 STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
@@ -176,9 +218,10 @@ def videos_ready() -> tuple[bool, list[str]]:
 
 
 def videos_section() -> dict:
-    """serve/videos.py's config: the model card's command -- 640x384, 25 frames at 24 fps, 4 steps, CFG 1,
-    the text encoder on the CPU (the 14 GiB encoder does not fit the card) and --diffusion-fa."""
+    """serve/videos.py's config: the base is the MiniMax-H3 card command (640x384, 25 frames at 24 fps, 4 steps,
+    CFG 1, the text encoder on the CPU, --diffusion-fa); "profiles" holds every video model the UI may pick."""
     return {"exe": str(VIDEO_EXE), "model_name": "MiniMax-H3", "profile": "video_minimax",
+            "profiles": video_profiles(),
             "backend": "cuda", "quant": "Q4_K_M",
             "server_exe": str(VIDEO_EXE.parent / "sd-server.exe"), "daemon_port": 8767,
             **{k: str(v) for k, v in VIDEO_FILES.items()},

@@ -83,6 +83,27 @@ class ParseTests(unittest.TestCase):
         with self.assertRaises(videos_api.VideoRequestError):
             videos_api.parse_video_request({"prompt": "x", "image_b64": png, "strength": 1.5}, {})
 
+    def test_profiles_merge_and_dgl(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = video_cfg(d, profiles={
+                "ltx": {"engine": "dgl", "model_path": "m.gguf", "text_path": "t.gguf", "vae_path": "v.bin",
+                        "audio_vae_path": "a.bin", "dgl_script": "x.dgl", "steps": 8}})
+            gen = videos_api.VideoGen(cfg)
+            job = videos_api.parse_video_request({"prompt": "x", "profile": "ltx"}, cfg)
+            run_cfg = gen.cfg_for(job)
+            self.assertEqual(run_cfg["engine"], "dgl")
+            self.assertEqual(run_cfg["profile"], "ltx")
+            self.assertEqual(run_cfg["steps"], 8)
+            with self.assertRaises(videos_api.VideoRequestError):
+                videos_api.parse_video_request({"prompt": "x", "profile": "bogus"}, cfg)
+
+    def test_daemon_files_mapping(self):
+        native = {"diffusion_model": "d", "vae": "v", "audio_vae": "a", "llm": "l"}
+        self.assertEqual(videos_api.daemon_files(native), native)
+        dgl = {"engine": "dgl", "model_path": "m", "text_path": "t", "vae_path": "v", "audio_vae_path": "a"}
+        self.assertEqual(videos_api.daemon_files(dgl),
+                         {"diffusion_model": "m", "llm": "t", "vae": "v", "audio_vae": "a"})
+
     def test_seed_minus_one_is_random(self):
         a = videos_api.parse_video_request({"prompt": "x", "seed": -1}, {})
         self.assertTrue(0 <= a["seed"] < 2 ** 31)
@@ -222,6 +243,8 @@ class OverHttp(unittest.TestCase):
         self.assertEqual(self.svc.videos.runner, "server")
         self.assertEqual(self.svc.videos.cfg["server_url"], "http://127.0.0.1:9876")
         code, body = self.post({"videos": {"runner": "bogus"}}, "/v1/settings")
+        self.assertEqual(code, 400)
+        code, body = self.post({"videos": {"profile": "bogus"}}, "/v1/settings")
         self.assertEqual(code, 400)
 
     def test_bad_request(self):
