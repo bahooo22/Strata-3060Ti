@@ -732,3 +732,4 @@
 {"time": "2026-12-12T05:08:35+00:00", "taskId": "IMG-ANIMUI", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-12T05:33:01+00:00", "taskId": "IMG-ANIMHELP", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-12T05:42:35+00:00", "taskId": "IMG-PROFILE", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
+{"time": "2026-12-12T06:10:45+00:00", "taskId": "IMG-FRAMELIMIT", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}

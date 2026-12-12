@@ -165,8 +165,8 @@ def main() -> int:
     ap.add_argument("--keep-frames", action="store_true")
     ap.add_argument("--work", help="folder for the frames (default: a temp dir)")
     a = ap.parse_args()
-    if not 2 <= a.frames <= 32:
-        ap.error("--frames 2..32")
+    if not 2 <= a.frames <= 512:
+        ap.error("--frames 2..512")
     if not 1 <= a.fps <= 30:
         ap.error("--fps 1..30")
     return build(a)
