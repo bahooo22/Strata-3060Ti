@@ -16,6 +16,11 @@
   VAE Wan-layout, FlowMatch dynamic sigmas, CFG, аниматор кадров.
 - Профили image (`quality`, `viggle4`/`viggle4_q8`, `chatr_bf16`, opt-in `viggle4_q5`) и серверный
   мост `terminal/serve/images.py`.
+- Видео-раннер: отдельный `sd-cli.exe` из upstream stable-diffusion.cpp (дерево `sd.cpp/`, в git не входит;
+  сборка — `glm/scripts/sdcpp-video-build.bat`). MiniMax-H3 — видео+стерео-звук за 4 шага; LTX-2.5 —
+  opt-in максимум качества. Мост `terminal/serve/videos.py`, `POST /v1/videos`, вкладка Video.
+- Озвучка: Kokoro-82M на CPU (`terminal/serve/tts.py`) — `POST /v1/audio/speech` (wav/mp3) и склейка
+  речи с клипом `POST /v1/videos/mux` через FFmpeg.
 - Ускорения q36/q4_lite и служебные скрипты (KV-типы, prefill, SSD-тиры) — см. `LOCAL.ru.md`.
 
 ## 2. Требования
@@ -23,9 +28,11 @@
 - Windows 10/11 x64.
 - NVIDIA: драйвер с CUDA 13.x; сборка под sm_86. Для сборки — MSVC 2022 и CUDA Toolkit 13.3
   (пути в bat-файлах форка: `F:/CUDA/cuda-13.3`, `F:/Program Files/Microsoft Visual Studio/18/...`).
-- Python 3.10+ — `START-HERE.bat` сам поставит 3.12 в профиль пользователя, если его нет.
+- Python 3.12 — рекомендуемая и проверенная версия (3.12.9 с python.org). Python 3.15 не подходит для
+  озвучки: у torch/kokoro нет колёс. `START-HERE.bat` сам поставит 3.12 в профиль пользователя, если его нет.
 - Память: 32 ГиБ RAM и 8 ГиБ VRAM — профили рассчитаны на эту конфигурацию (стриминг DiT/TE).
-  Диск: ~17 ГБ на image-модели Q8+ и ~50 ГБ на чат-модели.
+  Диск: ~17 ГБ на image-модели Q8+, ~50 ГБ на чат-модели, ~24 ГБ на MiniMax-H3 и ~38 ГБ на LTX-2.5.
+- FFmpeg (`C:/ffmpeg/bin/ffmpeg.exe`): нужен для звука в webm, mp3-озвучки и склейки клипа.
 - AMD/HIP: upstream поддерживает, этот форк на AMD не проверялся.
 
 ## 3. Быстрый старт
@@ -38,7 +45,9 @@
    Окно: `--context 204800` (авто по машине), порт `--port 8080`, SSD-тир экспертов `--ssd`.
 5. Image-генерация: `--images auto|on|off` (auto включает, когда exe и файлы на месте) и профиль
    `--images-profile quality|viggle4|viggle4_q8|chatr_bf16`.
-6. Откройте `http://127.0.0.1:8080` (веб-морда) — API OpenAI-совместимый: `http://127.0.0.1:8080/v1`.
+6. Видео и озвучка: `--video auto|on|off` и `--tts auto|on|off` (auto — когда sd-cli/веса и пакеты
+   kokoro на месте); вкладка Video в веб-морде.
+7. Откройте `http://127.0.0.1:8080` (веб-морда) — API OpenAI-совместимый: `http://127.0.0.1:8080/v1`.
 
 ## 4. Где лежат модели
 
@@ -59,7 +68,15 @@ D:/Strata/
       chatr/qwen-image-2.1-step90000-BF16.gguf            # ChatR base BF16
       unsloth_vae/qwen_image_2.1_vae_bf16.safetensors     # VAE Wan-layout (Unsloth)
   packs/qwen4-abiray-iq4/tokenizer, packs/qwen36-iq4xs/tokenizer
+
+C:/Strata/video/minimax/  Sakura-MiniMax-H3-TextEncoder-Uncensored-Q4_K_M-14.05GiB.gguf   # TE (15.1 ГБ)
+D:/Strata/video/minimax/  minimax_h3_fl2va_pruned-Q4_K_M.gguf (11.4 ГБ) + vae/*.safetensors
+C:/Strata/video/ltx/      ltx25_uncensored_v1.1-Q8_0.gguf (22.3 ГБ) + conv/audio VAE
+D:/Strata/video/ltx/      gemma4_12b_ltx25_uncensored-Q4_K_M.gguf (7.5 ГБ)   # TE для LTX
 ```
+
+Пути видео задаются в `fork_setup.py` (`VIDEO_EXE`, `VIDEO_DIR`, `VIDEO_TE_DIR`) и переопределяются
+env `STRATA_VIDEO_EXE`, `STRATA_VIDEO_DIR`, `STRATA_VIDEO_TE_DIR`.
 
 Чтобы перенести модели — поправьте `MODELS_DIR`/пути в этих двух файлах; имя и размер файлов должны
 совпадать с записями `FILES` в `sakura.py` (там же SHA-256), иначе `--check`/`images_ready` скажут, чего
@@ -77,6 +94,9 @@ D:/Strata/
   0.635 ГБ VRAM) — он же uncensored.
 - VAE: safetensors **Wan-layout** (`qwen_image_2.1_vae_bf16`, копия Unsloth). Файл Comfy-Org с
   diffusers-именами не подходит.
+- Видео: MiniMax-H3 — GGUF Q4_K_M (4 шага, uncensored-карточка MobiusDevelopment) + audio VAE; LTX-2.5 —
+  GGUF Q8_0 (Q4_K_M как экономный вариант), TE gemma4 Q4/Q8, видео-VAE **только conv** (diffusion-декодер
+  sd.cpp не принимает; conv берётся из `unsloth/LTX-2.5-GGUF`).
 
 ## 6. Модели, на которых мы работаем
 
@@ -89,6 +109,12 @@ D:/Strata/
 | `unsloth_vae/qwen_image_2.1_vae_bf16.safetensors` | 675 508 656 | `71879ffd` | Unsloth, Qwen-Image-2.1 (VAE) | к цензуре не относится |
 | `Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf` | ~31 ГБ | — | HF Abiray (Qwen4-35B-A3B Uncensored, i1) | да (в имени) |
 | `KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf` | ~18 ГБ | — | HF провайдера KAT-Coder (i1) | нет пометки |
+| `minimax_h3_fl2va_pruned-Q4_K_M.gguf` | 11 420 663 904 | — | [MobiusDevelopment/MiniMax-H3-Uncensored-Q4_K_M](https://huggingface.co/MobiusDevelopment/MiniMax-H3-Uncensored-Q4_K_M) | **да** |
+| `Sakura-MiniMax-H3-TextEncoder-…-14.05GiB.gguf` | 15 084 123 104 | — | там же (text encoder) | **да** |
+| `minimax_h3_video_vae_fp16` / `minimax_h3_audio_vae_fp32` | 5 207 808 496 / 605 254 808 | — | там же (vae/) | к цензуре не относится |
+| `ltx25_uncensored_v1.1-Q8_0.gguf` | 22 334 842 304 | — | [ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8](https://huggingface.co/ChrisColeTech/LTX-2.5-uncensored-v1.1-FP8) (split/) | **да** |
+| `gemma4_12b_ltx25_uncensored-Q4_K_M.gguf` | 7 509 634 752 | — | там же (split/text_encoders/gguf/) | **да** |
+| `ltx-2.5-video-vae-conv-bf16.safetensors` | 1 452 269 922 | — | [unsloth/LTX-2.5-GGUF](https://huggingface.co/unsloth/LTX-2.5-GGUF) (vae/) + audio VAE | к цензуре не относится |
 
 Лицензии смотрите в карточках репозиториев (Qwen Research License у Qwen-Image-2.1-производных; у
 каждого файла — свой LICENSE/NOTICE). SHA-256 целиком — в `terminal/tools/image/sakura.py` (`FILES`).
@@ -115,7 +141,63 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 В веб-морде на вкладке Images есть блок **Animate** (Frames, FPS, Motion, APNG/GIF): это тот же
 `animate.py` через `POST /v1/images/animations`, одна GPU-задача за раз.
 
-## 8. Чат q36/q4
+## 8. Видео: MiniMax-H3 и LTX-2.5
+
+Движок — upstream stable-diffusion.cpp @571e42f, собранный **отдельным** `sd-cli.exe` (дерево `sd.cpp/`,
+в git не входит): пин Qwen-Image (`terminal/tools/image/qimage.py`) и `engine-image/strata-image.exe`
+не затрагиваются. Сборка (CUDA 13.3, sm_86, webm/webp):
+
+```
+cmake -G Ninja -S sd.cpp/src -B sd.cpp/build -DCMAKE_BUILD_TYPE=Release -DSD_CUDA=ON \
+  -DCMAKE_CUDA_ARCHITECTURES=86 -DSD_BUILD_EXAMPLES=ON -DSD_BUILD_SHARED_LIBS=OFF \
+  -DGGML_NATIVE=ON -DSD_WEBM=ON -DSD_WEBP=ON
+cmake --build sd.cpp/build --target sd-cli -j 6
+```
+
+Профиль `video_minimax` (fork_setup `--video auto|on|off`): MiniMax-H3 `640x384`, 25 кадров, 24 fps,
+4 шага, CFG 1.0, `--backend te=cpu` (TE 15 ГиБ на CPU — в 8 ГиБ не влезает), `--diffusion-fa`,
+`SD_FFMPEG_PATH=C:/ffmpeg/bin/ffmpeg.exe` (webm-аудио кодирует только FFmpeg).
+
+| Что | Замер (RTX 3060 Ti, 8 ГиБ) |
+| --- | --- |
+| загрузка весов (SSD) | ~2 мин (TE 67 с + диффузия/VAE) |
+| генерация 640x384x25, 4 шага | 136 с |
+| пик VRAM | 6148 МиБ |
+| файл | VP9 + Opus 48 кГц stereo, ~150 КБ–0.7 МБ |
+
+API: `POST /v1/videos` `{"prompt": "...", "size": "640x384", "frames": 25, "fps": 24, "seed": 7}`
+→ `{"data": [{"url": ".../v1/videos/files/<32hex>.webm", ...}]}`; `GET /health` отдаёт
+`video_generation: true`. В веб-морде — вкладка **Video** (Size/Frames/FPS/Seed, справка «что быстрее»).
+
+LTX-2.5 (opt-in, максимум качества): модель Q8 (C:) + TE Q4 (D:) + **conv** VAE + audio VAE; DGL-скрипт
+`sd.cpp/src/dgl-templates/ltx2/ltx-2-5-dev-txt2video.dgl` с путями через `--dgl-arg` (пример полной
+команды — `docs/workflow/tasks/VIDEO-MINIMAX/V2_LTX_REPORT.md`). Замеры: 512x288x25/8 шагов — 185–190 с;
+640x352x49/8 шагов — 206 с, пик VRAM 6214 МиБ, 49 кадров, PCM 48 кГц. В UI не выведен: запуск DGL-командой.
+
+Ограничения: на 32 ГиБ RAM модель Q8 (22.3 ГБ) и TE Q8 (15.3 ГБ) вместе не живут — своп; рабочая пара —
+Q8-модель + TE Q4 (7.5 ГБ). Первый прогон читает веса с диска и потому медленный.
+
+## 9. Озвучка и склейка (Kokoro)
+
+Kokoro-82M крутится на CPU (`torch 2.15.0+cpu`), модель догружается при первом запросе.
+
+```
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install kokoro soundfile loguru "misaki[en]" phonemizer espeakng-loader spacy addict attrs
+```
+
+API: `POST /v1/audio/speech` `{"input": "Hello", "voice": "af_heart", "speed": 1.0, "response_format": "wav"}`
+→ `audio/wav` 24 кГц моно (`mp3` — через FFmpeg; `SD_FFMPEG_PATH` или ffmpeg в PATH). Голоса:
+`af_heart/af_bella/am_michael/bf_emma/ff_siwis/jf_alpha/zf_xiaoxiao` и др. (список — `VOICES` в
+`terminal/serve/tts.py`). Языки: en/es/fr/hi/it/ja/pt/zh; **русского в Kokoro v1.0 нет** (в UI это сказано).
+
+Склейка: `POST /v1/videos/mux` `{"video": "<имя клипа>", "audio_b64": "<wav в base64>"}` → mp4
+(FFmpeg `-c:v copy -c:a aac -shortest`). В веб-морде вкладки Video — блок Speech: Speak (плеер) и
+Mux into the last video.
+
+`fork_setup.py --tts auto|on|off` включает секцию `tts` в конфиге; `GET /health` — `tts: true`.
+
+## 10. Чат q36/q4
 
 - `--model abiray` — Qwen4 q4_lite: prefill 4096, KV fp16 до 32k и q4_0 выше, reserve 512 МиБ,
   MTP/спекуляция `--spec 2`.
@@ -125,7 +207,7 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
   `--no-graph` и SSD-тиром при нехватке RAM (`--ssd`).
 - API: OpenAI-совместимый (`/v1/chat/completions`), веб-морда на том же порту.
 
-## 9. Настройки
+## 11. Настройки
 
 Реестр переключателей — `terminal/data/settings-register.json`, описание — `docs/SETTINGS.md`.
 Часто нужные env/флаги форка:
@@ -135,8 +217,10 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 - `STRATA_IMAGE_COND_CACHE` — каталог кэша cond-строк TE (то же, что `--cond-cache`).
 - `STRATA_Q36_SUPER_CHUNK`, `STRATA_Q36_NO_MMQ`, `--fa`, `--kv-type`, `--att-mb`, `--vram-reserve-mib` —
   ускорения q36 (см. `LOCAL.ru.md` и `docs/research/`).
+- `STRATA_VIDEO_EXE`, `STRATA_VIDEO_DIR`, `STRATA_VIDEO_TE_DIR` — exe и каталоги видео-весов;
+  `SD_FFMPEG_PATH` — FFmpeg для webm-аудио, mp3 и склейки.
 
-## 10. Диагностика
+## 12. Диагностика
 
 - Память: `nvidia-smi --query-gpu=memory.used,memory.total --format=csv` под нагрузкой (в простое
   PCIe/частоты занижены — это не дефект).
@@ -145,16 +229,23 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 - Первый image-прогон медленный: чтение 17 ГБ весов с SSD; `strata-image --warm` (или старт сервера с
   `--images on`) прогревает page cache (~27 с один раз).
 - Медленный повтор того же промпта: включите `--cond-cache` (кэш 0.3 МБ на промпт).
+- Видео: «WebM audio encoding requires FFmpeg» — задайте `SD_FFMPEG_PATH`; медленная загрузка видео-весов —
+  TE на HDD/своп (держите TE на SSD и берите Q4 для LTX на 32 ГиБ RAM); «cannot load component» для LTX
+  VAE — взят diffusion-декодер вместо **conv**-варианта.
 - Сборка image-раннера: `glm/scripts/build_strata_image_2026-12-11.bat` (nvcc, CUDA 13.3, sm_86);
   основного движка — `terminal/build-strata.bat`.
 
-## 11. Приложение: смоук-проверки
+## 13. Приложение: смоук-проверки
 
 ```
 START-HERE.bat --check            # модель и image-профиль готовы
 START-HERE.bat --list             # что установлено и где
 strata-image --warm --te ... --dit ... --vae ...        # прогрев (rc=0, WARM OK)
 strata-image ... --cond-cache DIR -o a.png              # первый прогон пишет кэш, повтор читает
+sd.cpp/build/bin/sd-cli.exe --version                    # видео-exe: commit 571e42f
+curl -s localhost:8080/health                            # video_generation/tts: true
+curl -s -X POST localhost:8080/v1/audio/speech -H "Content-Type: application/json" \
+  -d '{"input":"Hello from Strata"}' -o hello.wav
 ```
 
 Ожидаемые цифры Q8+TE8 на этой машине: 512² 8.65 с (hit) / ~11 с (miss), 768×1152 12.3–12.4 с

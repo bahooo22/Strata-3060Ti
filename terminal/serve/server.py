@@ -8751,7 +8751,7 @@ def make_handler(svc: Service):
                 raise ValueError('"audio_b64" must be base64-encoded wav or mp3')
             if not audio or len(audio) > 64 * 1024 * 1024:
                 raise ValueError('"audio_b64" must carry 1 byte to 64 MiB')
-            exe = tts_api.ffmpeg_path()
+            exe = (gen.cfg.get("env") or {}).get("SD_FFMPEG_PATH") or tts_api.ffmpeg_path()
             if not exe:
                 self._json(500, {"error": {"type": "server_error", "code": "ffmpeg_missing",
                                            "message": "muxing needs FFmpeg: set SD_FFMPEG_PATH or put ffmpeg on PATH"}})

@@ -57,7 +57,7 @@ MODELS = {
         "title": "KAT-Coder Qwen3.6-35B-A3B IQ4_XS (qwen35moe)",
         "engine": "q36",
         "exe": Q36_EXE,
-        "files": [r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
+        "files": [r"G:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
                   Q36_TOKENIZER],
         "tokenizer": Q36_TOKENIZER,
         "arch": "qwen35moe",
@@ -138,7 +138,7 @@ def check(model: str) -> tuple[bool, list[str]]:
     return (not missing), missing
 
 
-def show_list() -> int:
+def show_list(images_profile: str = "quality") -> int:
     ok_any = False
     for name, m in MODELS.items():
         ok, missing = check(name)
@@ -146,7 +146,7 @@ def show_list() -> int:
         state = "ready" if ok else "MISSING " + ", ".join(missing)
         print(f"  {name:7s} {m['title']}\n          {state}")
         print(f"          engine: {m['exe']}")
-    iok, imiss = images_ready(a.images_profile)
+    iok, imiss = images_ready(images_profile)
     print(f"  images  {sakura.MODEL_NAME} ({'ready' if iok else 'off: ' + ', '.join(imiss)})")
     vok, vmiss = videos_ready()
     print(f"  video   MiniMax-H3 ({'ready' if vok else 'off: ' + ', '.join(vmiss)})")
@@ -241,7 +241,7 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
             args += ["--spec", "2"]                          # the MTP sidecar
         tokenizer = QWEN4_TOKENIZER
     else:
-        args = ["--native", r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
+        args = ["--native", r"G:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
                 "--max-context", str(ctx), "--chunk", "128", "--batch", "1", "--prefill", "2048",
                 "--mtp", "0", "--draft-vocab", "8192", "--kv-type", "q4_0",
                 "--vram-reserve-mib", "512", "--att-mb", "256"]
@@ -293,7 +293,7 @@ def main() -> int:
         a.context = auto_context()
         print(f"  context: {a.context} (auto for this machine)")
     if a.list:
-        return show_list()
+        return show_list(a.images_profile)
     ok, missing = check(a.model)
     if not ok:
         print(f"  fork model {a.model}: missing {', '.join(missing)}")
@@ -327,6 +327,8 @@ def main() -> int:
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}
+    if pathlib.Path("C:/ffmpeg/bin/ffmpeg.exe").is_file():
+        env.setdefault("SD_FFMPEG_PATH", "C:/ffmpeg/bin/ffmpeg.exe")
     if images_on:
         warm_images(a.images_profile)                  # the first picture then reads no weights from the SSD
     if a.model == "abiray":

@@ -118,7 +118,7 @@ class TTS:
     def to_format(self, wav: bytes, fmt: str) -> bytes:
         if fmt == "wav":
             return wav
-        exe = ffmpeg_path()
+        exe = (self.cfg.get("env") or {}).get("SD_FFMPEG_PATH") or ffmpeg_path()
         if not exe:
             raise RuntimeError("mp3 needs FFmpeg: set SD_FFMPEG_PATH or put ffmpeg on PATH")
         r = subprocess.run([exe, "-y", "-v", "error", "-f", "wav", "-i", "pipe:0", "-f", "mp3", "-b:a", "128k",
