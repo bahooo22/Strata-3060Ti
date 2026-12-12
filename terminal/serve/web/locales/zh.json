@@ -301,5 +301,9 @@
   "tts.done": "完成。右键播放器可保存音频。",
   "tts.failed": "没有语音",
   "tts.needBoth": "请先生成视频并朗读",
-  "tts.muxBusy": "正在把语音贴到片段上…"
+  "tts.muxBusy": "正在把语音贴到片段上…",
+  "video.firstFrame": "首帧",
+  "video.lastFrame": "尾帧",
+  "video.strength": "自由度",
+  "video.help.image": "指定首帧即变为图生视频：图片成为首帧；尾帧固定结尾（首/尾帧模式）。自由度决定模型可以偏离首帧多少。"
 }

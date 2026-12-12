@@ -307,5 +307,9 @@
   "tts.done": "Listo. Clic derecho en el reproductor para guardar el audio.",
   "tts.failed": "Sin voz",
   "tts.needBoth": "Primero genere un vídeo y hable",
-  "tts.muxBusy": "Poniendo la voz sobre el clip…"
+  "tts.muxBusy": "Poniendo la voz sobre el clip…",
+  "video.firstFrame": "Primer fotograma",
+  "video.lastFrame": "Último fotograma",
+  "video.strength": "Libertad",
+  "video.help.image": "El primer fotograma convierte el clip en imagen-a-vídeo: la imagen es el primer fotograma; el último fija el final (modo primero/último). Libertad: cuánto puede alejarse el modelo del primer fotograma."
 }

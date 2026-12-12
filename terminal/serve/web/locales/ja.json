@@ -301,5 +301,9 @@
   "tts.done": "完了。プレーヤーを右クリックで音声を保存。",
   "tts.failed": "音声なし",
   "tts.needBoth": "先に動画を作り、文章を話させてください",
-  "tts.muxBusy": "音声をクリップに載せています…"
+  "tts.muxBusy": "音声をクリップに載せています…",
+  "video.firstFrame": "最初のフレーム",
+  "video.lastFrame": "最後のフレーム",
+  "video.strength": "自由度",
+  "video.help.image": "最初のフレームを指定すると image-to-video になります。画像が最初のフレーム、最後のフレームは結末を固定します（最初/最後モード）。自由度は最初のフレームからどれだけ離れてよいかを決めます。"
 }

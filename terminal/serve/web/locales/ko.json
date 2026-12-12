@@ -301,5 +301,9 @@
   "tts.done": "완료. 플레이어를 마우스 오른쪽 클릭해 저장하세요.",
   "tts.failed": "음성 없음",
   "tts.needBoth": "먼저 비디오를 만들고 말하게 하세요",
-  "tts.muxBusy": "클립에 음성을 입히는 중…"
+  "tts.muxBusy": "클립에 음성을 입히는 중…",
+  "video.firstFrame": "첫 프레임",
+  "video.lastFrame": "마지막 프레임",
+  "video.strength": "자유도",
+  "video.help.image": "첫 프레임을 지정하면 image-to-video가 됩니다: 이미지가 첫 프레임이고, 마지막 프레임은 결말을 고정합니다(첫/마지막 모드). 자유도는 모델이 첫 프레임에서 얼마나 벗어날 수 있는지를 정합니다."
 }

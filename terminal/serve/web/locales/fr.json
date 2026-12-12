@@ -307,5 +307,9 @@
   "tts.done": "Terminé. Clic droit sur le lecteur pour enregistrer l'audio.",
   "tts.failed": "Pas de voix",
   "tts.needBoth": "Générez d'abord une vidéo et parlez",
-  "tts.muxBusy": "La voix est posée sur le clip…"
+  "tts.muxBusy": "La voix est posée sur le clip…",
+  "video.firstFrame": "Première image",
+  "video.lastFrame": "Dernière image",
+  "video.strength": "Liberté",
+  "video.help.image": "La première image transforme le clip en image-vers-vidéo : l'image est la première image ; la dernière fixe la fin (mode première/dernière). Liberté : à quel point le modèle peut s'écarter de la première image."
 }

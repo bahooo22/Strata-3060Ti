@@ -307,5 +307,9 @@
   "tts.done": "Pronto. Clique direito no player para salvar o áudio.",
   "tts.failed": "Sem fala",
   "tts.needBoth": "Gere um vídeo e fale primeiro",
-  "tts.muxBusy": "Colocando a fala sobre o clipe…"
+  "tts.muxBusy": "Colocando a fala sobre o clipe…",
+  "video.firstFrame": "Primeiro quadro",
+  "video.lastFrame": "Último quadro",
+  "video.strength": "Liberdade",
+  "video.help.image": "O primeiro quadro transforma o clipe em imagem-para-vídeo: a imagem é o primeiro quadro; o último fixa o final (modo primeiro/último). Liberdade: o quanto o modelo pode se afastar do primeiro quadro."
 }

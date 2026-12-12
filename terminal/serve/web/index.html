@@ -165,6 +165,14 @@
             <input class="st-input" id="vid-seed" type="number" min="0" placeholder="random"></label>
           <button type="submit" class="st-btn st-btn--primary" id="vid-go" data-i18n="video.generate">Generate</button>
         </div>
+        <div class="img-row">
+          <label class="st-field"><span data-i18n="video.firstFrame">First frame</span>
+            <input class="st-input" id="vid-image" type="file" accept="image/*"></label>
+          <label class="st-field"><span data-i18n="video.lastFrame">Last frame</span>
+            <input class="st-input" id="vid-endimage" type="file" accept="image/*"></label>
+          <label class="st-field"><span data-i18n="video.strength">Strength</span>
+            <input class="st-input" id="vid-strength" type="number" min="0" max="1" step="0.05" value="0.75"></label>
+        </div>
         <div class="img-row" id="vid-tts-row" hidden>
           <label class="st-field" style="flex:1 1 100%">Speech
             <textarea class="st-input" id="vid-speech" rows="2" placeholder="What to say&hellip;" data-i18n-placeholder="tts.text"></textarea></label>
@@ -183,6 +191,7 @@
             <li data-i18n="video.help.size">Size: 640x384 is the model's own size, 512x288 is faster; larger sizes take longer.</li>
             <li data-i18n="video.help.frames">Frames: at 24 fps, 25 frames are about one second; more frames take longer.</li>
             <li data-i18n="video.help.fps">FPS: MiniMax-H3 is trained at 24 fps; lower values give a slower-looking clip.</li>
+            <li data-i18n="video.help.image">First frame turns the clip into image-to-video: the picture is the clip's first frame; Last frame pins the ending (first/last-frame mode). Strength: how freely the model may depart from the first frame.</li>
             <li data-i18n="video.help.model">Video runs on MiniMax-H3: 4 steps, picture and stereo sound in one file. The first run is slow (the model loads from disk).</li>
             <li data-i18n="video.help.sound">The clip carries its own soundtrack; the text encoder runs on the CPU so the model fits the card.</li>
             <li data-i18n="tts.hint">Speech: Kokoro-82M on the CPU speaks English, Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese; Russian is not among its languages.</li>

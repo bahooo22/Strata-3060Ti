@@ -71,6 +71,18 @@ class ParseTests(unittest.TestCase):
         with self.assertRaises(videos_api.VideoRequestError):
             videos_api.parse_video_request({"prompt": "x", "cfg_scale": 0}, {})
 
+    def test_image_to_video_fields(self):
+        import base64
+        png = base64.b64encode(b"PNGDATA").decode()
+        job = videos_api.parse_video_request({"prompt": "x", "image_b64": png}, {})
+        self.assertEqual(job["image"], b"PNGDATA")
+        self.assertEqual(job["strength"], 0.75)
+        self.assertIsNone(job["end_image"])
+        with self.assertRaises(videos_api.VideoRequestError):
+            videos_api.parse_video_request({"prompt": "x", "image_b64": "not base64!!"}, {})
+        with self.assertRaises(videos_api.VideoRequestError):
+            videos_api.parse_video_request({"prompt": "x", "image_b64": png, "strength": 1.5}, {})
+
     def test_seed_minus_one_is_random(self):
         a = videos_api.parse_video_request({"prompt": "x", "seed": -1}, {})
         self.assertTrue(0 <= a["seed"] < 2 ** 31)
@@ -92,6 +104,18 @@ class ArgsTests(unittest.TestCase):
                 self.assertEqual(cmd[cmd.index(flag) + 1], value)
             self.assertEqual(cmd[-3:], ["--backend", "te=cpu", "--diffusion-fa"])
 
+    def test_init_and_end_images(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = video_cfg(d)
+            job = videos_api.parse_video_request({"prompt": "x"}, cfg)
+            job["image_path"] = "first.png"
+            job["end_image_path"] = "last.png"
+            job["strength"] = 0.6
+            cmd = videos_api.sd_video_args(cfg, job, "out.webm", "p.txt")
+            self.assertEqual(cmd[cmd.index("--init-img") + 1], "first.png")
+            self.assertEqual(cmd[cmd.index("--strength") + 1], "0.6")
+            self.assertEqual(cmd[cmd.index("--end-img") + 1], "last.png")
+
     def test_negative(self):
         with tempfile.TemporaryDirectory() as d:
             cfg = video_cfg(d)
@@ -111,7 +135,11 @@ class GenTests(unittest.TestCase):
     def test_store_file_and_prune(self):
         with tempfile.TemporaryDirectory() as d:
             gen = videos_api.VideoGen(video_cfg(d))
-            names = [gen.store(b"v" * i, ".webm") for i in range(1, 5)]
+            import time as _time
+            names = []
+            for i in range(1, 5):
+                names.append(gen.store(b"v" * i, ".webm"))
+                _time.sleep(0.02)          # distinct mtimes: the prune keeps the newest by mtime
             left = [p.name for p in gen.dir.iterdir() if videos_api.VIDEO_FILE_NAME.match(p.name)]
             self.assertEqual(len(left), 2)
             self.assertTrue(gen.file(names[-1]))
@@ -175,6 +203,14 @@ class OverHttp(unittest.TestCase):
             self.assertEqual(r.status, 200)
             self.assertEqual(r.headers.get("Content-Type"), "video/webm")
             self.assertEqual(r.read(), b"WEBMDATA")
+
+    def test_image_to_video_http(self):
+        import base64
+        png = base64.b64encode(b"PNGDATA").decode()
+        code, body = self.post({"prompt": "x", "image_b64": png})
+        self.assertEqual(code, 200, body)
+        code, body = self.post({"prompt": "x", "image_b64": "%%%"})
+        self.assertEqual(code, 400, body)
 
     def test_bad_request(self):
         code, body = self.post({"prompt": "x", "frames": 500})

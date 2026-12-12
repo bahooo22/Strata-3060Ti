@@ -2006,6 +2006,11 @@ $("vid-form").onsubmit = async (ev) => {
   const body = {prompt, size: $("vid-size").value,
                 frames: Number($("vid-frames").value || 25), fps: Number($("vid-fps").value || 24)};
   if ($("vid-seed").value !== "") body.seed = Number($("vid-seed").value);
+  const first = $("vid-image").files && $("vid-image").files[0];
+  const last = $("vid-endimage").files && $("vid-endimage").files[0];
+  if (first) body.image_b64 = await blobToB64(first);
+  if (last) body.end_image_b64 = await blobToB64(last);
+  if (first || last) body.strength = Number($("vid-strength").value || 0.75);
   imageBusy = true;
   $("vid-go").disabled = true;
   paintLive();

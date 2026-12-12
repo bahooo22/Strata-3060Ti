@@ -298,14 +298,18 @@
   "video.busy": "Generating… (the first run can take 10 minutes or more)",
   "video.done": "Done. Right-click the video to save it.",
   "video.failed": "No video",
+  "video.firstFrame": "First frame",
   "video.generate": "Generate",
   "video.help.fps": "FPS: MiniMax-H3 is trained at 24 fps; lower values give a slower-looking clip.",
   "video.help.frames": "Frames: at 24 fps, 25 frames are about one second; more frames take longer.",
+  "video.help.image": "First frame turns the clip into image-to-video: the picture is the clip's first frame; Last frame pins the ending (first/last-frame mode). Strength: how freely the model may depart from the first frame.",
   "video.help.model": "Video runs on MiniMax-H3: 4 steps, picture and stereo sound in one file. The first run is slow (the model loads from disk).",
   "video.help.size": "Size: 640x384 is the model's own size, 512x288 is faster; larger sizes take longer.",
   "video.help.sound": "The clip carries its own soundtrack; the text encoder runs on the CPU so the model fits the card.",
   "video.help.title": "Which settings: faster or better",
   "video.hint": "One job at a time; a chat request waits for it (and the other way round).",
+  "video.lastFrame": "Last frame",
   "video.prompt": "Describe the video…",
+  "video.strength": "Strength",
   "video.title": "Make a video"
 }

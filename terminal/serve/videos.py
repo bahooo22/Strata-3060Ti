@@ -9,6 +9,7 @@ The video is returned through the same URL scheme as images: GET /v1/videos/file
 where the name is the access.  Kept files: the newest `keep_files` of the out directory."""
 from __future__ import annotations
 
+import base64
 import contextlib
 import re
 import secrets
@@ -80,8 +81,27 @@ def parse_video_request(req: dict, cfg: dict) -> dict:
     negative = req.get("negative") or req.get("negative_prompt") or ""
     if not isinstance(negative, str):
         raise VideoRequestError('"negative" must be text')
+    def _image(key):
+        v = req.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            data = base64.b64decode(str(v), validate=True)
+        except (ValueError, TypeError):
+            raise VideoRequestError(f'"{key}" must be base64-encoded image bytes') from None
+        if not data or len(data) > 32 * 1024 * 1024:
+            raise VideoRequestError(f'"{key}" must carry 1 byte to 32 MiB of an image')
+        return data
+    image, end_image = _image("image_b64"), _image("end_image_b64")
+    try:
+        strength = float(req.get("strength", 0.75 if image else 0.0))
+    except (TypeError, ValueError):
+        raise VideoRequestError('"strength" must be a number') from None
+    if not 0.0 <= strength <= 1.0:
+        raise VideoRequestError(f'"strength" must be from 0 to 1, not {strength:g}')
     return {"prompt": prompt, "negative": negative, "width": width, "height": height, "frames": frames,
-            "fps": fps, "steps": steps, "seed": seed, "cfg_scale": cfg_scale}
+            "fps": fps, "steps": steps, "seed": seed, "cfg_scale": cfg_scale,
+            "image": image, "end_image": end_image, "strength": strength}
 
 
 def sd_video_args(cfg: dict, job: dict, out_path: str, prompt_file: str) -> list[str]:
@@ -96,6 +116,10 @@ def sd_video_args(cfg: dict, job: dict, out_path: str, prompt_file: str) -> list
            "--video-frames", str(job["frames"]), "--fps", str(job["fps"]),
            "--steps", str(job["steps"]), "--cfg-scale", f"{job['cfg_scale']:g}", "--seed", str(job["seed"]),
            "-o", out_path]
+    if job.get("image_path"):
+        cmd += ["--init-img", job["image_path"], "--strength", f"{job.get('strength', 0.75):g}"]
+    if job.get("end_image_path"):
+        cmd += ["--end-img", job["end_image_path"]]
     if job["negative"]:
         cmd += ["--negative-prompt", job["negative"]]
     cmd += [str(a) for a in (cfg.get("args") or [])]
@@ -169,6 +193,12 @@ class VideoGen:
             raise VideoJobFailed("the video model files are missing: " + ", ".join(gone))
         work = Path(tempfile.mkdtemp(prefix="job-", dir=self.dir))
         prompt_file = str(write_prompt(work, job["prompt"]))
+        if job.get("image"):
+            (work / "first.png").write_bytes(job["image"])
+            job["image_path"] = str(work / "first.png")
+        if job.get("end_image"):
+            (work / "last.png").write_bytes(job["end_image"])
+            job["end_image_path"] = str(work / "last.png")
         out = work / "out.webm"
         cmd = sd_video_args(self.cfg, job, str(out), prompt_file)
         timeout = float(self.cfg.get("timeout_s") or 7200)

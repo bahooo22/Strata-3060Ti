@@ -171,6 +171,10 @@ is in `docs/workflow/tasks/VIDEO-MINIMAX/V2_LTX_REPORT.md`). Numbers: 512x288x25
 Limits: on 32 GiB RAM the Q8 model (22.3 GB) and the Q8 TE (15.3 GB) do not coexist — swap; the working
 pair is the Q8 model plus the Q4 TE (7.5 GB). The first run reads the weights from disk and is slow.
 
+Image-to-video (i2av): `POST /v1/videos` accepts `image_b64` (first frame), `end_image_b64` (last frame) and
+`strength` (0..1) — the clip with sound starts from the picture; the UI exposes First frame / Last frame /
+Strength. The full code audit and the video-path diagram (Mermaid): `docs/workflow/tasks/VIDEO-MINIMAX/SDCPP_AUDIT.md`.
+
 ## 9. Speech and muxing (Kokoro)
 
 Kokoro-82M runs on the CPU (`torch 2.15.0+cpu`); the model loads on the first request.
