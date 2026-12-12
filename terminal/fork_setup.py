@@ -150,6 +150,8 @@ def show_list() -> int:
     print(f"  images  {sakura.MODEL_NAME} ({'ready' if iok else 'off: ' + ', '.join(imiss)})")
     vok, vmiss = videos_ready()
     print(f"  video   MiniMax-H3 ({'ready' if vok else 'off: ' + ', '.join(vmiss)})")
+    tok_, tmiss = tts_ready()
+    print(f"  tts     Kokoro-82M ({'ready' if tok_ else 'off: ' + ', '.join(tmiss)})")
     if not ok_any:
         print("\n  nothing local is ready: the normal setup (setup.py) would download the upstream engine and a model")
         return 3
@@ -184,6 +186,23 @@ def videos_section() -> dict:
             "fps": 24, "steps": 4, "frames": 25, "cfg_scale": 1.0, "timeout_s": 7200}
 
 
+def tts_ready() -> tuple[bool, list[str]]:
+    """V3 TTS: Kokoro-82M on the CPU needs the kokoro/soundfile/torch packages (no model files: the hub caches weights)."""
+    try:
+        import kokoro  # noqa: F401
+        import soundfile  # noqa: F401
+        import torch  # noqa: F401
+    except Exception as e:  # noqa: BLE001 - the reason is what the user needs
+        return False, [str(e)]
+    return True, []
+
+
+def tts_section() -> dict:
+    """serve/tts.py's config: Kokoro-82M (CPU), OpenAI-shaped POST /v1/audio/speech, mp3 through the local FFmpeg."""
+    return {"engine": "kokoro", "model_name": "Kokoro-82M",
+            "env": {"SD_FFMPEG_PATH": r"C:/ffmpeg/bin/ffmpeg.exe"}}
+
+
 def warm_images(profile: str) -> None:
     """IMG-WARM: page the image profile's weights in, in the background, so the first request is warm."""
     if not IMAGE_EXE.is_file():
@@ -199,7 +218,8 @@ def warm_images(profile: str) -> None:
 
 
 def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool = False,
-              images_profile: str = "quality", draft_mode: str = "auto", video: bool = False):
+              images_profile: str = "quality", draft_mode: str = "auto", video: bool = False,
+              tts: bool = False):
     m = MODELS[model]
     if m["engine"] == "qwen4":
         q4_pack = pathlib.Path(r"D:/Strata/dflash2/qwen4-35b-a3b-dflash2.q4_0.pack")
@@ -244,6 +264,8 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
         cfg["images"] = img
     if video:                                   # VIDEO-MINIMAX: POST /v1/videos through the separate sd-cli build
         cfg["videos"] = videos_section()
+    if tts:                                     # V3: Kokoro-82M on the CPU, POST /v1/audio/speech
+        cfg["tts"] = tts_section()
     return cfg
 
 
@@ -264,6 +286,8 @@ def main() -> int:
     ap.add_argument("--video", choices=["auto", "on", "off"], default="auto",
                     help="video generation through the separate sd-cli build (auto: on when the program and the "
                          "MiniMax-H3 files are there)")
+    ap.add_argument("--tts", choices=["auto", "on", "off"], default="auto",
+                    help="text to speech through Kokoro-82M on the CPU (auto: on when the kokoro packages are installed)")
     a = ap.parse_args()
     if a.context <= 0:
         a.context = auto_context()
@@ -277,10 +301,12 @@ def main() -> int:
         return 3
     iok, imiss = images_ready(a.images_profile)
     vok, vmiss = videos_ready()
+    tok_, tmiss = tts_ready()
     if a.check:
         print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
         print(f"  images: {'ready' if iok else 'off (' + ', '.join(imiss) + ')'}")
         print(f"  video: {'ready' if vok else 'off (' + ', '.join(vmiss) + ')'}")
+        print(f"  tts: {'ready' if tok_ else 'off (' + ', '.join(tmiss) + ')'}")
         return 0
     images_on = iok if a.images == "auto" else a.images == "on"
     if a.images == "on" and not iok:
@@ -290,10 +316,14 @@ def main() -> int:
     if a.video == "on" and not vok:
         print(f"  video generation: missing {', '.join(vmiss)}")
         return 1
+    tts_on = tok_ if a.tts == "auto" else a.tts == "on"
+    if a.tts == "on" and not tok_:
+        print(f"  speech: missing {', '.join(tmiss)}")
+        return 1
     if not ensure_deps():
         return 1
     cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd, images=images_on,
-                    images_profile=a.images_profile, draft_mode=a.draft, video=video_on)
+                    images_profile=a.images_profile, draft_mode=a.draft, video=video_on, tts=tts_on)
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}

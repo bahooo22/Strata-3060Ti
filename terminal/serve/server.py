@@ -374,6 +374,7 @@ from serve import responses as responses_api  # noqa: E402
 from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
 from serve import images as images_api  # noqa: E402
 from serve import videos as videos_api  # noqa: E402
+from serve import tts as tts_api  # noqa: E402
 
 
 def popen(what: str, args: list, role: str = "engine", **kw):
@@ -4717,6 +4718,7 @@ class Service:
         self.tool_markup_retry = os.environ.get("STRATA_TOOL_MARKUP_RETRY", "1").strip().lower() not in ("0", "off", "false", "no")
         self.images = None                                # serve/images.py's ImageGen when the config has "images"
         self.videos = None                                # serve/videos.py's VideoGen when the config has "videos"
+        self.tts = None                                   # serve/tts.py's Kokoro TTS when the config has "tts"
         self.restore_after_load = None                    # a session file an image job saved before it unloaded
         self.stop_ids = end_token_ids(tokenizer)
         self.hy4 = getattr(engine, "hy4_engine", False) is True      # the Hy4-Flash engine: its end tokens, its tagged texts that stay text in a message
@@ -8268,6 +8270,7 @@ def make_handler(svc: Service):
                                  "images": svc.has_vision(), "api_key": bool(svc.api_key),
                                  "image_generation": svc.images is not None,
                                  "video_generation": svc.videos is not None,
+                                 "tts": svc.tts is not None,
                                  "loaded": svc.loaded(), "service": "strata"})
             elif path.startswith("/v1/images/files/"):
                 # response_format url: the name (32 random hex digits) is the access, as an OpenAI image URL is
@@ -8533,6 +8536,10 @@ def make_handler(svc: Service):
                     self._images_animations(req)
                 elif path == "/v1/videos":
                     self._videos(req)
+                elif path == "/v1/videos/mux":
+                    self._videos_mux(req)
+                elif path == "/v1/audio/speech":
+                    self._speech(req)
                 else:
                     self._json(404, {"error": {"message": "not found"}})
             except EngineNonFinite as e:                    # #879, twice: not the request's fault
@@ -8696,6 +8703,86 @@ def make_handler(svc: Service):
                                        "type": ext.lstrip("."), "frames": job["frames"], "fps": job["fps"],
                                        "seed": job["seed"]}],
                              "size": f"{job['width']}x{job['height']}", "strata": figures})
+
+        def _bytes(self, code, body: bytes, ctype: str):
+            """A raw (non-JSON) response: the speech wav/mp3."""
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "private, max-age=0")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _speech(self, req):
+            """POST /v1/audio/speech (serve/tts.py): Kokoro on the CPU, OpenAI's request shape."""
+            tts = svc.tts
+            if tts is None:
+                self._json(404, {"error": {"type": "invalid_request_error", "code": "tts_not_set_up",
+                                           "message": "speech is not set up on this server (run setup with --tts on)"}})
+                return
+            job = tts_api.parse_speech_request(req)          # SpeechRequestError (a ValueError): 400
+            svc.last_request_at = time.time()
+            print(f"[strata] speech: {len(job['input'])} characters, voice {job['voice']}, speed {job['speed']:g}",
+                  flush=True)
+            try:
+                data = tts.to_format(tts.synth(job), job["format"])
+            except RuntimeError as e:
+                self._json(500, {"error": {"type": "server_error", "code": "speech_failed", "message": str(e)}})
+                return
+            print(f"[strata] speech done: {len(data)} bytes of {job['format']}", flush=True)
+            self._bytes(200, data, "audio/wav" if job["format"] == "wav" else "audio/mpeg")
+
+        def _videos_mux(self, req):
+            """POST /v1/videos/mux {video, audio_b64}: FFmpeg puts the speech over a stored clip -> mp4 (store+url)."""
+            gen = svc.videos
+            if gen is None:
+                self._json(404, {"error": {"type": "invalid_request_error", "code": "videos_not_set_up",
+                                           "message": "video generation is not set up on this server"}})
+                return
+            import base64
+            videof = gen.file(str(req.get("video") or ""))
+            if videof is None:
+                self._json(400, {"error": {"type": "invalid_request_error",
+                                           "message": '"video" must be the file name of a stored clip'}})
+                return
+            try:
+                audio = base64.b64decode(str(req.get("audio_b64") or ""), validate=True)
+            except (ValueError, TypeError):
+                raise ValueError('"audio_b64" must be base64-encoded wav or mp3')
+            if not audio or len(audio) > 64 * 1024 * 1024:
+                raise ValueError('"audio_b64" must carry 1 byte to 64 MiB')
+            exe = tts_api.ffmpeg_path()
+            if not exe:
+                self._json(500, {"error": {"type": "server_error", "code": "ffmpeg_missing",
+                                           "message": "muxing needs FFmpeg: set SD_FFMPEG_PATH or put ffmpeg on PATH"}})
+                return
+            work = Path(tempfile.mkdtemp(prefix="mux-", dir=gen.dir))
+            try:
+                wav = work / "speech.wav"
+                wav.write_bytes(audio)
+                out = work / "out.mp4"
+                r = subprocess.run([exe, "-y", "-v", "error", "-i", str(videof), "-i", str(wav),
+                                    "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
+                                    "-b:a", "128k", "-shortest", str(out)], capture_output=True, timeout=300)
+                if r.returncode or not out.is_file():
+                    tail = r.stderr.decode("utf-8", "replace")[-300:]
+                    self._json(500, {"error": {"type": "server_error", "code": "mux_failed",
+                                               "message": "FFmpeg could not mux the clip: " + tail}})
+                    return
+                data = out.read_bytes()
+            finally:
+                for p in work.iterdir():
+                    with contextlib.suppress(OSError):
+                        p.unlink()
+                with contextlib.suppress(OSError):
+                    work.rmdir()
+            name = gen.store(data, ".mp4")
+            host = self.headers.get("Host") or f"{self.server.server_address[0]}:{self.server.server_address[1]}"
+            scheme = "https" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else "http"
+            print(f"[strata] mux done: {len(data)} bytes", flush=True)
+            self._json(200, {"created": int(time.time()), "model": gen.model,
+                             "data": [{"url": f"{scheme}://{host}/v1/videos/files/{name}", "type": "mp4"}],
+                             "strata": {"video": videof.name, "bytes": len(data)}})
 
         def _props(self):
             model = parse_qs(urlsplit(self.path).query).get("model", [svc.model])[0]
@@ -10423,6 +10510,12 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
                   "again", flush=True)
         print(f"[strata] video generation: {svc.videos.model} on "
               f"{vcfg.get('backend') or '?'} (POST /v1/videos; GPU policy {svc.videos.policy})", flush=True)
+    if cfg.get("tts"):                                  # text to speech (serve/tts.py), set up by setup --tts
+        tcfg = {k: (os.path.abspath(os.path.join(cfg.get("cwd") or ".", v)) if k == "out_dir" and isinstance(v, str)
+                    and not os.path.isabs(v) else v) for k, v in cfg["tts"].items()}
+        svc.tts = tts_api.TTS(tcfg, log=appendlog.open_append(cfg["log"]) if cfg.get("log") else None)
+        ok, why = svc.tts.available()
+        print(f"[strata] speech: Kokoro-82M ({'ready' if ok else 'off: ' + why}); POST /v1/audio/speech", flush=True)
     if cfg.get("prevent_sleep") is not None and not isinstance(cfg["prevent_sleep"], bool):
         raise SystemExit(f"[strata] config \"prevent_sleep\" must be true or false, not {cfg['prevent_sleep']!r}")
     from serve.keepawake import KeepAwake

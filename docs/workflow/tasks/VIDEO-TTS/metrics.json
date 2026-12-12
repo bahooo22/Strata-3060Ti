@@ -1,0 +1,10 @@
+{
+  "task": "VIDEO-TTS",
+  "date": "2026-12-12",
+  "python": "3.12.9 (системный, 3.15.2 удалён по слову хозяина)",
+  "packages": "torch 2.15.0+cpu (cp312, 126 627 285 B), kokoro 0.7.16, soundfile, loguru, misaki[en], phonemizer, espeakng-loader, spacy, addict, attrs",
+  "speech": {"model": "Kokoro-82M (CPU)", "first_load_s": "~40 (spacy en_core_web_sm download included)", "wav_bytes": 222044, "wav_seconds": 4.625, "format": "pcm_s16le 24000 Hz mono"},
+  "tests": {"serve.test_tts": "10 passed (7 subtests), mp3+mux с FFmpeg", "serve.test_videos+test_images+test_web_i18n": "72 passed, 3 skipped"},
+  "mux": "FFmpeg (-c:v copy -c:a aac -shortest) -> mp4 в хранилище видео",
+  "ui": "вкладка Video: блок Speech (voice/speed/Speak/Mux), ключи tts.* в 10 локалях"
+}

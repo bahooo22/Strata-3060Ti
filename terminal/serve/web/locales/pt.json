@@ -298,5 +298,14 @@
   "video.hint": "Uma tarefa por vez; um pedido de chat espera por ela (e vice-versa).",
   "video.busy": "Gerando… (a primeira execução pode levar 10 minutos ou mais)",
   "video.done": "Pronto. Clique direito no vídeo para salvar.",
-  "video.failed": "Sem vídeo"
+  "video.failed": "Sem vídeo",
+  "tts.hint": "Fala: o Kokoro-82M na CPU fala inglês, espanhol, francês, híndi, italiano, japonês, português e chinês; o russo não está entre os idiomas.",
+  "tts.text": "O que dizer…",
+  "tts.speak": "Falar",
+  "tts.mux": "Misturar no último vídeo",
+  "tts.busy": "Falando… (Kokoro na CPU)",
+  "tts.done": "Pronto. Clique direito no player para salvar o áudio.",
+  "tts.failed": "Sem fala",
+  "tts.needBoth": "Gere um vídeo e fale primeiro",
+  "tts.muxBusy": "Colocando a fala sobre o clipe…"
 }

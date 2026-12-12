@@ -298,5 +298,14 @@
   "video.hint": "Eine Aufgabe zur Zeit; eine Chat-Anfrage wartet darauf (und umgekehrt).",
   "video.busy": "Erzeuge… (der erste Lauf kann 10 Minuten oder mehr dauern)",
   "video.done": "Fertig. Rechtsklick auf das Video zum Speichern.",
-  "video.failed": "Kein Video"
+  "video.failed": "Kein Video",
+  "tts.hint": "Sprache: Kokoro-82M auf der CPU spricht Englisch, Spanisch, Französisch, Hindi, Italienisch, Japanisch, Portugiesisch und Chinesisch; Russisch gehört nicht dazu.",
+  "tts.text": "Was gesagt werden soll…",
+  "tts.speak": "Sprechen",
+  "tts.mux": "Mit dem letzten Video mischen",
+  "tts.busy": "Spreche… (Kokoro auf der CPU)",
+  "tts.done": "Fertig. Rechtsklick auf den Player zum Speichern.",
+  "tts.failed": "Keine Sprache",
+  "tts.needBoth": "Erst ein Video erzeugen und sprechen",
+  "tts.muxBusy": "Sprache wird über den Clip gelegt…"
 }

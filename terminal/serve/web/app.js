@@ -152,6 +152,7 @@ async function loadHealth() {
     if (location.hash === "#images" && health.image_generation) showTab("images");
     $("tab-btn-video").hidden = !health.video_generation;
     if (location.hash === "#video" && health.video_generation) showTab("video");
+    if ($("vid-tts-row")) $("vid-tts-row").hidden = !health.tts;
     StrataExperts.init({headers, timeStr});
     StrataExperts.probe().then((on) => { $("tab-btn-experts").hidden = !on; if (on && bootHash === "#experts" && tab === "chat") showTab("experts"); fitHeader(); });
   } catch (e) {
@@ -1928,6 +1929,76 @@ $("img-form").onsubmit = async (ev) => {
 };
 
 // ------------------------------------------------------------------ video (POST /v1/videos)
+let lastVideo = null;          // the name of the newest clip (mux target)
+let lastSpeech = null;         // the newest speech blob (mux source)
+function blobToB64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",", 2)[1] || "");
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+$("vid-speak").onclick = async () => {
+  const text = $("vid-speech").value.trim();
+  if (!text) { $("vid-speech").focus(); return; }
+  $("vid-speak").disabled = true;
+  const t0 = performance.now();
+  $("vid-hint").textContent = tr("tts.busy", "Speaking\u2026 (Kokoro on the CPU)");
+  try {
+    const r = await fetch("v1/audio/speech", {method: "POST", headers: headers(true),
+      body: JSON.stringify({input: text, voice: $("vid-voice").value,
+                            speed: Number($("vid-speed").value || 1), response_format: "wav"})});
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error((j.error && j.error.message) || r.statusText);
+    }
+    lastSpeech = await r.blob();
+    const aud = document.createElement("audio");
+    aud.controls = true;
+    aud.src = URL.createObjectURL(lastSpeech);
+    const fig = document.createElement("figure");
+    fig.append(aud);
+    $("vid-results").prepend(fig);
+    $("vid-hint").textContent = tr("tts.done", "Done. Right-click the player to save the audio.");
+  } catch (e) {
+    $("vid-hint").textContent = "";
+    toast("error", tr("tts.failed", "No speech"), String(e.message || e), 8000);
+  } finally {
+    $("vid-speak").disabled = false;
+  }
+};
+$("vid-mux").onclick = async () => {
+  if (!lastVideo || !lastSpeech) {
+    toast("error", tr("tts.failed", "No mux"), tr("tts.needBoth", "Generate a video and speak first"), 6000);
+    return;
+  }
+  $("vid-mux").disabled = true;
+  $("vid-hint").textContent = tr("tts.muxBusy", "Putting the speech over the clip\u2026");
+  try {
+    const body = {video: lastVideo, audio_b64: await blobToB64(lastSpeech)};
+    const r = await fetch("v1/videos/mux", {method: "POST", headers: headers(true), body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) throw new Error((j.error && j.error.message) || r.statusText);
+    for (const d of j.data) {
+      const fig = document.createElement("figure");
+      const v = document.createElement("video");
+      v.src = d.url;
+      v.controls = true;
+      v.loop = true;
+      v.playsInline = true;
+      fig.append(v);
+      $("vid-results").prepend(fig);
+      lastVideo = d.url.rsplit("/", 1)[-1];
+    }
+    $("vid-hint").textContent = tr("tts.done", "Done.");
+  } catch (e) {
+    $("vid-hint").textContent = "";
+    toast("error", tr("tts.failed", "No mux"), String(e.message || e), 8000);
+  } finally {
+    $("vid-mux").disabled = false;
+  }
+};
 $("vid-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const prompt = $("vid-prompt").value.trim();
@@ -1957,6 +2028,7 @@ $("vid-form").onsubmit = async (ev) => {
                         `${((performance.now() - t0) / 1000).toFixed(0)} s: ${prompt}`;
       fig.append(v, cap);
       $("vid-results").prepend(fig);
+      lastVideo = d.url.rsplit("/", 1)[-1];
     }
     $("vid-hint").textContent = tr("video.done", "Done. Right-click the video to save it.");
   } catch (e) {
