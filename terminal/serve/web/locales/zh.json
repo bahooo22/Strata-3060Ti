@@ -310,5 +310,17 @@
   "video.steps": "步数（空：用档案）",
   "video.runner": "运行器",
   "video.profile": "档案",
-  "video.model": "模型"
+  "video.model": "模型",
+  "video.engine": "视频引擎",
+  "video.engineCli": "独立进程（sd-cli）",
+  "video.engineServer": "sd-server 守护进程（模型常驻）",
+  "video.engine.help": "独立进程为每个请求启动新的 sd-cli：可靠，但每次都要 2–10 分钟加载。sd-server 守护进程把模型留在内存：重复约 137 秒→约 25 秒（实测 −82%）。32 GiB 内存下它占满内存，聊天需先停止守护进程。",
+  "video.serverUrl": "sd-server 地址",
+  "video.daemon": "sd-server 守护进程",
+  "video.daemonStart": "启动守护进程",
+  "video.daemonStop": "停止守护进程",
+  "video.daemonHelp": "启动/停止后台 sd-server。运行中的守护进程约占 27 GiB 内存；状态显示是否响应。切换引擎立即生效（每次请求读取）。",
+  "video.daemonOn": "运行中",
+  "video.daemonOff": "已停止",
+  "video.engineApplied": "引擎将用于下一个片段"
 }

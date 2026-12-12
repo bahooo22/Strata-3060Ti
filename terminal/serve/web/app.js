@@ -161,6 +161,7 @@ async function loadHealth() {
         (c.server_url ? ` · ${c.server_url}` : "");
     }
     vidLoad();
+    vidSettingsLoad();
     StrataExperts.init({headers, timeStr});
     StrataExperts.probe().then((on) => { $("tab-btn-experts").hidden = !on; if (on && bootHash === "#experts" && tab === "chat") showTab("experts"); fitHeader(); });
   } catch (e) {
@@ -1962,6 +1963,47 @@ function vidLoad() {
   put("vid-size", "size"); put("vid-frames", "frames"); put("vid-fps", "fps"); put("vid-steps", "steps");
   put("vid-voice", "voice"); put("vid-speed", "speed"); put("vid-strength", "strength");
 }
+async function vidSettingsLoad() {
+  try {
+    const r = await fetch("v1/settings", {headers: headers()});
+    if (!r.ok) return;
+    const j = await r.json();
+    const v = j.videos || {};
+    if ($("vid-engine")) $("vid-engine").value = v.runner || "cli";
+    if ($("vid-server-url") && v.server_url) $("vid-server-url").value = v.server_url;
+    vidDaemonState(j.daemon);
+  } catch (e) { /* settings stay read-only if the server is older */ }
+}
+function vidDaemonState(d) {
+  if (!$("vid-daemon-state")) return;
+  const on = !!(d && d.reachable);
+  $("vid-daemon-state").textContent = tr("video.daemon", "sd-server daemon") + ": " +
+    (on ? tr("video.daemonOn", "running") + (d.detail ? " (" + d.detail + ")" : "") : tr("video.daemonOff", "stopped"));
+}
+async function vidPost(path, body) {
+  const r = await fetch(path, {method: "POST", headers: headers(true), body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || r.statusText);
+  return j;
+}
+if ($("vid-engine")) $("vid-engine").onchange = async () => {
+  try {
+    await vidPost("v1/settings", {videos: {runner: $("vid-engine").value}});
+    toast("success", tr("video.settings", "Settings"), tr("video.engineApplied", "The engine applies to the next clip"));
+  } catch (e) { toast("error", tr("video.settings", "Settings"), String(e.message || e), 8000); }
+};
+if ($("vid-server-url")) $("vid-server-url").onchange = async () => {
+  const u = $("vid-server-url").value.trim();
+  if (!u) return;
+  try { await vidPost("v1/settings", {videos: {server_url: u}}); }
+  catch (e) { toast("error", tr("video.settings", "Settings"), String(e.message || e), 8000); }
+};
+async function vidDaemon(action) {
+  try { vidDaemonState(await vidPost("v1/videos/daemon", {action})); }
+  catch (e) { toast("error", tr("video.daemon", "sd-server daemon"), String(e.message || e), 8000); }
+}
+if ($("vid-daemon-start")) $("vid-daemon-start").onclick = () => vidDaemon("start");
+if ($("vid-daemon-stop")) $("vid-daemon-stop").onclick = () => vidDaemon("stop");
 $("vid-speak").onclick = async () => {
   vidSave();
   const text = $("vid-speech").value.trim();

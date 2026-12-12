@@ -180,6 +180,7 @@ def videos_section() -> dict:
     the text encoder on the CPU (the 14 GiB encoder does not fit the card) and --diffusion-fa."""
     return {"exe": str(VIDEO_EXE), "model_name": "MiniMax-H3", "profile": "video_minimax",
             "backend": "cuda", "quant": "Q4_K_M",
+            "server_exe": str(VIDEO_EXE.parent / "sd-server.exe"), "daemon_port": 8767,
             **{k: str(v) for k, v in VIDEO_FILES.items()},
             "args": ["--backend", "te=cpu", "--diffusion-fa"],
             "env": {"SD_FFMPEG_PATH": r"C:/ffmpeg/bin/ffmpeg.exe"},   # webm with audio needs FFmpeg (media_io.cpp)

@@ -310,5 +310,17 @@
   "video.steps": "ステップ（空：プロファイル）",
   "video.runner": "ランナー",
   "video.profile": "プロファイル",
-  "video.model": "モデル"
+  "video.model": "モデル",
+  "video.engine": "動画エンジン",
+  "video.engineCli": "独自プロセス（sd-cli）",
+  "video.engineServer": "sd-server デーモン（モデル常駐）",
+  "video.engine.help": "独自プロセスはリクエストごとに sd-cli を起動します：確実ですが、毎回 2〜10 分の読み込みがかかります。sd-server デーモンはモデルをメモリに保持：2 回目以降は約 137 秒→約 25 秒（−82 % 実測）。32 GiB RAM ではメモリを占めるため、チャットにはデーモン停止が必要です。",
+  "video.serverUrl": "sd-server のアドレス",
+  "video.daemon": "sd-server デーモン",
+  "video.daemonStart": "デーモン起動",
+  "video.daemonStop": "デーモン停止",
+  "video.daemonHelp": "バックグラウンドの sd-server を起動/停止します。稼働中のデーモンは約 27 GiB RAM を使います。状態は応答の有無を示します。エンジン変更は次回リクエストから反映されます。",
+  "video.daemonOn": "稼働中",
+  "video.daemonOff": "停止",
+  "video.engineApplied": "エンジンは次のクリップに適用されます"
 }

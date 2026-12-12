@@ -28,6 +28,60 @@ VIDEO_MIME = {".webm": "video/webm", ".mp4": "video/mp4", ".avi": "video/x-msvid
 MODEL_NAME = "MiniMax-H3"
 
 
+class VideoDaemon:
+    """The long-lived sd-server behind runner "server": started/stopped from the UI, one process per serve."""
+
+    def __init__(self, exe: str, files: dict, port: int = 8767, cuda: str = r"F:/CUDA/cuda-13.3",
+                 ffmpeg: str = r"C:/ffmpeg/bin/ffmpeg.exe", log=None):
+        self.exe, self.files, self.port, self.cuda, self.ffmpeg, self.log = exe, files, port, cuda, ffmpeg, log
+        self.proc = None
+
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def status(self) -> dict:
+        import json as _json
+        import urllib.request as _url
+        up = False
+        detail = ""
+        try:
+            with _url.urlopen(self.url() + "/sdcpp/v1/models/status", timeout=3) as r:
+                detail = _json.loads(r.read()).get("state") or ""
+                up = True
+        except Exception as e:  # noqa: BLE001 - "why not" is the status
+            detail = str(e)
+        return {"running": self.proc is not None and self.proc.poll() is None, "reachable": up,
+                "url": self.url(), "detail": detail}
+
+    def start(self) -> dict:
+        import os
+        import subprocess
+        st = self.status()
+        if st["reachable"]:
+            return {**st, "started": False}
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join([f"{self.cuda}/bin", r"C:/Windows/System32", env.get("PATH", "")])
+        if __import__("pathlib").Path(self.ffmpeg).is_file():
+            env.setdefault("SD_FFMPEG_PATH", self.ffmpeg)
+        cmd = [self.exe, "--listen-ip", "127.0.0.1", "--listen-port", str(self.port),
+               "--diffusion-model", self.files["diffusion_model"], "--vae", self.files["vae"],
+               "--audio-vae", self.files["audio_vae"], "--llm", self.files["llm"], "--backend", "te=cpu"]
+        out = subprocess.DEVNULL if self.log is None else open(self.log, "a", encoding="utf-8", errors="replace")
+        self.proc = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return {**self.status(), "started": True, "pid": self.proc.pid}
+
+    def stop(self) -> dict:
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+            with contextlib.suppress(Exception):
+                self.proc.wait(timeout=15)
+            if self.proc.poll() is None:
+                self.proc.kill()
+        self.proc = None
+        return self.status()
+
+
 class VideoJobFailed(RuntimeError):
     """sd-cli ended without the video (500); the message carries the end of its log."""
 

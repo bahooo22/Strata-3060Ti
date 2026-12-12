@@ -322,5 +322,17 @@
   "video.steps": "צעדים (ריק: מהפרופיל)",
   "video.runner": "מנוע",
   "video.profile": "פרופיל",
-  "video.model": "מודל"
+  "video.model": "מודל",
+  "video.engine": "מנוע וידאו",
+  "video.engineCli": "תהליך עצמאי (sd-cli)",
+  "video.engineServer": "דמון sd-server (המודל נשאר בזיכרון)",
+  "video.engine.help": "התהליך העצמאי מפעיל sd-cli חדש לכל בקשה: אמין, אך כל בקשה משלמת 2–10 דקות טעינה. דמון sd-server מחזיק את המודל בזיכרון: חזרות ~25 שנ' במקום ~137 שנ' (−82 % נמדד); ב-32 GiB RAM הוא תופס את הזיכרון, הצ'אט דורש דמון עצור.",
+  "video.serverUrl": "כתובת sd-server",
+  "video.daemon": "דמון sd-server",
+  "video.daemonStart": "הפעל דמון",
+  "video.daemonStop": "עצור דמון",
+  "video.daemonHelp": "מפעיל/עוצר את sd-server ברקע. דמון פעיל תופס ~27 GiB RAM; הסטטוס מראה אם הוא עונה. החלפת המנוע חלה מיד (נקרא לכל בקשה).",
+  "video.daemonOn": "פעיל",
+  "video.daemonOff": "עצור",
+  "video.engineApplied": "המנוע יחול על הקליפ הבא"
 }

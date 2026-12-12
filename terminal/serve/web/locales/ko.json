@@ -310,5 +310,17 @@
   "video.steps": "단계(비움: 프로필)",
   "video.runner": "러너",
   "video.profile": "프로필",
-  "video.model": "모델"
+  "video.model": "모델",
+  "video.engine": "비디오 엔진",
+  "video.engineCli": "개별 프로세스(sd-cli)",
+  "video.engineServer": "sd-server 데몬(모델 상주)",
+  "video.engine.help": "개별 프로세스는 요청마다 sd-cli를 새로 시작합니다: 안정적이지만 매번 2–10분 로딩이 듭니다. sd-server 데몬은 모델을 메모리에 유지합니다: 반복은 약 137초 → 약 25초(−82% 측정). 32 GiB RAM에서는 메모리를 차지하므로 채팅에는 데몬 중지가 필요합니다.",
+  "video.serverUrl": "sd-server 주소",
+  "video.daemon": "sd-server 데몬",
+  "video.daemonStart": "데몬 시작",
+  "video.daemonStop": "데몬 중지",
+  "video.daemonHelp": "백그라운드 sd-server를 시작/중지합니다. 실행 중 데몬은 약 27 GiB RAM을 사용하며 상태는 응답 여부를 보여줍니다. 엔진 변경은 다음 요청부터 적용됩니다.",
+  "video.daemonOn": "실행 중",
+  "video.daemonOff": "중지됨",
+  "video.engineApplied": "엔진이 다음 클립에 적용됩니다"
 }

@@ -212,6 +212,18 @@ class OverHttp(unittest.TestCase):
         code, body = self.post({"prompt": "x", "image_b64": "%%%"})
         self.assertEqual(code, 400, body)
 
+    def test_settings_roundtrip(self):
+        with urllib.request.urlopen(self.base + "/v1/settings", timeout=30) as r:
+            j = json.loads(r.read())
+        self.assertEqual(j["videos"]["runner"], "cli")
+        code, body = self.post({"videos": {"runner": "server", "server_url": "http://127.0.0.1:9876"}},
+                               "/v1/settings")
+        self.assertEqual(code, 200, body)
+        self.assertEqual(self.svc.videos.runner, "server")
+        self.assertEqual(self.svc.videos.cfg["server_url"], "http://127.0.0.1:9876")
+        code, body = self.post({"videos": {"runner": "bogus"}}, "/v1/settings")
+        self.assertEqual(code, 400)
+
     def test_bad_request(self):
         code, body = self.post({"prompt": "x", "frames": 500})
         self.assertEqual(code, 400, body)

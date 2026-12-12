@@ -189,9 +189,23 @@
           <summary data-i18n="video.settings">Settings</summary>
           <p class="composer-hint" id="vid-status">Runner: &mdash; &middot; profile: &mdash; &middot; model: &mdash;</p>
           <div class="img-row">
+            <label class="st-field"><span data-i18n="video.engine">Video engine</span>
+              <select class="st-input" id="vid-engine">
+                <option value="cli" data-i18n="video.engineCli">Own process (sd-cli)</option>
+                <option value="server" data-i18n="video.engineServer">sd-server daemon (model stays loaded)</option>
+              </select></label>
+            <label class="st-field"><span data-i18n="video.serverUrl">sd-server address</span>
+              <input class="st-input" id="vid-server-url" placeholder="http://127.0.0.1:8767"></label>
             <label class="st-field"><span data-i18n="video.steps">Steps (empty: the profile's)</span>
               <input class="st-input" id="vid-steps" type="number" min="0" max="100" value="0"></label>
           </div>
+          <p class="composer-hint" data-i18n="video.engine.help">Own process starts a fresh sd-cli per request: reliable, but every request pays the 2-10 min weight load. The sd-server daemon keeps the model in memory: repeat clips about 25 s instead of about 137 s (measured -82 %); on 32 GiB RAM it owns the memory, so chat needs the daemon stopped.</p>
+          <div class="img-row">
+            <span class="composer-hint" id="vid-daemon-state">&mdash;</span>
+            <button type="button" class="st-btn" id="vid-daemon-start" data-i18n="video.daemonStart">Start daemon</button>
+            <button type="button" class="st-btn" id="vid-daemon-stop" data-i18n="video.daemonStop">Stop daemon</button>
+          </div>
+          <p class="composer-hint" data-i18n="video.daemonHelp">Start/stop the background sd-server. A running daemon holds about 27 GiB of RAM; the status shows whether it answers. Changing the engine applies at once (the server reads it per request).</p>
         </details>
         <details class="img-help">
           <summary data-i18n="video.help.title">Which settings: faster or better</summary>

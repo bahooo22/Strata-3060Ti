@@ -316,5 +316,17 @@
   "video.steps": "Étapes (vide : le profil)",
   "video.runner": "Moteur",
   "video.profile": "Profil",
-  "video.model": "Modèle"
+  "video.model": "Modèle",
+  "video.engine": "Moteur vidéo",
+  "video.engineCli": "Processus propre (sd-cli)",
+  "video.engineServer": "Démon sd-server (le modèle reste en mémoire)",
+  "video.engine.help": "Le processus propre lance un sd-cli par requête : fiable, mais chaque requête paie 2–10 min de chargement. Le démon sd-server garde le modèle en mémoire : répétitions ~25 s au lieu de ~137 s (−82 % mesuré) ; sur 32 Gio de RAM il occupe la mémoire, le chat exige le démon arrêté.",
+  "video.serverUrl": "Adresse sd-server",
+  "video.daemon": "Démon sd-server",
+  "video.daemonStart": "Démarrer le démon",
+  "video.daemonStop": "Arrêter le démon",
+  "video.daemonHelp": "Démarre/arrête le sd-server en arrière-plan. Un démon actif occupe ~27 Gio de RAM ; l'état indique s'il répond. Le changement de moteur s'applique aussitôt (lu à chaque requête).",
+  "video.daemonOn": "actif",
+  "video.daemonOff": "arrêté",
+  "video.engineApplied": "Le moteur s'applique au clip suivant"
 }

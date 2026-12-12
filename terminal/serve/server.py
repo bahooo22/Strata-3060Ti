@@ -8293,6 +8293,8 @@ def make_handler(svc: Service):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            elif path == "/v1/settings":
+                self._settings_get()
             elif path.startswith("/v1/videos/files/"):
                 # the video's name (32 random hex digits) is the access, as the images' names are
                 f = svc.videos.file(path[len("/v1/videos/files/"):]) if svc.videos is not None else None
@@ -8546,6 +8548,10 @@ def make_handler(svc: Service):
                     self._videos(req)
                 elif path == "/v1/videos/mux":
                     self._videos_mux(req)
+                elif path == "/v1/videos/daemon":
+                    self._video_daemon(req)
+                elif path == "/v1/settings":
+                    self._settings_put(req)
                 elif path == "/v1/audio/speech":
                     self._speech(req)
                 else:
@@ -8711,6 +8717,69 @@ def make_handler(svc: Service):
                                        "type": ext.lstrip("."), "frames": job["frames"], "fps": job["fps"],
                                        "seed": job["seed"]}],
                              "size": f"{job['width']}x{job['height']}", "strata": figures})
+
+        def _settings_get(self):
+            """GET /v1/settings: what the UI may show and change (no secrets; paths are read-only facts)."""
+            out = {"images": None, "videos": None, "tts": None, "daemon": None}
+            if svc.images is not None:
+                out["images"] = {"model": svc.images.model, "profile": svc.images.cfg.get("profile"),
+                                 "profiles": sorted((svc.images.cfg.get("profiles") or {}).keys())}
+            if svc.videos is not None:
+                out["videos"] = {"runner": svc.videos.runner, "model": svc.videos.model,
+                                 "profile": svc.videos.cfg.get("profile"),
+                                 "server_url": svc.videos.cfg.get("server_url"),
+                                 "fps": svc.videos.cfg.get("fps"), "steps": svc.videos.cfg.get("steps"),
+                                 "frames": svc.videos.cfg.get("frames"),
+                                 "timeout_s": svc.videos.cfg.get("timeout_s")}
+            if svc.tts is not None:
+                out["tts"] = {"model": svc.tts.cfg.get("model_name"), "voices": list(tts_api.VOICES)}
+            if getattr(svc, "video_daemon", None) is not None:
+                out["daemon"] = svc.video_daemon.status()
+            self._json(200, out)
+
+        def _settings_put(self, req):
+            """POST /v1/settings {"videos": {"runner", "server_url"}}: apply at once (kept until restart)."""
+            v = req.get("videos") or {}
+            changed = {}
+            if svc.videos is None:
+                raise ValueError("video generation is not set up on this server")
+            runner = v.get("runner")
+            if runner is not None:
+                if runner not in ("cli", "server"):
+                    raise ValueError('"videos.runner" must be "cli" or "server"')
+                svc.videos.runner = runner
+                changed["runner"] = runner
+            url = v.get("server_url")
+            if url is not None:
+                if not str(url).startswith("http"):
+                    raise ValueError('"videos.server_url" must start with http')
+                svc.videos.cfg["server_url"] = str(url)
+                changed["server_url"] = str(url)
+            print(f"[strata] settings: videos {changed}", flush=True)
+            self._json(200, {"videos": changed})
+
+        def _video_daemon(self, req):
+            """POST /v1/videos/daemon {"action": "start"|"stop"|"status"}: the long-lived sd-server."""
+            d = getattr(svc, "video_daemon", None)
+            if d is None:
+                self._json(404, {"error": {"type": "invalid_request_error", "code": "videos_not_set_up",
+                                           "message": "video generation is not set up on this server"}})
+                return
+            action = str(req.get("action") or "status")
+            if action == "start":
+                try:
+                    st = d.start()
+                except OSError as e:
+                    self._json(500, {"error": {"type": "server_error", "message": f"sd-server did not start: {e}"}})
+                    return
+            elif action == "stop":
+                st = d.stop()
+            elif action == "status":
+                st = d.status()
+            else:
+                raise ValueError('"action" must be start, stop or status')
+            print(f"[strata] video daemon: {action} -> {st.get('reachable')}", flush=True)
+            self._json(200, st)
 
         def _bytes(self, code, body: bytes, ctype: str):
             """A raw (non-JSON) response: the speech wav/mp3."""
@@ -10512,6 +10581,12 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             svc.videos = videos_api.VideoGen(vcfg, log=appendlog.open_append(cfg["log"]) if cfg.get("log") else None)
         except ValueError as e:
             raise SystemExit(f"[strata] config: {e}")
+        if vcfg.get("server_exe"):
+            svc.video_daemon = videos_api.VideoDaemon(
+                str(vcfg["server_exe"]),
+                {k: str(vcfg[k]) for k in ("diffusion_model", "vae", "audio_vae", "llm") if vcfg.get(k)},
+                port=int(vcfg.get("daemon_port") or 8767),
+                log=str(Path(tempfile.gettempdir()) / f"strata-sd-server-{svc.videos.cfg.get('profile') or 'video'}.log"))
         gone = svc.videos.missing()
         if gone:
             print(f"[strata] video generation: missing {', '.join(gone)} - requests fail until setup --video has run "

@@ -316,5 +316,17 @@
   "video.steps": "Passos (vazio: do perfil)",
   "video.runner": "Runner",
   "video.profile": "Perfil",
-  "video.model": "Modelo"
+  "video.model": "Modelo",
+  "video.engine": "Motor de vídeo",
+  "video.engineCli": "Processo próprio (sd-cli)",
+  "video.engineServer": "Daemon sd-server (o modelo fica na memória)",
+  "video.engine.help": "O processo próprio inicia um sd-cli novo por pedido: confiável, mas cada pedido paga 2–10 min de carga. O daemon sd-server mantém o modelo na memória: repetições ~25 s em vez de ~137 s (−82 % medido); em 32 GiB de RAM ocupa a memória, o chat precisa do daemon parado.",
+  "video.serverUrl": "Endereço do sd-server",
+  "video.daemon": "Daemon sd-server",
+  "video.daemonStart": "Iniciar daemon",
+  "video.daemonStop": "Parar daemon",
+  "video.daemonHelp": "Inicia/para o sd-server em segundo plano. Um daemon ativo ocupa ~27 GiB de RAM; o estado mostra se responde. A troca de motor vale na hora (lida por pedido).",
+  "video.daemonOn": "ativo",
+  "video.daemonOff": "parado",
+  "video.engineApplied": "O motor vale para o próximo clipe"
 }

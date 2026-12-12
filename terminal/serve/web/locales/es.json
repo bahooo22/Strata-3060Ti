@@ -316,5 +316,17 @@
   "video.steps": "Pasos (vacío: del perfil)",
   "video.runner": "Motor",
   "video.profile": "Perfil",
-  "video.model": "Modelo"
+  "video.model": "Modelo",
+  "video.engine": "Motor de vídeo",
+  "video.engineCli": "Proceso propio (sd-cli)",
+  "video.engineServer": "Demonio sd-server (el modelo queda en memoria)",
+  "video.engine.help": "El proceso propio inicia un sd-cli nuevo por petición: fiable, pero cada petición paga 2–10 min de carga. El demonio sd-server mantiene el modelo en memoria: repeticiones ~25 s en vez de ~137 s (−82 % medido); en 32 GiB de RAM ocupa la memoria, el chat necesita el demonio detenido.",
+  "video.serverUrl": "Dirección de sd-server",
+  "video.daemon": "Demonio sd-server",
+  "video.daemonStart": "Iniciar demonio",
+  "video.daemonStop": "Detener demonio",
+  "video.daemonHelp": "Inicia/detiene el sd-server en segundo plano. Un demonio activo ocupa ~27 GiB de RAM; el estado indica si responde. El cambio de motor se aplica al momento (se lee por petición).",
+  "video.daemonOn": "activo",
+  "video.daemonOff": "detenido",
+  "video.engineApplied": "El motor se aplica al siguiente clip"
 }
