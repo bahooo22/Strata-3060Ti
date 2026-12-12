@@ -104,6 +104,10 @@
         <span class="card-title" id="img-title">Make an image</span>
         <textarea class="st-input img-prompt" id="img-prompt" rows="3" placeholder="Describe the image&hellip;" aria-label="Prompt"></textarea>
         <div class="img-row">
+          <label class="st-field">Profile
+            <select class="st-input" id="img-profile">
+              <option value="quality">quality — Sakura 8 steps</option><option value="viggle4">viggle4 — 4 steps</option>
+              <option value="chatr_bf16">chatr_bf16 — 35 steps</option></select></label>
           <label class="st-field">Size
             <select class="st-input" id="img-size">
               <option>1024x1024</option><option>1536x1024</option><option>1024x1536</option>
@@ -114,7 +118,7 @@
         </div>
         <div class="img-row">
           <label class="st-field">Frames
-            <input class="st-input" id="img-frames" type="number" min="2" max="64" value="8"></label>
+            <input class="st-input" id="img-frames" type="number" min="2" max="512" value="8"></label>
           <label class="st-field">FPS
             <input class="st-input" id="img-fps" type="number" min="1" max="30" value="4"></label>
           <label class="st-field">Motion

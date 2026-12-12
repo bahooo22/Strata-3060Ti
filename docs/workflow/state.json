@@ -7551,6 +7551,153 @@
       },
       "createdAt": "2026-12-12T05:33:01+00:00",
       "updatedAt": "2026-12-12T05:33:01+00:00"
+    },
+    "IMG-PROFILE": {
+      "taskId": "IMG-PROFILE",
+      "gate": "MERGED",
+      "baseSha": "241008ad0",
+      "branch": "task/IMG-PROFILE",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/idea.json",
+          "author": "A",
+          "sha256": "2a07b4b2955252a9b3cae240e02acb37292b9dab043aca6cf20cff3e1740a61e",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/idea-flow.mmd",
+          "author": "A",
+          "sha256": "0c3e95828ef3b048b00f38283c48c453e6983963e6232869f567ef54213c2320",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/algorithm.json",
+          "author": "H",
+          "sha256": "8057df113652e26710a6328feb608d6ee34bf91aeda74645cb0f186c8baaa7ea",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "722a18cc6277c2951cdf86ed55227926bc60dee665f86a38b1fe3fd3deb8c6ad",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "ab170f6adc0ff4cc2497caa80a83eb58fd1fa55250007b99c15e4505baf833a5",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "e6fda372dcbc3967d673e2ed2f38a5216ea67bdf4b7a10a75f068ac9fc18163f",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/PATCH.diff",
+          "author": "A",
+          "sha256": "5d48a740e96e9747110e93c526a6b9c51ff5e1c9b46470a61e3b278f9e7e2512",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "8b8c19b9d11206df18e2405455c3f9b12808de4755f515abcf93c5fe1ffaf8c6",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "a69f575492e3afbd3bd8f12b02561d62c0c3a6783dc44b51475c694c8e447b1c",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "46bbc071e9eb30c974b8420ce0f5d5b9ff4146551c0d0252e4c4c6d2ab77d421",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "8920664bb3d15f48d8f5ace0373c3bd67bcfaef3ade3c38548c0f62cb8742137",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "d4f717aa1d69aacff8007816cb0921d3ebd5b3998eaaad20f41afb279e5f68df",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "1612eca11928d9e6da17508dcb0789839793206ad9ca7bf68a110f78c9d3c589",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-PROFILE/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "8ca4e95a58426d4173e2c893c5c3dfb7e075505c2decc394910ca03050c94b3d",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:42:35+00:00"
+        }
+      },
+      "metrics": {
+        "frames_max_api": 512,
+        "frames_max_exe": 1024,
+        "fps_max": 30,
+        "profiles": [
+          "quality",
+          "viggle4",
+          "viggle4_q8",
+          "chatr_bf16"
+        ],
+        "frames120_accepted": true,
+        "exe_build": "RC=0",
+        "ui_static": {
+          "img_profile": 1,
+          "app_js_profile_refs": 2,
+          "max_512": true
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true
+        },
+        "report": "docs/workflow/tasks/IMG-PROFILE/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-12T05:42:35+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only UI"
+      },
+      "createdAt": "2026-12-12T05:42:35+00:00",
+      "updatedAt": "2026-12-12T05:42:35+00:00"
     }
   }
 }

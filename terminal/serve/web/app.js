@@ -1893,7 +1893,7 @@ $("img-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const prompt = $("img-prompt").value.trim();
   if (!prompt) return;
-  const body = {prompt, size: $("img-size").value, response_format: "b64_json"};
+  const body = {prompt, size: $("img-size").value, response_format: "b64_json", profile: $("img-profile").value};
   if ($("img-seed").value !== "") body.seed = Number($("img-seed").value);
   imageBusy = true;
   $("img-go").disabled = true;
@@ -1930,7 +1930,7 @@ $("img-anim").onclick = async () => {
   const prompt = $("img-prompt").value.trim();
   if (!prompt) { $("img-prompt").focus(); return; }
   const body = {prompt, size: $("img-size").value, motion: $("img-motion").value,
-                format: $("img-anim-format").value,
+                format: $("img-anim-format").value, profile: $("img-profile").value,
                 frames: Number($("img-frames").value || 8), fps: Number($("img-fps").value || 4)};
   if ($("img-seed").value !== "") body.seed = Number($("img-seed").value);
   imageBusy = true;

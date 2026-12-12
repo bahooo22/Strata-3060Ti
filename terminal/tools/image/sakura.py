@@ -75,4 +75,10 @@ def section(models_dir: str | Path = MODELS_DIR, exe: str | Path = "", profile: 
            "keep_files": 64}
     if sigmas:
         cfg["sigmas"] = sigmas
+    if exe:                                  # DLL search path for a server started without START-HERE's PATH
+        dirs = [str(Path(exe).resolve().parent)]
+        cuda = Path(r"F:/CUDA/cuda-13.3/bin")
+        if cuda.is_dir():
+            dirs.append(str(cuda))
+        cfg["lib_dirs"] = dirs
     return cfg

@@ -198,8 +198,12 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
            "log": str(pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{model}-{port}.log"),
            "port": port, "lazy_load": False, "min_free_vram_mib": 0}
     if images:
-        # the image job shares the GPU through gpu_policy (auto -> unload the text engine on an 8 GiB card)
-        cfg["images"] = sakura.section(sakura.MODELS_DIR, IMAGE_EXE, profile=images_profile)
+        # the image job shares the GPU through gpu_policy (auto -> unload the text engine on an 8 GiB card);
+        # "profiles" lets one request pick another model/steps (viggle4 / quality / chatr_bf16) from the UI
+        img = sakura.section(sakura.MODELS_DIR, IMAGE_EXE, profile=images_profile)
+        img["profiles"] = {name: sakura.section(sakura.MODELS_DIR, IMAGE_EXE, profile=name)
+                           for name in sakura.PROFILES}
+        cfg["images"] = img
     return cfg
 
 

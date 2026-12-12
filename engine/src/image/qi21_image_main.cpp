@@ -512,7 +512,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- frames: one open/encode, then N seeds (--frames N; -o is a directory then)
-    const int nframes = std::max(1, std::min(64, frames));
+    const int nframes = std::max(1, std::min(1024, frames));
     fs::path out_path(out_png);
     if (nframes > 1) {
         std::error_code ec;

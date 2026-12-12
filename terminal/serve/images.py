@@ -109,6 +109,15 @@ def _int_field(req: dict, key: str, lo: int, hi: int, default):
     return v
 
 
+def _profile_field(req: dict, cfg: dict) -> str:
+    """The profile of one request: a name from the config's "profiles" map, else the server's own."""
+    name = req.get("profile") or cfg.get("profile") or ""
+    known = set((cfg.get("profiles") or {}).keys()) or ({cfg.get("profile")} if cfg.get("profile") else set())
+    if name and known and name not in known:
+        raise ImageRequestError(f"profile: {', '.join(sorted(known))}")
+    return str(name)
+
+
 def parse_request(req: dict, cfg: dict) -> dict:
     """The fields of one /v1/images/generations request, checked.  Unknown OpenAI fields (quality, style, user,
     moderation) are accepted and ignored; an output format other than PNG is refused.  OpenAI's background:
@@ -131,12 +140,13 @@ def parse_request(req: dict, cfg: dict) -> dict:
         raise ImageRequestError("background: transparent, opaque or auto")
     w, h = parse_size(req.get("size"), int(cfg.get("max_side") or 2048))
     n = _int_field(req, "n", 1, int(cfg.get("max_n") or 4), 1)
-    steps = _int_field(req, "steps", 1, 100, int(cfg.get("steps") or TURBO_STEPS))
+    prof = (cfg.get("profiles") or {}).get(_profile_field(req, cfg)) or cfg
+    steps = _int_field(req, "steps", 1, 100, int(prof.get("steps") or TURBO_STEPS))
     seed = _int_field(req, "seed", 0, 2**62, None)
     if seed is None:
         seed = random.SystemRandom().randrange(0, 2**31)
     return {"prompt": prompt, "width": w, "height": h, "n": n, "steps": steps, "seed": seed, "response_format": fmt,
-            "background": background}
+            "background": background, "profile": _profile_field(req, cfg)}
 
 
 ANIM_MOTIONS = ("vary", "blend", "zoompan")
@@ -150,7 +160,7 @@ def parse_animation(req: dict, cfg: dict) -> dict:
     if len(prompt) > 16000 or "\0" in prompt:
         raise ImageRequestError("prompt: at most 16000 characters, no NUL")
     w, h = parse_size(req.get("size"), int(cfg.get("max_side") or 2048))
-    frames = _int_field(req, "frames", 2, 64, 8)
+    frames = _int_field(req, "frames", 2, 512, 8)
     fps = _int_field(req, "fps", 1, 30, 4)
     motion = req.get("motion") or "vary"
     if motion not in ANIM_MOTIONS:
@@ -161,9 +171,10 @@ def parse_animation(req: dict, cfg: dict) -> dict:
     seed = _int_field(req, "seed", 0, 2**62, None)
     if seed is None:
         seed = random.SystemRandom().randrange(0, 2**31)
-    return {"prompt": prompt, "width": w, "height": h, "n": 1, "steps": int(cfg.get("steps") or TURBO_STEPS),
+    prof = (cfg.get("profiles") or {}).get(_profile_field(req, cfg)) or cfg
+    return {"prompt": prompt, "width": w, "height": h, "n": 1, "steps": int(prof.get("steps") or TURBO_STEPS),
             "seed": seed, "frames": frames, "fps": fps, "motion": motion, "format": fmt,
-            "response_format": "url", "background": "auto"}
+            "response_format": "url", "background": "auto", "profile": _profile_field(req, cfg)}
 
 
 def write_prompt(work: Path, prompt: str) -> Path:
@@ -498,6 +509,17 @@ class ImageGen:
         p = self.dir / name
         return p if p.is_file() else None
 
+    def cfg_for(self, job: dict) -> dict:
+        """The config of the request's profile: a "profiles" entry merged over the server's own section."""
+        name = job.get("profile") or self.cfg.get("profile")
+        prof = (self.cfg.get("profiles") or {}).get(name or "")
+        if not prof or name == self.cfg.get("profile"):
+            return self.cfg
+        merged = dict(self.cfg)
+        merged.update(prof)
+        merged["profile"] = name
+        return merged
+
     def run(self, job: dict, cancel: threading.Event | None = None) -> tuple[list[bytes], dict]:
         """Run sd-cli for `job` (parse_request's dict) -> (the PNG files' bytes in order, figures).  The caller holds
         the GPU turn.  ImageJobFailed when sd-cli fails, times out or is cancelled."""
@@ -505,16 +527,17 @@ class ImageGen:
         if problem:
             self.totals["failed"] += 1
             raise ImageJobFailed(problem)
+        run_cfg = self.cfg_for(job) if self.runner == "strata" else self.cfg
         work = Path(tempfile.mkdtemp(prefix="job-", dir=self.dir))
         prompt_file = str(write_prompt(work, job["prompt"]))
         report_file = work / "report.json"
         try:
             if self.runner == "strata":
                 pattern = str(work / "img_0.png")
-                cmd = strata_cli_args(self.cfg, job, pattern, prompt_file, str(report_file))
+                cmd = strata_cli_args(run_cfg, job, pattern, prompt_file, str(report_file))
             else:
                 pattern = str(work / "img_%d.png")
-                cmd = sd_cli_args(self.cfg, job, pattern, prompt_file)
+                cmd = sd_cli_args(run_cfg, job, pattern, prompt_file)
         except BaseException:                       # the prompt file was not made: nothing else is in the folder yet
             for p in work.iterdir():
                 with contextlib.suppress(OSError):
@@ -522,7 +545,7 @@ class ImageGen:
             with contextlib.suppress(OSError):
                 work.rmdir()
             raise
-        timeout = float(self.cfg.get("timeout_s") or 3600)
+        timeout = float(run_cfg.get("timeout_s") or 3600)
         logf = work / "sd-cli.log"
         t0 = time.monotonic()
         self.progress = (0, job["steps"])
@@ -531,7 +554,7 @@ class ImageGen:
                 try:
                     from serve import lifeline
                     proc = lifeline.popen(cmd, "image", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                          stdin=subprocess.DEVNULL, env=image_env(self.cfg),
+                                          stdin=subprocess.DEVNULL, env=image_env(run_cfg),
                                           cwd=str(work), text=True, errors="replace", bufsize=1)
                 except OSError as e:
                     raise ImageJobFailed(f"sd-cli did not start ({cmd[0]}): {e}") from e
@@ -584,7 +607,8 @@ class ImageGen:
                 work.rmdir()
         figures = {"seconds": round(secs, 2), "steps": job["steps"], "n": job["n"],
                    "size": f"{job['width']}x{job['height']}", "seed": job["seed"],
-                   "backend": self.cfg.get("backend"), "quant": self.cfg.get("quant")}
+                   "backend": run_cfg.get("backend"), "quant": run_cfg.get("quant"),
+                   "profile": run_cfg.get("profile")}
         figures.update(log_figures(log))
         if rep:
             figures.update({"total_ms": rep.get("total_ms"), "dit_streamed": rep.get("dit_streamed"),
@@ -648,7 +672,8 @@ class ImageGen:
         work = self.dir / f"animwork_{token}"
         cmd = [sys.executable, str(script), "--prompt", job["prompt"], "--frames", str(job["frames"]),
                "--fps", str(job["fps"]), "--size", f"{job['width']}x{job['height']}", "--motion", job["motion"],
-               "--seed", str(job["seed"]), "--profile", str(self.cfg.get("profile") or "quality"),
+               "--seed", str(job["seed"]),
+               "--profile", str(job.get("profile") or self.cfg.get("profile") or "quality"),
                "--work", str(work), "-o", str(out)]
         if job["format"] == "gif":
             cmd += ["--gif", str(gif)]
