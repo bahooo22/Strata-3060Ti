@@ -311,5 +311,10 @@
   "video.firstFrame": "Première image",
   "video.lastFrame": "Dernière image",
   "video.strength": "Liberté",
-  "video.help.image": "La première image transforme le clip en image-vers-vidéo : l'image est la première image ; la dernière fixe la fin (mode première/dernière). Liberté : à quel point le modèle peut s'écarter de la première image."
+  "video.help.image": "La première image transforme le clip en image-vers-vidéo : l'image est la première image ; la dernière fixe la fin (mode première/dernière). Liberté : à quel point le modèle peut s'écarter de la première image.",
+  "video.settings": "Réglages",
+  "video.steps": "Étapes (vide : le profil)",
+  "video.runner": "Moteur",
+  "video.profile": "Profil",
+  "video.model": "Modèle"
 }

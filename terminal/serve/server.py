@@ -8270,7 +8270,15 @@ def make_handler(svc: Service):
                                  "images": svc.has_vision(), "api_key": bool(svc.api_key),
                                  "image_generation": svc.images is not None,
                                  "video_generation": svc.videos is not None,
+                                 "videos_cfg": ({"runner": svc.videos.runner, "model": svc.videos.model,
+                                                 "profile": svc.videos.cfg.get("profile"),
+                                                 "fps": svc.videos.cfg.get("fps"), "steps": svc.videos.cfg.get("steps"),
+                                                 "frames": svc.videos.cfg.get("frames"),
+                                                 "server_url": svc.videos.cfg.get("server_url")}
+                                                if svc.videos is not None else None),
                                  "tts": svc.tts is not None,
+                                 "tts_cfg": ({"model": svc.tts.cfg.get("model_name")}
+                                             if svc.tts is not None else None),
                                  "loaded": svc.loaded(), "service": "strata"})
             elif path.startswith("/v1/images/files/"):
                 # response_format url: the name (32 random hex digits) is the access, as an OpenAI image URL is

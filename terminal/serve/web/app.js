@@ -153,6 +153,14 @@ async function loadHealth() {
     $("tab-btn-video").hidden = !health.video_generation;
     if (location.hash === "#video" && health.video_generation) showTab("video");
     if ($("vid-tts-row")) $("vid-tts-row").hidden = !health.tts;
+    if ($("vid-status")) {
+      const c = health.videos_cfg || {};
+      $("vid-status").textContent = `${tr("video.runner", "Runner")}: ${c.runner || "—"} · ` +
+        `${tr("video.profile", "Profile")}: ${c.profile || "—"} · ` +
+        `${tr("video.model", "Model")}: ${c.model || "—"}` +
+        (c.server_url ? ` · ${c.server_url}` : "");
+    }
+    vidLoad();
     StrataExperts.init({headers, timeStr});
     StrataExperts.probe().then((on) => { $("tab-btn-experts").hidden = !on; if (on && bootHash === "#experts" && tab === "chat") showTab("experts"); fitHeader(); });
   } catch (e) {
@@ -1939,7 +1947,23 @@ function blobToB64(blob) {
     r.readAsDataURL(blob);
   });
 }
+function vidSave() {
+  try {
+    store.set("vid", {size: $("vid-size").value, frames: $("vid-frames").value, fps: $("vid-fps").value,
+                      steps: $("vid-steps") ? $("vid-steps").value : "0", voice: $("vid-voice").value,
+                      speed: $("vid-speed").value, strength: $("vid-strength").value,
+                      motion: $("vid-motion") ? $("vid-motion").value : ""});
+  } catch (e) { /* storage may be off: the form still works */ }
+}
+function vidLoad() {
+  let v = {};
+  try { v = store.get("vid", {}) || {}; } catch (e) { return; }
+  const put = (id, key) => { if (v[key] !== undefined && v[key] !== "" && $(id)) $(id).value = v[key]; };
+  put("vid-size", "size"); put("vid-frames", "frames"); put("vid-fps", "fps"); put("vid-steps", "steps");
+  put("vid-voice", "voice"); put("vid-speed", "speed"); put("vid-strength", "strength");
+}
 $("vid-speak").onclick = async () => {
+  vidSave();
   const text = $("vid-speech").value.trim();
   if (!text) { $("vid-speech").focus(); return; }
   $("vid-speak").disabled = true;
@@ -1969,6 +1993,7 @@ $("vid-speak").onclick = async () => {
   }
 };
 $("vid-mux").onclick = async () => {
+  vidSave();
   if (!lastVideo || !lastSpeech) {
     toast("error", tr("tts.failed", "No mux"), tr("tts.needBoth", "Generate a video and speak first"), 6000);
     return;
@@ -2003,8 +2028,10 @@ $("vid-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const prompt = $("vid-prompt").value.trim();
   if (!prompt) { $("vid-prompt").focus(); return; }
+  vidSave();
   const body = {prompt, size: $("vid-size").value,
                 frames: Number($("vid-frames").value || 25), fps: Number($("vid-fps").value || 24)};
+  if ($("vid-steps") && Number($("vid-steps").value) > 0) body.steps = Number($("vid-steps").value);
   if ($("vid-seed").value !== "") body.seed = Number($("vid-seed").value);
   const first = $("vid-image").files && $("vid-image").files[0];
   const last = $("vid-endimage").files && $("vid-endimage").files[0];

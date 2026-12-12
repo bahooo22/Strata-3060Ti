@@ -309,7 +309,12 @@
   "video.help.title": "Which settings: faster or better",
   "video.hint": "One job at a time; a chat request waits for it (and the other way round).",
   "video.lastFrame": "Last frame",
+  "video.model": "Model",
+  "video.profile": "Profile",
   "video.prompt": "Describe the video…",
+  "video.runner": "Runner",
+  "video.settings": "Settings",
+  "video.steps": "Steps (empty: the profile's)",
   "video.strength": "Strength",
   "video.title": "Make a video"
 }

@@ -311,5 +311,10 @@
   "video.firstFrame": "Erstes Bild",
   "video.lastFrame": "Letztes Bild",
   "video.strength": "Freiheit",
-  "video.help.image": "Ein erstes Bild macht aus dem Clip Image-to-Video: das Bild ist der erste Frame; das letzte Bild legt das Ende fest (First/Last-Modus). Freiheit: wie weit das Modell vom ersten Bild abweichen darf."
+  "video.help.image": "Ein erstes Bild macht aus dem Clip Image-to-Video: das Bild ist der erste Frame; das letzte Bild legt das Ende fest (First/Last-Modus). Freiheit: wie weit das Modell vom ersten Bild abweichen darf.",
+  "video.settings": "Einstellungen",
+  "video.steps": "Schritte (leer: aus dem Profil)",
+  "video.runner": "Runner",
+  "video.profile": "Profil",
+  "video.model": "Modell"
 }

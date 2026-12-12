@@ -311,5 +311,10 @@
   "video.firstFrame": "Primer fotograma",
   "video.lastFrame": "Último fotograma",
   "video.strength": "Libertad",
-  "video.help.image": "El primer fotograma convierte el clip en imagen-a-vídeo: la imagen es el primer fotograma; el último fija el final (modo primero/último). Libertad: cuánto puede alejarse el modelo del primer fotograma."
+  "video.help.image": "El primer fotograma convierte el clip en imagen-a-vídeo: la imagen es el primer fotograma; el último fija el final (modo primero/último). Libertad: cuánto puede alejarse el modelo del primer fotograma.",
+  "video.settings": "Ajustes",
+  "video.steps": "Pasos (vacío: del perfil)",
+  "video.runner": "Motor",
+  "video.profile": "Perfil",
+  "video.model": "Modelo"
 }

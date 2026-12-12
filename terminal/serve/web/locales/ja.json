@@ -305,5 +305,10 @@
   "video.firstFrame": "最初のフレーム",
   "video.lastFrame": "最後のフレーム",
   "video.strength": "自由度",
-  "video.help.image": "最初のフレームを指定すると image-to-video になります。画像が最初のフレーム、最後のフレームは結末を固定します（最初/最後モード）。自由度は最初のフレームからどれだけ離れてよいかを決めます。"
+  "video.help.image": "最初のフレームを指定すると image-to-video になります。画像が最初のフレーム、最後のフレームは結末を固定します（最初/最後モード）。自由度は最初のフレームからどれだけ離れてよいかを決めます。",
+  "video.settings": "設定",
+  "video.steps": "ステップ（空：プロファイル）",
+  "video.runner": "ランナー",
+  "video.profile": "プロファイル",
+  "video.model": "モデル"
 }

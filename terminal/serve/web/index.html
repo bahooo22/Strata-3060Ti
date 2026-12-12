@@ -185,6 +185,14 @@
           <button type="button" class="st-btn" id="vid-speak" data-i18n="tts.speak">Speak</button>
           <button type="button" class="st-btn" id="vid-mux" data-i18n="tts.mux">Mux into the last video</button>
         </div>
+        <details class="img-help" id="vid-settings">
+          <summary data-i18n="video.settings">Settings</summary>
+          <p class="composer-hint" id="vid-status">Runner: &mdash; &middot; profile: &mdash; &middot; model: &mdash;</p>
+          <div class="img-row">
+            <label class="st-field"><span data-i18n="video.steps">Steps (empty: the profile's)</span>
+              <input class="st-input" id="vid-steps" type="number" min="0" max="100" value="0"></label>
+          </div>
+        </details>
         <details class="img-help">
           <summary data-i18n="video.help.title">Which settings: faster or better</summary>
           <ul>

@@ -305,5 +305,10 @@
   "video.firstFrame": "首帧",
   "video.lastFrame": "尾帧",
   "video.strength": "自由度",
-  "video.help.image": "指定首帧即变为图生视频：图片成为首帧；尾帧固定结尾（首/尾帧模式）。自由度决定模型可以偏离首帧多少。"
+  "video.help.image": "指定首帧即变为图生视频：图片成为首帧；尾帧固定结尾（首/尾帧模式）。自由度决定模型可以偏离首帧多少。",
+  "video.settings": "设置",
+  "video.steps": "步数（空：用档案）",
+  "video.runner": "运行器",
+  "video.profile": "档案",
+  "video.model": "模型"
 }
