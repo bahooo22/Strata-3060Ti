@@ -373,6 +373,7 @@ from serve.structured import StructuredOutputError, prepare_format, validated_js
 from serve import responses as responses_api  # noqa: E402
 from serve.responses import ResponsesError, error_body as responses_error_body  # noqa: E402
 from serve import images as images_api  # noqa: E402
+from serve import videos as videos_api  # noqa: E402
 
 
 def popen(what: str, args: list, role: str = "engine", **kw):
@@ -4715,6 +4716,7 @@ class Service:
         # on; STRATA_TOOL_MARKUP_RETRY=0 is the way back to sending it as text)
         self.tool_markup_retry = os.environ.get("STRATA_TOOL_MARKUP_RETRY", "1").strip().lower() not in ("0", "off", "false", "no")
         self.images = None                                # serve/images.py's ImageGen when the config has "images"
+        self.videos = None                                # serve/videos.py's VideoGen when the config has "videos"
         self.restore_after_load = None                    # a session file an image job saved before it unloaded
         self.stop_ids = end_token_ids(tokenizer)
         self.hy4 = getattr(engine, "hy4_engine", False) is True      # the Hy4-Flash engine: its end tokens, its tagged texts that stay text in a message
@@ -8265,6 +8267,7 @@ def make_handler(svc: Service):
                                  "family": svc.family,
                                  "images": svc.has_vision(), "api_key": bool(svc.api_key),
                                  "image_generation": svc.images is not None,
+                                 "video_generation": svc.videos is not None,
                                  "loaded": svc.loaded(), "service": "strata"})
             elif path.startswith("/v1/images/files/"):
                 # response_format url: the name (32 random hex digits) is the access, as an OpenAI image URL is
@@ -8275,6 +8278,19 @@ def make_handler(svc: Service):
                 body = f.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "image/gif" if f.suffix.lower() == ".gif" else "image/png")
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif path.startswith("/v1/videos/files/"):
+                # the video's name (32 random hex digits) is the access, as the images' names are
+                f = svc.videos.file(path[len("/v1/videos/files/"):]) if svc.videos is not None else None
+                if f is None:
+                    self._json(404, {"error": {"message": "not found (the server keeps the newest videos only)"}})
+                    return
+                body = f.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", videos_api.VIDEO_MIME.get(f.suffix.lower(), "application/octet-stream"))
                 self.send_header("Cache-Control", "private, max-age=86400")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -8515,6 +8531,8 @@ def make_handler(svc: Service):
                     self._images(req)
                 elif path == "/v1/images/animations":
                     self._images_animations(req)
+                elif path == "/v1/videos":
+                    self._videos(req)
                 else:
                     self._json(404, {"error": {"message": "not found"}})
             except EngineNonFinite as e:                    # #879, twice: not the request's fault
@@ -8646,6 +8664,37 @@ def make_handler(svc: Service):
                              "data": [{"url": f"{scheme}://{host}/v1/images/files/{name}",
                                        "type": "gif" if ext == ".gif" else "apng",
                                        "frames": job["frames"], "fps": job["fps"], "seed": job["seed"]}],
+                             "size": f"{job['width']}x{job['height']}", "strata": figures})
+
+        def _videos(self, req):
+            """POST /v1/videos (serve/videos.py): one sd-cli vid_gen job in the GPU's turn."""
+            gen = svc.videos
+            if gen is None:
+                self._json(404, {"error": {"type": "invalid_request_error", "code": "videos_not_set_up",
+                                           "message": "video generation is not set up on this server (run setup "
+                                                      "with --video minimax-h3)"}})
+                return
+            job = videos_api.parse_video_request(req, gen.cfg)   # VideoRequestError (a ValueError): 400
+            svc.last_request_at = time.time()
+            cancel = threading.Event()
+            self._watch_client(cancel)
+            print(f"[strata] video: {job['width']}x{job['height']}, {job['frames']} frames, {job['fps']} fps, "
+                  f"{job['steps']} steps, seed {job['seed']}", flush=True)
+            try:
+                with images_api.gpu_turn(svc, gen, job, cancel) as policy:
+                    data, ext, figures = gen.run(job, cancel)
+            except videos_api.VideoJobFailed as e:
+                self._json(500, {"error": {"type": "server_error", "code": "video_generation_failed",
+                                           "message": str(e)}})
+                return
+            name = gen.store(data, ext)
+            host = self.headers.get("Host") or f"{self.server.server_address[0]}:{self.server.server_address[1]}"
+            scheme = "https" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else "http"
+            print(f"[strata] video done in {figures['seconds']:.1f} s ({policy})", flush=True)
+            self._json(200, {"created": int(time.time()), "model": gen.model, "gpu_policy": policy,
+                             "data": [{"url": f"{scheme}://{host}/v1/videos/files/{name}",
+                                       "type": ext.lstrip("."), "frames": job["frames"], "fps": job["fps"],
+                                       "seed": job["seed"]}],
                              "size": f"{job['width']}x{job['height']}", "strata": figures})
 
         def _props(self):
@@ -10359,6 +10408,21 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
             print(f"[strata] image generation: {vae_problem}", flush=True)
         print(f"[strata] image generation: {svc.images.model} {icfg.get('quant') or ''} on "
               f"{icfg.get('backend') or '?'} (POST /v1/images/generations; GPU policy {svc.images.policy})", flush=True)
+    if cfg.get("videos"):                               # video generation (serve/videos.py), set up by setup --video
+        vcfg = {k: (os.path.abspath(os.path.join(cfg.get("cwd") or ".", v))
+                    if k in ("exe", "diffusion_model", "vae", "llm", "audio_vae", "out_dir") and isinstance(v, str)
+                    and not os.path.isabs(v) else v)
+                for k, v in cfg["videos"].items()}
+        try:
+            svc.videos = videos_api.VideoGen(vcfg, log=appendlog.open_append(cfg["log"]) if cfg.get("log") else None)
+        except ValueError as e:
+            raise SystemExit(f"[strata] config: {e}")
+        gone = svc.videos.missing()
+        if gone:
+            print(f"[strata] video generation: missing {', '.join(gone)} - requests fail until setup --video has run "
+                  "again", flush=True)
+        print(f"[strata] video generation: {svc.videos.model} on "
+              f"{vcfg.get('backend') or '?'} (POST /v1/videos; GPU policy {svc.videos.policy})", flush=True)
     if cfg.get("prevent_sleep") is not None and not isinstance(cfg["prevent_sleep"], bool):
         raise SystemExit(f"[strata] config \"prevent_sleep\" must be true or false, not {cfg['prevent_sleep']!r}")
     from serve.keepawake import KeepAwake

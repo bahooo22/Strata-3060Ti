@@ -270,6 +270,7 @@ a.st-header__brand:hover { color: var(--st-accent-text); text-decoration: none; 
 .img-results{display:flex;flex-direction:column;gap:12px}
 .img-results figure{margin:0}
 .img-results img{max-width:100%;border-radius:var(--st-r-lg);display:block}
+.img-results video{max-width:100%;border-radius:var(--st-r-lg);display:block}
 .img-results figcaption{font-size:var(--st-fs-sm, 13px);color:var(--st-ink-2, inherit);margin-top:4px}
 .img-help{font-size:var(--st-fs-sm, 13px);color:var(--st-ink-2, inherit)}
 .img-help summary{cursor:pointer;color:var(--st-ink-1, inherit)}

@@ -284,5 +284,19 @@
   "tool.running": "Läuft",
   "tool.skipped": "Nicht ausgeführt",
   "tool.writing": "Schreibt",
-  "undo": "Rückgängig"
+  "undo": "Rückgängig",
+  "tab.video": "Video",
+  "video.title": "Ein Video erstellen",
+  "video.prompt": "Beschreibe das Video…",
+  "video.generate": "Erzeugen",
+  "video.help.title": "Welche Einstellungen: schneller oder besser",
+  "video.help.size": "Größe: 640x384 ist die eigene Größe des Modells, 512x288 ist schneller; größer dauert länger.",
+  "video.help.frames": "Bilder: bei 24 fps sind 25 Bilder etwa eine Sekunde; mehr Bilder dauern länger.",
+  "video.help.fps": "FPS: MiniMax-H3 ist auf 24 fps trainiert; kleinere Werte wirken langsamer.",
+  "video.help.model": "Video läuft auf MiniMax-H3: 4 Schritte, Bild und Stereoton in einer Datei. Der erste Lauf ist langsam (das Modell wird von der Platte geladen).",
+  "video.help.sound": "Der Clip bringt seine Tonspur mit; der Text-Encoder läuft auf der CPU, damit das Modell auf die Karte passt.",
+  "video.hint": "Eine Aufgabe zur Zeit; eine Chat-Anfrage wartet darauf (und umgekehrt).",
+  "video.busy": "Erzeuge… (der erste Lauf kann 10 Minuten oder mehr dauern)",
+  "video.done": "Fertig. Rechtsklick auf das Video zum Speichern.",
+  "video.failed": "Kein Video"
 }

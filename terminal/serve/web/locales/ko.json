@@ -278,5 +278,19 @@
   "tool.running": "실행 중",
   "tool.skipped": "실행 안 됨",
   "tool.writing": "작성 중",
-  "undo": "실행 취소"
+  "undo": "실행 취소",
+  "tab.video": "비디오",
+  "video.title": "비디오 만들기",
+  "video.prompt": "비디오를 설명하세요…",
+  "video.generate": "생성",
+  "video.help.title": "설정 차이: 빠르게 또는 더 좋게",
+  "video.help.size": "크기: 640x384는 모델의 기본 크기, 512x288이 더 빠릅니다; 클수록 오래 걸립니다.",
+  "video.help.frames": "프레임: 24 fps에서 25프레임은 약 1초; 많을수록 오래 걸립니다.",
+  "video.help.fps": "FPS: MiniMax-H3는 24 fps로 학습되었습니다; 낮은 값은 느리게 보입니다.",
+  "video.help.model": "비디오는 MiniMax-H3: 4단계, 영상과 스테레오 사운드가 한 파일에. 첫 실행은 느립니다(모델을 디스크에서 읽음).",
+  "video.help.sound": "클립은 자체 사운드트랙을 가지며, 텍스트 인코더는 모델이 카드에 들어가도록 CPU에서 실행됩니다.",
+  "video.hint": "한 번에 하나의 작업; 채팅 요청은 그것을 기다립니다(반대도 마찬가지).",
+  "video.busy": "생성 중… (첫 실행은 10분 이상 걸릴 수 있음)",
+  "video.done": "완료. 비디오를 마우스 오른쪽 클릭해 저장.",
+  "video.failed": "비디오 없음"
 }

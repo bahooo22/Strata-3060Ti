@@ -24,6 +24,16 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 CUDA = r"F:/CUDA/cuda-13.3/bin"
 IMAGE_EXE = HERE.parent / "engine-image" / "strata-image.exe"
+# VIDEO-MINIMAX: the separate sd-cli build for video (sd.cpp master in the project tree; the image pin is untouched)
+VIDEO_EXE = pathlib.Path(os.environ.get("STRATA_VIDEO_EXE", r"C:/Projects/Strata-3060Ti/sd.cpp/build/bin/sd-cli.exe"))
+VIDEO_DIR = pathlib.Path(os.environ.get("STRATA_VIDEO_DIR", r"D:/Strata/video/minimax"))
+VIDEO_TE_DIR = pathlib.Path(os.environ.get("STRATA_VIDEO_TE_DIR", r"C:/Strata/video/minimax"))
+VIDEO_FILES = {
+    "diffusion_model": VIDEO_DIR / "minimax_h3_fl2va_pruned-Q4_K_M.gguf",
+    "vae": VIDEO_DIR / "vae" / "minimax_h3_video_vae_fp16.safetensors",
+    "audio_vae": VIDEO_DIR / "vae" / "minimax_h3_audio_vae_fp32.safetensors",
+    "llm": VIDEO_TE_DIR / "Sakura-MiniMax-H3-TextEncoder-Uncensored-Q4_K_M-14.05GiB.gguf",
+}
 sys.path.insert(0, str(HERE / "tools" / "image"))
 import sakura  # noqa: E402  (the fork's image profile: Sakura Qwen-Image-2.1-Turbo Uncensored)
 STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
@@ -138,6 +148,8 @@ def show_list() -> int:
         print(f"          engine: {m['exe']}")
     iok, imiss = images_ready(a.images_profile)
     print(f"  images  {sakura.MODEL_NAME} ({'ready' if iok else 'off: ' + ', '.join(imiss)})")
+    vok, vmiss = videos_ready()
+    print(f"  video   MiniMax-H3 ({'ready' if vok else 'off: ' + ', '.join(vmiss)})")
     if not ok_any:
         print("\n  nothing local is ready: the normal setup (setup.py) would download the upstream engine and a model")
         return 3
@@ -152,6 +164,24 @@ def images_ready(profile: str = "quality") -> tuple[bool, list[str]]:
         if not p.exists() or p.stat().st_size != sakura.FILES[name][1]:
             missing.append(str(p))
     return (not missing), missing
+
+
+def videos_ready() -> tuple[bool, list[str]]:
+    """VIDEO-MINIMAX: the separate sd-cli for video and the MiniMax-H3 files (model + 2 VAEs on D:, TE on G:)."""
+    missing = [] if VIDEO_EXE.exists() else [str(VIDEO_EXE)]
+    missing += [str(p) for p in VIDEO_FILES.values() if not p.exists()]
+    return (not missing), missing
+
+
+def videos_section() -> dict:
+    """serve/videos.py's config: the model card's command -- 640x384, 25 frames at 24 fps, 4 steps, CFG 1,
+    the text encoder on the CPU (the 14 GiB encoder does not fit the card) and --diffusion-fa."""
+    return {"exe": str(VIDEO_EXE), "model_name": "MiniMax-H3", "profile": "video_minimax",
+            "backend": "cuda", "quant": "Q4_K_M",
+            **{k: str(v) for k, v in VIDEO_FILES.items()},
+            "args": ["--backend", "te=cpu", "--diffusion-fa"],
+            "env": {"SD_FFMPEG_PATH": r"C:/ffmpeg/bin/ffmpeg.exe"},   # webm with audio needs FFmpeg (media_io.cpp)
+            "fps": 24, "steps": 4, "frames": 25, "cfg_scale": 1.0, "timeout_s": 7200}
 
 
 def warm_images(profile: str) -> None:
@@ -169,7 +199,7 @@ def warm_images(profile: str) -> None:
 
 
 def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool = False,
-              images_profile: str = "quality", draft_mode: str = "auto"):
+              images_profile: str = "quality", draft_mode: str = "auto", video: bool = False):
     m = MODELS[model]
     if m["engine"] == "qwen4":
         q4_pack = pathlib.Path(r"D:/Strata/dflash2/qwen4-35b-a3b-dflash2.q4_0.pack")
@@ -212,6 +242,8 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
         img["profiles"] = {name: sakura.section(sakura.MODELS_DIR, IMAGE_EXE, profile=name)
                            for name in sakura.PROFILES}
         cfg["images"] = img
+    if video:                                   # VIDEO-MINIMAX: POST /v1/videos through the separate sd-cli build
+        cfg["videos"] = videos_section()
     return cfg
 
 
@@ -229,6 +261,9 @@ def main() -> int:
                     help="image profile: quality (Sakura Q8+TE8, 8 steps), viggle4/viggle4_q8 (Viggle Q8+TE8, 4 steps) or chatr_bf16 (BF16+TE8); viggle4_q5 is an optional low-quant probe")
     ap.add_argument("--images", choices=["auto", "on", "off"], default="auto",
                     help="image generation through strata-image (auto: on when the program and the model files are there)")
+    ap.add_argument("--video", choices=["auto", "on", "off"], default="auto",
+                    help="video generation through the separate sd-cli build (auto: on when the program and the "
+                         "MiniMax-H3 files are there)")
     a = ap.parse_args()
     if a.context <= 0:
         a.context = auto_context()
@@ -241,18 +276,24 @@ def main() -> int:
         print("  falling back to the normal setup")
         return 3
     iok, imiss = images_ready(a.images_profile)
+    vok, vmiss = videos_ready()
     if a.check:
         print(f"  {a.model}: ready ({MODELS[a.model]['exe']})")
         print(f"  images: {'ready' if iok else 'off (' + ', '.join(imiss) + ')'}")
+        print(f"  video: {'ready' if vok else 'off (' + ', '.join(vmiss) + ')'}")
         return 0
     images_on = iok if a.images == "auto" else a.images == "on"
     if a.images == "on" and not iok:
         print(f"  image generation: missing {', '.join(imiss)}")
         return 1
+    video_on = vok if a.video == "auto" else a.video == "on"
+    if a.video == "on" and not vok:
+        print(f"  video generation: missing {', '.join(vmiss)}")
+        return 1
     if not ensure_deps():
         return 1
     cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd, images=images_on,
-                    images_profile=a.images_profile, draft_mode=a.draft)
+                    images_profile=a.images_profile, draft_mode=a.draft, video=video_on)
     cfgp = pathlib.Path(tempfile.gettempdir()) / f"strata-fork-{a.model}-{a.port}.json"
     cfgp.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
     env = {**os.environ, "PATH": CUDA + os.pathsep + os.environ.get("PATH", "")}

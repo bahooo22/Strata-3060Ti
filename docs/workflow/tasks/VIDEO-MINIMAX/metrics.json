@@ -1,0 +1,34 @@
+{
+  "task": "VIDEO-MINIMAX",
+  "date": "2026-12-12",
+  "rig": "RTX 3060 Ti 8 GiB, 32 GiB RAM, Windows 11 22631, CUDA 13.3",
+  "build": {
+    "source": "leejet/stable-diffusion.cpp@571e42f (ggml 417a024, libwebm 5bf12267, libwebp 0c9546f7)",
+    "defs": "SD_CUDA=ON CMAKE_CUDA_ARCHITECTURES=86 SD_BUILD_EXAMPLES=ON SD_BUILD_SHARED_LIBS=OFF GGML_NATIVE=ON SD_WEBM=ON SD_WEBP=ON",
+    "exe_bytes": 115570688
+  },
+  "models": {
+    "diffusion": {"file": "minimax_h3_fl2va_pruned-Q4_K_M.gguf", "bytes": 11420663904, "dir": "D:/Strata/video/minimax"},
+    "video_vae": {"file": "vae/minimax_h3_video_vae_fp16.safetensors", "bytes": 5207808496},
+    "audio_vae": {"file": "vae/minimax_h3_audio_vae_fp32.safetensors", "bytes": 605254808},
+    "text_encoder": {"file": "Sakura-MiniMax-H3-TextEncoder-Uncensored-Q4_K_M-14.05GiB.gguf", "bytes": 15084123104, "dir": "C:/Strata/video/minimax"}
+  },
+  "poc": {
+    "command": "sd-cli --mode vid_gen -W 640 -H 384 --video-frames 25 --fps 24 --steps 4 --cfg-scale 1.0 --seed 42 --backend te=cpu --diffusion-fa -o poc.webm (SD_FFMPEG_PATH=C:/ffmpeg/bin/ffmpeg.exe)",
+    "load_text_encoder_s": 67.03,
+    "execution_s": 136.27,
+    "mux_s": 2.19,
+    "vram_peak_mib": 6148,
+    "file_bytes": 147333,
+    "streams": "vp9 640x384 + opus 48 kHz stereo",
+    "frames_read": 39,
+    "wall_from_start_min": 3.5,
+    "run1_note": "TE on G: HDD: 34-200 MB/s, stopped at 503/551; moved TE to C: SSD"
+  },
+  "tests": {
+    "serve.test_videos": "15 OK",
+    "web_i18n": "rc=0, 14 keys in 10 locales",
+    "test_images+test_web_i18n": "49 passed, 1 skipped",
+    "py_serve_full": "2693 passed, 139 skipped, 37 failed (pre-existing, unrelated: deterministic_flag/inkling/ling32/lifeline/winjob/start_failure_hint/hy4)"
+  }
+}

@@ -284,5 +284,19 @@
   "tool.running": "Em execução",
   "tool.skipped": "Não executada",
   "tool.writing": "Escrevendo",
-  "undo": "Desfazer"
+  "undo": "Desfazer",
+  "tab.video": "Vídeo",
+  "video.title": "Criar um vídeo",
+  "video.prompt": "Descreva o vídeo…",
+  "video.generate": "Gerar",
+  "video.help.title": "Quais ajustes: mais rápido ou melhor",
+  "video.help.size": "Tamanho: 640x384 é o tamanho próprio do modelo, 512x288 é mais rápido; maior demora mais.",
+  "video.help.frames": "Quadros: a 24 fps, 25 quadros são cerca de um segundo; mais quadros demoram mais.",
+  "video.help.fps": "FPS: o MiniMax-H3 é treinado a 24 fps; valores menores dão um aspecto mais lento.",
+  "video.help.model": "O vídeo roda no MiniMax-H3: 4 passos, imagem e som estéreo num só arquivo. A primeira execução é lenta (o modelo é lido do disco).",
+  "video.help.sound": "O clipe traz sua própria trilha; o codificador de texto roda na CPU para o modelo caber na placa.",
+  "video.hint": "Uma tarefa por vez; um pedido de chat espera por ela (e vice-versa).",
+  "video.busy": "Gerando… (a primeira execução pode levar 10 minutos ou mais)",
+  "video.done": "Pronto. Clique direito no vídeo para salvar.",
+  "video.failed": "Sem vídeo"
 }

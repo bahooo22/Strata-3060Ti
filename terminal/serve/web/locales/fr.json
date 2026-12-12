@@ -284,5 +284,19 @@
   "tool.running": "En cours",
   "tool.skipped": "Non exécuté",
   "tool.writing": "Écriture",
-  "undo": "Annuler"
+  "undo": "Annuler",
+  "tab.video": "Vidéo",
+  "video.title": "Créer une vidéo",
+  "video.prompt": "Décrivez la vidéo…",
+  "video.generate": "Générer",
+  "video.help.title": "Quels réglages : plus rapide ou meilleur",
+  "video.help.size": "Taille : 640x384 est la taille propre du modèle, 512x288 est plus rapide ; plus grand prend plus de temps.",
+  "video.help.frames": "Images : à 24 i/s, 25 images font environ une seconde ; plus d'images prennent plus de temps.",
+  "video.help.fps": "IPS : MiniMax-H3 est entraîné à 24 i/s ; des valeurs plus basses donnent un rendu plus lent.",
+  "video.help.model": "La vidéo tourne sur MiniMax-H3 : 4 étapes, image et son stéréo dans un seul fichier. Le premier lancement est lent (le modèle est lu du disque).",
+  "video.help.sound": "Le clip porte sa propre bande-son ; l'encodeur de texte tourne sur le CPU pour que le modèle tienne sur la carte.",
+  "video.hint": "Une tâche à la fois ; une requête de chat l'attend (et inversement).",
+  "video.busy": "Génération… (le premier lancement peut prendre 10 minutes ou plus)",
+  "video.done": "Terminé. Clic droit sur la vidéo pour l'enregistrer.",
+  "video.failed": "Pas de vidéo"
 }

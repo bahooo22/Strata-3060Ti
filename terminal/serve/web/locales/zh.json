@@ -278,5 +278,19 @@
   "tool.running": "运行中",
   "tool.skipped": "未运行",
   "tool.writing": "正在写入",
-  "undo": "撤销"
+  "undo": "撤销",
+  "tab.video": "视频",
+  "video.title": "生成视频",
+  "video.prompt": "描述视频…",
+  "video.generate": "生成",
+  "video.help.title": "设置取舍：更快还是更好",
+  "video.help.size": "尺寸：640x384 是模型原生尺寸，512x288 更快；越大越慢。",
+  "video.help.frames": "帧数：24 fps 下 25 帧约一秒；帧数越多越慢。",
+  "video.help.fps": "FPS：MiniMax-H3 按 24 fps 训练；更低的值看起来更慢。",
+  "video.help.model": "视频由 MiniMax-H3 生成：4 步，画面与立体声在同一文件。首次运行较慢（从磁盘加载模型）。",
+  "video.help.sound": "片段自带音轨；文本编码器在 CPU 上运行，以便模型放进显卡。",
+  "video.hint": "一次一个任务；聊天请求会等待它（反之亦然）。",
+  "video.busy": "生成中…（首次可能要 10 分钟以上）",
+  "video.done": "完成。右键保存视频。",
+  "video.failed": "未生成视频"
 }

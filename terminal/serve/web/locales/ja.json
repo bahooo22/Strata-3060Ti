@@ -278,5 +278,19 @@
   "tool.running": "実行中",
   "tool.skipped": "未実行",
   "tool.writing": "書き込み中",
-  "undo": "元に戻す"
+  "undo": "元に戻す",
+  "tab.video": "動画",
+  "video.title": "動画を作る",
+  "video.prompt": "動画を描写…",
+  "video.generate": "生成",
+  "video.help.title": "設定の違い：速いか高品質か",
+  "video.help.size": "サイズ: 640x384 はモデル本来のサイズ、512x288 はより速い。大きくすると時間がかかる。",
+  "video.help.frames": "フレーム: 24 fps で 25 フレームは約1秒。多いほど時間がかかる。",
+  "video.help.fps": "FPS: MiniMax-H3 は 24 fps で学習。低い値はスローに見える。",
+  "video.help.model": "動画は MiniMax-H3: 4ステップ、映像とステレオ音声が1ファイルに。初回は遅い（モデルをディスクから読む）。",
+  "video.help.sound": "クリップは独自の音声トラックを持ち、テキストエンコーダはカードに収めるため CPU で動く。",
+  "video.hint": "同時に1ジョブ。チャット要求はそれを待つ（逆も同様）。",
+  "video.busy": "生成中…（初回は10分以上かかることがあります）",
+  "video.done": "完了。右クリックで保存。",
+  "video.failed": "動画なし"
 }

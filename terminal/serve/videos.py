@@ -1,0 +1,231 @@
+"""serve/videos.py - video generation (MiniMax-H3, LTX) through stable-diffusion.cpp's sd-cli.
+
+POST /v1/videos runs one `sd-cli --mode vid_gen` process in the GPU's turn (serve/images.py's gpu_turn): the model
+card's components (diffusion model, text encoder, video VAE, audio VAE) and the request's prompt, size, frames, fps,
+steps and seed.  The 4-step MiniMax-H3 profile keeps the text encoder on the CPU (`--backend te=cpu` in the config's
+args), because the 14 GiB encoder does not fit a consumer card next to the diffusion model.
+
+The video is returned through the same URL scheme as images: GET /v1/videos/files/<32 random hex digits>.<ext>,
+where the name is the access.  Kept files: the newest `keep_files` of the out directory."""
+from __future__ import annotations
+
+import contextlib
+import re
+import secrets
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from serve.images import ImageRequestError as VideoRequestError
+from serve.images import image_env, write_prompt
+
+VIDEO_EXTS = (".webm", ".mp4", ".avi")
+VIDEO_FILE_NAME = re.compile(r"^[0-9a-f]{32}\.(webm|mp4|avi)$")
+VIDEO_MIME = {".webm": "video/webm", ".mp4": "video/mp4", ".avi": "video/x-msvideo"}
+MODEL_NAME = "MiniMax-H3"
+
+
+class VideoJobFailed(RuntimeError):
+    """sd-cli ended without the video (500); the message carries the end of its log."""
+
+
+def _int_field(req: dict, key: str, lo: int, hi: int, default):
+    v = req.get(key, default)
+    if isinstance(v, bool) or (isinstance(v, float) and v != int(v)):
+        raise VideoRequestError(f'"{key}" must be a whole number')
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        raise VideoRequestError(f'"{key}" must be a whole number') from None
+    if not lo <= v <= hi:
+        raise VideoRequestError(f'"{key}" must be from {lo} to {hi}, not {v}')
+    return v
+
+
+def parse_size(value, max_side: int) -> tuple[int, int]:
+    m = re.fullmatch(r"\s*(\d+)\s*[xX*]\s*(\d+)\s*", str(value or ""))
+    if not m:
+        raise VideoRequestError(f'size must be "<width>x<height>", not {value!r}')
+    w, h = int(m.group(1)), int(m.group(2))
+    if not (1 <= w <= max_side and 1 <= h <= max_side):
+        raise VideoRequestError(f"size must be from 1 to {max_side} pixels on a side, not {w}x{h}")
+    if w % 32 or h % 32:
+        raise VideoRequestError(f"width and height must be multiples of 32, not {w}x{h}")
+    return w, h
+
+
+def parse_video_request(req: dict, cfg: dict) -> dict:
+    """One video job from the request body.  ValueError (VideoRequestError): a 400."""
+    prompt = req.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise VideoRequestError('"prompt" is required')
+    if len(prompt) > 8000:
+        raise VideoRequestError('"prompt" is too long (8000 characters at most)')
+    max_side = int(cfg.get("max_side") or 1280)
+    width, height = parse_size(req.get("size") or cfg.get("size") or "640x384", max_side)
+    frames = _int_field(req, "frames", 2, int(cfg.get("max_frames") or 121), cfg.get("frames") or 25)
+    fps = _int_field(req, "fps", 1, 60, cfg.get("fps") or 24)
+    steps = _int_field(req, "steps", 1, 100, cfg.get("steps") or 4)
+    seed = _int_field(req, "seed", -1, 2**31 - 1, -1)
+    if seed < 0:
+        seed = secrets.randbelow(2**31)
+    try:
+        cfg_scale = float(req.get("cfg_scale", cfg.get("cfg_scale") or 1.0))
+    except (TypeError, ValueError):
+        raise VideoRequestError('"cfg_scale" must be a number') from None
+    if not 0.0 < cfg_scale <= 30.0:
+        raise VideoRequestError(f'"cfg_scale" must be above 0 and at most 30, not {cfg_scale:g}')
+    negative = req.get("negative") or req.get("negative_prompt") or ""
+    if not isinstance(negative, str):
+        raise VideoRequestError('"negative" must be text')
+    return {"prompt": prompt, "negative": negative, "width": width, "height": height, "frames": frames,
+            "fps": fps, "steps": steps, "seed": seed, "cfg_scale": cfg_scale}
+
+
+def sd_video_args(cfg: dict, job: dict, out_path: str, prompt_file: str) -> list[str]:
+    """The sd-cli command for one video job: `--mode vid_gen` with the card's components, the prompt from
+    `prompt_file` (write_prompt), the size, frames, fps, steps, CFG scale and seed, and the config's other args
+    (`--backend te=cpu --diffusion-fa` for the MiniMax-H3 4-step profile)."""
+    cmd = [str(cfg["exe"]), "--mode", "vid_gen",
+           "--diffusion-model", str(cfg["diffusion_model"]), "--llm", str(cfg["llm"]),
+           "--vae", str(cfg["vae"]), "--audio-vae", str(cfg["audio_vae"]),
+           "--prompt-file", prompt_file,
+           "--width", str(job["width"]), "--height", str(job["height"]),
+           "--video-frames", str(job["frames"]), "--fps", str(job["fps"]),
+           "--steps", str(job["steps"]), "--cfg-scale", f"{job['cfg_scale']:g}", "--seed", str(job["seed"]),
+           "-o", out_path]
+    if job["negative"]:
+        cmd += ["--negative-prompt", job["negative"]]
+    cmd += [str(a) for a in (cfg.get("args") or [])]
+    return cmd
+
+
+class VideoGen:
+    """One sd-cli vid_gen process per request, one request at a time (the service's turn, gpu_turn)."""
+
+    def __init__(self, cfg: dict, log=None):
+        self.cfg = dict(cfg)
+        policy = self.cfg.get("gpu_policy") or "auto"
+        if policy not in ("auto", "keep", "shrink", "unload"):
+            raise ValueError(f'videos "gpu_policy" must be auto, keep, shrink or unload, not {policy!r}')
+        self.policy = policy
+        self.reload = self.cfg.get("reload") or "lazy"
+        for k in ("exe", "diffusion_model", "llm", "vae", "audio_vae"):
+            if not isinstance(self.cfg.get(k), str) or not self.cfg[k]:
+                raise ValueError(f'the config\'s "videos" section needs "{k}" (run setup with --video again)')
+        self.model = self.cfg.get("model_name") or MODEL_NAME
+        self.log = log
+        out = self.cfg.get("out_dir")
+        self.dir = Path(out) if out else Path(tempfile.mkdtemp(prefix="strata-videos-"))
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.keep_files = int(self.cfg.get("keep_files") or 16)
+        self.lock = threading.Lock()
+        self.totals = {"videos": 0, "jobs": 0, "seconds": 0.0, "failed": 0}
+        self.last = None
+        self.progress = None
+
+    def missing(self) -> list[str]:
+        return [self.cfg[k] for k in ("exe", "diffusion_model", "llm", "vae", "audio_vae")
+                if not Path(self.cfg[k]).exists()]
+
+    def _say(self, text: str) -> None:
+        print(f"[strata] {text}", flush=True)
+        if self.log is not None:
+            try:
+                self.log.write(f"[videos] {text}\n")
+                self.log.flush()
+            except (OSError, ValueError):
+                pass
+
+    def _prune(self) -> None:
+        files = sorted((p for p in self.dir.iterdir() if VIDEO_FILE_NAME.match(p.name)),
+                       key=lambda p: p.stat().st_mtime)
+        for p in files[:max(0, len(files) - self.keep_files)]:
+            with contextlib.suppress(OSError):
+                p.unlink()
+
+    def file(self, name: str) -> Path | None:
+        """A stored video (the response's url) by its name, or None."""
+        if not VIDEO_FILE_NAME.match(name or ""):
+            return None
+        p = self.dir / name
+        return p if p.is_file() else None
+
+    def store(self, data: bytes, ext: str) -> str:
+        """Keep one video file for the response's url -> its name (32 random hex digits: the access)."""
+        name = secrets.token_hex(16) + ext
+        (self.dir / name).write_bytes(data)
+        self._prune()
+        return name
+
+    def run(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
+        """Run sd-cli for `job` (parse_video_request's dict) -> (the video's bytes, its extension, figures).  The
+        caller holds the GPU turn.  VideoJobFailed when sd-cli fails, times out or is cancelled."""
+        gone = self.missing()
+        if gone:
+            self.totals["failed"] += 1
+            raise VideoJobFailed("the video model files are missing: " + ", ".join(gone))
+        work = Path(tempfile.mkdtemp(prefix="job-", dir=self.dir))
+        prompt_file = str(write_prompt(work, job["prompt"]))
+        out = work / "out.webm"
+        cmd = sd_video_args(self.cfg, job, str(out), prompt_file)
+        timeout = float(self.cfg.get("timeout_s") or 7200)
+        logf = work / "sd-cli.log"
+        t0 = time.monotonic()
+        self.progress = (0, job["steps"])
+        with self.lock:
+            with open(logf, "w", encoding="utf-8", errors="replace") as lf:
+                try:
+                    from serve import lifeline
+                    proc = lifeline.popen(cmd, "video", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                          stdin=subprocess.DEVNULL, env=image_env(self.cfg),
+                                          cwd=str(work), text=True, errors="replace", bufsize=1)
+                except OSError as e:
+                    raise VideoJobFailed(f"sd-cli did not start ({cmd[0]}): {e}") from e
+                why = None
+                reader = threading.Thread(target=lambda: [lf.write(line) for line in proc.stdout], daemon=True)
+                reader.start()
+                while proc.poll() is None:
+                    if cancel is not None and cancel.is_set():
+                        why = "cancelled (the client left)"
+                    elif time.monotonic() - t0 > timeout:
+                        why = f"it ran past timeout_s ({timeout:g} s)"
+                    if why:
+                        proc.kill()
+                        break
+                    time.sleep(0.2)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    proc.wait(timeout=30)
+                reader.join(timeout=10)
+                with contextlib.suppress(Exception):
+                    proc.stdout.close()
+        secs = time.monotonic() - t0
+        self.progress = None
+        log = logf.read_text(encoding="utf-8", errors="replace")
+        made = out if out.is_file() else next(iter(sorted(work.glob("out.*"))), None)
+        try:
+            if why or proc.returncode != 0 or made is None:
+                self.totals["failed"] += 1
+                tail = "\n".join(log.strip().splitlines()[-12:])
+                what = why or (f"sd-cli exited with code {proc.returncode}" if proc.returncode
+                               else "sd-cli wrote no video")
+                self._say(f"video job failed: {what}\n{tail}")
+                raise VideoJobFailed(f"{what}; the end of its log:\n{tail}")
+            data = made.read_bytes()
+            ext = made.suffix.lower() if made.suffix.lower() in VIDEO_EXTS else ".webm"
+        finally:
+            for p in work.iterdir():
+                with contextlib.suppress(OSError):
+                    p.unlink()
+            with contextlib.suppress(OSError):
+                work.rmdir()
+        figures = {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
+                   "size": f"{job['width']}x{job['height']}", "steps": job["steps"], "seed": job["seed"],
+                   "backend": self.cfg.get("backend"), "profile": self.cfg.get("profile")}
+        self.totals["jobs"] += 1
+        self.totals["videos"] += 1
+        self.totals["seconds"] += secs
+        self.last = figures
+        return data, ext, figures

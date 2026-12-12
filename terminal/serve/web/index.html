@@ -25,6 +25,8 @@
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-chat"/></svg><span data-i18n="tab.chat">Chat</span></button>
     <button class="st-tab" role="tab" id="tab-btn-images" aria-controls="view-images" aria-selected="false" data-tab="images" hidden>
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-image"/></svg><span data-i18n="tab.images">Images</span></button>
+    <button class="st-tab" role="tab" id="tab-btn-video" aria-controls="view-video" aria-selected="false" data-tab="video" hidden>
+      <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-activity"/></svg><span data-i18n="tab.video">Video</span></button>
     <button class="st-tab" role="tab" id="tab-btn-monitor" aria-controls="view-monitor" aria-selected="false" data-tab="monitor">
       <svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-activity"/></svg><span data-i18n="tab.monitor">Monitor</span></button>
     <button class="st-tab" role="tab" id="tab-btn-experts" aria-controls="view-experts" aria-selected="false" data-tab="experts" hidden>
@@ -142,6 +144,40 @@
         <span class="composer-hint" id="img-hint">One job at a time; a chat request waits for it (and the other way round).</span>
       </form>
       <div class="img-results" id="img-results"></div>
+    </div>
+  </section>
+
+  <!-- ============================ Video ============================ -->
+  <section class="view view--video" id="view-video" role="tabpanel" aria-labelledby="tab-btn-video" hidden>
+    <div class="about">
+      <form class="st-card img-form" id="vid-form">
+        <span class="card-title" id="vid-title" data-i18n="video.title">Make a video</span>
+        <textarea class="st-input img-prompt" id="vid-prompt" rows="3" placeholder="Describe the video&hellip;" data-i18n-placeholder="video.prompt" aria-label="Prompt"></textarea>
+        <div class="img-row">
+          <label class="st-field">Size
+            <select class="st-input" id="vid-size">
+              <option>640x384</option><option>512x288</option><option>768x448</option><option>832x480</option></select></label>
+          <label class="st-field">Frames
+            <input class="st-input" id="vid-frames" type="number" min="2" max="121" value="25"></label>
+          <label class="st-field">FPS
+            <input class="st-input" id="vid-fps" type="number" min="1" max="60" value="24"></label>
+          <label class="st-field">Seed
+            <input class="st-input" id="vid-seed" type="number" min="0" placeholder="random"></label>
+          <button type="submit" class="st-btn st-btn--primary" id="vid-go" data-i18n="video.generate">Generate</button>
+        </div>
+        <details class="img-help">
+          <summary data-i18n="video.help.title">Which settings: faster or better</summary>
+          <ul>
+            <li data-i18n="video.help.size">Size: 640x384 is the model's own size, 512x288 is faster; larger sizes take longer.</li>
+            <li data-i18n="video.help.frames">Frames: at 24 fps, 25 frames are about one second; more frames take longer.</li>
+            <li data-i18n="video.help.fps">FPS: MiniMax-H3 is trained at 24 fps; lower values give a slower-looking clip.</li>
+            <li data-i18n="video.help.model">Video runs on MiniMax-H3: 4 steps, picture and stereo sound in one file. The first run is slow (the model loads from disk).</li>
+            <li data-i18n="video.help.sound">The clip carries its own soundtrack; the text encoder runs on the CPU so the model fits the card.</li>
+          </ul>
+        </details>
+        <span class="composer-hint" id="vid-hint" data-i18n="video.hint">One job at a time; a chat request waits for it (and the other way round).</span>
+      </form>
+      <div class="img-results" id="vid-results"></div>
     </div>
   </section>
 

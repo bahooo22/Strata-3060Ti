@@ -150,6 +150,8 @@ async function loadHealth() {
     syncThinkingUI();
     $("tab-btn-images").hidden = !health.image_generation;
     if (location.hash === "#images" && health.image_generation) showTab("images");
+    $("tab-btn-video").hidden = !health.video_generation;
+    if (location.hash === "#video" && health.video_generation) showTab("video");
     StrataExperts.init({headers, timeStr});
     StrataExperts.probe().then((on) => { $("tab-btn-experts").hidden = !on; if (on && bootHash === "#experts" && tab === "chat") showTab("experts"); fitHeader(); });
   } catch (e) {
@@ -1921,6 +1923,48 @@ $("img-form").onsubmit = async (ev) => {
   } finally {
     imageBusy = false;
     $("img-go").disabled = false;
+    paintLive();
+  }
+};
+
+// ------------------------------------------------------------------ video (POST /v1/videos)
+$("vid-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const prompt = $("vid-prompt").value.trim();
+  if (!prompt) { $("vid-prompt").focus(); return; }
+  const body = {prompt, size: $("vid-size").value,
+                frames: Number($("vid-frames").value || 25), fps: Number($("vid-fps").value || 24)};
+  if ($("vid-seed").value !== "") body.seed = Number($("vid-seed").value);
+  imageBusy = true;
+  $("vid-go").disabled = true;
+  paintLive();
+  const t0 = performance.now();
+  $("vid-hint").textContent = tr("video.busy", "Generating… (the first run can take 10 minutes or more)");
+  try {
+    const r = await fetch("v1/videos", {method: "POST", headers: headers(true), body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) throw new Error((j.error && j.error.message) || r.statusText);
+    for (const d of j.data) {
+      const fig = document.createElement("figure");
+      const v = document.createElement("video");
+      v.src = d.url;
+      v.controls = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.preload = "metadata";
+      const cap = document.createElement("figcaption");
+      cap.textContent = `${j.size}, ${d.frames} frames @ ${d.fps} fps (${d.type}), seed ${d.seed}, ` +
+                        `${((performance.now() - t0) / 1000).toFixed(0)} s: ${prompt}`;
+      fig.append(v, cap);
+      $("vid-results").prepend(fig);
+    }
+    $("vid-hint").textContent = tr("video.done", "Done. Right-click the video to save it.");
+  } catch (e) {
+    $("vid-hint").textContent = "";
+    toast("error", tr("video.failed", "No video"), String(e.message || e), 8000);
+  } finally {
+    imageBusy = false;
+    $("vid-go").disabled = false;
     paintLive();
   }
 };
