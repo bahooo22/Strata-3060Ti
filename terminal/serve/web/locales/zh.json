@@ -325,5 +325,7 @@
   "video.engineApplied": "引擎将用于下一个片段",
   "video.videoModel": "视频模型",
   "video.videoModelHelp": "MiniMax-H3 Q4 — 4 步，带立体声，最快（默认；支持守护进程）。LTX-2.5 Q8 + Q4 文本编码器 — 画质更高，8 步，约 3 分钟。LTX Q8 + Q8 编码器 — 文本理解最强，更慢（32 GiB 内存下会换页）。LTX hires — 320x192 草稿 ×2 放大到 640x384，最锐利也最久。LTX 在独立进程（DGL）中运行，守护进程选项不适用。",
-  "video.modelApplied": "模型将用于下一个片段"
+  "video.modelApplied": "模型将用于下一个片段",
+  "video.promptIdeas": "提示词示例（来自模型卡片）",
+  "images.promptIdeas": "提示词示例（来自模型卡片）"
 }

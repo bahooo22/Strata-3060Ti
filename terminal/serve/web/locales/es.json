@@ -331,5 +331,7 @@
   "video.engineApplied": "El motor se aplica al siguiente clip",
   "video.videoModel": "Modelo de vídeo",
   "video.videoModelHelp": "MiniMax-H3 Q4 — 4 pasos, vídeo con sonido estéreo, el más rápido (por defecto; funciona con el demonio). LTX-2.5 Q8 con codificador Q4 — mejor calidad de imagen, 8 pasos, ~3 min. LTX Q8 + codificador Q8 — máxima comprensión del texto, más lento (swap en 32 GiB de RAM). LTX hires — borrador 320x192 ampliado ×2 a 640x384, el más nítido y largo. LTX corre en su propio proceso (DGL); la opción del demonio no aplica.",
-  "video.modelApplied": "El modelo se aplica al siguiente clip"
+  "video.modelApplied": "El modelo se aplica al siguiente clip",
+  "video.promptIdeas": "Ideas de prompt (de las tarjetas de los modelos)",
+  "images.promptIdeas": "Ideas de prompt (de las tarjetas de los modelos)"
 }

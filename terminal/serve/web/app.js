@@ -1901,6 +1901,15 @@ async function start() {
 start();
 
 // ------------------------------------------------------------------ images (POST /v1/images/generations)
+const IMG_IDEAS = {
+  portrait: "Cinematic portrait of a woman in a knitted sweater, soft window light, 85mm lens, shallow depth of field, natural skin texture, muted colours",
+  poster: "Minimalist travel poster, the word \"NORTH\" in bold condensed type, snowy mountain range, retro palette of cream and deep teal, flat shapes, subtle grain",
+  edit: "Change the background to a rainy cyberpunk street at night, keeping the woman's face and pose unchanged",
+};
+if ($("img-ideas")) $("img-ideas").onchange = () => {
+  const v = IMG_IDEAS[$("img-ideas").value];
+  if (v) { $("img-prompt").value = v; $("img-prompt").focus(); }
+};
 $("img-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const prompt = $("img-prompt").value.trim();
@@ -1938,6 +1947,16 @@ $("img-form").onsubmit = async (ev) => {
 };
 
 // ------------------------------------------------------------------ video (POST /v1/videos)
+const VID_IDEAS = {
+  minimax: "integrated_multimodal_description: Cinematic, live-action, a medium-wide shot frames a steam train arriving at a sunlit rural station. The camera pushes in with small amplitude at slow speed as steam drifts across the platform.\n\noverall_soundscape: Steam hisses, wheels squeal to a stop, distant birds.\n\nnon_diegetic_music: Sparse piano notes at a slow tempo joined by sustained strings.",
+  ltx: "[VISUAL] Epic drone shot over a neon-lit city at night, the camera zooms out to an aerial view, rain glistening on rooftops.\n[SPEECH] none\n[SOUNDS] distant traffic, rain, a low synth hum. Unscored.",
+  dialogue: "integrated_multimodal_description: [Shot 1] Live-action, cinematic, a close-up frames a young woman with a quiet, breathy voice (S1) on a night platform. She says: <d>[English] I get off at the next station.</d> The camera holds a static shot.\n\noverall_soundscape: A train idles nearby, wind moves through the platform.\n\nnon_diegetic_music: N/A",
+  i2v: "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] The same scene continues from the picture: gentle camera push in, the subject turns to the light.\n\noverall_soundscape: Soft ambience, quiet footsteps.\n\nnon_diegetic_music: N/A",
+};
+if ($("vid-ideas")) $("vid-ideas").onchange = () => {
+  const v = VID_IDEAS[$("vid-ideas").value];
+  if (v) { $("vid-prompt").value = v; $("vid-prompt").focus(); }
+};
 let lastVideo = null;          // the name of the newest clip (mux target)
 let lastSpeech = null;         // the newest speech blob (mux source)
 function blobToB64(blob) {

@@ -331,5 +331,7 @@
   "video.engineApplied": "Die Engine gilt für den nächsten Clip",
   "video.videoModel": "Videomodell",
   "video.videoModelHelp": "MiniMax-H3 Q4 — 4 Schritte, Video mit Stereoton, am schnellsten (Standard; läuft mit dem Daemon). LTX-2.5 Q8 mit Q4-Textencoder — bessere Bildqualität, 8 Schritte, ~3 min. LTX Q8 + Q8-Encoder — maximale Texttreue, langsamer (Swap bei 32 GiB RAM). LTX hires — 320x192-Entwurf, x2 auf 640x384 skaliert, am schärfsten und längsten. LTX läuft im eigenen Prozess (DGL), die Daemon-Option gilt dafür nicht.",
-  "video.modelApplied": "Das Modell gilt für den nächsten Clip"
+  "video.modelApplied": "Das Modell gilt für den nächsten Clip",
+  "video.promptIdeas": "Prompt-Ideen (aus den Modellkarten)",
+  "images.promptIdeas": "Prompt-Ideen (aus den Modellkarten)"
 }

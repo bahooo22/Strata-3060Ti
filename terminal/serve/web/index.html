@@ -105,6 +105,13 @@
       <form class="st-card img-form" id="img-form">
         <span class="card-title" id="img-title">Make an image</span>
         <textarea class="st-input img-prompt" id="img-prompt" rows="3" placeholder="Describe the image&hellip;" aria-label="Prompt"></textarea>
+        <label class="st-field"><span data-i18n="images.promptIdeas">Prompt ideas (from the model cards)</span>
+          <select class="st-input" id="img-ideas">
+            <option value="">&mdash;</option>
+            <option value="portrait">Portrait, soft window light</option>
+            <option value="poster">Minimalist travel poster</option>
+            <option value="edit">Editing instruction (viggle4)</option>
+          </select></label>
         <div class="img-row">
           <label class="st-field">Profile
             <select class="st-input" id="img-profile">
@@ -152,6 +159,14 @@
     <div class="about">
       <form class="st-card img-form" id="vid-form">
         <span class="card-title" id="vid-title" data-i18n="video.title">Make a video</span>
+        <label class="st-field"><span data-i18n="video.promptIdeas">Prompt ideas (from the model cards)</span>
+          <select class="st-input" id="vid-ideas">
+            <option value="">&mdash;</option>
+            <option value="minimax">MiniMax: cinematic train (3-field format)</option>
+            <option value="ltx">LTX: neon city drone (VISUAL/SPEECH/SOUNDS)</option>
+            <option value="dialogue">MiniMax: dialogue with (S1) and &lt;d&gt;</option>
+            <option value="i2v">MiniMax: image-to-video instruction line</option>
+          </select></label>
         <textarea class="st-input img-prompt" id="vid-prompt" rows="3" placeholder="Describe the video&hellip;" data-i18n-placeholder="video.prompt" aria-label="Prompt"></textarea>
         <div class="img-row">
           <label class="st-field">Size
