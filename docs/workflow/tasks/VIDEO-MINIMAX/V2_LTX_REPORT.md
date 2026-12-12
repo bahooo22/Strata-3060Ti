@@ -45,10 +45,11 @@ VAE: conv video 1 452 269 922 (unsloth/LTX-2.5-GGUF; файл ChrisColeTech — 
   Q4-TE (быстрее), Q8-TE — opt-in для качества; при 64 ГиБ RAM свопа не будет. Отдельный рычаг на
   будущее: держать sd.cpp-сервер долгоживущим (модель загружена один раз) — уберёт загрузку из времени.
 
-## Hires (подготовка, до прогонов)
+## Hires (прогон выполнен)
 
-- Скачан latent spatial upscaler x2: `D:/Strata/video/ltx/upscaler/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors`
-  (995 778 752 B, ChrisColeTech split).
-- Скрипт: `sd.cpp/src/dgl-templates/ltx2/ltx-2-5-spatial-upscale.dgl` с `--dgl-arg hires_model_path=…`,
-  `hires_steps=6`, `hires_scheduler_steps=8`; кадры после x2 — (latent−1)*8+1.
-- Прогон не запускался (по слову хозяина — «до прогонов»); команда готова.
+- Апскейлер: `D:/Strata/video/ltx/upscaler/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors`
+  (995 778 752 B, 949.72 MiB в загрузке — валидацию прошёл).
+- Прогон: draft 320x192x25/8 шагов → x2 → refine 640x384x25 (hires_steps 4); wall **227 с**,
+  файл 2 105 812 B, MJPEG 640x384, 25 кадров, PCM 48 кГц; кадр 0 — лиса в снежном лесу на закате
+  (промпт воспроизведён, детализация выше прямого 512x288).
+- Скрипт: `ltx-2-5-spatial-upscale.dgl` (hires_steps/hires_scheduler_steps через --dgl-arg).

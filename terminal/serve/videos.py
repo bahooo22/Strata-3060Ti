@@ -275,8 +275,10 @@ class VideoGen:
         import urllib.request as _url
         base = self.cfg["server_url"].rstrip("/")
         body = {"prompt": job["prompt"], "width": job["width"], "height": job["height"],
-                "video_frames": job["frames"], "fps": job["fps"], "steps": job["steps"],
-                "cfg_scale": job["cfg_scale"], "seed": job["seed"], "output_format": "webm"}
+                "video_frames": job["frames"], "fps": job["fps"], "seed": job["seed"],
+                "output_format": "webm",
+                "sample_params": {"sample_method": "euler", "sample_steps": job["steps"],
+                                  "guidance": {"txt_cfg": job["cfg_scale"]}}}
         if job["negative"]:
             body["negative_prompt"] = job["negative"]
         if job.get("image"):

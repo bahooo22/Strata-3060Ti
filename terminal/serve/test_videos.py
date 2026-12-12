@@ -282,6 +282,8 @@ class ServerRunnerTests(unittest.TestCase):
                 self.assertEqual(seen["video_frames"], 25)
                 self.assertEqual(seen["seed"], 5)
                 self.assertEqual(seen["output_format"], "webm")
+                self.assertEqual(seen["sample_params"]["sample_steps"], 4)
+                self.assertEqual(seen["sample_params"]["guidance"]["txt_cfg"], 1.0)
         finally:
             srv.shutdown()
             srv.server_close()
