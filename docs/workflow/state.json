@@ -7869,6 +7869,97 @@
       },
       "createdAt": "2026-12-12T06:32:32+00:00",
       "updatedAt": "2026-12-12T06:32:32+00:00"
+    },
+    "IMG-DF2-ON": {
+      "taskId": "IMG-DF2-ON",
+      "gate": "MERGED",
+      "baseSha": "78cf38604",
+      "branch": "task/IMG-DF2-ON",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "dcf5c25075485af66178406fd0248bc709313794e2e959a8087dcafc0892dbe7",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "3894ee3535dfbec6d0d8a7dc22412287832ad5881a22e97058dd351cc78fe0fc",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/PATCH.diff",
+          "author": "A",
+          "sha256": "96c0ed819a7af122325a859d522dd1dce5dab591d334c5f9460ea12a2413ec28",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "d401bb2f535bc64c2f7f261531ad36586974cad077b50bc4f68adac7ac61e8a7",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "03933eb61e0ac42c1969191bf2489c5682807f6753792e36d00ca18e6f2b7f20",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "e2f72caf642545ddd38eb9800c70744189d3969c0d775e632f94582d0879a6d9",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-DF2-ON/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "d9f3b766104e439b5379c1727793b8db72fe41cad2ab14b3c8f790614676da74",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:42:13+00:00"
+        }
+      },
+      "metrics": {
+        "pack_bytes": 405419008,
+        "pack_sha256": "0396fbc9a0569ec33e3890408491ccb1dc7e5c2fc5e771a58763293beed21d29",
+        "tensors": 81,
+        "cfg": {
+          "drafting": "dflash2",
+          "spec": 6,
+          "draft_conf": 0.35,
+          "drafter_mib": 580
+        },
+        "speed_ab": "pending"
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "note": "speed AB pending",
+        "report": "docs/workflow/tasks/IMG-DF2-ON/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-12T06:42:13+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-12T06:42:13+00:00",
+      "updatedAt": "2026-12-12T06:42:13+00:00"
     }
   }
 }
