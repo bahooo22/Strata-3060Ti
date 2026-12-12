@@ -7785,6 +7785,90 @@
       },
       "createdAt": "2026-12-12T06:10:45+00:00",
       "updatedAt": "2026-12-12T06:10:54+00:00"
+    },
+    "IMG-UTF8PROMPT": {
+      "taskId": "IMG-UTF8PROMPT",
+      "gate": "MERGED",
+      "baseSha": "74b563b74",
+      "branch": "task/IMG-UTF8PROMPT",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "42ca16005c2723a0bd0bf6bd16d4f98e1234fa513e764c1e3eda9c4857c80a9e",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "e172b6ea53982f16bc33cc5399aa2d59ba248b41f0776e824218c0e5f30861d3",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/PATCH.diff",
+          "author": "A",
+          "sha256": "a83a8c2296052d406286e3ac0b0612c056666ebdb411bdd60ad1e6497e9387f7",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "919faedb171708aa43560ba4b4cc321546bf839aebaa0b2f4c899a1a7f6db24b",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "eb00799744b8a72bf0581475737082afa1cc4d26f4b1c7a71a11195c0d2ded2e",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "2a8ea08375a99365cfdc23ed1ced175a8f9080fc03ed0edc5f54b2780e03ca8a",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-UTF8PROMPT/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "b924b79d3d56a40ba33756873de844091fa1c87c45e2dcafe06f07991ea2396f",
+          "status": "generated",
+          "recordedAt": "2026-12-12T06:32:32+00:00"
+        }
+      },
+      "metrics": {
+        "prompt_lang": "ru",
+        "frames": 2,
+        "size": "256x256",
+        "rc": 0,
+        "apng_bytes": 298925,
+        "gif_bytes": 103733
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true
+        },
+        "report": "docs/workflow/tasks/IMG-UTF8PROMPT/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-12T06:32:32+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-12T06:32:32+00:00",
+      "updatedAt": "2026-12-12T06:32:32+00:00"
     }
   }
 }
