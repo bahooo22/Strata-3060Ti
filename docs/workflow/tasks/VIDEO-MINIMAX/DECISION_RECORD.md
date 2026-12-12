@@ -43,3 +43,10 @@
   PCM 48 кГц stereo. Кадры кинематографичного качества (кабриолет на прибрежном шоссе).
 - Решение: MiniMax-H3 остаётся дефолтным видео-профилем (быстрее на кадр, webm/Opus); LTX-2.5 —
   opt-in запуск DGL-командой (V2_LTX_REPORT.md), в UI не выносится. V2b (Wan2.2 LightX2V) не требуется.
+
+## Обновление: Q8-TE и i2av — 2026-12-12
+
+- image-to-video со звуком: MiniMax (native --init-img, 209.5 с, VP9+Opus, первый кадр из картинки) и
+  LTX (DGL img2video, strength 0.75, MJPEG+PCM); API image_b64/end_image_b64/strength, UI First/Last/Strength.
+- Q8-TE (gemma4 14 ГБ) на 32 ГиБ RAM работает: 214 с против 185–190 с у Q4-TE; дефолт — Q4-TE,
+  Q8-TE — opt-in качества; при 64 ГиБ RAM штраф исчезнет. Главный будущий рычаг — долгоживущий sd.cpp-процесс.
