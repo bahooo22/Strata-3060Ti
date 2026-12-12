@@ -112,7 +112,18 @@
             <input class="st-input" id="img-seed" type="number" min="0" placeholder="random"></label>
           <button type="submit" class="st-btn st-btn--primary" id="img-go">Generate</button>
         </div>
-        <span class="composer-hint" id="img-hint">One image at a time; a chat request waits for it (and the other way round).</span>
+        <div class="img-row">
+          <label class="st-field">Frames
+            <input class="st-input" id="img-frames" type="number" min="2" max="64" value="8"></label>
+          <label class="st-field">FPS
+            <input class="st-input" id="img-fps" type="number" min="1" max="30" value="4"></label>
+          <label class="st-field">Motion
+            <select class="st-input" id="img-motion"><option value="vary">vary</option><option value="blend">blend</option><option value="zoompan">zoompan</option></select></label>
+          <label class="st-field">Animation file
+            <select class="st-input" id="img-anim-format"><option value="apng">APNG</option><option value="gif">GIF</option></select></label>
+          <button type="button" class="st-btn" id="img-anim">Animate</button>
+        </div>
+        <span class="composer-hint" id="img-hint">One job at a time; a chat request waits for it (and the other way round).</span>
       </form>
       <div class="img-results" id="img-results"></div>
     </div>

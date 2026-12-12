@@ -71,7 +71,7 @@ VAE_BACKEND = ("Image generation is set to use Strata's own picture decoder (\"v
                "for {backend}. Set \"vae_decoder\" to \"sdcpp\" in the images settings.")   # {backend}: as setup prints it
 SIZE_STEP = 32                     # sd.cpp's Qwen-Image-2.1 docs: dimensions divisible by 32
 MIN_SIDE = 256
-FILE_NAME = re.compile(r"^[0-9a-f]{32}\.png$")
+FILE_NAME = re.compile(r"^[0-9a-f]{32}\.(png|gif)$")
 STEP_LINE = re.compile(r"\|\s*(\d+)/(\d+)\s*-")      # sd.cpp's progress bar: "|====    | 3/8 - 14.1s/it"
 
 
@@ -137,6 +137,33 @@ def parse_request(req: dict, cfg: dict) -> dict:
         seed = random.SystemRandom().randrange(0, 2**31)
     return {"prompt": prompt, "width": w, "height": h, "n": n, "steps": steps, "seed": seed, "response_format": fmt,
             "background": background}
+
+
+ANIM_MOTIONS = ("vary", "blend", "zoompan")
+
+
+def parse_animation(req: dict, cfg: dict) -> dict:
+    """The fields of one /v1/images/animations request (the Images tab's Animate button), checked."""
+    prompt = req.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ImageRequestError("prompt: a non-empty string")
+    if len(prompt) > 16000 or "\0" in prompt:
+        raise ImageRequestError("prompt: at most 16000 characters, no NUL")
+    w, h = parse_size(req.get("size"), int(cfg.get("max_side") or 2048))
+    frames = _int_field(req, "frames", 2, 64, 8)
+    fps = _int_field(req, "fps", 1, 30, 4)
+    motion = req.get("motion") or "vary"
+    if motion not in ANIM_MOTIONS:
+        raise ImageRequestError("motion: vary, blend or zoompan")
+    fmt = req.get("format") or "apng"
+    if fmt not in ("apng", "gif"):
+        raise ImageRequestError("format: apng or gif")
+    seed = _int_field(req, "seed", 0, 2**62, None)
+    if seed is None:
+        seed = random.SystemRandom().randrange(0, 2**31)
+    return {"prompt": prompt, "width": w, "height": h, "n": 1, "steps": int(cfg.get("steps") or TURBO_STEPS),
+            "seed": seed, "frames": frames, "fps": fps, "motion": motion, "format": fmt,
+            "response_format": "url", "background": "auto"}
 
 
 def write_prompt(work: Path, prompt: str) -> Path:
@@ -458,7 +485,8 @@ class ImageGen:
 
     def _prune(self) -> None:
         """Keep the newest keep_files PNGs of response_format url (the oldest go)."""
-        files = sorted((p for p in self.dir.glob("*.png") if FILE_NAME.match(p.name)), key=lambda p: p.stat().st_mtime)
+        files = sorted((p for p in list(self.dir.glob("*.png")) + list(self.dir.glob("*.gif"))
+                        if FILE_NAME.match(p.name)), key=lambda p: p.stat().st_mtime)
         for p in files[:max(0, len(files) - self.keep_files)]:
             with contextlib.suppress(OSError):
                 p.unlink()
@@ -584,9 +612,9 @@ class ImageGen:
             self._say(f"image: the picture keeps its transparency (it could not be put on white: {e})")
             return png, png_has_alpha(png)
 
-    def store(self, data: bytes) -> str:
-        """Keep one PNG for response_format url -> its file name (32 random hex digits: the name is the access)."""
-        name = secrets.token_hex(16) + ".png"
+    def store(self, data: bytes, ext: str = ".png") -> str:
+        """Keep one file (PNG, APNG or GIF) for response_format url -> its name (32 random hex digits: the access)."""
+        name = secrets.token_hex(16) + ext
         (self.dir / name).write_bytes(data)
         self._prune()
         return name
@@ -604,6 +632,63 @@ class ImageGen:
                 "output_format": "png", "size": f"{job['width']}x{job['height']}", "strata": figures,
                 "background": "transparent" if job.get("background") == "transparent" or job.get("alpha_kept")
                 else "opaque"}
+
+    def run_animation(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
+        """Run tools/image/animate.py for the request -> (the APNG/GIF bytes, the extension, figures).  The caller
+        holds the GPU turn; ImageJobFailed when animate fails, times out or is cancelled."""
+        import shutil
+        import sys
+        script = Path(__file__).resolve().parents[1] / "tools" / "image" / "animate.py"
+        if not script.is_file():
+            raise ImageJobFailed(f"the animator is not installed ({script})")
+        token = secrets.token_hex(8)
+        ext = ".gif" if job["format"] == "gif" else ".apng"
+        out = self.dir / f"anim_{token}{ext}"
+        gif = self.dir / f"anim_{token}.gif"          # animate's --gif takes the output path, not a flag
+        work = self.dir / f"animwork_{token}"
+        cmd = [sys.executable, str(script), "--prompt", job["prompt"], "--frames", str(job["frames"]),
+               "--fps", str(job["fps"]), "--size", f"{job['width']}x{job['height']}", "--motion", job["motion"],
+               "--seed", str(job["seed"]), "--profile", str(self.cfg.get("profile") or "quality"),
+               "--work", str(work), "-o", str(out)]
+        if job["format"] == "gif":
+            cmd += ["--gif", str(gif)]
+        env = dict(os.environ)
+        libs = [str(x) for x in (self.cfg.get("lib_dirs") or [])]
+        if libs:
+            env["PATH"] = os.pathsep.join(libs + ([env["PATH"]] if env.get("PATH") else []))
+        t0 = time.monotonic()
+        try:
+            proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace")
+            while True:
+                if cancel is not None and cancel.is_set():
+                    proc.kill()
+                    raise ImageJobFailed("animation cancelled")
+                try:
+                    proc.wait(timeout=0.5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() - t0 > float(self.cfg.get("timeout_s") or 3600):
+                        proc.kill()
+                        raise ImageJobFailed("animation timed out")
+            out_text = (proc.stdout.read() if proc.stdout else "") or ""
+            produced = gif if job["format"] == "gif" else out
+            if proc.returncode != 0 or not produced.is_file():
+                lines = out_text.strip().splitlines()[-4:]
+                raise ImageJobFailed("the animator failed (rc=%d)%s" % (proc.returncode,
+                                                                        (": " + " | ".join(lines)) if lines else ""))
+            data = produced.read_bytes()
+        finally:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(work, ignore_errors=True)
+            for p in (out, gif):
+                with contextlib.suppress(OSError):
+                    p.unlink(missing_ok=True)        # store() keeps the returned bytes under a random name
+        secs = time.monotonic() - t0
+        self.totals["jobs"] += 1
+        self.totals["seconds"] += secs
+        return data, ext, {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
+                           "motion": job["motion"], "size": f"{job['width']}x{job['height']}"}
 
     def status(self) -> dict:
         out = {"enabled": True, "model": self.model, "backend": self.cfg.get("backend"),

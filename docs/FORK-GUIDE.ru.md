@@ -112,6 +112,9 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 --profile viggle4 --cond-cache D:/Strata/cache/cond -o out.apng` (`--gif` — вместо APNG собрать GIF).
 `--cond-cache` кэширует текстовые эмбеддинги промпта: повторные кадры не кодируют TE (−20 % на серии).
 
+В веб-морде на вкладке Images есть блок **Animate** (Frames, FPS, Motion, APNG/GIF): это тот же
+`animate.py` через `POST /v1/images/animations`, одна GPU-задача за раз.
+
 ## 8. Чат q36/q4
 
 - `--model abiray` — Qwen4 q4_lite: prefill 4096, KV fp16 до 32k и q4_0 выше, reserve 512 МиБ,

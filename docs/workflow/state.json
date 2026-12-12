@@ -7275,6 +7275,146 @@
       },
       "createdAt": "2026-12-11T22:13:15+00:00",
       "updatedAt": "2026-12-11T22:13:15+00:00"
+    },
+    "IMG-ANIMUI": {
+      "taskId": "IMG-ANIMUI",
+      "gate": "MERGED",
+      "baseSha": "081d5b3e4",
+      "branch": "task/IMG-ANIMUI",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/idea.json",
+          "author": "A",
+          "sha256": "fb24e49a17999619ddcf1e7602b28b85d33849ec41e74bcebe3c04c63fef9c68",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/idea-flow.mmd",
+          "author": "A",
+          "sha256": "d85035ae7ec4c3aeccab7fb7e2fd66baa22301bfeb13a69532194c96ae5318e4",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/algorithm.json",
+          "author": "H",
+          "sha256": "4ed5d29fbff4b6c564afbee53eacf73f2b32b9cb96451d91852371d002f7655f",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "ba671df932ae5d35de1cdea40ee374f13c60aa32300e21a91691746c947978c2",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "b1c671da41bcce205578e6d0aa82f2c36153443b0d97f0bfbe54cd660d6d3931",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "492f632aa7fd96f9eaf74c5a0e1dd54ea7f1ea7802c5149dff731d367bf899ab",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/PATCH.diff",
+          "author": "A",
+          "sha256": "fa14316eb4c23f666fd11c0bdfdad1d377bc7dc8aa53286ebeed39e84ca09e0c",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/DOC_IMPL.md",
+          "author": "A",
+          "sha256": "1f29c08875bcaa3f73128514fb4ffc4fc926aecddb031bccdbb379115a6b83a6",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "91fc74d59e61de69f910efcc5ef9c7a52eee5650dc377aa88b1e1628bc7ec483",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "ac76685dd01069d1f77b1612c77324d7ae9d66c5d04fa07af7093cae32dde4d6",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "7e01229f1fe6b7a8b15d5d737a25cb7752a672f9ba7dd432f200a39376579f54",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "fbb16773ed2810e0be5146824701481fb4c665c062517e80176af7d1cc091eac",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "9f99acaf9a69abc4738e485c1cbaa0c4d9347ce5af9e9cbdf4765de77d722e92",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/IMG-ANIMUI/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "a1d9726d15ba1423cb59099332f8c97319edc0296abf225cf0f0ff07a6df5909",
+          "status": "generated",
+          "recordedAt": "2026-12-12T05:08:35+00:00"
+        }
+      },
+      "metrics": {
+        "apng_bytes": 407228,
+        "gif_bytes": 244201,
+        "frames": 2,
+        "size": "512x512",
+        "profile": "viggle4",
+        "static_served": {
+          "img_anim": 2,
+          "app_js_animations": 2
+        },
+        "http_smoke": "pending server restart"
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true
+        },
+        "report": "docs/workflow/tasks/IMG-ANIMUI/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-12T05:08:35+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run",
+        "note": "fork-only UI"
+      },
+      "createdAt": "2026-12-12T05:08:35+00:00",
+      "updatedAt": "2026-12-12T05:08:35+00:00"
     }
   }
 }

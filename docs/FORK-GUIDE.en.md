@@ -111,6 +111,9 @@ Animations: `python terminal/tools/image/animate.py --prompt "..." --frames 8 --
 --profile viggle4 --cond-cache D:/Strata/cache/cond -o out.apng` (`--gif` builds a GIF instead of APNG).
 `--cond-cache` caches the prompt's text embeddings: repeated frames skip the TE (-20% on a series).
 
+The web UI's Images tab has an **Animate** block (Frames, FPS, Motion, APNG/GIF): the same
+`animate.py` through `POST /v1/images/animations`, one GPU job at a time.
+
 ## 8. Chat q36/q4
 
 - `--model abiray` — Qwen4 q4_lite: prefill 4096, KV fp16 up to 32k and q4_0 above, reserve 512 MiB,
