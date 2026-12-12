@@ -177,6 +177,12 @@ LTX-2.5 (opt-in, максимум качества): модель Q8 (C:) + TE Q
 Ограничения: на 32 ГиБ RAM модель Q8 (22.3 ГБ) и TE Q8 (15.3 ГБ) вместе не живут — своп; рабочая пара —
 Q8-модель + TE Q4 (7.5 ГБ). Первый прогон читает веса с диска и потому медленный.
 
+Долгоживущий режим: собран `sd-server.exe` (то же дерево), демон поднимается скриптом
+`terminal/tools/video/sd_server_daemon.py --start` (порт 8767, `--status` — проверка). В конфиге serve:
+`"videos": {"runner": "server", "server_url": "http://127.0.0.1:8767"}` — модель грузится один раз,
+повторные запросы не платят за загрузку. Hires для LTX: latent-апскейлер x2 (996 МБ,
+`D:/Strata/video/ltx/upscaler/`) и DGL-скрипт `ltx-2-5-spatial-upscale.dgl` (hires_steps 6).
+
 Image-to-video (i2av): `POST /v1/videos` принимает `image_b64` (первый кадр), `end_image_b64` (последний)
 и `strength` (0..1) — клип со звуком начинается с картинки; в UI это поля First frame / Last frame /
 Strength. Полный аудит кода и схема видео-пути (Mermaid) — `docs/workflow/tasks/VIDEO-MINIMAX/SDCPP_AUDIT.md`.

@@ -1,0 +1,14 @@
+# Speech (Kokoro-82M on the CPU): installed on demand by fork_setup --tts (auto|on). The CPU torch wheel comes
+# from PyTorch's own index; every other package is the verified pin from 2026-12-12.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu; platform_system != "Darwin" and platform_machine == "AMD64"
+torch==2.15.0; platform_system == "Darwin" or platform_machine != "AMD64"
+kokoro==0.9.4
+soundfile==0.14.0
+loguru==0.8.0
+misaki[en]==0.9.4
+phonemizer==3.6.0
+espeakng-loader==0.2.4
+spacy==3.8.21
+addict==2.4.0
+attrs==26.1.0

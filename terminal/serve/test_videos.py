@@ -229,5 +229,63 @@ class OverHttp(unittest.TestCase):
             self.assertEqual(e.code, 404)
 
 
+class ServerRunnerTests(unittest.TestCase):
+    def test_server_job_roundtrip(self):
+        import base64
+        import json
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen = {}
+        polls = {"n": 0}
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, obj):
+                b = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n) or b"{}")
+                if self.path == "/sdcpp/v1/vid_gen":
+                    seen.update(body)
+                    self._send({"id": "job_1", "status": "queued"})
+                else:
+                    self._send({"ok": True})
+
+            def do_GET(self):
+                polls["n"] += 1
+                if polls["n"] < 2:
+                    self._send({"id": "job_1", "status": "generating"})
+                else:
+                    self._send({"id": "job_1", "status": "completed", "result": {
+                        "b64_json": base64.b64encode(b"WEBMDATA").decode(),
+                        "output_format": "webm", "frame_count": 39}})
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                cfg = video_cfg(d, runner="server", server_url="http://127.0.0.1:%d" % srv.server_address[1])
+                gen = videos_api.VideoGen(cfg)
+                job = videos_api.parse_video_request({"prompt": "x", "seed": 5}, cfg)
+                data, ext, fig = gen.run(job)
+                self.assertEqual(data, b"WEBMDATA")
+                self.assertEqual(ext, ".webm")
+                self.assertEqual(fig["runner"], "server")
+                self.assertEqual(seen["video_frames"], 25)
+                self.assertEqual(seen["seed"], 5)
+                self.assertEqual(seen["output_format"], "webm")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -171,6 +171,12 @@ is in `docs/workflow/tasks/VIDEO-MINIMAX/V2_LTX_REPORT.md`). Numbers: 512x288x25
 Limits: on 32 GiB RAM the Q8 model (22.3 GB) and the Q8 TE (15.3 GB) do not coexist — swap; the working
 pair is the Q8 model plus the Q4 TE (7.5 GB). The first run reads the weights from disk and is slow.
 
+Long-lived mode: `sd-server.exe` is built from the same tree; the daemon starts with
+`terminal/tools/video/sd_server_daemon.py --start` (port 8767, `--status` checks it). In the serve config:
+`"videos": {"runner": "server", "server_url": "http://127.0.0.1:8767"}` — the model loads once and repeat
+requests skip the loading bill. LTX hires: the x2 latent upscaler (996 MB, `D:/Strata/video/ltx/upscaler/`)
+and the DGL script `ltx-2-5-spatial-upscale.dgl` (hires_steps 6).
+
 Image-to-video (i2av): `POST /v1/videos` accepts `image_b64` (first frame), `end_image_b64` (last frame) and
 `strength` (0..1) — the clip with sound starts from the picture; the UI exposes First frame / Last frame /
 Strength. The full code audit and the video-path diagram (Mermaid): `docs/workflow/tasks/VIDEO-MINIMAX/SDCPP_AUDIT.md`.

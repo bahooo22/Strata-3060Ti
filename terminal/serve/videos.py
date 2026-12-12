@@ -136,6 +136,11 @@ class VideoGen:
             raise ValueError(f'videos "gpu_policy" must be auto, keep, shrink or unload, not {policy!r}')
         self.policy = policy
         self.reload = self.cfg.get("reload") or "lazy"
+        self.runner = self.cfg.get("runner") or "cli"
+        if self.runner not in ("cli", "server"):
+            raise ValueError(f'videos "runner" must be cli or server, not {self.runner!r}')
+        if self.runner == "server" and not (self.cfg.get("server_url") or "").startswith("http"):
+            raise ValueError('videos "runner": "server" needs "server_url" (http://127.0.0.1:<port>)')
         for k in ("exe", "diffusion_model", "llm", "vae", "audio_vae"):
             if not isinstance(self.cfg.get(k), str) or not self.cfg[k]:
                 raise ValueError(f'the config\'s "videos" section needs "{k}" (run setup with --video again)')
@@ -185,8 +190,11 @@ class VideoGen:
         return name
 
     def run(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
-        """Run sd-cli for `job` (parse_video_request's dict) -> (the video's bytes, its extension, figures).  The
-        caller holds the GPU turn.  VideoJobFailed when sd-cli fails, times out or is cancelled."""
+        """Run sd-cli (or a long-lived sd-server) for `job` (parse_video_request's dict) -> (the video's bytes,
+        its extension, figures).  The caller holds the GPU turn.  VideoJobFailed when the job fails, times out
+        or is cancelled."""
+        if self.runner == "server":
+            return self._run_server(job, cancel)
         gone = self.missing()
         if gone:
             self.totals["failed"] += 1
@@ -254,6 +262,79 @@ class VideoGen:
         figures = {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
                    "size": f"{job['width']}x{job['height']}", "steps": job["steps"], "seed": job["seed"],
                    "backend": self.cfg.get("backend"), "profile": self.cfg.get("profile")}
+        self.totals["jobs"] += 1
+        self.totals["videos"] += 1
+        self.totals["seconds"] += secs
+        self.last = figures
+        return data, ext, figures
+
+    def _run_server(self, job: dict, cancel: threading.Event | None = None) -> tuple[bytes, str, dict]:
+        """POST /sdcpp/v1/vid_gen on a long-lived sd-server (the model loads once), poll the job, decode the
+        result.  The server keeps the weights warm between requests — the point of the daemon."""
+        import json as _json
+        import urllib.request as _url
+        base = self.cfg["server_url"].rstrip("/")
+        body = {"prompt": job["prompt"], "width": job["width"], "height": job["height"],
+                "video_frames": job["frames"], "fps": job["fps"], "steps": job["steps"],
+                "cfg_scale": job["cfg_scale"], "seed": job["seed"], "output_format": "webm"}
+        if job["negative"]:
+            body["negative_prompt"] = job["negative"]
+        if job.get("image"):
+            body["init_image"] = base64.b64encode(job["image"]).decode()
+            body["strength"] = job.get("strength", 0.75)
+        if job.get("end_image"):
+            body["end_image"] = base64.b64encode(job["end_image"]).decode()
+
+        def call(path, data=None, timeout=60):
+            req = _url.Request(base + path, data=(_json.dumps(data).encode() if data is not None else None),
+                               headers={"Content-Type": "application/json"})
+            with _url.urlopen(req, timeout=timeout) as r:
+                return _json.loads(r.read())
+
+        t0 = time.monotonic()
+        timeout = float(self.cfg.get("timeout_s") or 7200)
+        try:
+            created = call("/sdcpp/v1/vid_gen", body)
+        except Exception as e:  # noqa: BLE001 - the server's refusal is the user's message
+            self.totals["failed"] += 1
+            raise VideoJobFailed(f"sd-server did not accept the job ({base}): {e}") from e
+        jid = created.get("id") or created.get("job_id")
+        if not jid:
+            self.totals["failed"] += 1
+            raise VideoJobFailed(f"sd-server returned no job id: {created}")
+        state = created
+        while True:
+            if cancel is not None and cancel.is_set():
+                with contextlib.suppress(Exception):
+                    call(f"/sdcpp/v1/jobs/{jid}/cancel", {}, timeout=15)
+                raise VideoJobFailed("cancelled (the client left)")
+            if time.monotonic() - t0 > timeout:
+                with contextlib.suppress(Exception):
+                    call(f"/sdcpp/v1/jobs/{jid}/cancel", {}, timeout=15)
+                raise VideoJobFailed(f"it ran past timeout_s ({timeout:g} s)")
+            if state.get("status") in ("completed", "failed", "cancelled"):
+                break
+            time.sleep(1.5)
+            try:
+                state = call(f"/sdcpp/v1/jobs/{jid}")
+            except Exception as e:  # noqa: BLE001
+                self.totals["failed"] += 1
+                raise VideoJobFailed(f"sd-server job {jid}: polling failed ({e})") from e
+        if state.get("status") != "completed":
+            self.totals["failed"] += 1
+            err = state.get("error") or {}
+            raise VideoJobFailed(f"sd-server job {jid} {state.get('status')}: {err.get('message') or err}")
+        res = state.get("result") or {}
+        data = base64.b64decode(res.get("b64_json") or "")
+        if not data:
+            self.totals["failed"] += 1
+            raise VideoJobFailed(f"sd-server job {jid} completed without a file")
+        fmt = str(res.get("output_format") or "webm").lower()
+        ext = "." + (fmt if fmt in ("webm", "mp4", "avi", "webp") else "webm")
+        secs = time.monotonic() - t0
+        figures = {"seconds": round(secs, 2), "frames": job["frames"], "fps": job["fps"],
+                   "size": f"{job['width']}x{job['height']}", "steps": job["steps"], "seed": job["seed"],
+                   "backend": "cuda", "runner": "server", "frame_count": res.get("frame_count")}
         self.totals["jobs"] += 1
         self.totals["videos"] += 1
         self.totals["seconds"] += secs

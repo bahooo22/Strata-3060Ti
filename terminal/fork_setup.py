@@ -186,6 +186,23 @@ def videos_section() -> dict:
             "fps": 24, "steps": 4, "frames": 25, "cfg_scale": 1.0, "timeout_s": 7200}
 
 
+def ensure_tts() -> bool:
+    """V3 speech: install requirements-tts.txt into the venv on the first --tts run (torch CPU, kokoro and friends)."""
+    try:
+        import kokoro  # noqa: F401
+        import soundfile  # noqa: F401
+        import torch  # noqa: F401
+        return True
+    except Exception:
+        pass
+    req = HERE / "requirements-tts.txt"
+    if not req.exists():
+        print(f"  {req} not found")
+        return False
+    print("  installing the speech packages (torch CPU + kokoro, about 200 MB, once) ...")
+    return subprocess.call([sys.executable, "-m", "pip", "install", "-q", "-r", str(req)]) == 0
+
+
 def tts_ready() -> tuple[bool, list[str]]:
     """V3 TTS: Kokoro-82M on the CPU needs the kokoro/soundfile/torch packages (no model files: the hub caches weights)."""
     try:
@@ -316,10 +333,19 @@ def main() -> int:
     if a.video == "on" and not vok:
         print(f"  video generation: missing {', '.join(vmiss)}")
         return 1
-    tts_on = tok_ if a.tts == "auto" else a.tts == "on"
+    tts_on = tok_ or a.tts == "on"
+    if a.tts == "auto" and not tok_ and ensure_deps():
+        tts_on = ensure_tts()
+        tok_, tmiss = tts_ready()
     if a.tts == "on" and not tok_:
-        print(f"  speech: missing {', '.join(tmiss)}")
-        return 1
+        tts_on = ensure_tts()
+        tok_, tmiss = tts_ready()
+    if (a.tts == "on" and not tok_) or (a.tts == "off"):
+        if not tok_:
+            print(f"  speech: missing {', '.join(tmiss)}")
+        if a.tts == "on":
+            return 1
+        tts_on = False
     if not ensure_deps():
         return 1
     cfg = serve_cfg(a.model, a.context, a.port, ssd=a.ssd, images=images_on,

@@ -44,3 +44,11 @@ VAE: conv video 1 452 269 922 (unsloth/LTX-2.5-GGUF; файл ChrisColeTech — 
 - Вывод: Q8-TE «работает нормально» уже сейчас; цена — ~25–30 с на прогон (загрузка/своп). Дефолт —
   Q4-TE (быстрее), Q8-TE — opt-in для качества; при 64 ГиБ RAM свопа не будет. Отдельный рычаг на
   будущее: держать sd.cpp-сервер долгоживущим (модель загружена один раз) — уберёт загрузку из времени.
+
+## Hires (подготовка, до прогонов)
+
+- Скачан latent spatial upscaler x2: `D:/Strata/video/ltx/upscaler/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors`
+  (995 778 752 B, ChrisColeTech split).
+- Скрипт: `sd.cpp/src/dgl-templates/ltx2/ltx-2-5-spatial-upscale.dgl` с `--dgl-arg hires_model_path=…`,
+  `hires_steps=6`, `hires_scheduler_steps=8`; кадры после x2 — (latent−1)*8+1.
+- Прогон не запускался (по слову хозяина — «до прогонов»); команда готова.
