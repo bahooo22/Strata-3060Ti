@@ -7960,6 +7960,138 @@
       },
       "createdAt": "2026-12-12T06:42:13+00:00",
       "updatedAt": "2026-12-12T06:42:13+00:00"
+    },
+    "IMG-DF2-MEASURE": {
+      "taskId": "IMG-DF2-MEASURE",
+      "gate": "ARCHIVED",
+      "baseSha": "409f6153e",
+      "branch": "task/IMG-DF2-MEASURE",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "c52d5f647c896c96e32067f7cb3a0bb75a353e5db44a02c399cca3e9deaa648a",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "9ec0266e96e523ea26f4bee73e7f21676b317144b809be7137a4aa0d2fe301e2",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/PATCH.diff",
+          "author": "A",
+          "sha256": "1b8b2d7db9762eb088984e6f58c3ad4acd71192f5af3db630ea06c1052a09d7d",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "227b6895a03edd19a83e1ded19097d9bed565f38e0e7c96a1a68051337cbc7f3",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "d46a42a6abcf48aa752445f32c40c85e8ab0f7821c591ecd13a7707c28c7f6c6",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/REVIEW_REPORT.md",
+          "author": "A",
+          "sha256": "4073077841125bf40d8ac480cf10775736ba5665111b1653f2fbd98eedcf52c0",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/IMG-DF2-MEASURE/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "2028d21421cf3b86596c117ff16da4878095d9d7079beef7db46907e030fdbb5",
+          "status": "generated",
+          "recordedAt": "2026-12-12T07:17:50+00:00"
+        }
+      },
+      "metrics": {
+        "mtp": {
+          "32k": {
+            "pp_s": 22.113,
+            "pp_tok_s": 1276.4,
+            "tg_s": 2.866,
+            "tg_tok_s": 33.5,
+            "drafts": "0/4"
+          },
+          "160k": {
+            "pp_s": 97.377,
+            "pp_tok_s": 1241.4,
+            "tg_s": 2.003,
+            "tg_tok_s": 47.9,
+            "drafts": "1/2"
+          },
+          "200k": {
+            "pp_s": 34.494,
+            "pp_tok_s": 1138.3,
+            "tg_s": 1.964,
+            "tg_tok_s": 48.9,
+            "drafts": "0/0"
+          }
+        },
+        "df2": {
+          "32k": {
+            "pp_s": 21.123,
+            "pp_tok_s": 1336.3,
+            "tg_s": 3.249,
+            "tg_tok_s": 29.6,
+            "drafts": "41/85"
+          },
+          "160k": {
+            "pp_s": 95.766,
+            "pp_tok_s": 1262.2,
+            "tg_s": 2.026,
+            "tg_tok_s": 47.4,
+            "drafts": "44/84"
+          },
+          "200k": {
+            "pp_s": 33.568,
+            "pp_tok_s": 1169.7,
+            "tg_s": 1.97,
+            "tg_tok_s": 48.7,
+            "drafts": "48/81"
+          }
+        },
+        "wall_delta_pct": [
+          -2.8,
+          -1.6,
+          -2.7
+        ],
+        "decision": "ARCHIVED",
+        "prefill": "8192 clamped to 4096 on 8 GiB"
+      },
+      "review": {
+        "verdict": "ARCHIVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true
+        },
+        "report": "docs/workflow/tasks/IMG-DF2-MEASURE/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "ARCHIVED",
+        "at": "2026-12-12T07:17:50+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-12T07:17:50+00:00",
+      "updatedAt": "2026-12-12T07:17:50+00:00"
     }
   }
 }

@@ -735,3 +735,4 @@
 {"time": "2026-12-12T06:10:45+00:00", "taskId": "IMG-FRAMELIMIT", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-12T06:32:32+00:00", "taskId": "IMG-UTF8PROMPT", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
 {"time": "2026-12-12T06:42:13+00:00", "taskId": "IMG-DF2-ON", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "MERGED"}
+{"time": "2026-12-12T07:17:50+00:00", "taskId": "IMG-DF2-MEASURE", "event": "transition", "actor": "b8bd12b8-6374-404d-a27b-d1937edfbc11", "from": "G2", "to": "ARCHIVED"}
