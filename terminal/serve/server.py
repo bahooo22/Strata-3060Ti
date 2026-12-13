@@ -8741,7 +8741,10 @@ def make_handler(svc: Service):
                                  "frames": svc.videos.cfg.get("frames"),
                                  "timeout_s": svc.videos.cfg.get("timeout_s")}
             if svc.tts is not None:
-                out["tts"] = {"model": svc.tts.cfg.get("model_name"), "voices": list(tts_api.VOICES)}
+                out["tts"] = {"model": svc.tts.cfg.get("model_name"), "voices": list(tts_api.VOICES),
+                              "xtts": bool(svc.tts.xtts.get("python") and Path(str(svc.tts.xtts.get("python"))).is_file()
+                                           and svc.tts.xtts.get("script")
+                                           and Path(str(svc.tts.xtts.get("script"))).is_file())}
             if getattr(svc, "video_daemon", None) is not None:
                 out["daemon"] = svc.video_daemon.status()
             self._json(200, out)

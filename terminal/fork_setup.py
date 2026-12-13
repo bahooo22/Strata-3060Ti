@@ -259,9 +259,13 @@ def tts_ready() -> tuple[bool, list[str]]:
 
 
 def tts_section() -> dict:
-    """serve/tts.py's config: Kokoro-82M (CPU), OpenAI-shaped POST /v1/audio/speech, mp3 through the local FFmpeg."""
+    """serve/tts.py's config: Kokoro-82M (CPU), OpenAI-shaped POST /v1/audio/speech, mp3 through the local
+    FFmpeg; "xtts" names the separate coqui-tts environment that speaks Russian (voice ru_xtts)."""
     return {"engine": "kokoro", "model_name": "Kokoro-82M",
-            "env": {"SD_FFMPEG_PATH": r"C:/ffmpeg/bin/ffmpeg.exe"}}
+            "env": {"SD_FFMPEG_PATH": r"C:/ffmpeg/bin/ffmpeg.exe"},
+            "xtts": {"python": r"C:/Strata/tts-xtts/Scripts/python.exe",
+                     "script": str(HERE / "tools" / "audio" / "xtts_say.py"),
+                     "language": "ru", "speaker": "Daisy Studious", "timeout_s": 900}}
 
 
 def warm_images(profile: str) -> None:

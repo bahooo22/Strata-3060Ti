@@ -202,6 +202,19 @@ Mux: `POST /v1/videos/mux` `{"video": "<clip name>", "audio_b64": "<base64 wav>"
 
 `fork_setup.py --tts auto|on|off` adds the `tts` config section; `GET /health` — `tts: true`.
 
+Russian: the `ru_xtts` voice goes through XTTS-v2 in a separate environment (`C:/Strata/tts-xtts`,
+coqui-tts + torch CPU; created once):
+
+```
+python -m venv C:/Strata/tts-xtts
+C:/Strata/tts-xtts/Scripts/pip install C:/Strata/pip/torch-2.15.0+cpu-cp312-cp312-win_amd64.whl
+C:/Strata/tts-xtts/Scripts/pip install coqui-tts
+```
+
+The XTTS-v2 weights (~1.8 GB) download on the first request; the CPML licence is non-commercial. CPU
+synthesis is slower than Kokoro (the model loads per request); voice cloning — `--speaker-wav` in
+`terminal/tools/audio/xtts_say.py`.
+
 ## 10. q36/q4 chat
 
 - `--model abiray` — Qwen4 q4_lite: prefill 4096, KV fp16 up to 32k and q4_0 above, reserve 512 MiB,

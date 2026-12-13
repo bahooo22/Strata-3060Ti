@@ -299,7 +299,7 @@
   "video.busy": "Génération… (le premier lancement peut prendre 10 minutes ou plus)",
   "video.done": "Terminé. Clic droit sur la vidéo pour l'enregistrer.",
   "video.failed": "Pas de vidéo",
-  "tts.hint": "Voix : Kokoro-82M sur le CPU parle anglais, espagnol, français, hindi, italien, japonais, portugais et chinois ; le russe n'est pas parmi ses langues.",
+  "tts.hint": "Voix : Kokoro-82M sur le CPU parle rapidement anglais, espagnol, français, hindi, italien, japonais, portugais et chinois ; le russe passe par XTTS-v2 (plus lent, environnement dédié).",
   "tts.text": "Quoi dire…",
   "tts.speak": "Parler",
   "tts.mux": "Mixer avec la dernière vidéo",
@@ -333,5 +333,6 @@
   "video.videoModelHelp": "MiniMax-H3 Q4 — 4 étapes, vidéo avec son stéréo, le plus rapide (par défaut ; fonctionne avec le démon). LTX-2.5 Q8 avec encodeur Q4 — meilleure qualité d'image, 8 étapes, ~3 min. LTX Q8 + encodeur Q8 — compréhension du texte maximale, plus lent (swap sur 32 Gio de RAM). LTX hires — ébauche 320x192 agrandie ×2 en 640x384, le plus net et le plus long. LTX tourne dans son propre processus (DGL) ; l'option démon ne s'y applique pas.",
   "video.modelApplied": "Le modèle s'applique au clip suivant",
   "video.promptIdeas": "Idées de prompt (issues des cartes des modèles)",
-  "images.promptIdeas": "Idées de prompt (issues des cartes des modèles)"
+  "images.promptIdeas": "Idées de prompt (issues des cartes des modèles)",
+  "tts.voiceRu": "ru_xtts - russe (XTTS, plus lent)"
 }

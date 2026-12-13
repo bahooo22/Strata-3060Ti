@@ -194,7 +194,8 @@
           <label class="st-field">Voice
             <select class="st-input" id="vid-voice">
               <option>af_heart</option><option>af_bella</option><option>af_sarah</option><option>am_michael</option>
-              <option>bf_emma</option><option>ff_siwis</option><option>jf_alpha</option><option>zf_xiaoxiao</option></select></label>
+              <option>bf_emma</option><option>ff_siwis</option><option>jf_alpha</option><option>zf_xiaoxiao</option>
+              <option value="ru_xtts" data-i18n="tts.voiceRu">ru_xtts - Russian (XTTS, slower)</option></select></label>
           <label class="st-field">Speed
             <input class="st-input" id="vid-speed" type="number" min="0.5" max="2" step="0.1" value="1"></label>
           <button type="button" class="st-btn" id="vid-speak" data-i18n="tts.speak">Speak</button>
@@ -234,7 +235,7 @@
             <li data-i18n="video.help.image">First frame turns the clip into image-to-video: the picture is the clip's first frame; Last frame pins the ending (first/last-frame mode). Strength: how freely the model may depart from the first frame.</li>
             <li data-i18n="video.help.model">Video runs on MiniMax-H3: 4 steps, picture and stereo sound in one file. The first run is slow (the model loads from disk).</li>
             <li data-i18n="video.help.sound">The clip carries its own soundtrack; the text encoder runs on the CPU so the model fits the card.</li>
-            <li data-i18n="tts.hint">Speech: Kokoro-82M on the CPU speaks English, Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese; Russian is not among its languages.</li>
+            <li data-i18n="tts.hint">Speech: Kokoro-82M on the CPU speaks English, Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese quickly; Russian goes through XTTS-v2 (slower, its own environment).</li>
           </ul>
         </details>
         <span class="composer-hint" id="vid-hint" data-i18n="video.hint">One job at a time; a chat request waits for it (and the other way round).</span>

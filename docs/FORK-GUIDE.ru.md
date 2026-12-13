@@ -209,6 +209,19 @@ Mux into the last video.
 
 `fork_setup.py --tts auto|on|off` включает секцию `tts` в конфиге; `GET /health` — `tts: true`.
 
+Русский: голос `ru_xtts` идёт через XTTS-v2 в отдельном окружении (`C:/Strata/tts-xtts`, coqui-tts +
+torch CPU; создаётся один раз):
+
+```
+python -m venv C:/Strata/tts-xtts
+C:/Strata/tts-xtts/Scripts/pip install C:/Strata/pip/torch-2.15.0+cpu-cp312-cp312-win_amd64.whl
+C:/Strata/tts-xtts/Scripts/pip install coqui-tts
+```
+
+Веса XTTS-v2 (~1.8 ГБ) скачиваются при первом запросе; лицензия CPML (non-commercial). Синтез на CPU
+медленнее Kokoro (модель грузится на каждый запрос); клон голоса — `--speaker-wav` в
+`terminal/tools/audio/xtts_say.py`.
+
 ## 10. Чат q36/q4
 
 - `--model abiray` — Qwen4 q4_lite: prefill 4096, KV fp16 до 32k и q4_0 выше, reserve 512 МиБ,

@@ -37,6 +37,12 @@ class ParseTests(unittest.TestCase):
         job = tts_api.parse_speech_request({"input": "hi", "response_format": "MP3"})
         self.assertEqual(job["format"], "mp3")
 
+    def test_xtts_voice(self):
+        job = tts_api.parse_speech_request({"input": "привет", "voice": "ru_xtts"})
+        self.assertEqual(job["voice"], "ru_xtts")
+        with self.assertRaises(RuntimeError):
+            tts_api.TTS({}).synth(job)                  # no XTTS environment configured: a clear failure
+
 
 class FormatTests(unittest.TestCase):
     def test_wav_passthrough(self):

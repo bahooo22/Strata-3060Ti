@@ -293,7 +293,7 @@
   "video.busy": "生成中…（首次可能要 10 分钟以上）",
   "video.done": "完成。右键保存视频。",
   "video.failed": "未生成视频",
-  "tts.hint": "语音：CPU 上的 Kokoro-82M 会说英语、西班牙语、法语、印地语、意大利语、日语、葡萄牙语和中文；不支持俄语。",
+  "tts.hint": "语音：CPU 上的 Kokoro-82M 可快速朗读英语、西班牙语、法语、印地语、意大利语、日语、葡萄牙语和中文；俄语通过 XTTS-v2（较慢，独立环境）。",
   "tts.text": "要说的内容…",
   "tts.speak": "朗读",
   "tts.mux": "合并到最后一段视频",
@@ -327,5 +327,6 @@
   "video.videoModelHelp": "MiniMax-H3 Q4 — 4 步，带立体声，最快（默认；支持守护进程）。LTX-2.5 Q8 + Q4 文本编码器 — 画质更高，8 步，约 3 分钟。LTX Q8 + Q8 编码器 — 文本理解最强，更慢（32 GiB 内存下会换页）。LTX hires — 320x192 草稿 ×2 放大到 640x384，最锐利也最久。LTX 在独立进程（DGL）中运行，守护进程选项不适用。",
   "video.modelApplied": "模型将用于下一个片段",
   "video.promptIdeas": "提示词示例（来自模型卡片）",
-  "images.promptIdeas": "提示词示例（来自模型卡片）"
+  "images.promptIdeas": "提示词示例（来自模型卡片）",
+  "tts.voiceRu": "ru_xtts - 俄语（XTTS，较慢）"
 }
