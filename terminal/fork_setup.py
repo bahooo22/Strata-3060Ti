@@ -26,11 +26,12 @@ CUDA = r"F:/CUDA/cuda-13.3/bin"
 IMAGE_EXE = HERE.parent / "engine-image" / "strata-image.exe"
 sys.path.insert(0, str(HERE / "tools" / "image"))
 import sakura  # noqa: E402  (the fork's image profile: Sakura Qwen-Image-2.1-Turbo Uncensored)
-STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/strata.exe")
-Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", r"G:/tmp/build-sync7db/strata-q36.exe")
+ENGINE_DIR = HERE / "engine"                     # the merged engines shipped next to this file
+STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", str(ENGINE_DIR / "strata.exe"))
+Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", str(ENGINE_DIR / "strata-q36.exe"))
 QWEN4_TOKENIZER = r"D:/Strata/packs/qwen4-abiray-iq4/tokenizer"
 Q36_TOKENIZER = r"D:/Strata/packs/qwen36-iq4xs/tokenizer"
-VISION_EXE = os.environ.get("STRATA_FORK_VISION_EXE", r"C:/Projects/Strata-3060Ti/engine/terminal/engine/strata-vision.exe")
+VISION_EXE = os.environ.get("STRATA_FORK_VISION_EXE", str(ENGINE_DIR / "strata-vision.exe"))
 VISION_MMPROJ = os.environ.get("STRATA_FORK_VISION_MMPROJ", r"D:/Strata/models/Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf")
 
 MODELS = {
@@ -213,7 +214,7 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
     if m["engine"] == "qwen4" and "--vision" in args:
         cfg["vision"] = {"exe": VISION_EXE, "mmproj": VISION_MMPROJ,
                          "model": r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
-                         "gpu": False}                   # the fork's strata-vision (0.1.67 BUILD.json: vision "cpu")
+                         "gpu": os.environ.get("STRATA_FORK_VISION_GPU", "1").lower() not in ("0", "off", "cpu")}
     if images:
         # the image job shares the GPU through gpu_policy (auto -> unload the text engine on an 8 GiB card);
         # "profiles" lets one request pick another model/steps (viggle4 / quality / chatr_bf16) from the UI
