@@ -30,6 +30,8 @@ STRATA_EXE = os.environ.get("STRATA_FORK_STRATA_EXE", r"G:/tmp/build-sync7db/str
 Q36_EXE = os.environ.get("STRATA_FORK_Q36_EXE", r"G:/tmp/build-sync7db/strata-q36.exe")
 QWEN4_TOKENIZER = r"D:/Strata/packs/qwen4-abiray-iq4/tokenizer"
 Q36_TOKENIZER = r"D:/Strata/packs/qwen36-iq4xs/tokenizer"
+VISION_EXE = os.environ.get("STRATA_FORK_VISION_EXE", r"C:/Projects/Strata-3060Ti/engine/terminal/engine/strata-vision.exe")
+VISION_MMPROJ = os.environ.get("STRATA_FORK_VISION_MMPROJ", r"D:/Strata/models/Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf")
 
 MODELS = {
     "abiray": {
@@ -189,6 +191,9 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
             args += ["--draft-model", str(q4_pack)]          # DFlash2 for Qwen4: serve/drafting.apply adds --draft dflash2, --spec 6, --draft-conf
         else:
             args += ["--spec", "2"]                          # the MTP sidecar
+        if (os.environ.get("STRATA_FORK_VISION", "auto").lower() not in ("off", "no", "0")
+                and pathlib.Path(VISION_EXE).is_file() and pathlib.Path(VISION_MMPROJ).is_file()):
+            args += ["--vision"]                             # pictures: the engine reads image= (SVE1) keys, strata-vision reads them from the mmproj
         tokenizer = QWEN4_TOKENIZER
     else:
         args = ["--native", r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
@@ -205,6 +210,10 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
            "port": port, "lazy_load": False, "min_free_vram_mib": 0}
     if m["engine"] == "qwen4" and draft_on:
         cfg["drafting"] = "dflash2"                     # drafting.apply: --draft dflash2, the pack, --spec 6, --draft-conf
+    if m["engine"] == "qwen4" and "--vision" in args:
+        cfg["vision"] = {"exe": VISION_EXE, "mmproj": VISION_MMPROJ,
+                         "model": r"D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf",
+                         "gpu": False}                   # the fork's strata-vision (0.1.67 BUILD.json: vision "cpu")
     if images:
         # the image job shares the GPU through gpu_policy (auto -> unload the text engine on an 8 GiB card);
         # "profiles" lets one request pick another model/steps (viggle4 / quality / chatr_bf16) from the UI
