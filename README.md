@@ -8,7 +8,7 @@
 > **Настройка форка по шагам:** установка, модели, image-профили и API —
 > [`docs/FORK-GUIDE.ru.md`](docs/FORK-GUIDE.ru.md) (по-английски — [`docs/FORK-GUIDE.en.md`](docs/FORK-GUIDE.en.md)).
 >
-> **Локальные заметки этого форка:** ветка `q8-kv`, коммиты, сборка с `STRATA_GGML_DIR`,
+> **Локальные заметки этого форка:** ветка `main`, коммиты, сборка с `STRATA_GGML_DIR`,
 > KV-типы и MTP — [`LOCAL.ru.md`](LOCAL.ru.md). По-английски — [`LOCAL.en.md`](LOCAL.en.md).
 >
 > **Fork notes:** commits, the `STRATA_GGML_DIR` build, KV types and MTP — [`LOCAL.en.md`](LOCAL.en.md)

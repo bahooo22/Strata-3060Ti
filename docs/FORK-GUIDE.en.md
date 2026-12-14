@@ -50,6 +50,7 @@ through `STRATA_FORK_STRATA_EXE`, `STRATA_FORK_Q36_EXE`, `engine-image/strata-im
 D:/Strata/
   models/
     Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf        # qwen4exp, q4_lite (31 GB)
+    Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf      # mmproj/vision encoder for pictures (0.9 GB)
     katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf   # qwen35moe/q36 (~18 GB)
     webmp3/
       Sakura-Image-2.1-Turbo-Q8_0-7.07GiB.gguf            # DiT Q8_0
@@ -123,6 +124,15 @@ The web UI's Images tab has an **Animate** block (Frames, FPS, Motion, APNG/GIF)
 - Windows: with 32 GiB RAM and 8 GiB VRAM the practical q36 limit is 200k (verified); 160k/200k run with
   `--no-graph` and the SSD tier when RAM is short (`--ssd`).
 - API: OpenAI-compatible (`/v1/chat/completions`), the web UI on the same port.
+- **Pictures (vision).** Abiray reads images through `image_url` (OpenAI) or an Anthropic image block; it
+  needs the mmproj `D:/Strata/models/Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` and `strata-vision.exe`
+  in `terminal/engine` (a CUDA build; the reader covers the qwen3vl_merger family — Qwen3.8, Qwen3.6, Qwen4).
+  The reader starts with the first picture and stops after 120 s idle (on demand); CPU reader:
+  `STRATA_FORK_VISION_GPU=0`. Short on VRAM: `STRATA_VIT_VRAM_MIB=200` keeps the weights in RAM and streams
+  one layer at a time through 195 MiB of VRAM (otherwise the reader holds ~951 MiB, and when the card has no
+  room serve reads the picture on the CPU). Measured on an RTX 3060 Ti (1920x1032 screenshot, 989 tokens):
+  GPU 0.6-2.9 s (resident) and 1.3-1.4 s (stream) against 38-41 s on the CPU; both GPU modes produce the
+  same bytes.
 
 ## 9. Settings
 
@@ -134,6 +144,8 @@ The fork flags/env used most:
 - `STRATA_IMAGE_COND_CACHE` — the TE cond cache directory (same as `--cond-cache`).
 - `STRATA_Q36_SUPER_CHUNK`, `STRATA_Q36_NO_MMQ`, `--fa`, `--kv-type`, `--att-mb`, `--vram-reserve-mib` —
   q36 speed-ups (see `LOCAL.en.md` and `docs/research/`).
+- `STRATA_FORK_VISION_GPU` (0/off/cpu — the picture reader on the CPU) and `STRATA_VIT_VRAM_MIB` (the
+  reader's VRAM budget; >0 — layer-by-layer RAM<->VRAM streaming instead of 951 MiB resident).
 
 ## 10. Diagnostics
 
@@ -154,6 +166,7 @@ START-HERE.bat --check            # the model and the image profile are ready
 START-HERE.bat --list             # what is installed and where
 strata-image --warm --te ... --dit ... --vae ...        # warm-up (rc=0, WARM OK)
 strata-image ... --cond-cache DIR -o a.png              # the first run writes the cache, a repeat reads it
+START-HERE.bat + image_url in /v1/chat/completions       # picture: the reader log says "on the GPU"
 ```
 
 Expected Q8+TE8 numbers on this machine: 512² 8.65 s (hit) / ~11 s (miss), 768×1152 12.3–12.4 s

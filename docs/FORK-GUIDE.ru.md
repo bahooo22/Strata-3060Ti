@@ -51,6 +51,7 @@
 D:/Strata/
   models/
     Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf        # qwen4exp, q4_lite (31 ГБ)
+    Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf      # mmproj/vision-энкодер для картинок (0.9 ГБ)
     katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf   # qwen35moe/q36 (~18 ГБ)
     webmp3/
       Sakura-Image-2.1-Turbo-Q8_0-7.07GiB.gguf            # DiT Q8_0
@@ -124,6 +125,14 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 - Окна: на 32 ГиБ RAM и 8 ГиБ VRAM практический предел q36 — 200k (проверено); 160k/200k идут с
   `--no-graph` и SSD-тиром при нехватке RAM (`--ssd`).
 - API: OpenAI-совместимый (`/v1/chat/completions`), веб-морда на том же порту.
+- **Картинки (vision).** Abiray читает изображения через `image_url` (OpenAI) или image-блок Anthropic;
+  нужны mmproj `D:/Strata/models/Abiray/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf` и `strata-vision.exe`
+  в `terminal/engine` (CUDA-сборка; ридер семейства qwen3vl_merger — Qwen3.8, Qwen3.6, Qwen4).
+  Ридер стартует по первой картинке и останавливается после 120 с простоя (on-demand); CPU-ридер:
+  `STRATA_FORK_VISION_GPU=0`. Мало VRAM: `STRATA_VIT_VRAM_MIB=200` держит веса в RAM и гонит по одному
+  слою через 195 МиБ VRAM (иначе ридер занимает ~951 МиБ, а при нехватке serve сам читает картинку на CPU).
+  Замеры на RTX 3060 Ti (скриншот 1920x1032, 989 токенов): GPU 0.6–2.9 с (resident) и 1.3–1.4 с (stream)
+  против 38–41 с на CPU; выход обоих GPU-режимов побитово одинаков.
 
 ## 9. Настройки
 
@@ -135,6 +144,8 @@ API: `POST /v1/images/generations` с телом `{"prompt": "...", "size": "768
 - `STRATA_IMAGE_COND_CACHE` — каталог кэша cond-строк TE (то же, что `--cond-cache`).
 - `STRATA_Q36_SUPER_CHUNK`, `STRATA_Q36_NO_MMQ`, `--fa`, `--kv-type`, `--att-mb`, `--vram-reserve-mib` —
   ускорения q36 (см. `LOCAL.ru.md` и `docs/research/`).
+- `STRATA_FORK_VISION_GPU` (0/off/cpu — ридер картинок на CPU) и `STRATA_VIT_VRAM_MIB` (бюджет VRAM
+  ридера; >0 — послойный RAM↔VRAM-стриминг вместо 951 МиБ resident).
 
 ## 10. Диагностика
 
@@ -155,6 +166,7 @@ START-HERE.bat --check            # модель и image-профиль гот�
 START-HERE.bat --list             # что установлено и где
 strata-image --warm --te ... --dit ... --vae ...        # прогрев (rc=0, WARM OK)
 strata-image ... --cond-cache DIR -o a.png              # первый прогон пишет кэш, повтор читает
+START-HERE.bat + image_url в /v1/chat/completions        # картинка: в логе ридера "on the GPU"
 ```
 
 Ожидаемые цифры Q8+TE8 на этой машине: 512² 8.65 с (hit) / ~11 с (miss), 768×1152 12.3–12.4 с
