@@ -46,13 +46,17 @@ MODELS = {
     "heretic": {"engine": "qwen4", "pack": r"D:/Strata/packs/qwen4-heretic-iq4",
                 "trunk": r"C:/qwen4/trunk-heretic-iq4.gguf",
                 "ple": r"D:/Strata/models/mondk/Qwen4-35B-A3B-Heretic-IQ4_XS.gguf", "arch": "qwen4exp_q4_lite"},
+    "bartowski": {"engine": "qwen4", "pack": r"D:/Strata/packs/qwen4-bartowski-iq4",
+                  "trunk": r"D:/Strata/qwen4/trunk-bartowski-iq4.gguf",
+                  "ple": r"D:/Strata/models/bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-IQ4_XS.gguf", "arch": "qwen4exp_q4_lite",
+                  "tokenizer": r"D:/Strata/packs/qwen4-bartowski-iq4/tokenizer"},
     "kat": {"engine": "q36", "native": r"D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf",
             "arch": "qwen35moe", "super_chunk": "4"},
     "huihui": {"engine": "q36", "native": r"D:/Strata/models/Huihui/Huihui-Qwen3.6-35B-A3B-Claude-4.7-Opus-abliterated.i1-IQ4_XS.gguf",
                "arch": "qwen35moe", "super_chunk": "8"},
 }
-QWEN4_EXE = r"G:/tmp/build-q4lite-merge028/strata.exe"
-Q36_EXE = r"G:/tmp/build-f73230/strata-q36.exe"
+QWEN4_EXE = r"C:/Projects/Strata-3060Ti/engine/terminal/engine/strata.exe"
+Q36_EXE = r"C:/Projects/Strata-3060Ti/engine/terminal/engine/strata-q36.exe"
 Q36_TOKENIZER = r"D:/Strata/packs/qwen36-iq4xs/tokenizer"
 QWEN4_TOKENIZER = r"C:/Projects/Strata-3060Ti/tmp/qt4-tokenizer"
 CORPUS_DIRS = [ROOT / "docs", ROOT / "README.md", ROOT / "LOCAL.ru.md", ROOT / "LOCAL.en.md"]
@@ -156,7 +160,7 @@ def start_server(a, tag: str, out: pathlib.Path) -> subprocess.Popen:
                 "--kv", kv]
         if a.window != "32k":
             args += ["--vram-reserve-mib", "512"]
-        cfg = {"exe": exe, "cwd": str(pathlib.Path(exe).parent), "args": args, "tokenizer": QWEN4_TOKENIZER,
+        cfg = {"exe": exe, "cwd": str(pathlib.Path(exe).parent), "args": args, "tokenizer": m.get("tokenizer", QWEN4_TOKENIZER),
                "model_name": tag, "arch": m["arch"], "lib_dirs": [str(pathlib.Path(exe).parent), str(CUDA)],
                "log": str(log), "port": a.port, "lazy_load": False, "min_free_vram_mib": 0}
     else:
