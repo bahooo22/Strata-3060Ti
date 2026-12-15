@@ -185,7 +185,7 @@ def start_server(a, tag: str, out: pathlib.Path) -> subprocess.Popen:
 
 
 def ask(port: int, messages: list, gen: int, timeout: int = 3600) -> tuple[str, dict]:
-    body = {"messages": messages, "max_tokens": gen, "temperature": 0, "thinking": False,
+    body = {"messages": messages, "max_tokens": gen, "temperature": 0,
             "stop": ["<|im_end|>", "<|im_start|>"]}
     req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
                                  data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
