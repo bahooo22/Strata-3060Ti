@@ -184,7 +184,7 @@ def start_server(a, tag: str, out: pathlib.Path) -> subprocess.Popen:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def ask(port: int, messages: list, gen: int, timeout: int = 3600) -> tuple[str, dict]:
+def ask(port: int, messages: list, gen: int, timeout: int = 3600) -> tuple[str, dict, str]:
     body = {"messages": messages, "max_tokens": gen, "temperature": 0,
             "stop": ["<|im_end|>", "<|im_start|>"]}
     req = urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % port,
@@ -194,9 +194,10 @@ def ask(port: int, messages: list, gen: int, timeout: int = 3600) -> tuple[str, 
             j = json.load(r)
     except urllib.error.HTTPError as e:
         raise RuntimeError("HTTP %d: %s" % (e.code, e.read()[:600].decode("utf-8", "replace")))
-    _m = ((j.get("choices") or [{}])[0].get("message") or {})
+    _ch = (j.get("choices") or [{}])[0]
+    _m = _ch.get("message") or {}
     text = (_m.get("content") or _m.get("reasoning_content") or "")
-    return text, (j.get("usage") or {})
+    return text, (j.get("usage") or {}), (_ch.get("finish_reason") or "")
 
 
 def engine_lines(log: pathlib.Path) -> list[tuple[float, float, int, int]]:
@@ -215,7 +216,7 @@ def suite_full(a, corpus: str, rnd: random.Random) -> list[dict]:
     t0 = time.time()
     for _try in range(4):
         try:
-            ans, usage = ask(a.port, [{"role": "user", "content": prompt}], a.gen)
+            ans, usage, fin = ask(a.port, [{"role": "user", "content": prompt}], a.gen)
             break
         except RuntimeError as _e:
             if "leaves no room" not in str(_e) or _try == 3:
@@ -225,7 +226,7 @@ def suite_full(a, corpus: str, rnd: random.Random) -> list[dict]:
     h = hit(ans, n)
     return [{"suite": "full", "window": a.window, "needle": n["code"], "number": n["number"],
              "latency_s": round(time.time() - t0, 1), "completion_tokens": usage.get("completion_tokens"),
-             "answer_head": ans[:120], **h}]
+             "finish": fin, "answer_head": ans[:120], **h}]
 
 
 def suite_needle(a, corpus: str, rnd: random.Random) -> list[dict]:
@@ -235,10 +236,11 @@ def suite_needle(a, corpus: str, rnd: random.Random) -> list[dict]:
         n = make_needle(rnd)
         prompt = insert_at(corpus, n["text"], frac) + "\n\n" + needle_question(n)
         t0 = time.time()
-        ans, usage = ask(a.port, [{"role": "user", "content": prompt}], 256)
+        ans, usage, fin = ask(a.port, [{"role": "user", "content": prompt}], 256)
         rows.append({"suite": "needle", "window": a.window, "position": label, "needle": n["code"],
                      "number": n["number"], "latency_s": round(time.time() - t0, 1),
-                     "completion_tokens": usage.get("completion_tokens"), "answer_head": ans[:120], **hit(ans, n)})
+                     "completion_tokens": usage.get("completion_tokens"), "finish": fin,
+                     "answer_head": ans[:120], **hit(ans, n)})
         _p = (pathlib.Path(a.out or ".") / (a.tag + ".jsonl")) if getattr(a, "tag", "") else None
         if _p is not None:
             _p.parent.mkdir(parents=True, exist_ok=True)
@@ -258,12 +260,12 @@ def suite_agent(a, corpus: str, rnd: random.Random) -> list[dict]:
     for turn in range(a.steps):
         need = base_n if turn == 0 else make_needle(rnd)
         t0 = time.time()
-        ans, usage = ask(a.port, messages, a.gen)
+        ans, usage, fin = ask(a.port, messages, a.gen)
         pt = int(usage.get("prompt_tokens") or 0)
         rows.append({"suite": "agent", "window": a.window, "turn": turn, "prompt_tokens": pt,
                      "new_prompt_tokens": pt - prev_prompt,
                      "cached_tokens": int(((usage.get("prompt_tokens_details") or {}).get("cached_tokens")) or 0),
-                     "completion_tokens": usage.get("completion_tokens"),
+                     "completion_tokens": usage.get("completion_tokens"), "finish": fin,
                      "latency_s": round(time.time() - t0, 1), "answer_head": ans[:100],
                      "needle": need["code"], "number": need["number"], **hit(ans, need)})
         prev_prompt = pt
