@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <numeric>
 #include <stdexcept>
@@ -360,6 +361,11 @@ struct GpuForward::Impl {
     int* d_idxb = nullptr;
     float *d_ffb = nullptr, *d_moeb = nullptr, *d_moesb = nullptr;
     std::vector<int> idx_host_b;
+
+    // optional per-layer profile (STRATA_NEMOTRON_PROFILE=1): CUDA events around each trunk layer
+    bool prof = false;
+    int prof_left = 0;
+    std::vector<cudaEvent_t> prof_ev;
     float* d_conv_st = nullptr;  // n_mamba * conv_state_per
     float* d_ssm_st = nullptr;   // n_mamba * ssm_state_per
     int64_t conv_state_per = 0, ssm_state_per = 0;
@@ -377,6 +383,12 @@ struct GpuForward::Impl {
     std::vector<uint64_t> slot_stamp;
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
+
+    // pinned staging ring for the slot uploads (host memcpy -> pinned -> H2D DMA), kStage stages
+    static constexpr int kStage = 8;
+    uint8_t* h_stage[kStage] = {};
+    cudaEvent_t stage_ev[kStage] = {};
+    int stage_next = 0;
 
     size_t dense_bytes = 0;
     size_t kv_bytes = 0;
@@ -469,8 +481,12 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
     const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
-    cu(cudaMemcpyAsync(dst, up, (size_t)ff * up_row, cudaMemcpyHostToDevice, st), "slot up h2d");
-    cu(cudaMemcpyAsync(dst + (size_t)ff * up_row, dn, (size_t)e * dn_row, cudaMemcpyHostToDevice, st), "slot down h2d");
+    const int k = stage_next++ % kStage;
+    cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
+    std::memcpy(h_stage[k], up, (size_t)ff * up_row);
+    std::memcpy(h_stage[k] + (size_t)ff * up_row, dn, (size_t)e * dn_row);
+    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st), "slot h2d");
+    cu(cudaEventRecord(stage_ev[k], st), "stage ev");
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
     slot_stamp[(size_t)s] = ++tick;
@@ -576,6 +592,10 @@ GpuForward::~GpuForward() {
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
         if (I.d_slots) cudaFree(I.d_slots);
+        for (int k = 0; k < Impl::kStage; ++k) {
+            if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
+            if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
+        }
         if (I.d_scores) cudaFree(I.d_scores);
         if (I.d_moe_out) cudaFree(I.d_moe_out);
         if (I.d_x) cudaFree(I.d_x);
@@ -586,6 +606,7 @@ GpuForward::~GpuForward() {
         if (I.d_q) cudaFree(I.d_q);
         if (I.d_k) cudaFree(I.d_k);
         if (I.d_v) cudaFree(I.d_v);
+        for (auto& e : I.prof_ev) if (e) cudaEventDestroy(e);
         if (I.d_attn) cudaFree(I.d_attn);
         if (I.d_proj) cudaFree(I.d_proj);
         if (I.d_xbc) cudaFree(I.d_xbc);
@@ -739,6 +760,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
         I.d_outnorm = I.upload_f32(*w.output_norm);
         I.idx_host.assign((size_t)g.n_expert_used, 0);
+        if (std::getenv("STRATA_NEMOTRON_PROFILE") != nullptr) {
+            I.prof = true;
+            I.prof_left = 3;
+            I.prof_ev.resize((size_t)g.n_trunk + 1);
+            for (auto& e : I.prof_ev) cu(cudaEventCreate(&e), "event create");
+        }
         {
             const int nb = Impl::kMaxBatch;
             const size_t qe = (size_t)strata::kernels::native_q8_1_bytes((int)max_in, nb);
@@ -776,6 +803,10 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         if (I.n_slots > 0) {
             cu(cudaMalloc((void**)&I.d_slots, (size_t)I.n_slots * slot_bytes), "d_slots");
             I.slots_bytes = (size_t)I.n_slots * slot_bytes;
+            for (int k = 0; k < Impl::kStage; ++k) {
+                cu(cudaHostAlloc((void**)&I.h_stage[k], slot_bytes, cudaHostAllocDefault), "h_stage");
+                cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
+            }
         }
         I.slot_key.assign((size_t)I.n_slots, -1);
         I.slot_stamp.assign((size_t)I.n_slots, 0);
@@ -996,6 +1027,8 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         cu(cudaMemcpyAsync(I.d_xb + (size_t)i * (size_t)e, I.x_.data(), (size_t)e * sizeof(float), cudaMemcpyHostToDevice, I.st),
            "embed h2d");
     }
+    const bool prof_on = I.prof && I.prof_left > 0;
+    if (prof_on) cu(cudaEventRecord(I.prof_ev[0], I.st), "prof ev0");
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.layers[(size_t)il].norm, I.d_xnb, (int)e, (float)g.eps);
@@ -1003,6 +1036,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         if (lw.is_mamba) I.mamba_batch(il, n);
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
+        if (prof_on) cu(cudaEventRecord(I.prof_ev[(size_t)il + 1], I.st), "prof ev");
     }
     // final norm for all rows; logits only for the last token
     k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.d_outnorm, I.d_xnb, (int)e, (float)g.eps);
@@ -1015,6 +1049,22 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
     I.d2h(I.x_.data(), I.d_xb + (size_t)(n - 1) * (size_t)e, (int)e);
     I.sync();
+    if (prof_on) {
+        double sm = 0, sa = 0, sf = 0;
+        for (uint64_t il = 0; il < g.n_trunk; ++il) {
+            float ms = 0.0f;
+            cu(cudaEventElapsedTime(&ms, I.prof_ev[(size_t)il], I.prof_ev[(size_t)il + 1]), "elapsed");
+            const LayerWeights& lw = w.layers[(size_t)il];
+            if (lw.is_mamba) sm += ms;
+            else if (lw.is_attn) sa += ms;
+            else sf += ms;
+        }
+        const double tot = sm + sa + sf;
+        std::printf("profile batch n=%d: mamba %.2f ms (%.2f/tok), attn %.2f (%.2f/tok), moe %.2f (%.2f/tok), total %.2f (%.2f/tok); hits %llu misses %llu\n",
+                    n, sm, sm / n, sa, sa / n, sf, sf / n, tot, tot / n, (unsigned long long)I.hits, (unsigned long long)I.misses);
+        std::fflush(stdout);
+        if (--I.prof_left == 0) I.prof = false;
+    }
     pos_ += n;
     I.pos = pos_;
     hits_ = I.hits;
