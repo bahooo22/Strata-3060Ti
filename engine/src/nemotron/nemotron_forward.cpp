@@ -78,6 +78,31 @@ void moe_dump(int64_t il, int64_t pos, const float* router, const float* bias, c
     wr("w", w, (size_t)used * sizeof(float));
 }
 
+// diagnostic: dump the router input xn and the gate weights (for the CPU-input -> GPU-gate test)
+void moe_dump_in(int64_t il, int64_t pos, const float* xn, int64_t n_embd, const float* gate, int64_t n_exp) {
+    const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP");
+    if (!dd || !*dd) return;
+    const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");
+    if (ls && *ls) {
+        bool want = false;
+        for (const char* p = ls; *p;) {
+            char* ep = nullptr;
+            const long v = std::strtol(p, &ep, 10);
+            if (ep == p) break;
+            if (v == (long)il) want = true;
+            p = (*ep == ',') ? ep + 1 : ep;
+        }
+        if (!want) return;
+    }
+    char path[1024];
+    std::snprintf(path, sizeof path, "%s/cpu_l%02d_p%lld_xn.bin", dd, (int)il, (long long)pos);
+    FILE* fp = std::fopen(path, "wb");
+    if (fp) { std::fwrite(xn, sizeof(float), (size_t)n_embd, fp); std::fclose(fp); }
+    std::snprintf(path, sizeof path, "%s/cpu_l%02d_gate.bin", dd, (int)il);
+    fp = std::fopen(path, "wb");
+    if (fp) { std::fwrite(gate, sizeof(float), (size_t)(n_exp * n_embd), fp); std::fclose(fp); }
+}
+
 }  // namespace
 
 void Forward::init(const Geometry& g, const Weights& w) {
@@ -279,6 +304,7 @@ void Forward::moe(int64_t il, const float* xn, float* out) {
     const int64_t used = (int64_t)g_->n_expert_used;
     const int64_t ff = (int64_t)g_->expert_ff;
 
+    moe_dump_in(il, pos_, xn, e, f32_data(f, *lw.ffn_gate_inp), n_exp);
     matvec(matrix_of(f, *lw.ffn_gate_inp), xn, router_.data());
     const float* bias = f32_data(f, *lw.exp_probs_b);
     for (int64_t i = 0; i < n_exp; ++i) probs_[i] = sigmoid(router_[i]);

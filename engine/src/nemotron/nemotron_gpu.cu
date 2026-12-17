@@ -1937,6 +1937,48 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
 void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     static const int moe_mode = std::getenv("STRATA_NEMOTRON_MOE_MODE") ? std::atoi(std::getenv("STRATA_NEMOTRON_MOE_MODE")) : 1;
     if (moe_mode == 0) return moe_batch_old(il, n);
+    {
+        // diagnostic: router input dump (gpu_lNN_xn.bin) and CPU-input force (STRATA_NEMOTRON_GATE_FORCE_X=DIR)
+        const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");
+        bool want = !ls || !*ls;
+        if (ls && *ls) {
+            for (const char* p = ls; *p;) {
+                char* ep = nullptr;
+                const long v = std::strtol(p, &ep, 10);
+                if (ep == p) break;
+                if (v == (long)il) want = true;
+                p = (*ep == ',') ? ep + 1 : ep;
+            }
+        }
+        const int64_t e_ = (int64_t)g->n_embd;
+        const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP");
+        if (want && dd && *dd) {
+            std::vector<float> hx((size_t)n * (size_t)e_);
+            cu(cudaMemcpy(hx.data(), d_xnb, hx.size() * sizeof(float), cudaMemcpyDeviceToHost), "mdump xn");
+            char path[1024];
+            std::snprintf(path, sizeof path, "%s/gpu_l%02d_xn.bin", dd, (int)il);
+            FILE* fp = std::fopen(path, "wb");
+            if (fp) { std::fwrite(hx.data(), 1, hx.size() * sizeof(float), fp); std::fclose(fp); }
+        }
+        const char* fx = std::getenv("STRATA_NEMOTRON_GATE_FORCE_X");
+        if (want && fx && *fx) {
+            std::vector<float> hx((size_t)n * (size_t)e_);
+            bool okf = true;
+            for (int i = 0; i < n && okf; ++i) {
+                char path[1024];
+                std::snprintf(path, sizeof path, "%s/cpu_l%02d_p%d_xn.bin", fx, (int)il, i);
+                FILE* fp = std::fopen(path, "rb");
+                if (fp) {
+                    okf = std::fread(hx.data() + (size_t)i * (size_t)e_, sizeof(float), (size_t)e_, fp) == (size_t)e_;
+                    std::fclose(fp);
+                } else {
+                    okf = false;
+                }
+            }
+            if (okf) cu(cudaMemcpy(d_xnb, hx.data(), hx.size() * sizeof(float), cudaMemcpyHostToDevice), "force xn");
+            else std::fprintf(stderr, "gate force-x: no cpu xn for layer %llu\n", (unsigned long long)il);
+        }
+    }
     const Layer& L = layers[(size_t)il];
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
