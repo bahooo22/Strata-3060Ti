@@ -26,10 +26,7 @@ namespace strata::nemotron {
 
 namespace {
 
-inline float silu_f(float x) { return x / (1.0f + std::exp(-x)); }
 inline float sigmoid_f(float x) { return 1.0f / (1.0f + std::exp(-x)); }
-inline float softplus_f(float x) { return x > 20.0f ? x : std::log1p(std::exp(x)); }
-inline float relu_sqr_f(float x) { return x > 0.0f ? x * x : 0.0f; }
 
 void cu(cudaError_t e, const char* what) {
     if (e != cudaSuccess) throw std::runtime_error(std::string("nemotron gpu: ") + what + ": " + cudaGetErrorString(e));
@@ -116,6 +113,64 @@ __global__ void k_relu_sqr(float* x, int n) {
     }
 }
 
+__device__ __forceinline__ float d_silu(float x) { return x / (1.0f + __expf(-x)); }
+
+// Mamba-2 step on the GPU: conv1d (kernel d_conv) + bias + SiLU, the per-head scalar-decay scan, and the
+// silu(z) * y + grouped RMSNorm post-op.  Same arithmetic as the CPU reference (proj is the d_in_proj vector).
+__global__ void k_mamba_conv(const float* proj, const float* cw, const float* cb, float* state, float* xbc,
+                             int d_inner, int conv_dim, int d_conv) {
+    const int c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (c >= conv_dim) return;
+    float acc = cb[c];
+    for (int k = 0; k < d_conv - 1; ++k) acc += state[k * conv_dim + c] * cw[c * d_conv + k];
+    const float cur = proj[d_inner + c];
+    acc += cur * cw[c * d_conv + (d_conv - 1)];
+    for (int k = 0; k + 1 < d_conv - 1; ++k) state[k * conv_dim + c] = state[(k + 1) * conv_dim + c];
+    state[(d_conv - 2) * conv_dim + c] = cur;
+    xbc[c] = d_silu(acc);
+}
+
+__global__ void k_mamba_scan(const float* proj, const float* xbc, const float* dt_b, const float* A, const float* D,
+                             float* ss, float* yraw, int n_head, int head_dim, int d_state, int n_group, int dt_off,
+                             int b_base, int c_base) {
+    const int h = blockIdx.x;
+    const int d = threadIdx.x;
+    if (d >= head_dim) return;
+    const float dt = proj[dt_off + h] + dt_b[h];
+    const float dt_sp = dt > 20.0f ? dt : log1pf(__expf(dt));
+    const float dA = __expf(dt_sp * A[h]);
+    const int grp = h / (n_head / n_group);
+    const float* B = xbc + b_base + grp * d_state;
+    const float* C = xbc + c_base + grp * d_state;
+    const int i = h * head_dim + d;
+    const float x = xbc[i];
+    const float xd = x * dt_sp;
+    float* row = ss + (size_t)i * d_state;
+    float sum = 0.0f;
+    for (int s = 0; s < d_state; ++s) {
+        const float v = row[s] * dA + xd * B[s];
+        row[s] = v;
+        sum += v * C[s];
+    }
+    yraw[i] = sum + x * D[h];
+}
+
+__global__ void k_mamba_norm(const float* proj, const float* yraw, const float* nw, float* out, int gs, float eps) {
+    const int grp = blockIdx.x;
+    const int j = threadIdx.x;
+    const int i = grp * gs + j;
+    const float v = d_silu(proj[i]) * yraw[i];
+    __shared__ float red[1024];
+    red[j] = v * v;
+    __syncthreads();
+    for (int off = (gs >> 1); off > 0; off >>= 1) {
+        if (j < off) red[j] += red[j + off];
+        __syncthreads();
+    }
+    const float inv = rsqrtf(red[0] / (float)gs + eps);
+    out[i] = v * inv * nw[i];
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Impl
@@ -132,6 +187,9 @@ struct GpuForward::Impl {
         Mat up_shexp, down_shexp;
         int mamba_slot = -1;
         int attn_slot = -1;
+        // mamba-2 parameters and state in VRAM
+        float *cw = nullptr, *cb = nullptr, *dt_b = nullptr, *A = nullptr, *D = nullptr, *nw = nullptr;
+        float *conv_st = nullptr, *ssm_st = nullptr;
     };
 
     const Geometry* g = nullptr;
@@ -157,6 +215,10 @@ struct GpuForward::Impl {
     float* d_attn = nullptr;  // n_head * vlen
     float* d_scores = nullptr; // n_head * max_ctx
     float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
+    float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
+    float* d_conv_st = nullptr;  // n_mamba * conv_state_per
+    float* d_ssm_st = nullptr;   // n_mamba * ssm_state_per
+    int64_t conv_state_per = 0, ssm_state_per = 0;
 
     __half* d_kc = nullptr;   // n_attn * max_ctx * kv_dim
     __half* d_vc = nullptr;
@@ -180,7 +242,6 @@ struct GpuForward::Impl {
     // host state / scratch
     std::vector<float> x_, xn_, proj_, xbc_, y_, hff_, tmp_, out_, router_, probs_;
     std::vector<int> top_idx_;
-    std::vector<std::vector<float>> conv_state_, ssm_state_;
     uint64_t hits = 0, misses = 0;
 
     // helpers ------------------------------------------------------------
@@ -202,6 +263,12 @@ struct GpuForward::Impl {
         upload(&p, f->tensor_data(t), bytes);
         m.w = p;
         return m;
+    }
+    float* upload_f32(const TensorInfo& t) {
+        if (t.type != 0) throw std::runtime_error("nemotron gpu: expected an F32 tensor, got " + t.name);
+        void* p = nullptr;
+        upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
+        return reinterpret_cast<float*>(p);
     }
     void rmsnorm(const float* x, const float* wgt, float* outv, float eps) const {
         const int64_t n = (int64_t)g->n_embd;
@@ -265,7 +332,6 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
 
 void GpuForward::Impl::mamba(uint64_t il) {
     const Layer& L = layers[(size_t)il];
-    const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
     const int64_t d_inner = (int64_t)g->ssm_inner;
     const int64_t d_state = (int64_t)g->ssm_state;
@@ -274,66 +340,19 @@ void GpuForward::Impl::mamba(uint64_t il) {
     const int64_t d_conv = (int64_t)g->ssm_conv;
     const int64_t head_dim = d_inner / n_head;
     const int64_t conv_dim = d_inner + 2 * n_group * d_state;
-    const int64_t d_in_proj = 2 * d_inner + 2 * n_group * d_state + n_head;
+    const int64_t gs = d_inner / n_group;
 
     quant_from_host(xn_.data(), (int)e);
-    mmvq_q1(L.ssm_in, d_y);
-    d2h(proj_.data(), d_y, (int)d_in_proj);
-    sync();
-
-    // conv1d + scan on the CPU (same arithmetic as the reference)
-    const float* cw = f32_ptr(*f, *lw.ssm_conv1d);
-    const float* cb = f32_ptr(*f, *lw.ssm_conv1d_b);
-    float* stt = conv_state_[(size_t)L.mamba_slot].data();
-    for (int64_t c = 0; c < conv_dim; ++c) {
-        float acc = cb[c];
-        for (int64_t k = 0; k < d_conv - 1; ++k) acc += stt[k * conv_dim + c] * cw[c * d_conv + k];
-        const float cur = proj_[(size_t)(d_inner + c)];
-        acc += cur * cw[c * d_conv + (d_conv - 1)];
-        for (int64_t k = 0; k + 1 < d_conv - 1; ++k) stt[k * conv_dim + c] = stt[(k + 1) * conv_dim + c];
-        stt[(d_conv - 2) * conv_dim + c] = cur;
-        xbc_[(size_t)c] = silu_f(acc);
-    }
-    const float* dt_b = f32_ptr(*f, *lw.ssm_dt_b);
-    const float* A = f32_ptr(*f, *lw.ssm_a);
-    const float* D = f32_ptr(*f, *lw.ssm_d);
-    float* ss = ssm_state_[(size_t)L.mamba_slot].data();
-    const int64_t heads_per_group = n_head / n_group;
-    const float* dt_raw = proj_.data() + d_inner + conv_dim;
-    for (int64_t h = 0; h < n_head; ++h) {
-        const float dt_sp = softplus_f(dt_raw[h] + dt_b[h]);
-        const float dA = std::exp(dt_sp * A[h]);
-        const int64_t grp = h / heads_per_group;
-        const float* B = xbc_.data() + d_inner + grp * d_state;
-        const float* C = xbc_.data() + d_inner + n_group * d_state + grp * d_state;
-        for (int64_t d = 0; d < head_dim; ++d) {
-            const int64_t i = h * head_dim + d;
-            const float xd = xbc_[(size_t)i] * dt_sp;
-            float* srow = ss + i * d_state;
-            float sum = 0.0f;
-            for (int64_t s = 0; s < d_state; ++s) {
-                const float val = srow[s] * dA + xd * B[s];
-                srow[s] = val;
-                sum += val * C[s];
-            }
-            y_[(size_t)i] = sum + xbc_[(size_t)i] * D[h];
-        }
-    }
-    for (int64_t i = 0; i < d_inner; ++i) y_[(size_t)i] = silu_f(proj_[(size_t)i]) * y_[(size_t)i];
-    const float* nw = f32_ptr(*f, *lw.ssm_norm);
-    const int64_t gs = d_inner / n_group;
-    for (int64_t grp = 0; grp < n_group; ++grp) {
-        double ssq = 0.0;
-        for (int64_t j = 0; j < gs; ++j) {
-            const float v = y_[(size_t)(grp * gs + j)];
-            ssq += (double)v * (double)v;
-        }
-        const float inv = 1.0f / std::sqrt((float)(ssq / (double)gs) + (float)g->eps);
-        for (int64_t j = 0; j < gs; ++j) y_[(size_t)(grp * gs + j)] = y_[(size_t)(grp * gs + j)] * inv * nw[grp * gs + j];
-    }
-
-    quant_from_host(y_.data(), (int)d_inner);
-    mmvq_q1(L.ssm_out, d_y);
+    mmvq_q1(L.ssm_in, d_proj);
+    k_mamba_conv<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_proj, L.cw, L.cb, L.conv_st, d_xbc, (int)d_inner,
+                                                                    (int)conv_dim, (int)d_conv);
+    k_mamba_scan<<<(unsigned)n_head, (unsigned)head_dim, 0, st>>>(d_proj, d_xbc, L.dt_b, L.A, L.D, L.ssm_st, d_yraw,
+                                                                 (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
+                                                                 (int)(d_inner + conv_dim), (int)d_inner,
+                                                                 (int)(d_inner + n_group * d_state));
+    k_mamba_norm<<<(unsigned)n_group, (unsigned)gs, 0, st>>>(d_proj, d_yraw, L.nw, d_ynorm, (int)gs, (float)g->eps);
+    strata::kernels::native_quantize_q8_1(d_ynorm, d_xq, (int)d_inner, 1, st);
+    strata::kernels::native_mmvq(L.ssm_out.type, L.ssm_out.w, d_xq, d_y, (int)d_inner, (int)e, 1, st);
     d2h(out_.data(), d_y, (int)e);
     sync();
 }
@@ -454,6 +473,20 @@ GpuForward::~GpuForward() {
         if (I.d_k) cudaFree(I.d_k);
         if (I.d_v) cudaFree(I.d_v);
         if (I.d_attn) cudaFree(I.d_attn);
+        if (I.d_proj) cudaFree(I.d_proj);
+        if (I.d_xbc) cudaFree(I.d_xbc);
+        if (I.d_yraw) cudaFree(I.d_yraw);
+        if (I.d_ynorm) cudaFree(I.d_ynorm);
+        if (I.d_conv_st) cudaFree(I.d_conv_st);
+        if (I.d_ssm_st) cudaFree(I.d_ssm_st);
+        for (auto& L : I.layers) {
+            if (L.cw) cudaFree(L.cw);
+            if (L.cb) cudaFree(L.cb);
+            if (L.dt_b) cudaFree(L.dt_b);
+            if (L.A) cudaFree(L.A);
+            if (L.D) cudaFree(L.D);
+            if (L.nw) cudaFree(L.nw);
+        }
         if (I.st) cudaStreamDestroy(I.st);
         delete impl_;
         impl_ = nullptr;
@@ -498,6 +531,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                 L.mamba_slot = mamba_slot++;
                 L.ssm_in = I.upload_mat(*lw.ssm_in);
                 L.ssm_out = I.upload_mat(*lw.ssm_out);
+                L.cw = I.upload_f32(*lw.ssm_conv1d);
+                L.cb = I.upload_f32(*lw.ssm_conv1d_b);
+                L.dt_b = I.upload_f32(*lw.ssm_dt_b);
+                L.A = I.upload_f32(*lw.ssm_a);
+                L.D = I.upload_f32(*lw.ssm_d);
+                L.nw = I.upload_f32(*lw.ssm_norm);
                 if (!strata::kernels::native_mmvq_supported(L.ssm_in.type) ||
                     !strata::kernels::native_mmvq_supported(L.ssm_out.type)) {
                     err = "nemotron gpu: unsupported quant type in mamba layer " + std::to_string(il);
@@ -548,6 +587,10 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_attn, (size_t)(g.n_head * g.value_len) * sizeof(float)), "d_attn");
         cu(cudaMalloc((void**)&I.d_scores, (size_t)g.n_head * (size_t)max_ctx * sizeof(float)), "d_scores");
         cu(cudaMalloc((void**)&I.d_moe_out, (size_t)(g.n_expert_used + 1) * (size_t)e * sizeof(float)), "d_moe_out");
+        cu(cudaMalloc((void**)&I.d_proj, (size_t)(2 * g.ssm_inner + 2 * g.ssm_group * g.ssm_state + g.ssm_dt_rank) * sizeof(float)), "d_proj");
+        cu(cudaMalloc((void**)&I.d_xbc, (size_t)(g.ssm_inner + 2 * g.ssm_group * g.ssm_state) * sizeof(float)), "d_xbc");
+        cu(cudaMalloc((void**)&I.d_yraw, (size_t)g.ssm_inner * sizeof(float)), "d_yraw");
+        cu(cudaMalloc((void**)&I.d_ynorm, (size_t)g.ssm_inner * sizeof(float)), "d_ynorm");
         I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
         cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
@@ -568,28 +611,34 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.slot_stamp.assign((size_t)I.n_slots, 0);
         slots_ = (uint64_t)I.n_slots;
 
+        // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
+        {
+            const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
+            const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
+            I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
+            I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
+            if (mamba_slot > 0) {
+                cu(cudaMalloc((void**)&I.d_conv_st, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "d_conv_st");
+                cu(cudaMalloc((void**)&I.d_ssm_st, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "d_ssm_st");
+                cu(cudaMemsetAsync(I.d_conv_st, 0, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float), I.st), "zero conv_st");
+                cu(cudaMemsetAsync(I.d_ssm_st, 0, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
+                for (uint64_t il = 0; il < g.n_trunk; ++il) {
+                    const int ms = I.layers[(size_t)il].mamba_slot;
+                    if (ms >= 0) {
+                        I.layers[(size_t)il].conv_st = I.d_conv_st + (size_t)ms * (size_t)I.conv_state_per;
+                        I.layers[(size_t)il].ssm_st = I.d_ssm_st + (size_t)ms * (size_t)I.ssm_state_per;
+                    }
+                }
+            }
+        }
         // host state
         I.x_.assign((size_t)e, 0.0f);
         I.xn_.assign((size_t)e, 0.0f);
         I.out_.assign((size_t)e, 0.0f);
         I.tmp_.assign((size_t)((g.n_expert_used + 1) * e), 0.0f);
-        I.proj_.assign((size_t)(2 * (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state + (int64_t)g.ssm_dt_rank), 0.0f);
-        I.xbc_.assign((size_t)((int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state), 0.0f);
-        I.y_.assign((size_t)g.ssm_inner, 0.0f);
         I.router_.assign((size_t)g.n_expert, 0.0f);
         I.probs_.assign((size_t)g.n_expert, 0.0f);
         I.top_idx_.assign((size_t)g.n_expert, 0);
-        I.conv_state_.assign((size_t)mamba_slot, {});
-        I.ssm_state_.assign((size_t)mamba_slot, {});
-        const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
-        const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
-        for (uint64_t il = 0; il < g.n_trunk; ++il) {
-            const int ms = I.layers[(size_t)il].mamba_slot;
-            if (ms >= 0) {
-                I.conv_state_[(size_t)ms].assign((size_t)((int64_t)g.ssm_conv - 1) * (size_t)conv_dim, 0.0f);
-                I.ssm_state_[(size_t)ms].assign((size_t)(head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state), 0.0f);
-            }
-        }
         logits_.assign((size_t)g.n_vocab, 0.0f);
 
         // warm the kernels' lazy bits once
@@ -607,8 +656,12 @@ void GpuForward::reset() {
     pos_ = 0;
     if (!impl_) return;
     Impl& I = *impl_;
-    for (auto& c : I.conv_state_) std::fill(c.begin(), c.end(), 0.0f);
-    for (auto& c : I.ssm_state_) std::fill(c.begin(), c.end(), 0.0f);
+    for (const auto& L : I.layers) {
+        if (L.conv_st)
+            cu(cudaMemsetAsync(L.conv_st, 0, (size_t)I.conv_state_per * sizeof(float), I.st), "zero conv_st");
+        if (L.ssm_st)
+            cu(cudaMemsetAsync(L.ssm_st, 0, (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
+    }
     I.slot_map.clear();
     I.n_loaded = 0;
     std::fill(I.slot_key.begin(), I.slot_key.end(), -1);
