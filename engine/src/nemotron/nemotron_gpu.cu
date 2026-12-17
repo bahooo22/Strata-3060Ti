@@ -109,6 +109,37 @@ struct EvProf {
     }
 };
 
+/// Host span accumulator for the staging profile: every call is free while the profile is off.
+struct SpanTimer {
+    const bool on;
+    double t0, start;
+    explicit SpanTimer(bool p) : on(p), t0(p ? EvProf::now_ms() : 0.0), start(t0) {}
+    double stop() {
+        if (!on) return 0.0;
+        const double n = EvProf::now_ms();
+        const double d = n - t0;
+        t0 = n;
+        return d;
+    }
+    double total() const { return on ? EvProf::now_ms() - start : 0.0; }
+};
+
+// the phase profile is the only reader of the staging timers, and PROF_NOSYNC asks for the unmeasured path
+static bool stage_prof_on() {
+    static const bool v = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
+                          std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+    return v;
+}
+
+// experts whose pinned staging runs ahead of the compute; STRATA_NEMOTRON_PREFETCH=0 restores the serial path
+static int prefetch_depth() {
+    static const int v = [] {
+        const char* s = std::getenv("STRATA_NEMOTRON_PREFETCH");
+        return s ? std::max(0, std::atoi(s)) : 8;
+    }();
+    return v;
+}
+
 // ---------------------------------------------------------------- kernels
 __global__ void k_kv_store(const float* k, const float* v, __half* kc, __half* vc, int kv_dim) {
     const int i = threadIdx.x + blockIdx.x * blockDim.x;
@@ -919,9 +950,13 @@ struct GpuForward::Impl {
     std::thread copy_workers[kCopyWorkers];
     std::mutex copy_mu;
     std::condition_variable copy_cv;
-    const uint8_t* copy_job[2 * kCopyWorkers] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-    size_t copy_sz[kCopyWorkers] = {0, 0, 0, 0};    int copy_gen = 0;
-    uint64_t copy_done_gen[kCopyWorkers] = {};   // per worker: the generation its memcpy finished
+    // one job stages one expert: worker w copies segment w, and every worker walks the jobs in publication order,
+    // so the copies of the next experts are already running while the GPU still chews on the current one
+    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; };
+    static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
+    StageJob stage_jobs[kStageJobs];
+    int64_t job_pub = 0;                     // next job id handed to the workers
+    int64_t job_cur[kCopyWorkers] = {};      // per worker: first job id whose segment is not copied yet
     bool copy_stop = false;
     double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
     double stage_wait_ms = 0.0;          // host wait for a pinned ring buffer to become reusable (profile)
@@ -1082,6 +1117,11 @@ struct GpuForward::Impl {
     void sync() const { cu(cudaStreamSynchronize(st), "sync"); }
 
     int expert_slot(uint64_t il, int ex);
+    // the upload of one expert split in three so several of them can be in flight: pick the slot and take it out
+    // of the LRU, hand the pinned staging to the workers, then wait for the copies and put the H2D on the stream
+    int slot_reserve(uint64_t il, int ex, bool* fresh);
+    int64_t slot_publish(uint64_t il, int ex, int s);
+    void slot_finish(int s, int64_t job);
     void mamba(uint64_t il);
     void attn(uint64_t il);
     void moe(uint64_t il);
@@ -1092,16 +1132,17 @@ struct GpuForward::Impl {
     void batch_set(int nb_new);
 };
 
-int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
+/// Picks the slot for (il, ex) and books it in the LRU; a hit leaves the maps untouched and sets *fresh=false.
+int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     const int key = (int)il * (int)g->n_expert + ex;
     auto it = slot_map.find(key);
     if (it != slot_map.end()) {
         ++hits;
         slot_stamp[(size_t)it->second] = ++tick;
+        *fresh = false;
         return it->second;
     }
     ++misses;
-    const double slot_t0 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (n_slots <= 0) throw std::runtime_error("nemotron gpu: no expert slots (VRAM budget too small)");
     int s;
     if (n_loaded < n_slots) {
@@ -1110,6 +1151,18 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
         s = (int)(std::min_element(slot_stamp.begin(), slot_stamp.end()) - slot_stamp.begin());
         slot_map.erase(slot_key[(size_t)s]);
     }
+    slot_key[(size_t)s] = key;
+    slot_map[key] = s;
+    slot_stamp[(size_t)s] = ++tick;
+    *fresh = true;
+    return s;
+}
+
+/// Splits the expert into kCopyWorkers segments and hands them to the staging workers; returns the job id.
+/// The pinned buffer is taken here, so the LRU slot stays unwritten until slot_finish.
+int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
+    const bool sp = stage_prof_on();
+    SpanTimer tm(sp);
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
     const int64_t ff = (int64_t)g->expert_ff;
@@ -1117,66 +1170,63 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     const size_t dn_row = strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
     if ((int64_t)up_row * ff + (int64_t)dn_row * e != slot_bytes)
         throw std::runtime_error("nemotron gpu: expert slot size mismatch in layer " + std::to_string(il));
-        const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
+    const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
     const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
-    uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
-    // the expert weights live in an mmap-ed file: stage them through a pinned ring so the H2D DMA never
-    // touches pageable pages (the driver would have to copy them itself, and a pageable async DMA from a
-    // file mapping corrupts the host heap)
-    // the expert weights live in an mmap-ed file: stage them through a pinned ring.  A pageable async DMA
-    // straight from the file mapping makes the driver register those pages, which fails on this host and
-    // leaves them half-pinned.
+    // the expert weights live in an mmap-ed file: stage them through a pinned ring so the H2D DMA never touches
+    // pageable pages (a pageable async DMA from a file mapping makes the driver register those pages, which fails
+    // on this host and leaves them half-pinned)
+    const size_t up_bytes = (size_t)ff * up_row;
+    const size_t dn_bytes = (size_t)e * dn_row;
+    const int k = stage_next++ % kStage;
+    cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
+    if (sp) stage_wait_ms += tm.stop();
+    // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across the workers
+    const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
+    StageJob& jb = stage_jobs[(size_t)(job_pub % kStageJobs)];
+    jb.dst[0] = h_stage[k];                     jb.src[0] = up;        jb.sz[0] = uh;
+    jb.dst[1] = h_stage[k] + uh;                jb.src[1] = up + uh;   jb.sz[1] = up_bytes - uh;
+    jb.dst[2] = h_stage[k] + up_bytes;          jb.src[2] = dn;        jb.sz[2] = dh;
+    jb.dst[3] = h_stage[k] + up_bytes + dh;     jb.src[3] = dn + dh;   jb.sz[3] = dn_bytes - dh;
+    jb.ring = k;
     {
-        static const bool sp = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
-                               std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
-        double t = sp ? EvProf::now_ms() : 0.0;
-        const int k = stage_next++ % kStage;
-        cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
-        if (sp) { const double n = EvProf::now_ms(); stage_wait_ms += n - t; t = n; }
-        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across 4 workers
-        const size_t up_bytes = (size_t)ff * up_row;
-        const size_t dn_bytes = (size_t)e * dn_row;
-        {
-            const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
-            std::lock_guard<std::mutex> lk(copy_mu);
-            copy_job[0] = h_stage[k];
-            copy_job[1] = up;
-            copy_sz[0] = uh;
-            copy_job[2] = h_stage[k] + uh;
-            copy_job[3] = up + uh;
-            copy_sz[1] = up_bytes - uh;
-            copy_job[4] = h_stage[k] + up_bytes;
-            copy_job[5] = dn;
-            copy_sz[2] = dh;
-            copy_job[6] = h_stage[k] + up_bytes + dh;
-            copy_job[7] = dn + dh;
-            copy_sz[3] = dn_bytes - dh;
-            copy_gen++;
-        }
-        copy_cv.notify_all();
-        {
-            std::unique_lock<std::mutex> lk(copy_mu);
-            const uint64_t g = (uint64_t)copy_gen;
-            copy_cv.wait(lk, [&] {
-                for (int w = 0; w < Impl::kCopyWorkers; ++w)
-                    if (copy_done_gen[w] < g) return false;
-                return true;
-            });
-        }
-        if (sp) { const double n = EvProf::now_ms(); copy_wait_ms += n - t; t = n; }
-        cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
-        if (sp) { const double n = EvProf::now_ms(); stream_wait_ms += n - t; t = n; }
-        cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
-        cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
-        cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
-        if (sp) { const double n = EvProf::now_ms(); dma_enq_ms += n - t; staged_bytes += (long long)slot_bytes; t = n; }
-        cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
-        if (sp) stream_wait_ms += EvProf::now_ms() - t;
+        std::lock_guard<std::mutex> lk(copy_mu);
+        ++job_pub;
     }
-    slot_key[(size_t)s] = key;
-    slot_map[key] = s;
-    slot_stamp[(size_t)s] = ++tick;
-    slot_host_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() - slot_t0;
+    copy_cv.notify_all();
+    if (sp) slot_host_ms += tm.total();
+    return job_pub - 1;
+}
+
+/// Waits for the four staging segments of the job, then uploads the slot and makes the compute stream wait for it.
+void GpuForward::Impl::slot_finish(int s, int64_t job) {
+    const bool sp = stage_prof_on();
+    SpanTimer tm(sp);
+    {
+        std::unique_lock<std::mutex> lk(copy_mu);
+        copy_cv.wait(lk, [&] {
+            for (int w = 0; w < kCopyWorkers; ++w)
+                if (job_cur[w] <= job) return false;
+            return true;
+        });
+    }
+    if (sp) copy_wait_ms += tm.stop();
+    const int k = stage_jobs[(size_t)(job % kStageJobs)].ring;
+    uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
+    cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+    if (sp) stream_wait_ms += tm.stop();
+    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
+    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
+    cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+    if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
+    cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
+    if (sp) { stream_wait_ms += tm.stop(); slot_host_ms += tm.total(); }
+}
+
+int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
+    bool fresh = false;
+    const int s = slot_reserve(il, ex, &fresh);
+    if (!fresh) return s;
+    slot_finish(s, slot_publish(il, ex, s));
     return s;
 }
 
@@ -1278,22 +1328,34 @@ void GpuForward::Impl::moe(uint64_t il) {
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
-    // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA
+    // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
+    // misses are published as a batch, so all four workers start on them before the first hit kernel is enqueued.
     {
-        const int key0 = (int)il * (int)n_exp;
         int hit_i[16], miss_i[16];
+        int dslot[16];
+        int64_t djob[16];
+        const bool pf = n_slots >= n_exp;
         int nh = 0, nm = 0;
         for (int64_t i = 0; i < used; ++i) {
-            if (slot_map.find(key0 + idx_host[(size_t)i]) != slot_map.end()) hit_i[nh++] = (int)i;
-            else miss_i[nm++] = (int)i;
+            bool fresh = false;
+            const int ex = idx_host[(size_t)i];
+            dslot[i] = slot_reserve(il, ex, &fresh);
+            if (!fresh) hit_i[nh++] = (int)i;
+            else {
+                djob[i] = pf ? slot_publish(il, ex, dslot[i]) : -1;
+                miss_i[nm++] = (int)i;
+            }
         }
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
             const int* lst = pass == 0 ? hit_i : miss_i;
             for (int q = 0; q < cnt; ++q) {
                 const int64_t i = (int64_t)lst[q];
-                const int ex = idx_host[(size_t)i];
-                const int s = expert_slot(il, ex);
+                const int s = dslot[i];
+                if (pass) {   // only the misses upload; their staging started during the hit kernels when slots allow
+                    if (djob[i] < 0) djob[i] = slot_publish(il, idx_host[(size_t)i], s);
+                    slot_finish(s, djob[i]);
+                }
                 const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
                 const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
                 strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
@@ -1677,27 +1739,20 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free rec");
         for (int w = 0; w < Impl::kCopyWorkers; ++w) {
             I.copy_workers[w] = std::thread([&I, w]() {
-                uint64_t done = 0;
+                int64_t cur = 0;
                 for (;;) {
-                    const uint8_t* src;
-                    uint8_t* dst;
-                    size_t sz;
-                    uint64_t gen;
+                    Impl::StageJob job;
                     {
                         std::unique_lock<std::mutex> lk(I.copy_mu);
-                        I.copy_cv.wait(lk, [&] { return I.copy_stop || (uint64_t)I.copy_gen > done; });
+                        I.copy_cv.wait(lk, [&] { return I.copy_stop || I.job_pub > cur; });
                         if (I.copy_stop) return;
-                        gen = (uint64_t)I.copy_gen;
-                        dst = const_cast<uint8_t*>(I.copy_job[w * 2]);
-                        src = I.copy_job[w * 2 + 1];
-                        sz = I.copy_sz[w];
+                        job = I.stage_jobs[(size_t)(cur % Impl::kStageJobs)];
                     }
-                    std::memcpy(dst, src, sz);
+                    std::memcpy(job.dst[w], job.src[w], job.sz[w]);
                     {
                         std::lock_guard<std::mutex> lk(I.copy_mu);
-                        I.copy_done_gen[w] = gen;
+                        I.job_cur[w] = ++cur;
                     }
-                    done = gen;
                     I.copy_cv.notify_all();
                 }
             });
@@ -2265,13 +2320,45 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
 
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     static const bool no_tc = std::getenv("STRATA_NEMOTRON_NO_TC") != nullptr;
-        for (int64_t r0 = 0; r0 < pairs; ) {
-        const int ex = idx_host_b[(size_t)old_pos[(size_t)r0]];
-        int64_t r1 = r0 + 1;
-        while (r1 < pairs && idx_host_b[(size_t)old_pos[(size_t)r1]] == ex) ++r1;
+    // the grouped rows are runs of equal expert ids in increasing ex and cnt holds the run ends, so the whole
+    // expert sequence is known before the first upload — that is what lets the staging run ahead of the compute
+    std::vector<int> g_ex;
+    std::vector<int64_t> g_r0;
+    g_ex.reserve((size_t)n_exp);
+    g_r0.reserve((size_t)n_exp);
+    for (int64_t ex = 0; ex < n_exp; ++ex) {
+        const int64_t a = ex ? (int64_t)cnt[(size_t)ex - 1] : 0;
+        if ((int64_t)cnt[(size_t)ex] > a) { g_ex.push_back((int)ex); g_r0.push_back(a); }
+    }
+    const int ngroups = (int)g_ex.size();
+    // a prefetched slot may only be overwritten when it holds another layer's weights: with fewer slots than experts
+    // the LRU would evict weights that the already queued kernels of this layer still read
+    int depth = std::min(prefetch_depth(), kStage - 2);
+    if (depth > 0 && n_slots < n_exp) {
+        static bool warned_narrow = false;
+        if (!warned_narrow) {
+            std::fprintf(stderr, "nemotron gpu: %lld expert slots below %lld experts, slot prefetch disabled\n",
+                         (long long)n_slots, (long long)n_exp);
+            warned_narrow = true;
+        }
+        depth = 0;
+    }
+    std::vector<int> g_slot((size_t)ngroups, -1);
+    std::vector<int64_t> g_job((size_t)ngroups, -1);
+    int pf = 0;
+    for (int gi = 0; gi < ngroups; ++gi) {
+        while (pf < ngroups && pf <= gi + depth) {
+            bool fresh = false;
+            g_slot[(size_t)pf] = slot_reserve(il, g_ex[(size_t)pf], &fresh);
+            if (fresh) g_job[(size_t)pf] = slot_publish(il, g_ex[(size_t)pf], g_slot[(size_t)pf]);
+            ++pf;
+        }
+        const int64_t r0 = g_r0[(size_t)gi];
+        const int64_t r1 = gi + 1 < ngroups ? g_r0[(size_t)gi + 1] : pairs;
         const int64_t k = r1 - r0;
         const int64_t off = r0;
-                const int sl = expert_slot(il, ex);
+        const int sl = g_slot[(size_t)gi];
+        if (g_job[(size_t)gi] >= 0) slot_finish(sl, g_job[(size_t)gi]);
         const uint8_t* slot = d_slots + (size_t)sl * (size_t)slot_bytes;
         const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
         const auto st_up = strata::kernels::dense_i8_tc_prefill_from_q8(
@@ -2304,7 +2391,6 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         }
         if (mtrack) mm(3);
         if (prof_mo) ++ngrp;
-        r0 = r1;
     }
                                 // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
     // (shared expert + weighted expert rows) can be reused unchanged
