@@ -1893,6 +1893,17 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     }
     strata::kernels::quantize_q8_1_rows(d_attnb, n, n_head * vlen, d_xqb, st);
     mmvq_cols(L.ao, d_xqb, d_yb, n);
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
+        if (*dd) {
+            sync();
+            std::vector<float> h((size_t)n * (size_t)e);
+            cu(cudaMemcpy(h.data(), d_yb, h.size() * sizeof(float), cudaMemcpyDeviceToHost), "ldump attnout");
+            char path[1024];
+            std::snprintf(path, sizeof path, "%s/gpu_l%02d_attnout.bin", dd, (int)il);
+            FILE* fp = std::fopen(path, "wb");
+            if (fp) { std::fwrite(h.data(), sizeof(float), h.size(), fp); std::fclose(fp); }
+        }
+    }
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
 }
 
@@ -2156,11 +2167,33 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     // (shared expert + weighted expert rows) can be reused unchanged
     k_moe_group_accum<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_ge, d_inv_pair, d_wb, d_xb,
                                                                                      (int)used, (int)e);
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
+        if (*dd) {
+            sync();
+            std::vector<float> h((size_t)n * (size_t)e);
+            cu(cudaMemcpy(h.data(), d_xb, h.size() * sizeof(float), cudaMemcpyDeviceToHost), "ldump moexb1");
+            char path[1024];
+            std::snprintf(path, sizeof path, "%s/gpu_l%02d_moexb1.bin", dd, (int)il);
+            FILE* fp = std::fopen(path, "wb");
+            if (fp) { std::fwrite(h.data(), sizeof(float), h.size(), fp); std::fclose(fp); }
+        }
+    }
     mm(4);
     tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
     tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
+        if (*dd) {
+            sync();
+            std::vector<float> h((size_t)n * (size_t)e);
+            cu(cudaMemcpy(h.data(), d_moesb, h.size() * sizeof(float), cudaMemcpyDeviceToHost), "ldump shared");
+            char path[1024];
+            std::snprintf(path, sizeof path, "%s/gpu_l%02d_shared.bin", dd, (int)il);
+            FILE* fp = std::fopen(path, "wb");
+            if (fp) { std::fwrite(h.data(), sizeof(float), h.size(), fp); std::fclose(fp); }
+        }
+    }
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_moesb, (int)(n * e));
     if (prof_mo) {
         static double loop_ms = 0.0;

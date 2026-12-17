@@ -294,6 +294,11 @@ void Forward::attn(int64_t il, const float* xn, float* out) {
         }
     }
     matvec(matrix_of(f, *lw.attn_output), attn_out_.data(), out);
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_attnout", (int)il);
+        layer_dump(nm, pos_, out, (size_t)g_->n_embd);
+    }
 }
 
 void Forward::moe(int64_t il, const float* xn, float* out) {
@@ -338,7 +343,17 @@ void Forward::moe(int64_t il, const float* xn, float* out) {
     matvec(matrix_of(f, *lw.ffn_up_shexp), xn, hff_.data());
     for (int64_t j = 0; j < sff; ++j) hff_[(size_t)j] = relu_sqr(hff_[(size_t)j]);
     matvec(matrix_of(f, *lw.ffn_down_shexp), hff_.data(), tmp_.data());
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_shared", (int)il);
+        layer_dump(nm, pos_, tmp_.data(), (size_t)e);
+    }
     for (int64_t j = 0; j < e; ++j) out[j] += tmp_[j];
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_moeout", (int)il);
+        layer_dump(nm, pos_, out, (size_t)e);
+    }
 }
 
 void Forward::step(int32_t token) {
