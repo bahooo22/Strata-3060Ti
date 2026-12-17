@@ -273,6 +273,11 @@ std::string Tokenizer::piece_bytes(int32_t id) const {
     return out;
 }
 
+int32_t Tokenizer::token_id(const std::string& piece) const {
+    auto it = piece_to_id_.find(piece);
+    return it == piece_to_id_.end() ? -1 : it->second;
+}
+
 std::string Tokenizer::decode(const std::vector<int32_t>& ids) const {
     std::string out;
     for (int32_t id : ids) out += piece_bytes(id);

@@ -21,6 +21,8 @@ public:
     std::string decode(const std::vector<int32_t>& ids) const;
     /// One token's bytes (the piece after byte-level decoding).
     std::string piece_bytes(int32_t id) const;
+    /// Id of a literal token piece (e.g. "<|im_end|>"), or -1.
+    int32_t token_id(const std::string& piece) const;
 
     size_t vocab_size() const { return id_to_piece_.size(); }
 
