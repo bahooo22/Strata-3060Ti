@@ -386,7 +386,7 @@ struct GpuForward::Impl {
     std::vector<int> idx_host;
 
     // batched prefill buffers (up to kMaxBatch tokens)
-    static constexpr int kMaxBatch = 8;
+    static constexpr int kMaxBatch = 512;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     float *d_projb = nullptr, *d_ynormb = nullptr, *d_yb = nullptr;
     float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
@@ -490,6 +490,23 @@ struct GpuForward::Impl {
     }
     void mmvq_q1(const Mat& m, float* ydev) const {
         strata::kernels::native_mmvq(m.type, m.w, d_xq, ydev, m.n_in, m.n_out, 1, st);
+    }
+    // n columns in passes of up to 8 (the native_mmvq / native_quantize_q8_1 validated column limit)
+    void quantize_cols(const float* X, void* XQ, int n_in, int n) const {
+        const size_t colq = (size_t)(n_in / 32) * 36;
+        for (int j = 0; j < n; j += 8) {
+            const int nj = std::min(8, n - j);
+            strata::kernels::native_quantize_q8_1(X + (size_t)j * n_in, reinterpret_cast<uint8_t*>(XQ) + (size_t)j * colq,
+                                                  n_in, nj, st);
+        }
+    }
+    void mmvq_cols(const Mat& m, const void* XQ, float* Y, int n) const {
+        const size_t colq = (size_t)(m.n_in / 32) * 36;
+        for (int j = 0; j < n; j += 8) {
+            const int nj = std::min(8, n - j);
+            strata::kernels::native_mmvq(m.type, m.w, reinterpret_cast<const uint8_t*>(XQ) + (size_t)j * colq,
+                                         Y + (size_t)j * (size_t)m.n_out, m.n_in, m.n_out, nj, st);
+        }
     }
     void d2h(float* dst, const float* src, int n) const {
         cu(cudaMemcpyAsync(dst, src, (size_t)n * sizeof(float), cudaMemcpyDeviceToHost, st), "d2h");
@@ -825,7 +842,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         {
             const int nb = Impl::kMaxBatch;
-            const size_t qe = (size_t)strata::kernels::native_q8_1_bytes((int)max_in, nb);
+            const size_t qe = (size_t)nb * (size_t)(max_in / 32) * 36;   // q8_1 columns are quantized in passes of 8
             cu(cudaMalloc((void**)&I.d_xb, (size_t)nb * (size_t)e * sizeof(float)), "d_xb");
             cu(cudaMalloc((void**)&I.d_xnb, (size_t)nb * (size_t)e * sizeof(float)), "d_xnb");
             cu(cudaMalloc((void**)&I.d_xqb, qe), "d_xqb");
@@ -973,7 +990,7 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     const int64_t d_in_proj = 2 * d_inner + 2 * n_group * d_state + n_head;
     const int64_t gs = d_inner / n_group;
 
-    strata::kernels::native_mmvq(L.ssm_in.type, L.ssm_in.w, d_xqb, d_projb, (int)e, (int)d_in_proj, n, st);
+    mmvq_cols(L.ssm_in, d_xqb, d_projb, n);
     for (int i = 0; i < n; ++i) {
         const float* proj = d_projb + (size_t)i * (size_t)d_in_proj;
         k_mamba_conv<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(proj, L.cw, L.cb, L.conv_st, d_xbc, (int)d_inner,
@@ -985,8 +1002,8 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
         k_mamba_norm<<<(unsigned)n_group, (unsigned)gs, 0, st>>>(proj, d_yraw, L.nw, d_ynormb + (size_t)i * (size_t)d_inner,
                                                                  (int)gs, (float)g->eps);
     }
-    strata::kernels::native_quantize_q8_1(d_ynormb, d_xqb, (int)d_inner, n, st);
-    strata::kernels::native_mmvq(L.ssm_out.type, L.ssm_out.w, d_xqb, d_yb, (int)d_inner, (int)e, n, st);
+    quantize_cols(d_ynormb, d_xqb, (int)d_inner, n);
+    mmvq_cols(L.ssm_out, d_xqb, d_yb, n);
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
 }
 
@@ -1002,9 +1019,9 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     __half* kc = d_kc + (size_t)L.attn_slot * (size_t)kv_stride;
     __half* vc = d_vc + (size_t)L.attn_slot * (size_t)kv_stride;
 
-    strata::kernels::native_mmvq(L.aq.type, L.aq.w, d_xqb, d_qb, (int)e, (int)qdim, n, st);
-    strata::kernels::native_mmvq(L.ak.type, L.ak.w, d_xqb, d_kb, (int)e, (int)kvd, n, st);
-    strata::kernels::native_mmvq(L.av.type, L.av.w, d_xqb, d_vb, (int)e, (int)kvd, n, st);
+    mmvq_cols(L.aq, d_xqb, d_qb, n);
+    mmvq_cols(L.ak, d_xqb, d_kb, n);
+    mmvq_cols(L.av, d_xqb, d_vb, n);
     for (int i = 0; i < n; ++i)
         k_kv_store<<<(unsigned)((kvd + 255) / 256), 256, 0, st>>>(d_kb + (size_t)i * (size_t)kvd, d_vb + (size_t)i * (size_t)kvd,
                                                                   kc + (size_t)(pos + i) * (size_t)kvd,
@@ -1019,8 +1036,8 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
         k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, vc, d_attnb + (size_t)i * (size_t)(n_head * vlen),
                                                                (int)n_head, (int)kvh, (int)vlen, (int)n_pos);
     }
-    strata::kernels::native_quantize_q8_1(d_attnb, d_xqb, (int)(n_head * vlen), n, st);
-    strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_xqb, d_yb, (int)L.ao.n_in, (int)L.ao.n_out, n, st);
+    quantize_cols(d_attnb, d_xqb, (int)(n_head * vlen), n);
+    mmvq_cols(L.ao, d_xqb, d_yb, n);
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
 }
 
@@ -1055,10 +1072,10 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         }
     }
     // shared expert for all n tokens at once
-    strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xqb, d_ffb, (int)e, (int)sff, n, st);
+    mmvq_cols(L.up_shexp, d_xqb, d_ffb, n);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
-    strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2b, d_moesb, (int)sff, (int)e, n, st);
+    mmvq_cols(L.down_shexp, d_xq2b, d_moesb, n);
     k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
 }
 
@@ -1088,7 +1105,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.layers[(size_t)il].norm, I.d_xnb, (int)e, (float)g.eps);
-        strata::kernels::native_quantize_q8_1(I.d_xnb, I.d_xqb, (int)e, n, I.st);
+        I.quantize_cols(I.d_xnb, I.d_xqb, (int)e, n);
         if (lw.is_mamba) I.mamba_batch(il, n);
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
@@ -1096,7 +1113,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     }
     // final norm for all rows; logits only for the last token
     k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.d_outnorm, I.d_xnb, (int)e, (float)g.eps);
-    strata::kernels::native_quantize_q8_1(I.d_xnb, I.d_xqb, (int)e, n, I.st);
+    I.quantize_cols(I.d_xnb, I.d_xqb, (int)e, n);
     {
         const int i = n - 1;
         const void* xq_last = reinterpret_cast<const uint8_t*>(I.d_xqb) + (size_t)i * (size_t)(e / 32) * 36;

@@ -41,7 +41,7 @@ void usage() {
         "  --timing                  print per-token wall time\n"
         "  --cuda                    use the CUDA decode path (native_mmvq + fp16 K/V cache + expert slots)\n"
         "  --max-ctx N               K/V cache capacity in tokens for --cuda (default 32768)\n"
-        "  --vram-frac F             share of the free VRAM for the expert slots (default 0.85)\n"
+        "  --vram-frac F             share of the free VRAM for the expert slots (default 0.93)\n"
         "  --tokenize TEXT           tokenize TEXT with the GGUF's gpt2/pixtral tokenizer and print the ids\n"
         "  --detokenize 1,2,3        print the text of these ids\n"
         "  --http PORT               serve an OpenAI-compatible HTTP API on 127.0.0.1:PORT (CUDA path, greedy)\n"
@@ -84,7 +84,7 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
     using clk = std::chrono::steady_clock;
     const auto t0 = clk::now();
     for (size_t i = 0; i < prompt.size();) {
-        const size_t bn = std::min<size_t>(8, prompt.size() - i);
+        const size_t bn = std::min<size_t>(512, prompt.size() - i);
         const auto ts = clk::now();
         fw.step_many(prompt.data() + i, (int)bn);
         if (timing) {
@@ -146,7 +146,7 @@ int run(int argc, char** argv) {
     int max_new = 0, eos = -1, topk = 0;
     bool timing = false, gpu = false;
     int64_t max_ctx = 32768;
-    double vram_frac = 0.85;
+    double vram_frac = 0.93;
     std::string tokenize_text, detokenize_ids;
     int serve_port = 0;
     bool serve_stdin = false;
