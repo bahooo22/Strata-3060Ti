@@ -125,6 +125,7 @@ WIN = os.name == "nt"
 HF_REVISIONS = {
     "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF": "ed59f92082b1e93c0e96d60a8b11aab089b52f09",        # 2026-09-29
     "mradermacher/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED-i1-GGUF": "f4855f5360049541536f36b26fbc95663591ab21",
+    "mradermacher/ThinkingCap-Nemotron-3.5-Lightning-30B-A3B-abliterated-i1-GGUF": "0085d5241dc5f1d4ed83bcd4938c03c262ccd6af",   # 2026-10-25
     "mradermacher/Huihui-Qwen3.6-35B-A3B-Claude-4.7-Opus-abliterated-i1-GGUF": "0e6e2a22728d3617f655899b191a9e81f11b8974",
     "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF": "99bb8f7f95c7aa7b24a36a7786a4f657b30f5d3d",   # 2026-10-07 (adds IQ3_S)
     "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF": "bba88856f8c3c0c9e40e45f82d05e228b814ac43",  # 2026-10-19 (the new expert-pruned shard 1)
@@ -825,6 +826,11 @@ ORNITH_FILES = {
     "Ornith-1.5-35B-Q8_0.gguf": (37802149280, "de46c4baf4b4dd85ea438bb0f757f21c38841a353506579979bba114311658c3"),
     "mmproj-Ornith-1.5-35B-BF16.gguf": (902822240, "1921a36a85aee56cd2abd27f46701802c9d85a33474792e600df6c3b282a135d"),
 }
+# NVIDIA Nemotron 3.5 Lightning 30B-A3B (nemotron_h_moe): a hybrid with 24 MoE layers (128 experts, top-6), 46 mamba-2
+# layers and 6 attention layers, read straight from the GGUF by the same engine (src/nemotron; CUDA only).
+NEMOTRON_FILES = {
+    "ThinkingCap-Nemotron-3.5-Lightning-30B-A3B-abliterated.i1-IQ4_XS.gguf": (18718009024, "26c323bd1595e284a3fb416542ebdc878788f8e7910188be36bf386196a8819b"),
+}
 OWN_PATH_FAMILIES = {
     "qwen36": {"title": "Qwen3.6-35B-A3B", "by": "Qwen; GGUFs with the MTP layer by Unsloth", "arch": "qwen35moe",
                "about": "35B mixture of experts with 3B active (256 experts, top-8): a smaller cousin of "
@@ -873,7 +879,18 @@ OWN_PATH_FAMILIES = {
                # K and V in fp32 (strata-q36)
                "kv_bytes_per_token": 11 * 2 * 256 * 2 * 4,
                "mtp": 2,                     # drafts per step: the same MTP block as qwen36
-               "vision": True, "state_gb": 0.07}
+               "vision": True, "state_gb": 0.07},
+    "nemotron": {"title": "Nemotron 3.5 Lightning 30B-A3B", "by": "NVIDIA; abliterated GGUFs by ThinkingCap / mradermacher", "arch": "nemotron_h_moe",
+                 "about": "30B mixture of experts with 3B active: 24 MoE layers (128 experts, top-6), 46 mamba-2 layers and 6 attention layers",
+                 "hf": hf("mradermacher/ThinkingCap-Nemotron-3.5-Lightning-30B-A3B-abliterated-i1-GGUF"),
+                 "file": "ThinkingCap-Nemotron-3.5-Lightning-30B-A3B-abliterated.i1-IQ4_XS.gguf", "tag": "nemotron-",
+                 "name": "nemotron-3.5-lightning-30b-a3b",
+                 "license": "MIT: https://huggingface.co/mradermacher/ThinkingCap-Nemotron-3.5-Lightning-30B-A3B-abliterated-i1-GGUF",
+                 "models": {"IQ4_XS": {"about": "4-bit, the size this engine path was measured on", "ram_gb": 24}},
+                 "sha256": NEMOTRON_FILES,
+                 # the engine's KV cache per context token: 6 attention layers, 2 KV heads x 128, K and V in fp16 (src/nemotron)
+                 "kv_bytes_per_token": 6 * 2 * 128 * 2 * 2,
+                 "state_gb": 0.1}
 }
 def own_file(fam: dict, model: str) -> str:
     """The model's published file name: the family's pattern, or the model's own (KAT/Huihui live in their own Hub repos)."""
@@ -10569,6 +10586,8 @@ def own_path_vision(a, fam: dict, gpu: dict, hip: bool) -> str:
     default answer is yes; what is asked for with --vision gpu / cpu is kept, with a note (recommend, never force)."""
     asked = a.vision
     vram = float(gpu.get("vram_gb", 0.0))
+    if not fam.get("mmproj"):          # no image encoder for this family (nemotron)
+        return "none"
     if asked in ("no", "none"):
         return "none"
     if asked is None:

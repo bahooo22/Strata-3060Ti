@@ -25,6 +25,14 @@ public:
     /// Uploads the dense weights, allocates the K/V cache for max_ctx tokens and the expert slots.
     bool init(const Geometry& g, const Weights& w, int64_t max_ctx, double vram_fraction, std::string& err);
     void reset();
+    /// Re-allocates the batch buffers for a new batch cap and re-budgets the expert slots from the free VRAM
+    /// (a small cap after the prefill leaves room for many more slots: the per-token decode does not use them).
+    void resize_batch(int n);
+    /// Saves the recurrent (mamba) state after the first n tokens and those tokens: the next request that starts
+    /// with the same token prefix resumes from here instead of re-reading its whole prompt.
+    void save_prefix_snapshot(const int32_t* tokens, int64_t n);
+    /// Restores the snapshot when tokens[0..n) equals the saved prefix; returns n (the new pos) or 0.
+    int64_t try_resume_prefix(const int32_t* tokens, int64_t n);
     /// One token through the trunk; fills logits() [n_vocab].
     void step(int32_t token);
     /// Batched prefill: up to 8 tokens at a time through the trunk (logits() is the last token's).

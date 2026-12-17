@@ -11,6 +11,7 @@
 #include <fstream>
 #include <numeric>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "nemotron_forward.hpp"
@@ -101,6 +102,17 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
         std::printf("prompt total: %.2fs (%zu tokens, %.1f tok/s)\n", total, prompt.size(),
                     (double)prompt.size() / (total > 0.0 ? total : 1.0));
     std::fflush(stdout);
+    if constexpr (std::is_same_v<Fwd, GpuForward>) {
+        // the write-only batch buffers of the prefill (~3 GB at the 8192 cap) leave room for ~600 more expert
+        // slots once the decode starts: the per-token step does not touch them
+        if (max_new > 0) {
+            fw.resize_batch(64);
+            if (timing) {
+                std::printf("decode slots: %llu\n", (unsigned long long)fw.slot_count());
+                std::fflush(stdout);
+            }
+        }
+    }
     const std::vector<float>& lg = fw.logits();
     if (!logits_out.empty()) write_f32(logits_out, lg.data(), lg.size());
     if (!hidden_out.empty()) write_f32(hidden_out, fw.hidden().data(), fw.hidden().size());

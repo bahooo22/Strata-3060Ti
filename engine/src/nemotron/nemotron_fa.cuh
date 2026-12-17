@@ -80,7 +80,10 @@ struct Cfg {
     static constexpr int ScoreTiles = NW / WarpPerM;            // score tiles a warp computes: 2 or 4
     static constexpr int PvCols = kHD / WarpPerM;               // DV columns a warp accumulates: 128
     static constexpr int PvTiles = PvCols / 8;                  // ... as 8-column tiles: 16
-    static_assert(Qs == 4 || Qs == 8 || Qs == 16, "the FA pilot instantiates kQs = 4, 8 and 16");
+    // the p tile row is Slice halves: 32 halves = 64 bytes, already a multiple of 16, so the 16x32 tile drops
+    // the bank-spreading padding to fit the 101 376 B sm_80 limit (98 816 B instead of 102 912 B)
+    static constexpr int PPad = (Qs == 16 && Slice == 32) ? 0 : kPad;
+    static_assert(Qs == 1 || Qs == 4 || Qs == 8 || Qs == 12 || Qs == 16, "the FA pilot instantiates kQs = 1, 4, 8, 12 and 16");
     static_assert(Slice == 16 || Slice == 32 || Slice == 64, "the FA pilot instantiates kSlice = 16, 32 and 64");
     static_assert(Rows % 16 == 0, "the rows of a block must divide into 16-row MMA tiles");
     static_assert(Warps % MT == 0, "the row blocks must divide the warps");
@@ -121,6 +124,12 @@ struct Args {
     int HD;                     // head_dim
     int stride_q_t;             // H * HD
     int stride_kv_h;            // P * HD: k16/v16 are packed by the visible prefix, not by ctx
+    int kv_row_stride;          // HD for the packed prefill layout ([kvh][P][HD]), kv_dim for the decode cache ([P][kvh][HD])
+    int kv_head_stride;         // P * HD for the packed layout, HD for the decode cache
+    int c_per;                  // > 0: decode split mode - blockIdx.x picks the slice [s*c_per, min(P, ..)), i0 = 0
+    float* part_acc;            // decode mode outputs ([split][HKV][16][128] acc, [..] m, [..] l); nullptr = prefill
+    float* part_m;
+    float* part_l;
     float scale;                // 1 / sqrt(HD)
     unsigned long long* prof;   // optional [8] phase-cycle counters (STRATA_Q36_FA_PROF), nullptr in normal runs
 };
@@ -129,7 +138,7 @@ template <typename C>
 struct SmemT {
     __half q[C::Rows][kLD];
     __half kv[C::Slice][kLD];               // the slice's K, then (after the score MMA) its V
-    __half p[C::Rows][C::Slice + kPad];
+    __half p[C::Rows][C::Slice + C::PPad];
     // The two column halves of a row block own disjoint halves of a slice's columns, so the row's running max and
     // sum are exchanged through these two slots instead of the old full S.s tile (Rows x Slice floats).
     float mx[C::Rows][2];                   // per-half slice max of the two rows a quad owns
@@ -180,7 +189,7 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
     const int t = (int) threadIdx.x;
     const int warp = t >> 5, lane = t & 31;
     const int gid = lane >> 2, tig = lane & 3;
-    const int i0 = blockIdx.x * kQs;
+    const int i0 = kQs == 1 ? 0 : blockIdx.x * kQs;   // kQs == 1: blockIdx.x is the decode split index
     const int kvh = blockIdx.y;
     const int m = warp / kWarpPerM, nhalf = warp % kWarpPerM;   // row block, and its half of the columns
     const float scl2 = a.scale * 1.4426950408889634f;           // 1/sqrt(HD) * log2(e): the softmax runs in exp2
@@ -212,15 +221,18 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
 #pragma unroll
         for (int e = 0; e < 4; ++e) acc[j][e] = 0.f;
 
-    for (int c0 = 0; c0 < a.P; c0 += kSlice) {
-        const int ncol = a.P - c0 < kSlice ? a.P - c0 : kSlice;
+    // decode split (a.c_per > 0): blockIdx.x walks its own slice of the prefix, i0 stays 0 (one query row)
+    const int c_beg = a.c_per > 0 ? (int) blockIdx.x * a.c_per : 0;
+    const int c_end = a.c_per > 0 ? (c_beg + a.c_per < a.P ? c_beg + a.c_per : a.P) : a.P;
+    for (int c0 = c_beg; c0 < c_end; c0 += kSlice) {
+        const int ncol = c_end - c0 < kSlice ? c_end - c0 : kSlice;
         // ---- the slice's K into S.kv
         for (int x = t; x < kSlice * (kHD / 8); x += kThreads) {
             const int r = x / (kHD / 8), c8 = (x % (kHD / 8)) * 8;
             uint4 kv0 = make_uint4(0, 0, 0, 0);
             if (r < ncol)
                 kv0 = __ldg(reinterpret_cast<const uint4*>(
-                    a.K + (size_t) (c0 + r) * a.HD + c8 + (size_t) kvh * a.stride_kv_h));
+                    a.K + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = kv0;
         }
         __syncthreads();
@@ -255,7 +267,7 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
             uint4 vv = make_uint4(0, 0, 0, 0);
             if (r < ncol)
                 vv = __ldg(reinterpret_cast<const uint4*>(
-                    a.V + (size_t) (c0 + r) * a.HD + c8 + (size_t) kvh * a.stride_kv_h));
+                    a.V + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = vv;
         }
         FA_PHASE(2);
@@ -346,19 +358,40 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
     if (a.prof && threadIdx.x == 0)
         for (int k_ = 0; k_ < 5; ++k_) atomicAdd(&a.prof[k_], ph[k_]);
 
-    // ---- O = acc / lsum, in the [T][H][HD] layout (the gate is applied by the caller's k_gate_mul)
+    // ---- O = acc / lsum, in the [T][H][HD] layout (the gate is applied by the caller's k_gate_mul);
+    // decode split mode (a.part_acc != nullptr): the partials (acc, m, l) go to the combine kernel's buffers
     const float ld0 = S.lsum[row0][0] + (kWarpPerM > 1 ? S.lsum[row0][1] : 0.f);
     const float ld8 = S.lsum[row0 + 8][0] + (kWarpPerM > 1 ? S.lsum[row0 + 8][1] : 0.f);
+    if (a.part_acc == nullptr) {
 #pragma unroll
-    for (int nn = 0; nn < kPvTiles; ++nn) {
-        const int d = nhalf * kPvCols + nn * 8;
+        for (int nn = 0; nn < kPvTiles; ++nn) {
+            const int d = nhalf * kPvCols + nn * 8;
 #pragma unroll
-        for (int e = 0; e < 4; ++e) {
-            const int row = m * 16 + gid + (e >= 2 ? 8 : 0);
-            const int col = d + 2 * tig + (e & 1);
-            const int i = row / kG, g = row % kG, qrow = i0 + i;
-            if (qrow < a.T)
-                a.O[((size_t) qrow * a.H + kvh * kG + g) * a.HD + col] = acc[nn][e] / (e >= 2 ? ld8 : ld0);
+            for (int e = 0; e < 4; ++e) {
+                const int row = m * 16 + gid + (e >= 2 ? 8 : 0);
+                const int col = d + 2 * tig + (e & 1);
+                const int i = row / kG, g = row % kG, qrow = i0 + i;
+                if (qrow < a.T)
+                    a.O[((size_t) qrow * a.H + kvh * kG + g) * a.HD + col] = acc[nn][e] / (e >= 2 ? ld8 : ld0);
+            }
+        }
+    } else {
+        const size_t bidx = (size_t)(blockIdx.x * (unsigned) gridDim.y + (unsigned) kvh) * 16;
+#pragma unroll
+        for (int nn = 0; nn < kPvTiles; ++nn) {
+            const int d = nhalf * kPvCols + nn * 8;
+#pragma unroll
+            for (int e = 0; e < 4; ++e) {
+                const int row = m * 16 + gid + (e >= 2 ? 8 : 0);   // == the head (Qs == 1: i = 0)
+                const int col = d + 2 * tig + (e & 1);
+                a.part_acc[(bidx + (size_t) row) * 128 + (size_t) col] = acc[nn][e];
+            }
+        }
+        if (tig == 0) {
+            a.part_m[bidx + (size_t) row0] = m0 * 0.6931471805599453f;      // log2 -> ln for the combine's expf
+            a.part_l[bidx + (size_t) row0] = ld0;
+            a.part_m[bidx + (size_t) row0 + 8] = m8 * 0.6931471805599453f;
+            a.part_l[bidx + (size_t) row0 + 8] = ld8;
         }
     }
 }
@@ -373,7 +406,7 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
 //  16 x 32: 67584 + 16896 + 10240 + 2048 = 96 768 B (94.5 KiB) -> 1 block / SM (512 threads)
 //   4 x 16: 16896 +  8448 +  3072 +  512 = 28 928 B (28.3 KiB) -> 3 blocks / SM (128 threads)
 //   8 x 16: 33792 +  8448 +  6144 + 1024 = 49 408 B (48.3 KiB) -> 2 blocks / SM (256 threads)
-enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k4x16 = 5, k8x16 = 6, kVariantCount = 7 };
+enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k16x16 = 4, k4x16 = 5, k8x16 = 6, k16x32 = 7, k1x64 = 8, k12x64 = 9, kVariantCount = 10 };
 
 template <int Qs, int Slice>
 constexpr size_t shared_bytes_of() {
@@ -387,6 +420,10 @@ inline size_t nemofa_shared(Variant v) {
     case k8x32: return shared_bytes_of<8, 32>();
     case k4x64: return shared_bytes_of<4, 64>();
     case k8x64: return shared_bytes_of<8, 64>();
+    case k16x16: return shared_bytes_of<16, 16>();
+    case k16x32: return shared_bytes_of<16, 32>();
+    case k1x64: return shared_bytes_of<1, 64>();
+    case k12x64: return shared_bytes_of<12, 64>();
     case k4x16: return shared_bytes_of<4, 16>();
     case k8x16: return shared_bytes_of<8, 16>();
     default: return shared_bytes_of<4, 32>();
@@ -414,6 +451,10 @@ inline bool nemofa_shape(Variant v, int T, int HKV, Shape* out) {
     case k8x32: out->grid = dim3((unsigned) ((T + 7) / 8), (unsigned) HKV); out->block = dim3(Cfg<8, 32>::Threads); break;
     case k4x64: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 64>::Threads); break;
     case k8x64: out->grid = dim3((unsigned) ((T + 7) / 8), (unsigned) HKV); out->block = dim3(Cfg<8, 64>::Threads); break;
+    case k16x16: out->grid = dim3((unsigned) ((T + 15) / 16), (unsigned) HKV); out->block = dim3(Cfg<16, 16>::Threads); break;
+    case k16x32: out->grid = dim3((unsigned) ((T + 15) / 16), (unsigned) HKV); out->block = dim3(Cfg<16, 32>::Threads); break;
+    case k1x64: out->grid = dim3(1u, (unsigned) HKV); out->block = dim3(Cfg<1, 64>::Threads); break;
+    case k12x64: out->grid = dim3((unsigned) ((T + 11) / 12), (unsigned) HKV); out->block = dim3(Cfg<12, 64>::Threads); break;
     case k4x16: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 16>::Threads); break;
     case k8x16: out->grid = dim3((unsigned) ((T + 7) / 8), (unsigned) HKV); out->block = dim3(Cfg<8, 16>::Threads); break;
     default: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 32>::Threads); break;
@@ -431,7 +472,7 @@ template <int Qs, int Slice>
 inline bool launch_one(const Shape& sh, cudaStream_t st, const Args& a, int T, int HKV) {
     using C = Cfg<Qs, Slice>;
     static bool raised = false;
-    if ((int) sh.block.x != C::Threads || (int) sh.grid.x != (T + C::Qs - 1) / C::Qs || (int) sh.grid.y != HKV)
+    if ((int) sh.block.x != C::Threads || (C::Qs > 1 && (int) sh.grid.x != (T + C::Qs - 1) / C::Qs) || (int) sh.grid.y != HKV)
         return false;
     if (sh.shared != sizeof(SmemT<C>)) return false;
     if (!raised) {
@@ -457,7 +498,9 @@ inline bool launch_one(const Shape& sh, cudaStream_t st, const Args& a, int T, i
 // the shape or the device is not one this file can serve, so the caller keeps the cuBLAS branch it replaced.
 inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* Q, const __half* K,
                           const __half* V, float* O, int T, int P, int p0, int H, int HKV, int HD, int ctx,
-                          float scale, Variant v = k4x32, unsigned long long* prof = nullptr) {
+                          float scale, Variant v = k4x32, unsigned long long* prof = nullptr,
+                          int kv_row_stride = 0, int kv_head_stride = 0, int c_per = 0,
+                          float* part_acc = nullptr, float* part_m = nullptr, float* part_l = nullptr) {
     if (!nemofa_geometry(H, HKV, HD) || (int) v < 0 || (int) v >= kVariantCount) return false;
     if (P <= 0 || P > ctx) return false;
     if (!nemofa_available()) return false;
@@ -474,11 +517,20 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* 
     Args a;
     a.Q = Q; a.K = K; a.V = V; a.O = O;
     a.T = T; a.P = P; a.p0 = p0; a.H = H; a.HD = HD;
-    a.stride_kv_h = P * HD; a.scale = scale; a.prof = prof;
+    a.stride_kv_h = P * HD;
+    a.kv_row_stride = kv_row_stride > 0 ? kv_row_stride : HD;
+    a.kv_head_stride = kv_head_stride > 0 ? kv_head_stride : P * HD;
+    a.c_per = c_per;
+    a.part_acc = part_acc; a.part_m = part_m; a.part_l = part_l;
+    a.scale = scale; a.prof = prof;
     switch (v) {
     case k8x32: return launch_one<8, 32>(sh, st, a, T, HKV);
     case k4x64: return launch_one<4, 64>(sh, st, a, T, HKV);
     case k8x64: return launch_one<8, 64>(sh, st, a, T, HKV);
+    case k16x16: return launch_one<16, 16>(sh, st, a, T, HKV);
+    case k16x32: return launch_one<16, 32>(sh, st, a, T, HKV);
+    case k1x64: return launch_one<1, 64>(sh, st, a, T, HKV);
+    case k12x64: return launch_one<12, 64>(sh, st, a, T, HKV);
     case k4x16: return launch_one<4, 16>(sh, st, a, T, HKV);
     case k8x16: return launch_one<8, 16>(sh, st, a, T, HKV);
     default: return launch_one<4, 32>(sh, st, a, T, HKV);

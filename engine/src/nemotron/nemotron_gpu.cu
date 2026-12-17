@@ -49,6 +49,15 @@ __global__ void k_kv_store(const float* k, const float* v, __half* kc, __half* v
     }
 }
 
+// batched: n tokens of kv_dim each -> one launch per layer instead of n
+__global__ void k_kv_store_b(const float* k, const float* v, __half* kc, __half* vc, int kv_dim, int n) {
+    const size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    const size_t total = (size_t)n * (size_t)kv_dim;
+    if (idx >= total) return;
+    kc[idx] = __float2half(k[idx]);
+    vc[idx] = __float2half(v[idx]);
+}
+
 __global__ void k_attn_scores(const float* q, const __half* kc, float* scores, int n_head, int kvh, int klen,
                               int n_pos, float scale) {
     const int h = blockIdx.x;
@@ -112,6 +121,131 @@ __global__ void k_relu_sqr(float* x, int n) {
     if (i < n) {
         const float v = x[i];
         x[i] = v > 0.0f ? v * v : 0.0f;
+    }
+}
+
+// ---- decode attention, split over the KV prefix
+// The old per-token path read K/V with a stride of kv_dim halfs between neighbouring threads (no coalescing: the
+// 200k prefix cost ~150 ms of a ~170 ms decode step). Here the prefix is split across blocks: a block (512
+// threads = 16 warps) owns one kv head, warp g is query head g and its 32 lanes cover the 128 head_dim as 4
+// contiguous values each, so a warp reads a full 256-byte K/V row coalesced. Online softmax per head; the
+// partial (m, l, acc) are combined in a second kernel.
+__global__ void k_decode_attn_split(const float* __restrict__ q, const __half* __restrict__ kc,
+                                    const __half* __restrict__ vc, int kv_dim, int n_pos, int split, float scale,
+                                    float* __restrict__ part_acc, float* __restrict__ part_m, float* __restrict__ part_l) {
+    const int s = blockIdx.x, hkv = blockIdx.y;
+    const int g = threadIdx.x >> 4, l = threadIdx.x & 15;   // 16 heads: a 16-lane sub-warp owns one head, 8 dims each
+    const int h = hkv * 16 + g;
+    const int d0 = l * 8;
+    const float* qh = q + h * 128 + d0;
+    float qv[8];
+#pragma unroll
+    for (int k = 0; k < 8; ++k) qv[k] = qh[k];
+    const int per = (n_pos + split - 1) / split;
+    const int p0 = s * per;
+    const int p1 = p0 + per < n_pos ? p0 + per : n_pos;
+    float m = -INFINITY, lsum = 0.0f, ac[8];
+#pragma unroll
+    for (int k = 0; k < 8; ++k) ac[k] = 0.0f;
+    const int base = hkv * 128 + d0;
+    int p = p0;
+    // 4 positions per iteration (ILP 4 on the 4-step shuffle tree); 8 dims per lane = one 128-bit load per row
+    for (; p + 3 < p1; p += 4) {
+        float dv[4];
+#pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            const uint4 ku = *reinterpret_cast<const uint4*>(kc + (size_t)(p + j) * kv_dim + base);
+            const __half2* h2 = reinterpret_cast<const __half2*>(&ku);
+            float acc_ = 0.0f;
+#pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                const float2 f = __half22float2(h2[i]);
+                acc_ += qv[2 * i] * f.x + qv[2 * i + 1] * f.y;
+            }
+            dv[j] = acc_;
+        }
+#pragma unroll
+        for (int st_ = 8; st_ > 0; st_ >>= 1) {
+            dv[0] += __shfl_xor_sync(0xffffffffu, dv[0], st_);
+            dv[1] += __shfl_xor_sync(0xffffffffu, dv[1], st_);
+            dv[2] += __shfl_xor_sync(0xffffffffu, dv[2], st_);
+            dv[3] += __shfl_xor_sync(0xffffffffu, dv[3], st_);
+        }
+        dv[0] *= scale; dv[1] *= scale; dv[2] *= scale; dv[3] *= scale;
+        const float mn = fmaxf(m, fmaxf(fmaxf(dv[0], dv[1]), fmaxf(dv[2], dv[3])));
+        const float alpha = m == -INFINITY ? 0.0f : __expf(m - mn);
+        const float e0 = __expf(dv[0] - mn), e1 = __expf(dv[1] - mn), e2 = __expf(dv[2] - mn), e3 = __expf(dv[3] - mn);
+        lsum = lsum * alpha + (e0 + e1) + (e2 + e3);
+        const float ev[4] = {e0, e1, e2, e3};
+#pragma unroll
+        for (int k = 0; k < 8; ++k) ac[k] *= alpha;
+#pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            const uint4 vu = *reinterpret_cast<const uint4*>(vc + (size_t)(p + j) * kv_dim + base);
+            const __half2* h2 = reinterpret_cast<const __half2*>(&vu);
+#pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                const float2 f = __half22float2(h2[i]);
+                ac[2 * i] += ev[j] * f.x;
+                ac[2 * i + 1] += ev[j] * f.y;
+            }
+        }
+        m = mn;
+    }
+    for (; p < p1; ++p) {
+        const uint4 ku = *reinterpret_cast<const uint4*>(kc + (size_t)p * kv_dim + base);
+        const __half2* h2 = reinterpret_cast<const __half2*>(&ku);
+        float dot = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 4; ++i) {
+            const float2 f = __half22float2(h2[i]);
+            dot += qv[2 * i] * f.x + qv[2 * i + 1] * f.y;
+        }
+        dot += __shfl_xor_sync(0xffffffffu, dot, 8);
+        dot += __shfl_xor_sync(0xffffffffu, dot, 4);
+        dot += __shfl_xor_sync(0xffffffffu, dot, 2);
+        dot += __shfl_xor_sync(0xffffffffu, dot, 1);
+        const float sc = dot * scale;
+        const float mn = fmaxf(m, sc);
+        const float alpha = m == -INFINITY ? 0.0f : __expf(m - mn);
+        const float pv = __expf(sc - mn);
+        lsum = lsum * alpha + pv;
+        const uint4 vu = *reinterpret_cast<const uint4*>(vc + (size_t)p * kv_dim + base);
+        const __half2* vh = reinterpret_cast<const __half2*>(&vu);
+#pragma unroll
+        for (int i = 0; i < 4; ++i) {
+            const float2 f = __half22float2(vh[i]);
+            ac[2 * i] = ac[2 * i] * alpha + pv * f.x;
+            ac[2 * i + 1] = ac[2 * i + 1] * alpha + pv * f.y;
+        }
+        m = mn;
+    }
+    const size_t idx = (size_t)(s * (int)gridDim.y + hkv) * 16 + (size_t)g;
+    float* pa = part_acc + idx * 128 + d0;
+#pragma unroll
+    for (int k = 0; k < 8; ++k) pa[k] = ac[k];
+    if (l == 0) {
+        part_m[idx] = m;
+        part_l[idx] = lsum;
+    }
+}
+
+__global__ void k_decode_attn_combine(const float* __restrict__ part_acc, const float* __restrict__ part_m,
+                                      const float* __restrict__ part_l, int split, int kvh, float* __restrict__ out) {
+    const int hkv = blockIdx.x;
+    const int dim = threadIdx.x;   // 0..127
+    for (int g = 0; g < 16; ++g) {
+        const int h = hkv * 16 + g;
+        float mx = -INFINITY;
+        for (int s = 0; s < split; ++s) mx = fmaxf(mx, part_m[(size_t)(s * kvh + hkv) * 16 + g]);
+        float l = 0.0f, acc = 0.0f;
+        for (int s = 0; s < split; ++s) {
+            const size_t idx = (size_t)(s * kvh + hkv) * 16 + g;
+            const float w = part_l[idx] * __expf(part_m[idx] - mx);
+            l += w;
+            acc += w * part_acc[idx * 128 + dim];
+        }
+        out[h * 128 + dim] = acc / l;
     }
 }
 
@@ -333,6 +467,22 @@ __global__ void k_mamba_conv_b(const float* projb, const float* cw, const float*
                                int d_inner, int conv_dim, int d_conv, int d_in_proj) {
     const int c = blockIdx.x * blockDim.x + threadIdx.x;
     if (c >= conv_dim) return;
+    if (d_conv == 4) {
+        // the 3-tap shift register stays in registers (the generic loop re-reads it from global every token)
+        const float w0 = cw[c * 4 + 0], w1 = cw[c * 4 + 1], w2 = cw[c * 4 + 2], w3 = cw[c * 4 + 3];
+        float s0 = state[0 * conv_dim + c], s1 = state[1 * conv_dim + c], s2 = state[2 * conv_dim + c];
+        const float b0 = cb[c];
+        for (int t = 0; t < n_tok; ++t) {
+            const float cur = projb[(size_t)t * d_in_proj + d_inner + c];
+            const float acc = b0 + s0 * w0 + s1 * w1 + s2 * w2 + cur * w3;
+            xbcb[(size_t)t * conv_dim + c] = d_silu(acc);
+            s0 = s1; s1 = s2; s2 = cur;
+        }
+        state[0 * conv_dim + c] = s0;
+        state[1 * conv_dim + c] = s1;
+        state[2 * conv_dim + c] = s2;
+        return;
+    }
     for (int t = 0; t < n_tok; ++t) {
         const float* proj = projb + (size_t)t * d_in_proj;
         float acc = cb[c];
@@ -383,6 +533,66 @@ __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const floa
         sum += __shfl_xor_sync(0xffffffffu, sum, 8);
         if (p == 0) yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * Dh;
     }
+    for (int c = 0; c < SB; ++c) row[p * SB + c] = st[c];
+}
+
+// d_state = 128 fast path: 8 threads per (head, dim) row, each owns 16 state entries in registers (the generic
+// kernel above keeps st[] in local memory because SB is a runtime value), 512 threads per block so that the 64
+// heads of the 8192-token prefill fit one wave on the 38 SMs instead of two.
+__global__ void k_mamba_scan_b_128(const float* projb, const float* xbcb, const float* dt_b, const float* A, const float* D,
+                                   float* ss, float* yrawb, int n_tok, int n_head, int head_dim, int n_group,
+                                   int dt_off, int b_base, int c_base, int d_in_proj, int conv_dim) {
+    constexpr int SB = 16, PP = 8;
+    const int h = blockIdx.x;
+    const int tid = threadIdx.x;
+    const int d = tid >> 3, p = tid & 7;
+    if (d >= head_dim) return;
+    const int grp = h / (n_head / n_group);
+    const int i = h * head_dim + d;
+    float* row = ss + (size_t)i * 128;
+    float st[SB];
+#pragma unroll
+    for (int c = 0; c < SB; ++c) st[c] = row[p * SB + c];
+    const float Ah = A[h], Dh = D[h];
+    for (int t = 0; t < n_tok; ++t) {
+        const float* proj = projb + (size_t)t * d_in_proj;
+        const float* xbc = xbcb + (size_t)t * conv_dim;
+        // dt_sp (log1pf = ~50 instructions) belongs to the head, not to the lane: one lane per 8-group computes
+        // it and broadcasts it; the other 7 lanes only get the shuffle
+        float dt_sp = 0.0f;
+        if (p == 0) {
+            const float dt = proj[dt_off + h] + dt_b[h];
+            dt_sp = dt > 20.0f ? dt : log1pf(__expf(dt));
+        }
+        dt_sp = __shfl_sync(0xffffffffu, dt_sp, (tid & 31) & ~7);
+        const float dA = __expf(dt_sp * Ah);
+        const float* B = xbc + b_base + grp * 128 + p * SB;
+        const float* C = xbc + c_base + grp * 128 + p * SB;
+        const float x = xbc[i];
+        const float xd = x * dt_sp;
+        // the partial sums keep the generic kernel's association: this thread holds what used to be lanes 2p and
+        // 2p+1 (8 entries each); summing them as lo+hi and reducing 8 lanes with xor 1,2,4 reproduces the old
+        // 16-lane xor 1,2,4,8 tree bit for bit
+        float lo = 0.0f, hi = 0.0f;
+#pragma unroll
+        for (int c = 0; c < 8; ++c) {
+            const float v = st[c] * dA + xd * B[c];
+            st[c] = v;
+            lo += v * C[c];
+        }
+#pragma unroll
+        for (int c = 8; c < 16; ++c) {
+            const float v = st[c] * dA + xd * B[c];
+            st[c] = v;
+            hi += v * C[c];
+        }
+        float sum = lo + hi;
+        sum += __shfl_xor_sync(0xffffffffu, sum, 1);
+        sum += __shfl_xor_sync(0xffffffffu, sum, 2);
+        sum += __shfl_xor_sync(0xffffffffu, sum, 4);
+        if (p == 0) yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * Dh;
+    }
+#pragma unroll
     for (int c = 0; c < SB; ++c) row[p * SB + c] = st[c];
 }
 
@@ -601,6 +811,7 @@ struct GpuForward::Impl {
     float* d_v = nullptr;     // kv_dim
     float* d_attn = nullptr;  // n_head * vlen
     float* d_scores = nullptr; // n_head * max_ctx
+    float *d_dec_acc = nullptr, *d_dec_m = nullptr, *d_dec_l = nullptr;  // decode attention partials (split-KV)
     float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
     float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
     float *d_xn = nullptr, *d_outnorm = nullptr, *d_router = nullptr;
@@ -635,12 +846,12 @@ struct GpuForward::Impl {
     cudaEvent_t stage_ev[kStage] = {};
     int stage_next = 0;
     cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
-    std::thread copy_workers[2];         // split the host copy of an expert (up / down) across two threads
+    static constexpr int kCopyWorkers = 4;  // up and down are each halved across 4 threads
+    std::thread copy_workers[kCopyWorkers];
     std::mutex copy_mu;
     std::condition_variable copy_cv;
-    const uint8_t* copy_job[4] = {nullptr, nullptr, nullptr, nullptr};
-    size_t copy_sz[2] = {0, 0};
-    int copy_gen = 0, copy_parts = 0;
+    const uint8_t* copy_job[2 * kCopyWorkers] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    size_t copy_sz[kCopyWorkers] = {0, 0, 0, 0};    int copy_gen = 0, copy_parts = 0;
     bool copy_stop = false;
     double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
     std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
@@ -670,6 +881,13 @@ struct GpuForward::Impl {
     std::vector<uint64_t> slot_stamp;
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
+    double vfrac = 0.98;        // vram_fraction of init: the slot budget of batch_set follows it
+    int64_t mamba_slots = 0;    // mamba layers (the rows of d_conv_st / d_ssm_st)
+
+    // prefix cache: the mamba state after snap_pos tokens plus those tokens (save_prefix_snapshot)
+    int64_t snap_pos = -1;
+    std::vector<int32_t> snap_tokens;
+    std::vector<float> snap_conv, snap_ssm;
 
 
     size_t dense_bytes = 0;
@@ -795,6 +1013,7 @@ struct GpuForward::Impl {
     void attn_batch(uint64_t il, int n);
     void moe_batch(uint64_t il, int n);
     void moe_batch_old(uint64_t il, int n);
+    void batch_set(int nb_new);
 };
 
 int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
@@ -834,23 +1053,30 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     {
         const int k = stage_next++ % kStage;
         cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
-        // the host copy is the bottleneck (5.35 MiB per expert): split up and down across two workers
+        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across 4 workers
         const size_t up_bytes = (size_t)ff * up_row;
         const size_t dn_bytes = (size_t)e * dn_row;
         {
+            const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
             std::lock_guard<std::mutex> lk(copy_mu);
             copy_job[0] = h_stage[k];
             copy_job[1] = up;
-            copy_sz[0] = up_bytes;
-            copy_job[2] = h_stage[k] + up_bytes;
-            copy_job[3] = dn;
-            copy_sz[1] = dn_bytes;
+            copy_sz[0] = uh;
+            copy_job[2] = h_stage[k] + uh;
+            copy_job[3] = up + uh;
+            copy_sz[1] = up_bytes - uh;
+            copy_job[4] = h_stage[k] + up_bytes;
+            copy_job[5] = dn;
+            copy_sz[2] = dh;
+            copy_job[6] = h_stage[k] + up_bytes + dh;
+            copy_job[7] = dn + dh;
+            copy_sz[3] = dn_bytes - dh;
             copy_gen++;
         }
         copy_cv.notify_all();
         {
             std::unique_lock<std::mutex> lk(copy_mu);
-            copy_cv.wait(lk, [&] { return copy_parts >= 2 * copy_gen; });
+            copy_cv.wait(lk, [&] { return copy_parts >= Impl::kCopyWorkers * copy_gen; });
         }
         cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
         cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
@@ -909,12 +1135,39 @@ void GpuForward::Impl::attn(uint64_t il) {
     mmvq_q1(L.av, d_v);
     k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
     const float kq_scale = 1.0f / std::sqrt((float)klen);
-    const unsigned int tb = (unsigned int)((n_pos + 127) / 128);
-    k_attn_scores<<<dim3((unsigned int)n_head, tb), 128, 0, st>>>(d_q, kc, d_scores, (int)n_head, (int)kvh, (int)klen,
-                                                                 (int)n_pos, kq_scale);
-    k_attn_softmax<<<(unsigned int)n_head, 256, 0, st>>>(d_scores, (int)n_pos, (int)n_head);
-    k_attn_out<<<(unsigned int)n_head, (unsigned int)vlen, 0, st>>>(d_scores, vc, d_attn, (int)n_head, (int)kvh,
-                                                                  (int)vlen, (int)n_pos);
+    if (std::getenv("STRATA_NEMOTRON_NEW_DEC") == nullptr) {
+        const unsigned int tb = (unsigned int)((n_pos + 127) / 128);
+        k_attn_scores<<<dim3((unsigned int)n_head, tb), 128, 0, st>>>(d_q, kc, d_scores, (int)n_head, (int)kvh, (int)klen,
+                                                                     (int)n_pos, kq_scale);
+        k_attn_softmax<<<(unsigned int)n_head, 256, 0, st>>>(d_scores, (int)n_pos, (int)n_head);
+        k_attn_out<<<(unsigned int)n_head, (unsigned int)vlen, 0, st>>>(d_scores, vc, d_attn, (int)n_head, (int)kvh,
+                                                                      (int)vlen, (int)n_pos);
+    } else {
+        // TC decode attention (nemofa k1x64: the 16 heads in the m16 of mma) split over the prefix; the partials
+        // (acc, m, l) combine with k_decode_attn_combine exactly like the float path's
+        static const bool fa_dec_on = std::getenv("STRATA_NEMOTRON_NO_FA_DEC") == nullptr;
+        const int dec_split = 76;   // 76 x 2 kv heads = 152 blocks: four 64-thread blocks per SM (shared 24 KiB each)
+        const int per = ((int)n_pos + dec_split - 1) / dec_split;
+        const size_t n_part = (size_t)dec_split * (size_t)kvh * 16;
+        if (!d_dec_acc) {
+            cu(cudaMalloc((void**)&d_dec_acc, n_part * 128 * sizeof(float)), "dec acc");
+            cu(cudaMalloc((void**)&d_dec_m, n_part * sizeof(float)), "dec m");
+            cu(cudaMalloc((void**)&d_dec_l, n_part * sizeof(float)), "dec l");
+        }
+        bool fa_dec = false;
+        if (fa_dec_on) {
+            k_f32_to_f16<<<(unsigned)((n_head * klen + 255) / 256), 256, 0, st>>>(d_q, d_qh, (int)(n_head * klen));
+            fa_dec = nemofa::nemofa_launch(dim3((unsigned)dec_split, (unsigned)kvh), dim3(64), st, d_qh, kc, vc, d_attn, 1,
+                                           (int)n_pos, (int)pos, (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
+                                           nemofa::k1x64, nullptr, (int)kvd, (int)klen, per, d_dec_acc, d_dec_m, d_dec_l);
+        }
+        if (!fa_dec) {
+            k_decode_attn_split<<<dim3((unsigned)dec_split, (unsigned)kvh), 256, 0, st>>>(d_q, kc, vc, (int)kvd, (int)n_pos,
+                                                                                          dec_split, kq_scale, d_dec_acc,
+                                                                                          d_dec_m, d_dec_l);
+        }
+        k_decode_attn_combine<<<(unsigned)kvh, 128, 0, st>>>(d_dec_acc, d_dec_m, d_dec_l, dec_split, (int)kvh, d_attn);
+    }
     strata::kernels::native_quantize_q8_1(d_attn, d_xq, (int)(n_head * vlen), 1, st);
     strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_xq, d_y, (int)L.ao.n_in, (int)L.ao.n_out, 1, st);
     k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_x, d_y, (int)e);
@@ -935,15 +1188,30 @@ void GpuForward::Impl::moe(uint64_t il) {
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
-    for (int64_t i = 0; i < used; ++i) {
-        const int ex = idx_host[(size_t)i];
-        const int s = expert_slot(il, ex);
-        const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
-        const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
-        strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
-        k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
-        strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
-                                     (int)ff, (int)e, 1, st);
+    // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA
+    {
+        const int key0 = (int)il * (int)n_exp;
+        int hit_i[16], miss_i[16];
+        int nh = 0, nm = 0;
+        for (int64_t i = 0; i < used; ++i) {
+            if (slot_map.find(key0 + idx_host[(size_t)i]) != slot_map.end()) hit_i[nh++] = (int)i;
+            else miss_i[nm++] = (int)i;
+        }
+        for (int pass = 0; pass < 2; ++pass) {
+            const int cnt = pass == 0 ? nh : nm;
+            const int* lst = pass == 0 ? hit_i : miss_i;
+            for (int q = 0; q < cnt; ++q) {
+                const int64_t i = (int64_t)lst[q];
+                const int ex = idx_host[(size_t)i];
+                const int s = expert_slot(il, ex);
+                const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
+                const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
+                strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
+                k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
+                strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
+                                             (int)ff, (int)e, 1, st);
+            }
+        }
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
@@ -972,12 +1240,15 @@ GpuForward::~GpuForward() {
             I.copy_stop = true;
         }
         I.copy_cv.notify_all();
-        for (int w = 0; w < 2; ++w) if (I.copy_workers[w].joinable()) I.copy_workers[w].join();
+        for (int w = 0; w < Impl::kCopyWorkers; ++w) if (I.copy_workers[w].joinable()) I.copy_workers[w].join();
         for (auto& ev : I.slot_ev) if (ev) cudaEventDestroy(ev);
         if (I.slots_free_ev) cudaEventDestroy(I.slots_free_ev);
         if (I.st_copy) cudaStreamDestroy(I.st_copy);
         if (I.d_slots) cudaFree(I.d_slots);
         if (I.d_scores) cudaFree(I.d_scores);
+        if (I.d_dec_acc) cudaFree(I.d_dec_acc);
+        if (I.d_dec_m) cudaFree(I.d_dec_m);
+        if (I.d_dec_l) cudaFree(I.d_dec_l);
         if (I.d_moe_out) cudaFree(I.d_moe_out);
         if (I.d_x) cudaFree(I.d_x);
         if (I.d_xq) cudaFree(I.d_xq);
@@ -1038,6 +1309,96 @@ GpuForward::~GpuForward() {
         if (I.st) cudaStreamDestroy(I.st);
         delete impl_;
         impl_ = nullptr;
+    }
+}
+
+// Re-allocates the batch buffers for a new cap and re-budgets the expert slots from the free VRAM: a small cap
+// after the prefill (the per-token decode does not touch the batch buffers) leaves ~3 GB more for the slots.
+void GpuForward::Impl::batch_set(int nb_new) {
+    if (nb_new <= 0) return;
+    if (nb_new == batch_cap && d_xb != nullptr) return;
+    try {
+        sync();
+        auto fv = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
+        fv(d_xb); fv(d_xnb); fv(d_xqb); fv(d_xq2b); fv(d_projb); fv(d_ynormb); fv(d_xbcm);
+        fv(d_gxq); fv(d_gxq2); fv(d_gff); fv(d_ge); fv(d_list_tok); fv(d_old_pos); fv(d_inv_pair);
+        fv(d_yb); fv(d_qb); fv(d_kb); fv(d_vb); fv(d_attnb); fv(d_routerb); fv(d_wb); fv(d_idxb); fv(d_ffb); fv(d_moesb);
+        fv(d_qh);
+        // the TC attention pack buffers (kv_max * max_ctx * head_dim halfs each, ~252 MiB at the 200k window) are
+        // only used by the batched prefill: a decode-sized cap frees them for the expert slots (before the budget)
+        if (nb_new < 256) {
+            fv(d_kpack);
+            fv(d_vpack);
+        } else if (!d_kpack) {
+            int64_t kv_max = 1;
+            for (size_t k2 = 0; k2 < g->kv_heads.size(); ++k2)
+                if ((int64_t)g->kv_heads[k2] > kv_max) kv_max = (int64_t)g->kv_heads[k2];
+            cu(cudaMalloc((void**)&d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->key_len * sizeof(__half)), "d_kpack");
+            cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
+        }
+        if (d_slots) { cudaFree(d_slots); d_slots = nullptr; }
+        for (auto& ev : slot_ev) if (ev) cudaEventDestroy(ev);
+        slot_ev.clear();
+        slot_map.clear();
+        n_loaded = 0;
+        slot_key.clear();
+        slot_stamp.clear();
+        tick = 0;
+        const int nb = nb_new;
+        const int64_t e = (int64_t)g->n_embd;
+        const int64_t max_in = std::max<int64_t>({e, (int64_t)g->ssm_inner, (int64_t)g->n_head * (int64_t)g->key_len,
+                                                  (int64_t)g->shared_ff});
+        cu(cudaMalloc((void**)&d_qh, (size_t)nb * (size_t)g->n_head * (size_t)g->key_len * sizeof(__half)), "d_qh");
+        const size_t qe = (size_t)nb * (size_t)(max_in / 32) * 36;
+        cu(cudaMalloc((void**)&d_xb, (size_t)nb * (size_t)e * sizeof(float)), "d_xb");
+        cu(cudaMalloc((void**)&d_xnb, (size_t)nb * (size_t)e * sizeof(float)), "d_xnb");
+        cu(cudaMalloc((void**)&d_xqb, qe), "d_xqb");
+        cu(cudaMalloc((void**)&d_xq2b, qe), "d_xq2b");
+        cu(cudaMalloc((void**)&d_projb, (size_t)nb * (size_t)(2 * g->ssm_inner + 2 * g->ssm_group * g->ssm_state + g->ssm_dt_rank) * sizeof(float)), "d_projb");
+        cu(cudaMalloc((void**)&d_ynormb, (size_t)nb * (size_t)g->ssm_inner * sizeof(float)), "d_ynormb");
+        cu(cudaMalloc((void**)&d_xbcm, (size_t)nb * (size_t)(g->ssm_inner + 2 * g->ssm_group * g->ssm_state) * sizeof(float)), "d_xbcm");
+        const size_t pairs = (size_t)nb * (size_t)g->n_expert_used;
+        const size_t colq = (size_t)(g->n_embd / 32) * 36;
+        const size_t colq2 = (size_t)(g->expert_ff / 32) * 36;
+        cu(cudaMalloc((void**)&d_gxq, pairs * colq), "d_gxq");
+        cu(cudaMalloc((void**)&d_gxq2, pairs * colq2), "d_gxq2");
+        cu(cudaMalloc((void**)&d_gff, pairs * (size_t)g->expert_ff * sizeof(float)), "d_gff");
+        cu(cudaMalloc((void**)&d_ge, pairs * (size_t)g->n_embd * sizeof(float)), "d_ge");
+        cu(cudaMalloc((void**)&d_list_tok, pairs * sizeof(int)), "d_list_tok");
+        cu(cudaMalloc((void**)&d_old_pos, pairs * sizeof(int)), "d_old_pos");
+        cu(cudaMalloc((void**)&d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
+        idx_host_b.assign(pairs, 0);
+        list_tok.assign(pairs, 0);
+        old_pos.assign(pairs, 0);
+        inv_pair.assign(pairs, 0);
+        cu(cudaMalloc((void**)&d_yb, (size_t)nb * (size_t)e * sizeof(float)), "d_yb");
+        cu(cudaMalloc((void**)&d_qb, (size_t)nb * (size_t)(g->n_head * g->key_len) * sizeof(float)), "d_qb");
+        cu(cudaMalloc((void**)&d_kb, (size_t)nb * (size_t)kv_dim * sizeof(float)), "d_kb");
+        cu(cudaMalloc((void**)&d_vb, (size_t)nb * (size_t)kv_dim * sizeof(float)), "d_vb");
+        cu(cudaMalloc((void**)&d_attnb, (size_t)nb * (size_t)(g->n_head * g->value_len) * sizeof(float)), "d_attnb");
+        cu(cudaMalloc((void**)&d_routerb, (size_t)nb * (size_t)g->n_expert * sizeof(float)), "d_routerb");
+        cu(cudaMalloc((void**)&d_wb, (size_t)nb * (size_t)g->n_expert_used * sizeof(float)), "d_wb");
+        cu(cudaMalloc((void**)&d_idxb, (size_t)nb * (size_t)g->n_expert_used * sizeof(int)), "d_idxb");
+        cu(cudaMalloc((void**)&d_ffb, (size_t)nb * (size_t)std::max(g->expert_ff, g->shared_ff) * sizeof(float)), "d_ffb");
+        cu(cudaMalloc((void**)&d_moesb, (size_t)nb * (size_t)e * sizeof(float)), "d_moesb");
+        idx_host_b.assign((size_t)nb * (size_t)g->n_expert_used, 0);
+        size_t free_b = 0, total_b = 0;
+        cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
+        const size_t reserve = (size_t)(64ull << 20);
+        const size_t budget = free_b > reserve ? (size_t)(vfrac * (double)(free_b - reserve)) : 0;
+        n_slots = slot_bytes ? (int64_t)(budget / (size_t)slot_bytes) : 0;
+        slot_ev.resize((size_t)n_slots);
+        for (size_t k = 0; k < slot_ev.size(); ++k) cu(cudaEventCreateWithFlags(&slot_ev[k], cudaEventDisableTiming), "slot ev");
+        if (n_slots > 0) {
+            cu(cudaMalloc((void**)&d_slots, (size_t)n_slots * (size_t)slot_bytes), "d_slots");
+            slots_bytes = (size_t)n_slots * (size_t)slot_bytes;
+        }
+        slot_key.assign((size_t)n_slots, -1);
+        slot_stamp.assign((size_t)n_slots, 0);
+        batch_cap = nb_new;
+    } catch (const std::exception& ex) {
+        std::fprintf(stderr, "nemotron gpu batch_set(%d): %s\n", nb_new, ex.what());
+        throw;
     }
 }
 
@@ -1128,6 +1489,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             }
         }
         I.slot_bytes = (int64_t)slot_bytes;
+        I.mamba_slots = mamba_slot;
+        I.vfrac = vram_fraction;
 
         for (int k = 0; k < Impl::kStage; ++k) {
             cu(cudaHostAlloc((void**)&I.h_stage[k], (size_t)slot_bytes, cudaHostAllocDefault), "h_stage");
@@ -1213,7 +1576,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         // expert slots from the free VRAM
         size_t free_b = 0, total_b = 0;
         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
-        const size_t reserve = (size_t)(256ull << 20);
+        const size_t reserve = (size_t)(64ull << 20);
         const size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
         I.n_slots = slot_bytes ? (int64_t)(budget / slot_bytes) : 0;
         cu(cudaStreamCreate(&I.st_copy), "copy stream");
@@ -1222,13 +1585,13 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaEventCreateWithFlags(&I.slot_ev[k], cudaEventDisableTiming), "slot ev");
         cu(cudaEventCreateWithFlags(&I.slots_free_ev, cudaEventDisableTiming), "slots free ev");
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free rec");
-        for (int w = 0; w < 2; ++w) {
+        for (int w = 0; w < Impl::kCopyWorkers; ++w) {
             I.copy_workers[w] = std::thread([&I, w]() {
                 for (;;) {
                     int gen;
                     {
                         std::unique_lock<std::mutex> lk(I.copy_mu);
-                        I.copy_cv.wait(lk, [&] { return I.copy_stop || I.copy_parts < 2 * I.copy_gen; });
+                        I.copy_cv.wait(lk, [&] { return I.copy_stop || I.copy_parts < Impl::kCopyWorkers * I.copy_gen; });
                         if (I.copy_stop) return;
                         gen = I.copy_gen;
                     }
@@ -1320,13 +1683,24 @@ void GpuForward::step(int32_t token) {
     I.pos = pos_;
     dequant_row_to(I.embed_cpu, token, I.x_.data());
     cu(cudaMemcpyAsync(I.d_x, I.x_.data(), (size_t)g.n_embd * sizeof(float), cudaMemcpyHostToDevice, I.st), "embed h2d");
+    static const bool sprof = std::getenv("STRATA_NEMOTRON_STEP_PROF") != nullptr;
+    double sp_attn = 0.0, sp_moe = 0.0, sp_mamba = 0.0;
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<1, 256, 0, I.st>>>(I.d_x, I.layers[(size_t)il].norm, I.d_xn, (int)g.n_embd, (float)g.eps);
         strata::kernels::native_quantize_q8_1(I.d_xn, I.d_xq, (int)g.n_embd, 1, I.st);
+        if (sprof) I.sync();
+        const auto ts0 = std::chrono::steady_clock::now();
         if (lw.is_mamba) I.mamba(il);
         else if (lw.is_attn) I.attn(il);
         else I.moe(il);
+        if (sprof) {
+            I.sync();
+            const double dt = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ts0).count();
+            if (lw.is_attn) sp_attn += dt;
+            else if (lw.is_mamba) sp_mamba += dt;
+            else sp_moe += dt;
+        }
     }
     k_rmsnorm_rows<<<1, 256, 0, I.st>>>(I.d_x, I.d_outnorm, I.d_xn, (int)g.n_embd, (float)g.eps);
     strata::kernels::native_quantize_q8_1(I.d_xn, I.d_xq, (int)g.n_embd, 1, I.st);
@@ -1338,6 +1712,12 @@ void GpuForward::step(int32_t token) {
     hits_ = I.hits;
     misses_ = I.misses;
     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    if (sprof) {
+        std::printf("step prof: attn %.2f moe %.2f mamba %.2f (sum %.2f) total %.2f ms; hits %llu misses %llu slots %lld\n",
+                    sp_attn, sp_moe, sp_mamba, sp_attn + sp_moe + sp_mamba, last_step_ms_,
+                    (unsigned long long)hits_, (unsigned long long)misses_, (long long)slots_);
+        std::fflush(stdout);
+    }
 }
 
 
@@ -1377,14 +1757,22 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     pm(-1);
     tc_prefill_cols(L.ssm_in, d_xqb, d_projb, n);
     pm(0);
-    k_mamba_conv_b<<<(unsigned)((conv_dim + 127) / 128), 128, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
+    k_mamba_conv_b<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
                                                                      (int)conv_dim, (int)d_conv, (int)d_in_proj);
     pm(1);
-    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 16), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
-                                                                  (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
-                                                                  (int)(d_inner + conv_dim), (int)d_inner,
-                                                                  (int)(d_inner + n_group * d_state), (int)d_in_proj,
-                                                                  (int)conv_dim);
+    if (d_state == 128 && head_dim * 8 <= 1024) {
+        k_mamba_scan_b_128<<<(unsigned)n_head, (unsigned)(head_dim * 8), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb,
+                                                                              n, (int)n_head, (int)head_dim, (int)n_group,
+                                                                              (int)(d_inner + conv_dim), (int)d_inner,
+                                                                              (int)(d_inner + n_group * d_state), (int)d_in_proj,
+                                                                              (int)conv_dim);
+    } else {
+        k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 16), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
+                                                                      (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
+                                                                      (int)(d_inner + conv_dim), (int)d_inner,
+                                                                      (int)(d_inner + n_group * d_state), (int)d_in_proj,
+                                                                      (int)conv_dim);
+    }
     pm(2);
     k_mamba_norm_b<<<dim3((unsigned)n_group, (unsigned)n), (unsigned)gs, 0, st>>>(d_projb, d_attnb, L.nw, d_ynormb, n,
                                                                                 (int)d_inner, (int)gs, (float)g->eps,
@@ -1413,10 +1801,11 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     mmvq_cols(L.aq, d_xqb, d_qb, n);
     mmvq_cols(L.ak, d_xqb, d_kb, n);
     mmvq_cols(L.av, d_xqb, d_vb, n);
-    for (int i = 0; i < n; ++i)
-        k_kv_store<<<(unsigned)((kvd + 255) / 256), 256, 0, st>>>(d_kb + (size_t)i * (size_t)kvd, d_vb + (size_t)i * (size_t)kvd,
-                                                                  kc + (size_t)(pos + i) * (size_t)kvd,
-                                                                  vc + (size_t)(pos + i) * (size_t)kvd, (int)kvd);
+    {
+        const size_t total = (size_t)n * (size_t)kvd;
+        k_kv_store_b<<<(unsigned)((total + 255) / 256), 256, 0, st>>>(d_kb, d_vb, kc + (size_t)pos * (size_t)kvd,
+                                                                      vc + (size_t)pos * (size_t)kvd, (int)kvd, n);
+    }
     const float kq_scale = 1.0f / std::sqrt((float)klen);
     // the TC flash-attention kernel wants the visible prefix packed by KV head
     {
@@ -1425,18 +1814,41 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
         const unsigned pg = (unsigned)((pack_elems + 255) / 256);
         const int qelems = n * (int)qdim;
         const bool fa_on = std::getenv("STRATA_NEMOTRON_NO_FA") == nullptr;
+        if (fa_on && !d_kpack) {
+            // the decode-sized batch_set freed the pack buffers (see batch_set): a short step_many re-makes them
+            int64_t kv_max = 1;
+            for (size_t k2 = 0; k2 < g->kv_heads.size(); ++k2)
+                if ((int64_t)g->kv_heads[k2] > kv_max) kv_max = (int64_t)g->kv_heads[k2];
+            cu(cudaMalloc((void**)&d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->key_len * sizeof(__half)), "d_kpack");
+            cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
+        }
         if (fa_on) {
             k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
             k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
         }
-        constexpr int kQs = 8, kSlice = 64;
+        constexpr int kQs = 16, kSlice = 32;
         using C = nemofa::Cfg<kQs, kSlice>;
         dim3 grid((unsigned)((n + kQs - 1) / kQs), (unsigned)kvh);
         dim3 block((unsigned)C::Threads);
+        static unsigned long long* d_faprof = nullptr;
+        static const bool fa_prof = std::getenv("STRATA_NEMOTRON_FA_PROF") != nullptr;
+        if (fa_prof) {
+            if (!d_faprof) cu(cudaMalloc((void**)&d_faprof, 8 * sizeof(unsigned long long)), "fa prof");
+            cu(cudaMemsetAsync(d_faprof, 0, 8 * sizeof(unsigned long long), st), "fa prof zero");
+        }
         const bool ok = fa_on && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
                                                        (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                                       nemofa::k8x64);
+                                                       nemofa::k16x32, fa_prof ? d_faprof : nullptr);
+        if (fa_prof && ok) {
+            sync();
+            unsigned long long hp[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            cu(cudaMemcpy(hp, d_faprof, 8 * sizeof(unsigned long long), cudaMemcpyDeviceToHost), "fa prof d2h");
+            const double ft = (double)(hp[0] + hp[1] + hp[2] + hp[3] + hp[4]) + 1.0;
+            std::printf("fa prof n=%d P=%d: Kload %.1f%% QK %.1f%% Vload %.1f%% softmax %.1f%% PV %.1f%%\n", n, P,
+                        100.0 * hp[0] / ft, 100.0 * hp[1] / ft, 100.0 * hp[2] / ft, 100.0 * hp[3] / ft, 100.0 * hp[4] / ft);
+            std::fflush(stdout);
+        }
         if (!ok) {
             // the kernel could not serve this geometry: the per-token path stays as the fallback
             for (int i = 0; i < n; ++i) {
@@ -1450,7 +1862,7 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             }
         }
     }
-    quantize_cols(d_attnb, d_xqb, (int)(n_head * vlen), n);
+    strata::kernels::quantize_q8_1_rows(d_attnb, n, n_head * vlen, d_xqb, st);
     mmvq_cols(L.ao, d_xqb, d_yb, n);
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
 }
@@ -1512,16 +1924,17 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     sync();
 
     // group the (token, expert) pairs by expert: the grouped row r holds the original pair order[r], and
-    // the expert groups are the runs of equal expert ids inside it.
-    std::vector<int> order((size_t)pairs, 0);
-    for (int64_t p = 0; p < pairs; ++p) order[(size_t)p] = (int)p;
-    std::stable_sort(order.begin(), order.end(),
-                     [&](int a, int b) { return idx_host_b[(size_t)a] < idx_host_b[(size_t)b]; });
-    for (int64_t r = 0; r < pairs; ++r) {
-        const int p = order[(size_t)r];
+    // the expert groups are the runs of equal expert ids inside it. Counting sort over the n_exp buckets keeps
+    // the stable order of std::stable_sort (pairs of an expert stay in pair order) at O(pairs).
+    std::vector<int> cnt((size_t)n_exp + 1, 0);
+    for (int64_t p = 0; p < pairs; ++p) cnt[(size_t)idx_host_b[(size_t)p] + 1]++;
+    for (int64_t ex = 0; ex < n_exp; ++ex) cnt[(size_t)ex + 1] += cnt[(size_t)ex];
+    for (int64_t p = 0; p < pairs; ++p) {
+        const int ex = idx_host_b[(size_t)p];
+        const int r = cnt[(size_t)ex]++;
         list_tok[(size_t)r] = (int)(p / used);
-        old_pos[(size_t)r] = p;
-        inv_pair[p] = (int)r;
+        old_pos[(size_t)r] = (int)p;
+        inv_pair[(size_t)p] = r;
     }
     cu(cudaMemcpyAsync(d_list_tok, list_tok.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
     cu(cudaMemcpyAsync(d_old_pos, old_pos.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
@@ -1558,9 +1971,9 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     static const bool no_tc = std::getenv("STRATA_NEMOTRON_NO_TC") != nullptr;
         for (int64_t r0 = 0; r0 < pairs; ) {
-        const int ex = idx_host_b[(size_t)order[(size_t)r0]];
+        const int ex = idx_host_b[(size_t)old_pos[(size_t)r0]];
         int64_t r1 = r0 + 1;
-        while (r1 < pairs && idx_host_b[(size_t)order[(size_t)r1]] == ex) ++r1;
+        while (r1 < pairs && idx_host_b[(size_t)old_pos[(size_t)r1]] == ex) ++r1;
         const int64_t k = r1 - r0;
         const int64_t off = r0;
                 const int sl = expert_slot(il, ex);
@@ -1624,6 +2037,42 @@ void GpuForward::set_batch_cap(int n) {
     if (impl_) impl_->batch_cap = n;
 }
 
+void GpuForward::resize_batch(int n) {
+    if (!impl_ || n <= 0) return;
+    impl_->batch_set(n);
+    batch_cap_ = impl_->batch_cap;
+    slots_ = (uint64_t)impl_->n_slots;
+}
+
+void GpuForward::save_prefix_snapshot(const int32_t* tokens, int64_t n) {
+    if (!impl_ || n <= 0) return;
+    Impl& I = *impl_;
+    I.sync();
+    const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
+    const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
+    I.snap_conv.resize(nc);
+    I.snap_ssm.resize(ns);
+    if (nc) cu(cudaMemcpy(I.snap_conv.data(), I.d_conv_st, nc * sizeof(float), cudaMemcpyDeviceToHost), "snap conv");
+    if (ns) cu(cudaMemcpy(I.snap_ssm.data(), I.d_ssm_st, ns * sizeof(float), cudaMemcpyDeviceToHost), "snap ssm");
+    I.snap_tokens.assign(tokens, tokens + n);
+    I.snap_pos = n;
+}
+
+int64_t GpuForward::try_resume_prefix(const int32_t* tokens, int64_t n) {
+    if (!impl_ || n <= 0) return 0;
+    Impl& I = *impl_;
+    const int64_t m = I.snap_pos;
+    if (m <= 0 || n < m || (int64_t)I.snap_tokens.size() != m) return 0;
+    if (std::memcmp(I.snap_tokens.data(), tokens, (size_t)m * sizeof(int32_t)) != 0) return 0;
+    const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
+    const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
+    if (nc) cu(cudaMemcpyAsync(I.d_conv_st, I.snap_conv.data(), nc * sizeof(float), cudaMemcpyHostToDevice, I.st), "restore conv");
+    if (ns) cu(cudaMemcpyAsync(I.d_ssm_st, I.snap_ssm.data(), ns * sizeof(float), cudaMemcpyHostToDevice, I.st), "restore ssm");
+    pos_ = m;
+    I.pos = m;
+    return m;
+}
+
 void GpuForward::step_many(const int32_t* tokens, int n) {
     if (n <= 0) return;
     if (n == 1) {
@@ -1650,7 +2099,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.layers[(size_t)il].norm, I.d_xnb, (int)e, (float)g.eps);
-        I.quantize_cols(I.d_xnb, I.d_xqb, (int)e, n);
+        strata::kernels::quantize_q8_1_rows(I.d_xnb, n, e, I.d_xqb, I.st);
         if (lw.is_mamba) I.mamba_batch(il, n);
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
@@ -1668,7 +2117,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     }
     // final norm for all rows; logits only for the last token
     k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.d_outnorm, I.d_xnb, (int)e, (float)g.eps);
-    I.quantize_cols(I.d_xnb, I.d_xqb, (int)e, n);
+    strata::kernels::quantize_q8_1_rows(I.d_xnb, n, e, I.d_xqb, I.st);
     {
         const int i = n - 1;
         const void* xq_last = reinterpret_cast<const uint8_t*>(I.d_xqb) + (size_t)i * (size_t)(e / 32) * 36;
@@ -1691,7 +2140,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         std::printf("profile batch n=%d: mamba %.2f ms (%.2f/tok), attn %.2f (%.2f/tok), moe %.2f (%.2f/tok), total %.2f (%.2f/tok); hits %llu misses %llu\n",
                     n, sm, sm / n, sa, sa / n, sf, sf / n, tot, tot / n, (unsigned long long)I.hits, (unsigned long long)I.misses);
         std::fflush(stdout);
-        if (--I.prof_left == 0) I.prof = false;
+        if (std::getenv("STRATA_NEMOTRON_PROFILE_ALL") == nullptr && --I.prof_left == 0) I.prof = false;
     }
     pos_ += n;
     I.pos = pos_;
