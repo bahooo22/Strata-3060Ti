@@ -17,6 +17,7 @@
 #include "nemotron_gpu.hpp"
 #include "nemotron_geometry.hpp"
 #include "nemotron_http.hpp"
+#include "nemotron_serve.hpp"
 #include "nemotron_tokenizer.hpp"
 #include "nemotron_weights.hpp"
 #include "strata/artifact/gguf_reader.hpp"
@@ -43,7 +44,8 @@ void usage() {
         "  --vram-frac F             share of the free VRAM for the expert slots (default 0.85)\n"
         "  --tokenize TEXT           tokenize TEXT with the GGUF's gpt2/pixtral tokenizer and print the ids\n"
         "  --detokenize 1,2,3        print the text of these ids\n"
-        "  --serve PORT              serve an OpenAI-compatible HTTP API on 127.0.0.1:PORT (CUDA path, greedy)\n");
+        "  --http PORT               serve an OpenAI-compatible HTTP API on 127.0.0.1:PORT (CUDA path, greedy)\n"
+        "  --serve                   the engine stdin/stdout line protocol (READY, GEN, T, DONE; serve.server)\n");
 }
 
 std::vector<int32_t> parse_ids(const std::string& s) {
@@ -147,6 +149,7 @@ int run(int argc, char** argv) {
     double vram_frac = 0.85;
     std::string tokenize_text, detokenize_ids;
     int serve_port = 0;
+    bool serve_stdin = false;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -172,7 +175,8 @@ int run(int argc, char** argv) {
             else if (std::strcmp(a, "--vram-frac") == 0) vram_frac = std::atof(next("--vram-frac").c_str());
             else if (std::strcmp(a, "--tokenize") == 0) tokenize_text = next("--tokenize");
             else if (std::strcmp(a, "--detokenize") == 0) detokenize_ids = next("--detokenize");
-            else if (std::strcmp(a, "--serve") == 0) serve_port = std::atoi(next("--serve").c_str());
+            else if (std::strcmp(a, "--http") == 0) serve_port = std::atoi(next("--http").c_str());
+            else if (std::strcmp(a, "--serve") == 0) serve_stdin = true;
             else if (a[0] != '-' && path.empty()) path = a;
             else { std::fprintf(stderr, "strata nemotron_h_moe: unknown argument %s\n", a); return 2; }
         } catch (const std::exception& e) {
@@ -217,7 +221,7 @@ int run(int argc, char** argv) {
             }
             return 0;
         }
-        if (info || (!have_prompt && max_new == 0)) {
+        if (!serve_stdin && (info || (!have_prompt && max_new == 0))) {
             std::fputs(summary(g).c_str(), stdout);
             if (!info) std::printf("  (stage 2: --prompt-ids runs the CPU reference forward, --cuda the CUDA decode path)\n");
             return 0;
@@ -228,6 +232,7 @@ int run(int argc, char** argv) {
             std::fprintf(stderr, "strata nemotron_h_moe: weights: %s\n", werr.c_str());
             return 2;
         }
+        if (serve_stdin) return run_serve(f, g, w, max_ctx, vram_frac);
         std::vector<int32_t> prompt = parse_ids(prompt_ids_arg);
         if (!prompt_file.empty()) prompt = parse_ids_file(prompt_file);
         if (prompt.empty()) {

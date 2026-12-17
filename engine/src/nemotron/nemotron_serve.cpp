@@ -1,0 +1,129 @@
+// src/nemotron/nemotron_serve.cpp - the Strata engine stdin/stdout line protocol for Nemotron 3.5 Lightning.
+#include "nemotron_serve.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "nemotron_gpu.hpp"
+#include "nemotron_tokenizer.hpp"
+
+namespace strata::nemotron {
+
+namespace {
+
+std::vector<int32_t> parse_ids_csv(const std::string& s) {
+    std::vector<int32_t> out;
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find(',', i);
+        if (j == std::string::npos) j = s.size();
+        if (j > i) out.push_back((int32_t)std::strtol(s.substr(i, j - i).c_str(), nullptr, 10));
+        i = j + 1;
+    }
+    return out;
+}
+
+}  // namespace
+
+int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t max_ctx, double vram_frac) {
+    try {
+        Tokenizer tk;
+        const std::string terr = tk.init(f);
+        if (!terr.empty()) {
+            std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", terr.c_str());
+            return 2;
+        }
+        GpuForward fw;
+        std::string ferr;
+        if (!fw.init(g, w, max_ctx, vram_frac, ferr)) {
+            std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", ferr.c_str());
+            return 2;
+        }
+        std::fprintf(stderr, "%s\n", fw.vram_report().c_str());
+        int eos = 11;
+        if (const MetaValue* v = f.get("tokenizer.ggml.eos_token_id")) eos = (int)v->u;
+        const int im_end = tk.token_id("<|im_end|>");
+        std::printf("READY %lld\n", (long long)max_ctx);
+        std::fflush(stdout);
+
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) line.pop_back();
+            if (line.empty()) continue;
+            if (line.rfind("QUIT", 0) == 0) break;
+            if (line.rfind("STOP", 0) == 0) continue;
+            if (line.rfind("GEN ", 0) != 0) continue;
+
+            // GEN <max_new> [key=value ...] <id,id,...>
+            std::vector<std::string> tok;
+            {
+                size_t i = 4;
+                while (i < line.size()) {
+                    while (i < line.size() && line[i] == ' ') ++i;
+                    size_t j = i;
+                    while (j < line.size() && line[j] != ' ') ++j;
+                    if (j > i) tok.push_back(line.substr(i, j - i));
+                    i = j;
+                }
+            }
+            if (tok.size() < 2) {
+                std::printf("ERR GEN needs <max_new> and the ids\n");
+                std::fflush(stdout);
+                continue;
+            }
+            const int max_new = std::atoi(tok[0].c_str());
+            const std::vector<int32_t> prompt = parse_ids_csv(tok.back());
+            if (prompt.empty() || max_new < 0) {
+                std::printf("ERR GEN: bad max_new or empty ids\n");
+                std::fflush(stdout);
+                continue;
+            }
+            if ((int64_t)prompt.size() + max_new > max_ctx) {
+                std::printf("ERR prompt + max_new exceeds the context (%lld)\n", (long long)max_ctx);
+                std::fflush(stdout);
+                continue;
+            }
+            using clk = std::chrono::steady_clock;
+            const auto t0 = clk::now();
+            fw.reset();
+            for (size_t i = 0; i < prompt.size();) {
+                const size_t bn = std::min<size_t>(8, prompt.size() - i);
+                fw.step_many(prompt.data() + i, (int)bn);
+                i += bn;
+            }
+            const double prompt_ms = std::chrono::duration<double, std::milli>(clk::now() - t0).count();
+            const auto td = clk::now();
+            int gen = 0;
+            const char* finish = "length";
+            for (int k = 0; k < max_new; ++k) {
+                const std::vector<float>& lg = fw.logits();
+                const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
+                if (best == eos || best == im_end) {
+                    finish = "stop";
+                    break;
+                }
+                std::printf("T %d\n", (int)best);
+                std::fflush(stdout);
+                ++gen;
+                if (k + 1 < max_new) fw.step(best);
+            }
+            const double decode_ms = std::chrono::duration<double, std::milli>(clk::now() - td).count();
+            std::printf("DONE %d %d %.1f %.1f %s\n", gen, (int)prompt.size(), prompt_ms, decode_ms, finish);
+            std::fflush(stdout);
+        }
+        return 0;
+    } catch (const std::exception& e) {
+        std::printf("ERR %s\n", e.what());
+        std::fflush(stdout);
+        std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", e.what());
+        return 2;
+    }
+}
+
+}  // namespace strata::nemotron
