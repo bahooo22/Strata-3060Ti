@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <numeric>
@@ -84,7 +85,21 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
                 bool timing) {
     using clk = std::chrono::steady_clock;
     const auto t0 = clk::now();
-    for (size_t i = 0; i < prompt.size();) {
+    bool split_done = false;
+    if constexpr (std::is_same_v<Fwd, GpuForward>) {
+        // diagnostic: split the prefill at N (prefill equivalence test A/B)
+        if (const char* sa = std::getenv("STRATA_NEMOTRON_SPLIT_AT")) {
+            const int nsp = std::atoi(sa);
+            if (nsp > 0 && nsp < (int)prompt.size()) {
+                fw.step_many(prompt.data(), nsp);
+                if (std::getenv("STRATA_NEMOTRON_SPLIT_NOSNAP") == nullptr) fw.save_prefix_snapshot(prompt.data(), nsp);
+                if (const char* mo = std::getenv("STRATA_NEMOTRON_LOGITS_MID")) write_f32(mo, fw.logits().data(), fw.logits().size());
+                fw.step_many(prompt.data() + nsp, (int)(prompt.size() - nsp));
+                split_done = true;
+            }
+        }
+    }
+    for (size_t i = 0; !split_done && i < prompt.size();) {
         const size_t bn = std::min<size_t>(8192, prompt.size() - i);
         const auto ts = clk::now();
         fw.step_many(prompt.data() + i, (int)bn);
@@ -135,6 +150,9 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
         if (step + 1 < max_new) {
             const auto ts = clk::now();
             fw.step(best);
+            if (step == 0) {
+                if (const char* so = std::getenv("STRATA_NEMOTRON_LOGITS_STEP1")) write_f32(so, fw.logits().data(), fw.logits().size());
+            }
             if (timing)
                 std::printf("gen[%d] step %.2fs\n", step, std::chrono::duration<double>(clk::now() - ts).count());
         }

@@ -851,7 +851,8 @@ struct GpuForward::Impl {
     std::mutex copy_mu;
     std::condition_variable copy_cv;
     const uint8_t* copy_job[2 * kCopyWorkers] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-    size_t copy_sz[kCopyWorkers] = {0, 0, 0, 0};    int copy_gen = 0, copy_parts = 0;
+    size_t copy_sz[kCopyWorkers] = {0, 0, 0, 0};    int copy_gen = 0;
+    uint64_t copy_done_gen[kCopyWorkers] = {};   // per worker: the generation its memcpy finished
     bool copy_stop = false;
     double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
     std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
@@ -1076,7 +1077,12 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
         copy_cv.notify_all();
         {
             std::unique_lock<std::mutex> lk(copy_mu);
-            copy_cv.wait(lk, [&] { return copy_parts >= Impl::kCopyWorkers * copy_gen; });
+            const uint64_t g = (uint64_t)copy_gen;
+            copy_cv.wait(lk, [&] {
+                for (int w = 0; w < Impl::kCopyWorkers; ++w)
+                    if (copy_done_gen[w] < g) return false;
+                return true;
+            });
         }
         cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
         cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
@@ -1146,7 +1152,8 @@ void GpuForward::Impl::attn(uint64_t il) {
         // TC decode attention (nemofa k1x64: the 16 heads in the m16 of mma) split over the prefix; the partials
         // (acc, m, l) combine with k_decode_attn_combine exactly like the float path's
         static const bool fa_dec_on = std::getenv("STRATA_NEMOTRON_NO_FA_DEC") == nullptr;
-        const int dec_split = 76;   // 76 x 2 kv heads = 152 blocks: four 64-thread blocks per SM (shared 24 KiB each)
+        static const int dec_split_env = std::getenv("STRATA_NEMOTRON_DEC_SPLIT") ? std::atoi(std::getenv("STRATA_NEMOTRON_DEC_SPLIT")) : 76;
+        const int dec_split = dec_split_env > 0 ? dec_split_env : 76;   // 76 x 2 kv heads = 152 blocks: four 64-thread blocks per SM (shared 24 KiB each)
         const int per = ((int)n_pos + dec_split - 1) / dec_split;
         const size_t n_part = (size_t)dec_split * (size_t)kvh * 16;
         if (!d_dec_acc) {
@@ -1587,19 +1594,27 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free rec");
         for (int w = 0; w < Impl::kCopyWorkers; ++w) {
             I.copy_workers[w] = std::thread([&I, w]() {
+                uint64_t done = 0;
                 for (;;) {
-                    int gen;
+                    const uint8_t* src;
+                    uint8_t* dst;
+                    size_t sz;
+                    uint64_t gen;
                     {
                         std::unique_lock<std::mutex> lk(I.copy_mu);
-                        I.copy_cv.wait(lk, [&] { return I.copy_stop || I.copy_parts < Impl::kCopyWorkers * I.copy_gen; });
+                        I.copy_cv.wait(lk, [&] { return I.copy_stop || (uint64_t)I.copy_gen > done; });
                         if (I.copy_stop) return;
-                        gen = I.copy_gen;
+                        gen = (uint64_t)I.copy_gen;
+                        dst = const_cast<uint8_t*>(I.copy_job[w * 2]);
+                        src = I.copy_job[w * 2 + 1];
+                        sz = I.copy_sz[w];
                     }
-                    std::memcpy(const_cast<uint8_t*>(I.copy_job[w * 2]), I.copy_job[w * 2 + 1], I.copy_sz[w]);
+                    std::memcpy(dst, src, sz);
                     {
                         std::lock_guard<std::mutex> lk(I.copy_mu);
-                        I.copy_parts++;
+                        I.copy_done_gen[w] = gen;
                     }
+                    done = gen;
                     I.copy_cv.notify_all();
                 }
             });
@@ -1685,6 +1700,7 @@ void GpuForward::step(int32_t token) {
     cu(cudaMemcpyAsync(I.d_x, I.x_.data(), (size_t)g.n_embd * sizeof(float), cudaMemcpyHostToDevice, I.st), "embed h2d");
     static const bool sprof = std::getenv("STRATA_NEMOTRON_STEP_PROF") != nullptr;
     double sp_attn = 0.0, sp_moe = 0.0, sp_mamba = 0.0;
+    if (sprof) I.slot_host_ms = 0.0;
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<1, 256, 0, I.st>>>(I.d_x, I.layers[(size_t)il].norm, I.d_xn, (int)g.n_embd, (float)g.eps);
@@ -1713,9 +1729,9 @@ void GpuForward::step(int32_t token) {
     misses_ = I.misses;
     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (sprof) {
-        std::printf("step prof: attn %.2f moe %.2f mamba %.2f (sum %.2f) total %.2f ms; hits %llu misses %llu slots %lld\n",
+        std::printf("step prof: attn %.2f moe %.2f mamba %.2f (sum %.2f) total %.2f ms; hits %llu misses %llu slots %lld; slot_host %.2f ms\n",
                     sp_attn, sp_moe, sp_mamba, sp_attn + sp_moe + sp_mamba, last_step_ms_,
-                    (unsigned long long)hits_, (unsigned long long)misses_, (long long)slots_);
+                    (unsigned long long)hits_, (unsigned long long)misses_, (long long)slots_, I.slot_host_ms);
         std::fflush(stdout);
     }
 }
@@ -1827,19 +1843,32 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
         }
-        constexpr int kQs = 16, kSlice = 32;
-        using C = nemofa::Cfg<kQs, kSlice>;
-        dim3 grid((unsigned)((n + kQs - 1) / kQs), (unsigned)kvh);
-        dim3 block((unsigned)C::Threads);
+        static const nemofa::Variant fa_tile = [] {
+            const char* fv = std::getenv("STRATA_NEMOTRON_FA_TILE");
+            if (!fv) return nemofa::k16x32;
+            if (std::strcmp(fv, "8x32") == 0) return nemofa::k8x32;
+            if (std::strcmp(fv, "8x64") == 0) return nemofa::k8x64;
+            if (std::strcmp(fv, "4x32") == 0) return nemofa::k4x32;
+            if (std::strcmp(fv, "4x64") == 0) return nemofa::k4x64;
+            if (std::strcmp(fv, "16x16") == 0) return nemofa::k16x16;
+            if (std::strcmp(fv, "12x64") == 0) return nemofa::k12x64;
+            if (std::strcmp(fv, "8x16") == 0) return nemofa::k8x16;
+            if (std::strcmp(fv, "4x16") == 0) return nemofa::k4x16;
+            if (std::strcmp(fv, "2x32") == 0) return nemofa::k2x32;
+            return nemofa::k16x32;
+        }();
+        nemofa::Shape fsh;
+        const bool fsh_ok = nemofa::nemofa_shape(fa_tile, n, (int)kvh, &fsh);
+        const dim3 grid = fsh.grid, block = fsh.block;
         static unsigned long long* d_faprof = nullptr;
         static const bool fa_prof = std::getenv("STRATA_NEMOTRON_FA_PROF") != nullptr;
         if (fa_prof) {
             if (!d_faprof) cu(cudaMalloc((void**)&d_faprof, 8 * sizeof(unsigned long long)), "fa prof");
             cu(cudaMemsetAsync(d_faprof, 0, 8 * sizeof(unsigned long long), st), "fa prof zero");
         }
-        const bool ok = fa_on && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
+        const bool ok = fa_on && fsh_ok && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
                                                        (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                                       nemofa::k16x32, fa_prof ? d_faprof : nullptr);
+                                                       fa_tile, fa_prof ? d_faprof : nullptr);
         if (fa_prof && ok) {
             sync();
             unsigned long long hp[8] = {0, 0, 0, 0, 0, 0, 0, 0};

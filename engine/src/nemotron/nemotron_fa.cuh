@@ -83,7 +83,7 @@ struct Cfg {
     // the p tile row is Slice halves: 32 halves = 64 bytes, already a multiple of 16, so the 16x32 tile drops
     // the bank-spreading padding to fit the 101 376 B sm_80 limit (98 816 B instead of 102 912 B)
     static constexpr int PPad = (Qs == 16 && Slice == 32) ? 0 : kPad;
-    static_assert(Qs == 1 || Qs == 4 || Qs == 8 || Qs == 12 || Qs == 16, "the FA pilot instantiates kQs = 1, 4, 8, 12 and 16");
+    static_assert(Qs == 1 || Qs == 2 || Qs == 4 || Qs == 8 || Qs == 12 || Qs == 16, "the FA pilot instantiates kQs = 1, 2, 4, 8, 12 and 16");
     static_assert(Slice == 16 || Slice == 32 || Slice == 64, "the FA pilot instantiates kSlice = 16, 32 and 64");
     static_assert(Rows % 16 == 0, "the rows of a block must divide into 16-row MMA tiles");
     static_assert(Warps % MT == 0, "the row blocks must divide the warps");
@@ -406,7 +406,7 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
 //  16 x 32: 67584 + 16896 + 10240 + 2048 = 96 768 B (94.5 KiB) -> 1 block / SM (512 threads)
 //   4 x 16: 16896 +  8448 +  3072 +  512 = 28 928 B (28.3 KiB) -> 3 blocks / SM (128 threads)
 //   8 x 16: 33792 +  8448 +  6144 + 1024 = 49 408 B (48.3 KiB) -> 2 blocks / SM (256 threads)
-enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k16x16 = 4, k4x16 = 5, k8x16 = 6, k16x32 = 7, k1x64 = 8, k12x64 = 9, kVariantCount = 10 };
+enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k16x16 = 4, k4x16 = 5, k8x16 = 6, k16x32 = 7, k1x64 = 8, k12x64 = 9, k2x32 = 10, kVariantCount = 11 };
 
 template <int Qs, int Slice>
 constexpr size_t shared_bytes_of() {
@@ -426,6 +426,7 @@ inline size_t nemofa_shared(Variant v) {
     case k12x64: return shared_bytes_of<12, 64>();
     case k4x16: return shared_bytes_of<4, 16>();
     case k8x16: return shared_bytes_of<8, 16>();
+    case k2x32: return shared_bytes_of<2, 32>();
     default: return shared_bytes_of<4, 32>();
     }
 }
@@ -457,6 +458,7 @@ inline bool nemofa_shape(Variant v, int T, int HKV, Shape* out) {
     case k12x64: out->grid = dim3((unsigned) ((T + 11) / 12), (unsigned) HKV); out->block = dim3(Cfg<12, 64>::Threads); break;
     case k4x16: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 16>::Threads); break;
     case k8x16: out->grid = dim3((unsigned) ((T + 7) / 8), (unsigned) HKV); out->block = dim3(Cfg<8, 16>::Threads); break;
+    case k2x32: out->grid = dim3((unsigned) ((T + 1) / 2), (unsigned) HKV); out->block = dim3(Cfg<2, 32>::Threads); break;
     default: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 32>::Threads); break;
     }
     out->shared = nemofa_shared(v);
@@ -533,6 +535,7 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* 
     case k12x64: return launch_one<12, 64>(sh, st, a, T, HKV);
     case k4x16: return launch_one<4, 16>(sh, st, a, T, HKV);
     case k8x16: return launch_one<8, 16>(sh, st, a, T, HKV);
+    case k2x32: return launch_one<2, 32>(sh, st, a, T, HKV);
     default: return launch_one<4, 32>(sh, st, a, T, HKV);
     }
 }
