@@ -261,7 +261,12 @@ int run(int argc, char** argv) {
         return run_forward(fw, prompt, max_new, eos, topk, logits_out, hidden_out, tokens_out, timing);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "strata nemotron_h_moe: %s\n", e.what());
+        std::fflush(stderr);
         return 2;
+    } catch (...) {
+        std::fprintf(stderr, "strata nemotron_h_moe: unknown exception\n");
+        std::fflush(stderr);
+        return 98;
     }
 }
 

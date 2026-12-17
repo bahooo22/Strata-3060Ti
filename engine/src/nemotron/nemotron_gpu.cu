@@ -144,6 +144,27 @@ __device__ __forceinline__ float d_silu(float x) { return x / (1.0f + __expf(-x)
 
 // Mamba-2 step on the GPU: conv1d (kernel d_conv) + bias + SiLU, the per-head scalar-decay scan, and the
 // silu(z) * y + grouped RMSNorm post-op.  Same arithmetic as the CPU reference (proj is the d_in_proj vector).
+// MoE grouping: gather the q8_1 activation columns of the tokens that chose one expert, and scatter the
+// weighted expert outputs back into the residual stream.
+__global__ void k_gather_cols(const uint8_t* src, uint8_t* dst, const int* tok, int n_pairs, int colbytes) {
+    const int r = blockIdx.y;
+    if (r >= n_pairs) return;
+    const int b = blockIdx.x * blockDim.x + threadIdx.x;
+    if (b >= colbytes) return;
+    dst[(size_t)r * (size_t)colbytes + b] = src[(size_t)tok[r] * (size_t)colbytes + b];
+}
+
+// Copy the grouped expert outputs back into the original (token, top-k) pair order, so the proven
+// accumulation path (k_moe_accum_b) can be reused unchanged.
+__global__ void k_group_rows_to_pairs(const float* src, const int* old_pos, float* dst, int n_pairs, int e) {
+    const int r = blockIdx.y;
+    if (r >= n_pairs) return;
+    const int p = old_pos[r];
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= e) return;
+    dst[(size_t)p * (size_t)e + (size_t)i] = src[(size_t)r * (size_t)e + (size_t)i];
+}
+
 __global__ void k_mamba_conv(const float* proj, const float* cw, const float* cb, float* state, float* xbc,
                              int d_inner, int conv_dim, int d_conv) {
     const int c = blockIdx.x * blockDim.x + threadIdx.x;
@@ -454,12 +475,27 @@ struct GpuForward::Impl {
     // batched prefill buffers (up to kMaxBatch tokens)
     static constexpr int kMaxBatch = 1024;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
+    // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
+    uint8_t* d_gxq = nullptr;     // n_pairs x (e/32*36)  q8_1 columns
+    uint8_t* d_gxq2 = nullptr;    // n_pairs x (ff/32*36) q8_1 columns
+    float* d_gff = nullptr;       // n_pairs x ff
+    float* d_ge = nullptr;        // n_pairs x e
+    int* d_list_tok = nullptr;
+    int* d_old_pos = nullptr;
+    int* d_inv_pair = nullptr;     // n_pairs: the original (token, top-k) pair index of every grouped row
     float *d_projb = nullptr, *d_ynormb = nullptr, *d_yb = nullptr, *d_xbcm = nullptr;
     float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
     float *d_routerb = nullptr, *d_wb = nullptr;
     int* d_idxb = nullptr;
     float *d_ffb = nullptr, *d_moeb = nullptr, *d_moesb = nullptr;
     std::vector<int> idx_host_b;
+    std::vector<int> list_tok, old_pos;
+
+    // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
+    static constexpr int kStage = 8;
+    uint8_t* h_stage[kStage] = {};
+    cudaEvent_t stage_ev[kStage] = {};
+    int stage_next = 0;
 
     // optional per-layer profile (STRATA_NEMOTRON_PROFILE=1): CUDA events around each trunk layer
     bool prof = false;
@@ -483,11 +519,6 @@ struct GpuForward::Impl {
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
 
-    // pinned staging ring for the slot uploads (host memcpy -> pinned -> H2D DMA), kStage stages
-    static constexpr int kStage = 8;
-    uint8_t* h_stage[kStage] = {};
-    cudaEvent_t stage_ev[kStage] = {};
-    int stage_next = 0;
 
     size_t dense_bytes = 0;
     size_t kv_bytes = 0;
@@ -499,13 +530,20 @@ struct GpuForward::Impl {
     std::vector<int> top_idx_;
     uint64_t hits = 0, misses = 0;
     int pinned_moe_layers = 0;
-    bool pin_mmap = true;
+    bool pin_mmap = false;   // cudaHostRegister on the mmap-ed expert weights fails (OOM) and leaves the pages half-pinned
 
     // helpers ------------------------------------------------------------
     void upload(void** dst, const void* src, size_t bytes) {
         if (bytes == 0) return;
         cu(cudaMalloc(dst, bytes), "cudaMalloc");
-        cu(cudaMemcpy(*dst, src, bytes, cudaMemcpyHostToDevice), "cudaMemcpy");
+        // The source is a page of the mmap-ed GGUF.  A pageable DMA straight from that mapping makes the
+        // driver pin the file pages, which fails on this host and leaves them half-pinned, so later reads
+        // of the file corrupt the heap.  Copy through a pinned staging buffer instead.
+        void* pinned = nullptr;
+        cu(cudaHostAlloc(&pinned, bytes, cudaHostAllocDefault), "pinned upload");
+        std::memcpy(pinned, src, bytes);
+        cu(cudaMemcpy(*dst, pinned, bytes, cudaMemcpyHostToDevice), "cudaMemcpy");
+        cu(cudaFreeHost(pinned), "pinned upload free");
         dense_bytes += bytes;
     }
     Mat upload_mat(const TensorInfo& t) {
@@ -583,7 +621,7 @@ struct GpuForward::Impl {
             j += nj;
         }
     }
-    void d2h(float* dst, const float* src, int n) const {
+        void d2h(float* dst, const float* src, int n) const {
         cu(cudaMemcpyAsync(dst, src, (size_t)n * sizeof(float), cudaMemcpyDeviceToHost, st), "d2h");
     }
     void sync() const { cu(cudaStreamSynchronize(st), "sync"); }
@@ -595,6 +633,7 @@ struct GpuForward::Impl {
     void mamba_batch(uint64_t il, int n);
     void attn_batch(uint64_t il, int n);
     void moe_batch(uint64_t il, int n);
+    void moe_batch_old(uint64_t il, int n);
 };
 
 int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
@@ -621,13 +660,16 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     const size_t dn_row = strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
     if ((int64_t)up_row * ff + (int64_t)dn_row * e != slot_bytes)
         throw std::runtime_error("nemotron gpu: expert slot size mismatch in layer " + std::to_string(il));
-    const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
+        const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
     const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
-    if (layers[(size_t)il].expert_pinned) {
-        cu(cudaMemcpyAsync(dst, up, (size_t)ff * up_row, cudaMemcpyHostToDevice, st), "slot up h2d pin");
-        cu(cudaMemcpyAsync(dst + (size_t)ff * up_row, dn, (size_t)e * dn_row, cudaMemcpyHostToDevice, st), "slot down h2d pin");
-    } else {
+    // the expert weights live in an mmap-ed file: stage them through a pinned ring so the H2D DMA never
+    // touches pageable pages (the driver would have to copy them itself, and a pageable async DMA from a
+    // file mapping corrupts the host heap)
+    // the expert weights live in an mmap-ed file: stage them through a pinned ring.  A pageable async DMA
+    // straight from the file mapping makes the driver register those pages, which fails on this host and
+    // leaves them half-pinned.
+    {
         const int k = stage_next++ % kStage;
         cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
         std::memcpy(h_stage[k], up, (size_t)ff * up_row);
@@ -737,11 +779,11 @@ GpuForward::~GpuForward() {
         Impl& I = *impl_;
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
-        if (I.d_slots) cudaFree(I.d_slots);
         for (int k = 0; k < Impl::kStage; ++k) {
             if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
             if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
         }
+        if (I.d_slots) cudaFree(I.d_slots);
         if (I.d_scores) cudaFree(I.d_scores);
         if (I.d_moe_out) cudaFree(I.d_moe_out);
         if (I.d_x) cudaFree(I.d_x);
@@ -772,6 +814,12 @@ GpuForward::~GpuForward() {
         if (I.d_projb) cudaFree(I.d_projb);
         if (I.d_ynormb) cudaFree(I.d_ynormb);
         if (I.d_xbcm) cudaFree(I.d_xbcm);
+        if (I.d_gxq) cudaFree(I.d_gxq);
+        if (I.d_gxq2) cudaFree(I.d_gxq2);
+        if (I.d_gff) cudaFree(I.d_gff);
+        if (I.d_ge) cudaFree(I.d_ge);
+        if (I.d_list_tok) cudaFree(I.d_list_tok);
+        if (I.d_old_pos) cudaFree(I.d_old_pos);
         if (I.d_yb) cudaFree(I.d_yb);
         if (I.d_qb) cudaFree(I.d_qb);
         if (I.d_kb) cudaFree(I.d_kb);
@@ -886,6 +934,11 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         I.slot_bytes = (int64_t)slot_bytes;
 
+        for (int k = 0; k < Impl::kStage; ++k) {
+            cu(cudaHostAlloc((void**)&I.h_stage[k], (size_t)slot_bytes, cudaHostAllocDefault), "h_stage");
+            cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
+        }
+
         // scratch
         const int64_t max_in = std::max<int64_t>({e, (int64_t)g.ssm_inner, (int64_t)g.n_head * (int64_t)g.key_len,
                                                   (int64_t)g.shared_ff});
@@ -926,6 +979,18 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_projb, (size_t)nb * (size_t)(2 * g.ssm_inner + 2 * g.ssm_group * g.ssm_state + g.ssm_dt_rank) * sizeof(float)), "d_projb");
             cu(cudaMalloc((void**)&I.d_ynormb, (size_t)nb * (size_t)g.ssm_inner * sizeof(float)), "d_ynormb");
             cu(cudaMalloc((void**)&I.d_xbcm, (size_t)nb * (size_t)(g.ssm_inner + 2 * g.ssm_group * g.ssm_state) * sizeof(float)), "d_xbcm");
+            const size_t pairs = (size_t)nb * (size_t)g.n_expert_used;
+            const size_t colq = (size_t)(g.n_embd / 32) * 36;
+            const size_t colq2 = (size_t)(g.expert_ff / 32) * 36;
+            cu(cudaMalloc((void**)&I.d_gxq, pairs * colq), "d_gxq");
+            cu(cudaMalloc((void**)&I.d_gxq2, pairs * colq2), "d_gxq2");
+            cu(cudaMalloc((void**)&I.d_gff, pairs * (size_t)g.expert_ff * sizeof(float)), "d_gff");
+            cu(cudaMalloc((void**)&I.d_ge, pairs * (size_t)g.n_embd * sizeof(float)), "d_ge");
+            cu(cudaMalloc((void**)&I.d_list_tok, pairs * sizeof(int)), "d_list_tok");
+            cu(cudaMalloc((void**)&I.d_old_pos, pairs * sizeof(int)), "d_old_pos");
+            I.idx_host_b.assign(pairs, 0);
+            I.list_tok.assign(pairs, 0);
+            I.old_pos.assign(pairs, 0);
             cu(cudaMalloc((void**)&I.d_yb, (size_t)nb * (size_t)e * sizeof(float)), "d_yb");
             cu(cudaMalloc((void**)&I.d_qb, (size_t)nb * (size_t)(g.n_head * g.key_len) * sizeof(float)), "d_qb");
             cu(cudaMalloc((void**)&I.d_kb, (size_t)nb * (size_t)I.kv_dim * sizeof(float)), "d_kb");
@@ -954,10 +1019,6 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         if (I.n_slots > 0) {
             cu(cudaMalloc((void**)&I.d_slots, (size_t)I.n_slots * slot_bytes), "d_slots");
             I.slots_bytes = (size_t)I.n_slots * slot_bytes;
-            for (int k = 0; k < Impl::kStage; ++k) {
-                cu(cudaHostAlloc((void**)&I.h_stage[k], slot_bytes, cudaHostAllocDefault), "h_stage");
-                cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
-            }
         }
         I.slot_key.assign((size_t)I.n_slots, -1);
         I.slot_stamp.assign((size_t)I.n_slots, 0);
@@ -1117,7 +1178,7 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
 }
 
-void GpuForward::Impl::moe_batch(uint64_t il, int n) {
+void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
     const Layer& L = layers[(size_t)il];
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
@@ -1154,6 +1215,84 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     mmvq_cols(L.down_shexp, d_xq2b, d_moesb, n);
     k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
 }
+
+void GpuForward::Impl::moe_batch(uint64_t il, int n) {
+    static const int moe_mode = std::getenv("STRATA_NEMOTRON_MOE_MODE") ? std::atoi(std::getenv("STRATA_NEMOTRON_MOE_MODE")) : 1;
+    if (moe_mode == 0) return moe_batch_old(il, n);
+    const Layer& L = layers[(size_t)il];
+    const LayerWeights& lw = w->layers[(size_t)il];
+    const int64_t e = (int64_t)g->n_embd;
+    const int64_t n_exp = (int64_t)g->n_expert;
+    const int64_t used = (int64_t)g->n_expert_used;
+    const int64_t ff = (int64_t)g->expert_ff;
+    const int64_t sff = (int64_t)g->shared_ff;
+
+    k_gate_f32_b<<<dim3((unsigned)n_exp, (unsigned)n), 256, 0, st>>>(L.gate, d_xnb, d_routerb, (int)e, (int)n_exp);
+    k_moe_topk<<<(unsigned)n, 256, 0, st>>>(d_routerb, L.gbias, d_idxb, d_wb, (int)n_exp, (int)used,
+                                            (float)g->expert_weights_scale, (int)g->expert_weights_norm);
+    const int64_t pairs = (int64_t)n * used;
+    cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+    sync();
+
+    // group the (token, expert) pairs by expert: the grouped row r holds the original pair order[r], and
+    // the expert groups are the runs of equal expert ids inside it.
+    std::vector<int> order((size_t)pairs, 0);
+    for (int64_t p = 0; p < pairs; ++p) order[(size_t)p] = (int)p;
+    std::stable_sort(order.begin(), order.end(),
+                     [&](int a, int b) { return idx_host_b[(size_t)a] < idx_host_b[(size_t)b]; });
+    for (int64_t r = 0; r < pairs; ++r) {
+        const int p = order[(size_t)r];
+        list_tok[(size_t)r] = (int)(p / used);
+        old_pos[(size_t)r] = p;
+    }
+    cu(cudaMemcpyAsync(d_list_tok, list_tok.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
+    cu(cudaMemcpyAsync(d_old_pos, old_pos.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
+
+    const size_t colq = (size_t)(e / 32) * 36;
+    const size_t colq2 = (size_t)(ff / 32) * 36;
+    k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
+
+    const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
+    static const bool no_tc = std::getenv("STRATA_NEMOTRON_NO_TC") != nullptr;
+        for (int64_t r0 = 0; r0 < pairs; ) {
+        const int ex = idx_host_b[(size_t)order[(size_t)r0]];
+        int64_t r1 = r0 + 1;
+        while (r1 < pairs && idx_host_b[(size_t)order[(size_t)r1]] == ex) ++r1;
+        const int64_t k = r1 - r0;
+        const int64_t off = r0;
+                const int sl = expert_slot(il, ex);
+        const uint8_t* slot = d_slots + (size_t)sl * (size_t)slot_bytes;
+        const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
+        const auto st_up = strata::kernels::dense_i8_tc_prefill_from_q8(
+            d_gxq + (size_t)off * colq, (int)lw.ffn_up_exps->type, slot, d_gff + (size_t)off * (size_t)ff, k, ff, e, ff, 0.0f, st);
+        if (no_tc || st_up != strata::kernels::DenseI8PrefillStatus::Submitted) {
+            for (int64_t r = 0; r < k; ++r)
+                strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot,
+                                             d_gxq + (size_t)(off + r) * colq, d_gff + (size_t)(off + r) * (size_t)ff,
+                                             (int)e, (int)ff, 1, st);
+        }
+        k_relu_sqr_quantize_q8_1<<<(unsigned)(((size_t)k * (size_t)ff + 255) / 256), 256, 0, st>>>(
+            d_gff + (size_t)off * (size_t)ff, reinterpret_cast<NemQ81*>(d_gxq2 + (size_t)off * colq2), (int)(k * ff));
+        const auto st_dn = strata::kernels::dense_i8_tc_prefill_from_q8(
+            d_gxq2 + (size_t)off * colq2, (int)lw.ffn_down_exps->type, dn_ptr, d_ge + (size_t)off * (size_t)e, k, e, ff, e, 0.0f, st);
+        if (no_tc || st_dn != strata::kernels::DenseI8PrefillStatus::Submitted) {
+            for (int64_t r = 0; r < k; ++r)
+                strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr,
+                                             d_gxq2 + (size_t)(off + r) * colq2, d_ge + (size_t)(off + r) * (size_t)e,
+                                             (int)ff, (int)e, 1, st);
+        }
+        r0 = r1;
+    }
+                                // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
+    // (shared expert + weighted expert rows) can be reused unchanged
+    k_group_rows_to_pairs<<<dim3((unsigned)((e + 255) / 256), (unsigned)pairs), 256, 0, st>>>(d_ge, d_old_pos, d_moeb,
+                                                                                                    (int)pairs, (int)e);
+        mmvq_cols(L.up_shexp, d_xqb, d_ffb, n);
+    k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
+                                                                               (int)(n * sff));
+    mmvq_cols(L.down_shexp, d_xq2b, d_moesb, n);
+    k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
+    }
 
 void GpuForward::step_many(const int32_t* tokens, int n) {
     if (n <= 0) return;
