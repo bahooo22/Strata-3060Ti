@@ -19,6 +19,10 @@ public:
 
     /// Runs one token through the trunk and fills logits() [n_vocab].
     void step(int32_t token);
+    /// Sequential prefill helper (same as repeated step()).
+    void step_many(const int32_t* tokens, int n) {
+        for (int i = 0; i < n; ++i) step(tokens[i]);
+    }
 
     const std::vector<float>& logits() const { return logits_; }
     const std::vector<float>& hidden() const { return x_; }

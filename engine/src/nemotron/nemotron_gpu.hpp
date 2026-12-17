@@ -25,6 +25,8 @@ public:
     void reset();
     /// One token through the trunk; fills logits() [n_vocab].
     void step(int32_t token);
+    /// Batched prefill: up to 8 tokens at a time through the trunk (logits() is the last token's).
+    void step_many(const int32_t* tokens, int n);
 
     const std::vector<float>& logits() const { return logits_; }
     const std::vector<float>& hidden() const;

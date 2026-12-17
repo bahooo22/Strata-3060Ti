@@ -81,11 +81,18 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
                 bool timing) {
     using clk = std::chrono::steady_clock;
     const auto t0 = clk::now();
-    for (size_t i = 0; i < prompt.size(); ++i) {
+    for (size_t i = 0; i < prompt.size();) {
+        const size_t bn = std::min<size_t>(8, prompt.size() - i);
         const auto ts = clk::now();
-        fw.step(prompt[i]);
-        if (timing)
-            std::printf("prompt[%zu] id=%d %.2fs\n", i, prompt[i], std::chrono::duration<double>(clk::now() - ts).count());
+        fw.step_many(prompt.data() + i, (int)bn);
+        if (timing) {
+            const double dt = std::chrono::duration<double>(clk::now() - ts).count();
+            if (bn == 1)
+                std::printf("prompt[%zu] id=%d %.2fs\n", i, prompt[i], dt);
+            else
+                std::printf("prompt[%zu..%zu] %zu tok %.2fs (%.1f ms/tok)\n", i, i + bn - 1, bn, dt, dt * 1000.0 / (double)bn);
+        }
+        i += bn;
     }
     const double total = std::chrono::duration<double>(clk::now() - t0).count();
     if (timing)
