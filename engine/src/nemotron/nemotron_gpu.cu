@@ -26,16 +26,9 @@ namespace strata::nemotron {
 
 namespace {
 
-inline float sigmoid_f(float x) { return 1.0f / (1.0f + std::exp(-x)); }
 
 void cu(cudaError_t e, const char* what) {
     if (e != cudaSuccess) throw std::runtime_error(std::string("nemotron gpu: ") + what + ": " + cudaGetErrorString(e));
-}
-
-const float* f32_ptr(const GgufFile& f, const TensorInfo& t) {
-    if (t.type != (uint32_t)strata::quant::Type::F32)
-        throw std::runtime_error("nemotron: tensor " + t.name + " expected F32");
-    return reinterpret_cast<const float*>(f.tensor_data(t));
 }
 
 // ---------------------------------------------------------------- kernels
@@ -171,6 +164,108 @@ __global__ void k_mamba_norm(const float* proj, const float* yraw, const float* 
     out[i] = v * inv * nw[i];
 }
 
+// ---- whole-layer device path: rmsnorm, F32 gate, top-k router, MoE accumulation
+__global__ void k_rmsnorm_dev(const float* x, const float* w, float* y, int n, float eps) {
+    __shared__ float red[256];
+    const int t = threadIdx.x;
+    float ss = 0.0f;
+    for (int i = t; i < n; i += blockDim.x) {
+        const float v = x[i];
+        ss += v * v;
+    }
+    red[t] = ss;
+    __syncthreads();
+    for (int off = 128; off > 0; off >>= 1) {
+        if (t < off) red[t] += red[t + off];
+        __syncthreads();
+    }
+    const float inv = rsqrtf(red[0] / (float)n + eps);
+    for (int i = t; i < n; i += blockDim.x) y[i] = x[i] * inv * w[i];
+}
+
+__global__ void k_add_dev(float* x, const float* y, int n) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) x[i] += y[i];
+}
+
+// one block per expert row; threads walk n_in coalesced, then a shared-memory sum
+__global__ void k_gate_f32(const float* w, const float* x, float* y, int n_in, int n_out) {
+    const int r = blockIdx.x;
+    if (r >= n_out) return;
+    const float* row = w + (size_t)r * n_in;
+    float s = 0.0f;
+    for (int j = threadIdx.x; j < n_in; j += blockDim.x) s += row[j] * x[j];
+    __shared__ float red[256];
+    red[threadIdx.x] = s;
+    __syncthreads();
+    for (int off = 128; off > 0; off >>= 1) {
+        if (threadIdx.x < off) red[threadIdx.x] += red[threadIdx.x + off];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) y[r] = red[0];
+}
+
+// sigmoid gating, selection bias, top-`used` by the biased probabilities, weights = probs[sel] / sum * scale
+__global__ void k_moe_topk(const float* logits, const float* bias, int* idx_out, float* w_out, int n_exp, int used,
+                           float wscale, int wnorm) {
+    __shared__ float probs[256];
+    __shared__ float sel[256];
+    __shared__ float bval[256];
+    __shared__ int bidx[256];
+    const int i = threadIdx.x;
+    if (i < n_exp) {
+        const float l = logits[i];
+        const float p = 1.0f / (1.0f + __expf(-l));
+        probs[i] = p;
+        sel[i] = p + bias[i];
+    }
+    __syncthreads();
+    for (int k = 0; k < used; ++k) {
+        float best = -1e30f;
+        int bi = 0;
+        if (i < n_exp && sel[i] > best) {
+            best = sel[i];
+            bi = i;
+        }
+        bval[i] = best;
+        bidx[i] = bi;
+        __syncthreads();
+        for (int off = 128; off > 0; off >>= 1) {
+            if (i < off && bval[i + off] > bval[i]) {
+                bval[i] = bval[i + off];
+                bidx[i] = bidx[i + off];
+            }
+            __syncthreads();
+        }
+        const int ex = bidx[0];
+        if (i == 0) {
+            idx_out[k] = ex;
+            w_out[k] = probs[ex];
+        }
+        __syncthreads();
+        if (i == ex) sel[i] = -1e30f;
+        __syncthreads();
+    }
+    if (i == 0) {
+        float s = 0.0f;
+        for (int k = 0; k < used; ++k) s += w_out[k];
+        if (wnorm) {
+            if (s < 6.103515625e-5f) s = 6.103515625e-5f;
+        } else {
+            s = 1.0f;
+        }
+        for (int k = 0; k < used; ++k) w_out[k] = w_out[k] * wscale / s;
+    }
+}
+
+__global__ void k_moe_accum(const float* rows, const float* w, float* x, int used, int e) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= e) return;
+    float v = rows[(size_t)used * (size_t)e + i];
+    for (int k = 0; k < used; ++k) v += w[k] * rows[(size_t)k * (size_t)e + i];
+    x[i] += v;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- Impl
@@ -190,6 +285,8 @@ struct GpuForward::Impl {
         // mamba-2 parameters and state in VRAM
         float *cw = nullptr, *cb = nullptr, *dt_b = nullptr, *A = nullptr, *D = nullptr, *nw = nullptr;
         float *conv_st = nullptr, *ssm_st = nullptr;
+        // device-resident layer path: attn_norm (all layers), MoE gate + selection bias (MoE layers), F32 in VRAM
+        float *norm = nullptr, *gate = nullptr, *gbias = nullptr;
     };
 
     const Geometry* g = nullptr;
@@ -216,6 +313,10 @@ struct GpuForward::Impl {
     float* d_scores = nullptr; // n_head * max_ctx
     float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
     float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
+    float *d_xn = nullptr, *d_outnorm = nullptr, *d_router = nullptr;
+    int* d_idx = nullptr;
+    float* d_w = nullptr;
+    std::vector<int> idx_host;
     float* d_conv_st = nullptr;  // n_mamba * conv_state_per
     float* d_ssm_st = nullptr;   // n_mamba * ssm_state_per
     int64_t conv_state_per = 0, ssm_state_per = 0;
@@ -342,7 +443,6 @@ void GpuForward::Impl::mamba(uint64_t il) {
     const int64_t conv_dim = d_inner + 2 * n_group * d_state;
     const int64_t gs = d_inner / n_group;
 
-    quant_from_host(xn_.data(), (int)e);
     mmvq_q1(L.ssm_in, d_proj);
     k_mamba_conv<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_proj, L.cw, L.cb, L.conv_st, d_xbc, (int)d_inner,
                                                                     (int)conv_dim, (int)d_conv);
@@ -353,8 +453,7 @@ void GpuForward::Impl::mamba(uint64_t il) {
     k_mamba_norm<<<(unsigned)n_group, (unsigned)gs, 0, st>>>(d_proj, d_yraw, L.nw, d_ynorm, (int)gs, (float)g->eps);
     strata::kernels::native_quantize_q8_1(d_ynorm, d_xq, (int)d_inner, 1, st);
     strata::kernels::native_mmvq(L.ssm_out.type, L.ssm_out.w, d_xq, d_y, (int)d_inner, (int)e, 1, st);
-    d2h(out_.data(), d_y, (int)e);
-    sync();
+    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_x, d_y, (int)e);
 }
 
 void GpuForward::Impl::attn(uint64_t il) {
@@ -371,7 +470,6 @@ void GpuForward::Impl::attn(uint64_t il) {
     __half* kc_pos = kc + (size_t)pos * (size_t)kvd;
     __half* vc_pos = vc + (size_t)pos * (size_t)kvd;
 
-    quant_from_host(xn_.data(), (int)e);
     mmvq_q1(L.aq, d_q);
     mmvq_q1(L.ak, d_k);
     mmvq_q1(L.av, d_v);
@@ -385,8 +483,7 @@ void GpuForward::Impl::attn(uint64_t il) {
                                                                   (int)vlen, (int)n_pos);
     strata::kernels::native_quantize_q8_1(d_attn, d_xq, (int)(n_head * vlen), 1, st);
     strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_xq, d_y, (int)L.ao.n_in, (int)L.ao.n_out, 1, st);
-    d2h(out_.data(), d_y, (int)e);
-    sync();
+    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_x, d_y, (int)e);
 }
 
 void GpuForward::Impl::moe(uint64_t il) {
@@ -398,60 +495,31 @@ void GpuForward::Impl::moe(uint64_t il) {
     const int64_t ff = (int64_t)g->expert_ff;
     const int64_t sff = (int64_t)g->shared_ff;
 
-    // router on the CPU (F32 gate: 128 x 2688)
-    const float* gate = f32_ptr(*f, *lw.ffn_gate_inp);
-    for (int64_t r = 0; r < n_exp; ++r) {
-        const float* row = gate + r * e;
-        float s = 0.0f;
-        for (int64_t j = 0; j < e; ++j) s += row[j] * xn_[(size_t)j];
-        router_[(size_t)r] = s;
-    }
-    const float* bias = f32_ptr(*f, *lw.exp_probs_b);
-    for (int64_t i = 0; i < n_exp; ++i) probs_[(size_t)i] = sigmoid_f(router_[(size_t)i]);
-    std::iota(top_idx_.begin(), top_idx_.end(), 0);
-    std::partial_sort(top_idx_.begin(), top_idx_.begin() + used, top_idx_.end(),
-                      [&](int a, int b) { return probs_[(size_t)a] + bias[a] > probs_[(size_t)b] + bias[b]; });
-    float wsum = 0.0f;
-    for (int64_t i = 0; i < used; ++i) wsum += probs_[(size_t)top_idx_[(size_t)i]];
-    if (g->expert_weights_norm) wsum = std::max(wsum, 6.103515625e-5f);
-    else wsum = 1.0f;
-    const float wscale = (float)g->expert_weights_scale;
+    k_gate_f32<<<(unsigned)n_exp, 256, 0, st>>>(L.gate, d_xn, d_router, (int)e, (int)n_exp);
+    k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
+                                  (int)g->expert_weights_norm);
+    cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+    sync();
 
-    quant_from_host(xn_.data(), (int)e);
-
-    // expert slices: up -> relu^2 -> down, one row of d_moe_out per selected expert
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     for (int64_t i = 0; i < used; ++i) {
-        const int ex = top_idx_[(size_t)i];
+        const int ex = idx_host[(size_t)i];
         const int s = expert_slot(il, ex);
         const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
-        const uint8_t* up = slot;
         const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
-        strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, up, d_xq, d_ff, (int)e, (int)ff, 1, st);
-        const int nblk = (int)((ff + 255) / 256);
-        k_relu_sqr<<<nblk, 256, 0, st>>>(d_ff, (int)ff);
+        strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
+        k_relu_sqr<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, (int)ff);
         strata::kernels::native_quantize_q8_1(d_ff, d_xq2, (int)ff, 1, st);
         strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
                                      (int)ff, (int)e, 1, st);
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
-    k_relu_sqr<<<((int)(sff + 255) / 256), 256, 0, st>>>(d_ff, (int)sff);
+    k_relu_sqr<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, (int)sff);
     strata::kernels::native_quantize_q8_1(d_ff, d_xq2, (int)sff, 1, st);
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
                                  (int)sff, (int)e, 1, st);
-    d2h(tmp_.data(), d_moe_out, (int)((used + 1) * e));
-    sync();
-
-    std::fill(out_.begin(), out_.end(), 0.0f);
-    const float mul = wscale / wsum;
-    for (int64_t i = 0; i < used; ++i) {
-        const float wgt = probs_[(size_t)top_idx_[(size_t)i]] * mul;
-        const float* row = tmp_.data() + i * e;
-        for (int64_t j = 0; j < e; ++j) out_[(size_t)j] += wgt * row[j];
-    }
-    const float* srow = tmp_.data() + used * e;
-    for (int64_t j = 0; j < e; ++j) out_[(size_t)j] += srow[j];
+    k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, d_x, (int)used, (int)e);
 }
 
 // ---------------------------------------------------------------- GpuForward
@@ -479,6 +547,11 @@ GpuForward::~GpuForward() {
         if (I.d_ynorm) cudaFree(I.d_ynorm);
         if (I.d_conv_st) cudaFree(I.d_conv_st);
         if (I.d_ssm_st) cudaFree(I.d_ssm_st);
+        if (I.d_xn) cudaFree(I.d_xn);
+        if (I.d_outnorm) cudaFree(I.d_outnorm);
+        if (I.d_router) cudaFree(I.d_router);
+        if (I.d_idx) cudaFree(I.d_idx);
+        if (I.d_w) cudaFree(I.d_w);
         for (auto& L : I.layers) {
             if (L.cw) cudaFree(L.cw);
             if (L.cb) cudaFree(L.cb);
@@ -486,6 +559,9 @@ GpuForward::~GpuForward() {
             if (L.A) cudaFree(L.A);
             if (L.D) cudaFree(L.D);
             if (L.nw) cudaFree(L.nw);
+            if (L.norm) cudaFree(L.norm);
+            if (L.gate) cudaFree(L.gate);
+            if (L.gbias) cudaFree(L.gbias);
         }
         if (I.st) cudaStreamDestroy(I.st);
         delete impl_;
@@ -527,6 +603,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         for (uint64_t il = 0; il < g.n_trunk; ++il) {
             const LayerWeights& lw = w.layers[(size_t)il];
             Impl::Layer& L = I.layers[(size_t)il];
+            L.norm = I.upload_f32(*lw.attn_norm);
             if (lw.is_mamba) {
                 L.mamba_slot = mamba_slot++;
                 L.ssm_in = I.upload_mat(*lw.ssm_in);
@@ -554,6 +631,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                     return false;
                 }
             } else {
+                L.gate = I.upload_f32(*lw.ffn_gate_inp);
+                L.gbias = I.upload_f32(*lw.exp_probs_b);
                 L.up_shexp = I.upload_mat(*lw.ffn_up_shexp);
                 L.down_shexp = I.upload_mat(*lw.ffn_down_shexp);
                 if (slot_bytes == 0) {
@@ -591,6 +670,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_xbc, (size_t)(g.ssm_inner + 2 * g.ssm_group * g.ssm_state) * sizeof(float)), "d_xbc");
         cu(cudaMalloc((void**)&I.d_yraw, (size_t)g.ssm_inner * sizeof(float)), "d_yraw");
         cu(cudaMalloc((void**)&I.d_ynorm, (size_t)g.ssm_inner * sizeof(float)), "d_ynorm");
+        cu(cudaMalloc((void**)&I.d_xn, (size_t)e * sizeof(float)), "d_xn");
+        cu(cudaMalloc((void**)&I.d_router, (size_t)g.n_expert * sizeof(float)), "d_router");
+        cu(cudaMalloc((void**)&I.d_idx, (size_t)g.n_expert_used * sizeof(int)), "d_idx");
+        cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
+        I.d_outnorm = I.upload_f32(*w.output_norm);
+        I.idx_host.assign((size_t)g.n_expert_used, 0);
         I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
         cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
@@ -677,21 +762,22 @@ void GpuForward::step(int32_t token) {
     const auto t0 = std::chrono::steady_clock::now();
     const Geometry& g = *I.g;
     const Weights& w = *I.w;
-    const GgufFile& f = *w.file;
     I.pos = pos_;
     dequant_row_to(I.embed_cpu, token, I.x_.data());
+    cu(cudaMemcpyAsync(I.d_x, I.x_.data(), (size_t)g.n_embd * sizeof(float), cudaMemcpyHostToDevice, I.st), "embed h2d");
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
-        I.rmsnorm(I.x_.data(), f32_ptr(f, *lw.attn_norm), I.xn_.data(), (float)g.eps);
+        k_rmsnorm_dev<<<1, 256, 0, I.st>>>(I.d_x, I.layers[(size_t)il].norm, I.d_xn, (int)g.n_embd, (float)g.eps);
+        strata::kernels::native_quantize_q8_1(I.d_xn, I.d_xq, (int)g.n_embd, 1, I.st);
         if (lw.is_mamba) I.mamba(il);
         else if (lw.is_attn) I.attn(il);
         else I.moe(il);
-        for (uint64_t j = 0; j < g.n_embd; ++j) I.x_[(size_t)j] += I.out_[(size_t)j];
     }
-    I.rmsnorm(I.x_.data(), f32_ptr(f, *w.output_norm), I.xn_.data(), (float)g.eps);
-    I.quant_from_host(I.xn_.data(), (int)g.n_embd);
+    k_rmsnorm_dev<<<1, 256, 0, I.st>>>(I.d_x, I.d_outnorm, I.d_xn, (int)g.n_embd, (float)g.eps);
+    strata::kernels::native_quantize_q8_1(I.d_xn, I.d_xq, (int)g.n_embd, 1, I.st);
     strata::kernels::native_mmvq(I.head.type, I.head.w, I.d_xq, I.d_y, (int)I.head.n_in, (int)I.head.n_out, 1, I.st);
     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
+    I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
     I.sync();
     ++pos_;
     hits_ = I.hits;
