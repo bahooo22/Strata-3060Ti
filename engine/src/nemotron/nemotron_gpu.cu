@@ -353,6 +353,7 @@ struct GpuForward::Impl {
         float *conv_st = nullptr, *ssm_st = nullptr;
         // device-resident layer path: attn_norm (all layers), MoE gate + selection bias (MoE layers), F32 in VRAM
         float *norm = nullptr, *gate = nullptr, *gbias = nullptr;
+        bool expert_pinned = false;   // the layer's expert tensors are registered host memory (direct H2D DMA)
     };
 
     const Geometry* g = nullptr;
@@ -431,6 +432,8 @@ struct GpuForward::Impl {
     std::vector<float> x_, xn_, proj_, xbc_, y_, hff_, tmp_, out_, router_, probs_;
     std::vector<int> top_idx_;
     uint64_t hits = 0, misses = 0;
+    int pinned_moe_layers = 0;
+    bool pin_mmap = true;
 
     // helpers ------------------------------------------------------------
     void upload(void** dst, const void* src, size_t bytes) {
@@ -457,6 +460,22 @@ struct GpuForward::Impl {
         void* p = nullptr;
         upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
         return reinterpret_cast<float*>(p);
+    }
+    // register the tensor's mmap pages for direct H2D DMA (page-aligned span); false if the driver refuses
+    bool try_pin(const TensorInfo& t) {
+        if (!pin_mmap) return false;
+        const uint8_t* p = f->tensor_data(t);
+        const size_t rb = strata::quant::row_bytes((int)t.type, (int64_t)t.shape[0]);
+        const size_t bytes = rb * (size_t)(t.elements() / t.shape[0]);
+        const uintptr_t a = (uintptr_t)p;
+        const uintptr_t p0 = a & ~(uintptr_t)4095;
+        const size_t add = (size_t)(a - p0);
+        const cudaError_t e = cudaHostRegister(reinterpret_cast<void*>(p0), add + bytes, cudaHostRegisterPortable);
+        if (e != cudaSuccess) {
+            (void)cudaGetLastError();
+            return false;
+        }
+        return true;
     }
     void rmsnorm(const float* x, const float* wgt, float* outv, float eps) const {
         const int64_t n = (int64_t)g->n_embd;
@@ -513,12 +532,17 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
     const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
-    const int k = stage_next++ % kStage;
-    cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
-    std::memcpy(h_stage[k], up, (size_t)ff * up_row);
-    std::memcpy(h_stage[k] + (size_t)ff * up_row, dn, (size_t)e * dn_row);
-    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st), "slot h2d");
-    cu(cudaEventRecord(stage_ev[k], st), "stage ev");
+    if (layers[(size_t)il].expert_pinned) {
+        cu(cudaMemcpyAsync(dst, up, (size_t)ff * up_row, cudaMemcpyHostToDevice, st), "slot up h2d pin");
+        cu(cudaMemcpyAsync(dst + (size_t)ff * up_row, dn, (size_t)e * dn_row, cudaMemcpyHostToDevice, st), "slot down h2d pin");
+    } else {
+        const int k = stage_next++ % kStage;
+        cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
+        std::memcpy(h_stage[k], up, (size_t)ff * up_row);
+        std::memcpy(h_stage[k] + (size_t)ff * up_row, dn, (size_t)e * dn_row);
+        cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st), "slot h2d");
+        cu(cudaEventRecord(stage_ev[k], st), "stage ev");
+    }
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
     slot_stamp[(size_t)s] = ++tick;
@@ -710,6 +734,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.kv_dim = kvh0 * (int64_t)g.key_len;
         I.kv_stride = max_ctx * I.kv_dim;
 
+        if (const char* pm = std::getenv("STRATA_NEMOTRON_PIN_MMAP")) I.pin_mmap = std::atoi(pm) != 0;
         I.layers.resize((size_t)g.n_trunk);
         int mamba_slot = 0, attn_slot = 0;
         const int64_t ff = (int64_t)g.expert_ff;
@@ -749,6 +774,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                 L.gbias = I.upload_f32(*lw.exp_probs_b);
                 L.up_shexp = I.upload_mat(*lw.ffn_up_shexp);
                 L.down_shexp = I.upload_mat(*lw.ffn_down_shexp);
+                L.expert_pinned = I.try_pin(*lw.ffn_up_exps) && I.try_pin(*lw.ffn_down_exps);
+                if (L.expert_pinned) ++I.pinned_moe_layers;
                 if (slot_bytes == 0) {
                     slot_bytes = (size_t)ff * strata::quant::row_bytes((int)lw.ffn_up_exps->type, e) +
                                  (size_t)e * strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
@@ -1110,10 +1137,11 @@ std::string GpuForward::vram_report() const {    if (!impl_) return "";
     const Impl& I = *impl_;
     char buf[512];
     std::snprintf(buf, sizeof buf,
-                  "gpu: dense %.1f MiB, kv %.1f MiB (max_ctx %lld), slots %lld x %.2f MiB = %.1f MiB; free at init %.0f MiB of %.0f MiB; hits %llu misses %llu",
+                  "gpu: dense %.1f MiB, kv %.1f MiB (max_ctx %lld), slots %lld x %.2f MiB = %.1f MiB; free at init %.0f MiB of %.0f MiB; hits %llu misses %llu; pinned moe layers %d",
                   I.dense_bytes / 1048576.0, I.kv_bytes / 1048576.0, (long long)I.max_ctx, (long long)I.n_slots,
                   I.slot_bytes / 1048576.0, I.slots_bytes / 1048576.0, I.slices_free_b / 1048576.0,
-                  I.slices_total_b / 1048576.0, (unsigned long long)I.hits, (unsigned long long)I.misses);
+                  I.slices_total_b / 1048576.0, (unsigned long long)I.hits, (unsigned long long)I.misses,
+                  I.pinned_moe_layers);
     return buf;
 }
 
