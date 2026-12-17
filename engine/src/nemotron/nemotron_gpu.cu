@@ -473,7 +473,7 @@ struct GpuForward::Impl {
     std::vector<int> idx_host;
 
     // batched prefill buffers (up to kMaxBatch tokens)
-    static constexpr int kMaxBatch = 1024;
+    static constexpr int kMaxBatch = 4096;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
     uint8_t* d_gxq = nullptr;     // n_pairs x (e/32*36)  q8_1 columns
@@ -496,6 +496,9 @@ struct GpuForward::Impl {
     uint8_t* h_stage[kStage] = {};
     cudaEvent_t stage_ev[kStage] = {};
     int stage_next = 0;
+    cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
+    std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
+    cudaEvent_t slots_free_ev = nullptr; // the compute of the previous layer finished, the slots may be rewritten
 
     // optional per-layer profile (STRATA_NEMOTRON_PROFILE=1): CUDA events around each trunk layer
     bool prof = false;
@@ -604,6 +607,15 @@ struct GpuForward::Impl {
                                                   n_in, nj, st);
         }
     }
+    // one INT8 TC GEMM for the whole batch (T rows of q8_1), falling back to the per-column path
+    void tc_prefill_cols(const Mat& m, const void* XQ, float* Y, int n) const {
+        if (n >= 3) {
+            const auto stt = strata::kernels::dense_i8_tc_prefill_from_q8(
+                XQ, m.type, m.w, Y, n, m.n_out, m.n_in, m.n_out, 0.0f, st);
+            if (stt == strata::kernels::DenseI8PrefillStatus::Submitted) return;
+        }
+        mmvq_cols(m, XQ, Y, n);
+    }
     void mmvq_cols(const Mat& m, const void* XQ, float* Y, int n) const {
         const size_t colq = (size_t)(m.n_in / 32) * 36;
         int j = 0;
@@ -674,8 +686,12 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
         cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
         std::memcpy(h_stage[k], up, (size_t)ff * up_row);
         std::memcpy(h_stage[k] + (size_t)ff * up_row, dn, (size_t)e * dn_row);
-        cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st), "slot h2d");
-        cu(cudaEventRecord(stage_ev[k], st), "stage ev");
+        // the upload runs on its own stream, so it overlaps with the GEMMs of the experts already in VRAM
+        cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+        cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
+        cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
+        cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+        cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
     }
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
@@ -783,6 +799,9 @@ GpuForward::~GpuForward() {
             if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
             if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
         }
+        for (auto& ev : I.slot_ev) if (ev) cudaEventDestroy(ev);
+        if (I.slots_free_ev) cudaEventDestroy(I.slots_free_ev);
+        if (I.st_copy) cudaStreamDestroy(I.st_copy);
         if (I.d_slots) cudaFree(I.d_slots);
         if (I.d_scores) cudaFree(I.d_scores);
         if (I.d_moe_out) cudaFree(I.d_moe_out);
@@ -1014,6 +1033,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         const size_t reserve = (size_t)(256ull << 20);
         const size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
         I.n_slots = slot_bytes ? (int64_t)(budget / slot_bytes) : 0;
+        cu(cudaStreamCreate(&I.st_copy), "copy stream");
+        I.slot_ev.resize((size_t)I.n_slots);
+        for (size_t k = 0; k < I.slot_ev.size(); ++k)
+            cu(cudaEventCreateWithFlags(&I.slot_ev[k], cudaEventDisableTiming), "slot ev");
+        cu(cudaEventCreateWithFlags(&I.slots_free_ev, cudaEventDisableTiming), "slots free ev");
+        cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free rec");
         I.slices_free_b = free_b;
         I.slices_total_b = total_b;
         if (I.n_slots > 0) {
@@ -1324,6 +1349,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         if (lw.is_mamba) I.mamba_batch(il, n);
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
+        cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free");
         if (prof_on) cu(cudaEventRecord(I.prof_ev[(size_t)il + 1], I.st), "prof ev");
     }
     // final norm for all rows; logits only for the last token

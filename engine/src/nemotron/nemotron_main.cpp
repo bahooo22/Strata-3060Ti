@@ -84,7 +84,7 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
     using clk = std::chrono::steady_clock;
     const auto t0 = clk::now();
     for (size_t i = 0; i < prompt.size();) {
-        const size_t bn = std::min<size_t>(1024, prompt.size() - i);
+        const size_t bn = std::min<size_t>(4096, prompt.size() - i);
         const auto ts = clk::now();
         fw.step_many(prompt.data() + i, (int)bn);
         if (timing) {
