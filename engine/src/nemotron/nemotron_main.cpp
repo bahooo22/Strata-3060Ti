@@ -146,7 +146,7 @@ int run(int argc, char** argv) {
     int max_new = 0, eos = -1, topk = 0;
     bool timing = false, gpu = false;
     int64_t max_ctx = 32768;
-    double vram_frac = 0.93;
+    double vram_frac = 0.96;
     std::string tokenize_text, detokenize_ids;
     int serve_port = 0;
     bool serve_stdin = false;

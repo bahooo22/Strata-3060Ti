@@ -19,6 +19,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
 
 #include "nemotron_tensor.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
@@ -335,12 +338,12 @@ __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const floa
                                int dt_off, int b_base, int c_base, int d_in_proj, int conv_dim) {
     const int h = blockIdx.x;
     const int tid = threadIdx.x;
-    const int d = tid >> 2, p = tid & 3;
+    const int d = tid >> 3, p = tid & 7;
     if (d >= head_dim) return;
     const int grp = h / (n_head / n_group);
     const int i = h * head_dim + d;
     float* row = ss + (size_t)i * d_state;
-    const int SB = d_state >> 2;
+    const int SB = d_state >> 3;
     float st[64];
     for (int c = 0; c < SB; ++c) st[c] = row[p * SB + c];
     const float Ah = A[h], Dh = D[h];
@@ -362,6 +365,7 @@ __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const floa
         }
         sum += __shfl_xor_sync(0xffffffffu, sum, 1);
         sum += __shfl_xor_sync(0xffffffffu, sum, 2);
+        sum += __shfl_xor_sync(0xffffffffu, sum, 4);
         if (p == 0) yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * Dh;
     }
     for (int c = 0; c < SB; ++c) row[p * SB + c] = st[c];
@@ -615,6 +619,14 @@ struct GpuForward::Impl {
     cudaEvent_t stage_ev[kStage] = {};
     int stage_next = 0;
     cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
+    std::thread copy_workers[2];         // split the host copy of an expert (up / down) across two threads
+    std::mutex copy_mu;
+    std::condition_variable copy_cv;
+    const uint8_t* copy_job[4] = {nullptr, nullptr, nullptr, nullptr};
+    size_t copy_sz[2] = {0, 0};
+    int copy_gen = 0, copy_parts = 0;
+    bool copy_stop = false;
+    double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
     std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
     cudaEvent_t slots_free_ev = nullptr; // the compute of the previous layer finished, the slots may be rewritten
 
@@ -778,6 +790,7 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
         return it->second;
     }
     ++misses;
+    const double slot_t0 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (n_slots <= 0) throw std::runtime_error("nemotron gpu: no expert slots (VRAM budget too small)");
     int s;
     if (n_loaded < n_slots) {
@@ -805,9 +818,24 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     {
         const int k = stage_next++ % kStage;
         cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
-        std::memcpy(h_stage[k], up, (size_t)ff * up_row);
-        std::memcpy(h_stage[k] + (size_t)ff * up_row, dn, (size_t)e * dn_row);
-        // the upload runs on its own stream, so it overlaps with the GEMMs of the experts already in VRAM
+        // the host copy is the bottleneck (5.35 MiB per expert): split up and down across two workers
+        const size_t up_bytes = (size_t)ff * up_row;
+        const size_t dn_bytes = (size_t)e * dn_row;
+        {
+            std::lock_guard<std::mutex> lk(copy_mu);
+            copy_job[0] = h_stage[k];
+            copy_job[1] = up;
+            copy_sz[0] = up_bytes;
+            copy_job[2] = h_stage[k] + up_bytes;
+            copy_job[3] = dn;
+            copy_sz[1] = dn_bytes;
+            copy_gen++;
+        }
+        copy_cv.notify_all();
+        {
+            std::unique_lock<std::mutex> lk(copy_mu);
+            copy_cv.wait(lk, [&] { return copy_parts >= 2 * copy_gen; });
+        }
         cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
         cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
         cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
@@ -817,6 +845,7 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
     slot_stamp[(size_t)s] = ++tick;
+    slot_host_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() - slot_t0;
     return s;
 }
 
@@ -922,6 +951,12 @@ GpuForward::~GpuForward() {
             if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
             if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
         }
+        {
+            std::lock_guard<std::mutex> lk(I.copy_mu);
+            I.copy_stop = true;
+        }
+        I.copy_cv.notify_all();
+        for (int w = 0; w < 2; ++w) if (I.copy_workers[w].joinable()) I.copy_workers[w].join();
         for (auto& ev : I.slot_ev) if (ev) cudaEventDestroy(ev);
         if (I.slots_free_ev) cudaEventDestroy(I.slots_free_ev);
         if (I.st_copy) cudaStreamDestroy(I.st_copy);
@@ -1169,6 +1204,25 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaEventCreateWithFlags(&I.slot_ev[k], cudaEventDisableTiming), "slot ev");
         cu(cudaEventCreateWithFlags(&I.slots_free_ev, cudaEventDisableTiming), "slots free ev");
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free rec");
+        for (int w = 0; w < 2; ++w) {
+            I.copy_workers[w] = std::thread([&I, w]() {
+                for (;;) {
+                    int gen;
+                    {
+                        std::unique_lock<std::mutex> lk(I.copy_mu);
+                        I.copy_cv.wait(lk, [&] { return I.copy_stop || I.copy_parts < 2 * I.copy_gen; });
+                        if (I.copy_stop) return;
+                        gen = I.copy_gen;
+                    }
+                    std::memcpy(const_cast<uint8_t*>(I.copy_job[w * 2]), I.copy_job[w * 2 + 1], I.copy_sz[w]);
+                    {
+                        std::lock_guard<std::mutex> lk(I.copy_mu);
+                        I.copy_parts++;
+                    }
+                    I.copy_cv.notify_all();
+                }
+            });
+        }
         I.slices_free_b = free_b;
         I.slices_total_b = total_b;
         if (I.n_slots > 0) {
@@ -1308,7 +1362,7 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     k_mamba_conv_b<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
                                                                      (int)conv_dim, (int)d_conv, (int)d_in_proj);
     pm(1);
-    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 4), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
+    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 8), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
                                                                   (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
                                                                   (int)(d_inner + conv_dim), (int)d_inner,
                                                                   (int)(d_inner + n_group * d_state), (int)d_in_proj,
@@ -1358,13 +1412,13 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
         }
-        constexpr int kQs = 8, kSlice = 32;
+        constexpr int kQs = 8, kSlice = 64;
         using C = nemofa::Cfg<kQs, kSlice>;
         dim3 grid((unsigned)((n + kQs - 1) / kQs), (unsigned)kvh);
         dim3 block((unsigned)C::Threads);
         const bool ok = fa_on && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
                                                        (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                                       nemofa::k8x32);
+                                                       nemofa::k8x64);
         if (!ok) {
             // the kernel could not serve this geometry: the per-token path stays as the fallback
             for (int i = 0; i < n; ++i) {
@@ -1455,7 +1509,29 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
 
     const size_t colq = (size_t)(e / 32) * 36;
     const size_t colq2 = (size_t)(ff / 32) * 36;
+    static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr;
+    static double macc[10] = {0};
+    static double mt0 = 0.0;
+    auto mm = [&](int ph) {
+        if (!prof_mo) return;
+        sync();
+        const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (ph >= 0) macc[ph] += now - mt0;
+        mt0 = now;
+        if (ph == 9) {
+            static int cnt = 0;
+            if (++cnt % 23 == 0) {
+                std::printf("moe phases ms/batch: gather=%.1f up=%.1f relu=%.1f down=%.1f copy=%.1f shared=%.1f slot_host=%.1f\n",
+                            macc[0], macc[2], macc[1], macc[3], macc[4], macc[9], slot_host_ms);
+                slot_host_ms = 0.0;
+                std::fflush(stdout);
+                for (int k = 0; k < 10; ++k) macc[k] = 0;
+            }
+        }
+    };
+    mm(-1);
     k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
+    mm(0);
 
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     static const bool no_tc = std::getenv("STRATA_NEMOTRON_NO_TC") != nullptr;
@@ -1470,14 +1546,23 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
         const auto st_up = strata::kernels::dense_i8_tc_prefill_from_q8(
             d_gxq + (size_t)off * colq, (int)lw.ffn_up_exps->type, slot, d_gff + (size_t)off * (size_t)ff, k, ff, e, ff, 0.0f, st);
+        if (std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr && st_up != strata::kernels::DenseI8PrefillStatus::Submitted) {
+            static int fb_up_n = 0;
+            if (fb_up_n++ < 5) {
+                std::printf("UP fallback: status=%d k=%lld type=%d\n", (int)st_up, (long long)k, (int)lw.ffn_up_exps->type);
+                std::fflush(stdout);
+            }
+        }
         if (no_tc || st_up != strata::kernels::DenseI8PrefillStatus::Submitted) {
             for (int64_t r = 0; r < k; ++r)
                 strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot,
                                              d_gxq + (size_t)(off + r) * colq, d_gff + (size_t)(off + r) * (size_t)ff,
                                              (int)e, (int)ff, 1, st);
         }
+        mm(2);
         k_relu_sqr_quantize_q8_1<<<(unsigned)(((size_t)k * (size_t)ff + 255) / 256), 256, 0, st>>>(
             d_gff + (size_t)off * (size_t)ff, reinterpret_cast<NemQ81*>(d_gxq2 + (size_t)off * colq2), (int)(k * ff));
+        mm(1);
         const auto st_dn = strata::kernels::dense_i8_tc_prefill_from_q8(
             d_gxq2 + (size_t)off * colq2, (int)lw.ffn_down_exps->type, dn_ptr, d_ge + (size_t)off * (size_t)e, k, e, ff, e, 0.0f, st);
         if (no_tc || st_dn != strata::kernels::DenseI8PrefillStatus::Submitted) {
@@ -1486,17 +1571,20 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
                                              d_gxq2 + (size_t)(off + r) * colq2, d_ge + (size_t)(off + r) * (size_t)e,
                                              (int)ff, (int)e, 1, st);
         }
+        mm(3);
         r0 = r1;
     }
                                 // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
     // (shared expert + weighted expert rows) can be reused unchanged
     k_group_rows_to_pairs<<<dim3((unsigned)((e + 255) / 256), (unsigned)pairs), 256, 0, st>>>(d_ge, d_old_pos, d_moeb,
                                                                                                     (int)pairs, (int)e);
-        mmvq_cols(L.up_shexp, d_xqb, d_ffb, n);
+    mm(4);
+        tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
-    mmvq_cols(L.down_shexp, d_xq2b, d_moesb, n);
+    tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
     k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
+    mm(9);
     }
 
 void GpuForward::step_many(const int32_t* tokens, int n) {
