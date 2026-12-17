@@ -6,6 +6,7 @@ add_library(strata_nemotron STATIC
     src/nemotron/nemotron_tensor.cpp
     src/nemotron/nemotron_weights.cpp
     src/nemotron/nemotron_forward.cpp
+    src/nemotron/nemotron_tokenizer.cpp
     src/nemotron/nemotron_gpu.cu
     src/nemotron/nemotron_main.cpp)
 target_include_directories(strata_nemotron PUBLIC

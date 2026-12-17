@@ -16,6 +16,7 @@
 #include "nemotron_forward.hpp"
 #include "nemotron_gpu.hpp"
 #include "nemotron_geometry.hpp"
+#include "nemotron_tokenizer.hpp"
 #include "nemotron_weights.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
@@ -38,7 +39,9 @@ void usage() {
         "  --timing                  print per-token wall time\n"
         "  --cuda                    use the CUDA decode path (native_mmvq + fp16 K/V cache + expert slots)\n"
         "  --max-ctx N               K/V cache capacity in tokens for --cuda (default 32768)\n"
-        "  --vram-frac F             share of the free VRAM for the expert slots (default 0.85)\n");
+        "  --vram-frac F             share of the free VRAM for the expert slots (default 0.85)\n"
+        "  --tokenize TEXT           tokenize TEXT with the GGUF's gpt2/pixtral tokenizer and print the ids\n"
+        "  --detokenize 1,2,3        print the text of these ids\n");
 }
 
 std::vector<int32_t> parse_ids(const std::string& s) {
@@ -133,6 +136,7 @@ int run(int argc, char** argv) {
     bool timing = false, gpu = false;
     int64_t max_ctx = 32768;
     double vram_frac = 0.85;
+    std::string tokenize_text, detokenize_ids;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -156,6 +160,8 @@ int run(int argc, char** argv) {
             else if (std::strcmp(a, "--cuda") == 0) gpu = true;
             else if (std::strcmp(a, "--max-ctx") == 0) max_ctx = std::atoll(next("--max-ctx").c_str());
             else if (std::strcmp(a, "--vram-frac") == 0) vram_frac = std::atof(next("--vram-frac").c_str());
+            else if (std::strcmp(a, "--tokenize") == 0) tokenize_text = next("--tokenize");
+            else if (std::strcmp(a, "--detokenize") == 0) detokenize_ids = next("--detokenize");
             else if (a[0] != '-' && path.empty()) path = a;
             else { std::fprintf(stderr, "strata nemotron_h_moe: unknown argument %s\n", a); return 2; }
         } catch (const std::exception& e) {
@@ -179,6 +185,25 @@ int run(int argc, char** argv) {
         if (!gerr.empty()) {
             std::fprintf(stderr, "strata nemotron_h_moe: %s\n", gerr.c_str());
             return 2;
+        }
+        if (!tokenize_text.empty() || !detokenize_ids.empty()) {
+            Tokenizer tk;
+            const std::string terr = tk.init(f);
+            if (!terr.empty()) {
+                std::fprintf(stderr, "strata nemotron_h_moe: %s\n", terr.c_str());
+                return 2;
+            }
+            if (!tokenize_text.empty()) {
+                const std::vector<int32_t> ids = tk.encode(tokenize_text);
+                std::printf("ids (%zu):", ids.size());
+                for (size_t i = 0; i < ids.size(); ++i) std::printf("%s%d", i ? "," : "", ids[i]);
+                std::printf("\n");
+            }
+            if (!detokenize_ids.empty()) {
+                const std::string d = tk.decode(parse_ids(detokenize_ids));
+                std::printf("text: %s\n", d.c_str());
+            }
+            return 0;
         }
         if (info || (!have_prompt && max_new == 0)) {
             std::fputs(summary(g).c_str(), stdout);
