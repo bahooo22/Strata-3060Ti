@@ -1,0 +1,47 @@
+// src/nemotron/nemotron_gpu.hpp - the first CUDA decode path for Nemotron 3.5 Lightning.
+// Dense matrices and expert slices go through strata_kernels's native_mmvq (quantized weights live in VRAM),
+// the MoE experts sit in an LRU slot cache (host mmap -> VRAM), attention runs as three small CUDA kernels over an
+// fp16 K/V cache; RMSNorm, the Mamba-2 conv/scan and the MoE bookkeeping stay on the CPU.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "nemotron_geometry.hpp"
+#include "nemotron_weights.hpp"
+
+namespace strata::nemotron {
+
+class GpuForward {
+public:
+    GpuForward();
+    ~GpuForward();
+    GpuForward(const GpuForward&) = delete;
+    GpuForward& operator=(const GpuForward&) = delete;
+
+    /// Uploads the dense weights, allocates the K/V cache for max_ctx tokens and the expert slots.
+    bool init(const Geometry& g, const Weights& w, int64_t max_ctx, double vram_fraction, std::string& err);
+    void reset();
+    /// One token through the trunk; fills logits() [n_vocab].
+    void step(int32_t token);
+
+    const std::vector<float>& logits() const { return logits_; }
+    const std::vector<float>& hidden() const;
+    int64_t pos() const { return pos_; }
+    uint64_t hits() const { return hits_; }
+    uint64_t misses() const { return misses_; }
+    uint64_t slot_count() const { return slots_; }
+    double last_step_ms() const { return last_step_ms_; }
+    std::string vram_report() const;
+
+private:
+    struct Impl;
+    Impl* impl_ = nullptr;
+    std::vector<float> logits_;
+    int64_t pos_ = 0;
+    uint64_t hits_ = 0, misses_ = 0, slots_ = 0;
+    double last_step_ms_ = 0.0;
+};
+
+}  // namespace strata::nemotron
