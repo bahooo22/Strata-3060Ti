@@ -245,6 +245,13 @@ int run(int argc, char** argv) {
         if (gpu) {
             GpuForward gf;
             std::string gpu_err;
+            // the prefill buffers follow the prompt size: short prompts leave VRAM for the expert slots
+            {
+                int64_t pc = (int64_t) prompt.size();
+                if (pc < 1024) pc = 1024;
+                if (pc > 8192) pc = 8192;
+                gf.set_batch_cap((int) pc);
+            }
             if (!gf.init(g, w, max_ctx, vram_frac, gpu_err)) {
                 std::fprintf(stderr, "strata nemotron_h_moe: %s\n", gpu_err.c_str());
                 return 2;

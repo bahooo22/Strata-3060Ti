@@ -20,6 +20,8 @@ public:
     GpuForward(const GpuForward&) = delete;
     GpuForward& operator=(const GpuForward&) = delete;
 
+    /// Caps the prefill batch (the batch buffers and the slot budget follow it); call before init().
+    void set_batch_cap(int n);
     /// Uploads the dense weights, allocates the K/V cache for max_ctx tokens and the expert slots.
     bool init(const Geometry& g, const Weights& w, int64_t max_ctx, double vram_fraction, std::string& err);
     void reset();
@@ -40,6 +42,7 @@ public:
 private:
     struct Impl;
     Impl* impl_ = nullptr;
+    int batch_cap_ = 0;
     std::vector<float> logits_;
     int64_t pos_ = 0;
     uint64_t hits_ = 0, misses_ = 0, slots_ = 0;

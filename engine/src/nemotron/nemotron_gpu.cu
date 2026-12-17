@@ -610,6 +610,7 @@ struct GpuForward::Impl {
 
     // batched prefill buffers (up to kMaxBatch tokens)
     static constexpr int kMaxBatch = 8192;
+    int batch_cap = kMaxBatch;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
     uint8_t* d_gxq = nullptr;     // n_pairs x (e/32*36)  q8_1 columns
@@ -1044,7 +1045,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
     try {
         if (impl_) { delete impl_; impl_ = nullptr; }
         impl_ = new Impl();
-        Impl& I = *impl_;
+        if (batch_cap_ > 0) impl_->batch_cap = std::min(Impl::kMaxBatch, std::max(1, batch_cap_));
+    Impl& I = *impl_;
         I.g = &g;
         I.w = &w;
         I.f = w.file;
@@ -1163,7 +1165,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             for (auto& e : I.prof_ev) cu(cudaEventCreate(&e), "event create");
         }
         {
-            const int nb = Impl::kMaxBatch;
+            const int nb = I.batch_cap;
             cu(cudaMalloc((void**)&I.d_qh, (size_t)nb * (size_t)g.n_head * (size_t)g.key_len * sizeof(__half)), "d_qh");
             int64_t kv_max = 1;
             for (size_t k = 0; k < g.kv_heads.size(); ++k)
@@ -1617,6 +1619,11 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     mm(9);
     }
 
+void GpuForward::set_batch_cap(int n) {
+    batch_cap_ = n;
+    if (impl_) impl_->batch_cap = n;
+}
+
 void GpuForward::step_many(const int32_t* tokens, int n) {
     if (n <= 0) return;
     if (n == 1) {
@@ -1624,8 +1631,8 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         return;
     }
     Impl& I = *impl_;
-    if (n > Impl::kMaxBatch) {
-        for (int i = 0; i < n; ++i) step(tokens[i]);
+    if (n > I.batch_cap) {
+        for (int off = 0; off < n; off += I.batch_cap) step_many(tokens + off, std::min(I.batch_cap, n - off));
         return;
     }
     const auto t0 = std::chrono::steady_clock::now();

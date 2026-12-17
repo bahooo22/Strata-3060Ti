@@ -342,6 +342,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         }
         GpuForward fw;
         std::string ferr;
+        fw.set_batch_cap(1024);
         if (!fw.init(g, w, max_ctx, vram_frac, ferr)) {
             std::fprintf(stderr, "strata nemotron_h_moe http: %s\n", ferr.c_str());
             return 2;

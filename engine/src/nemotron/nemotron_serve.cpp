@@ -41,6 +41,7 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
         }
         GpuForward fw;
         std::string ferr;
+        fw.set_batch_cap(1024);
         if (!fw.init(g, w, max_ctx, vram_frac, ferr)) {
             std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", ferr.c_str());
             return 2;
