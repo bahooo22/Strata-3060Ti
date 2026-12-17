@@ -150,6 +150,7 @@ int run(int argc, char** argv) {
     std::string tokenize_text, detokenize_ids;
     int serve_port = 0;
     bool serve_stdin = false;
+    bool bench_gpu = false;
     bool have_prompt = false;
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
@@ -177,6 +178,7 @@ int run(int argc, char** argv) {
             else if (std::strcmp(a, "--detokenize") == 0) detokenize_ids = next("--detokenize");
             else if (std::strcmp(a, "--http") == 0) serve_port = std::atoi(next("--http").c_str());
             else if (std::strcmp(a, "--serve") == 0) serve_stdin = true;
+            else if (std::strcmp(a, "--bench-gpu") == 0) bench_gpu = true;
             else if (a[0] != '-' && path.empty()) path = a;
             else { std::fprintf(stderr, "strata nemotron_h_moe: unknown argument %s\n", a); return 2; }
         } catch (const std::exception& e) {
@@ -221,7 +223,7 @@ int run(int argc, char** argv) {
             }
             return 0;
         }
-        if (!serve_stdin && (info || (!have_prompt && max_new == 0))) {
+        if (!serve_stdin && !bench_gpu && (info || (!have_prompt && max_new == 0))) {
             std::fputs(summary(g).c_str(), stdout);
             if (!info) std::printf("  (stage 2: --prompt-ids runs the CPU reference forward, --cuda the CUDA decode path)\n");
             return 0;
@@ -232,6 +234,7 @@ int run(int argc, char** argv) {
             std::fprintf(stderr, "strata nemotron_h_moe: weights: %s\n", werr.c_str());
             return 2;
         }
+        if (bench_gpu) { gpu_microbench(g, w, 100); return 0; }
         if (serve_stdin) return run_serve(f, g, w, max_ctx, vram_frac);
         std::vector<int32_t> prompt = parse_ids(prompt_ids_arg);
         if (!prompt_file.empty()) prompt = parse_ids_file(prompt_file);

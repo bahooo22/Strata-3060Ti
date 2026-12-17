@@ -46,4 +46,7 @@ private:
     double last_step_ms_ = 0.0;
 };
 
+/// Diagnostic micro-benchmark (--bench-gpu): mmvq ncols=1/8, quantize, H2D from pageable/pinned memory.
+void gpu_microbench(const Geometry& g, const Weights& w, int iters);
+
 }  // namespace strata::nemotron

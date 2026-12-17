@@ -20,6 +20,8 @@
 #include <vector>
 
 #include "nemotron_tensor.hpp"
+#define STRATA_Q81_FASTMATH_DIV 1
+#include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/quant/types.hpp"
 
@@ -105,6 +107,36 @@ __global__ void k_relu_sqr(float* x, int n) {
         const float v = x[i];
         x[i] = v > 0.0f ? v * v : 0.0f;
     }
+}
+
+// Fused relu(x)^2 -> q8_1 (the same block layout and arithmetic as native_quantize_q8_1_kernel: one warp per
+// 32-element block, warp max/sum via xor shfl, q8_1_finite/q8_1_quant/q8_1_ds; n must be a multiple of 32).
+struct NemQ81 {
+    __half2 ds;
+    int8_t qs[32];
+};
+__device__ __forceinline__ float d_warp_sum(float x) {
+#pragma unroll
+    for (int off = 16; off > 0; off >>= 1) x += __shfl_xor_sync(0xffffffffu, x, off, 32);
+    return x;
+}
+__device__ __forceinline__ float d_warp_max(float x) {
+#pragma unroll
+    for (int off = 16; off > 0; off >>= 1) x = fmaxf(x, __shfl_xor_sync(0xffffffffu, x, off, 32));
+    return x;
+}
+__launch_bounds__(256, 1)
+__global__ void k_relu_sqr_quantize_q8_1(const float* x_, NemQ81* y_, int n) {
+    const int i = int(blockIdx.x) * 256 + int(threadIdx.x);
+    if (i >= n) return;
+    const float x0 = x_[i];
+    const float xi = x0 > 0.0f ? x0 * x0 : 0.0f;
+    const float amax = d_warp_max(fabsf(xi));
+    const float sum = d_warp_sum(xi);
+    const float d = strata::kernels::q8_1_finite(amax / 127.0f);
+    const int8_t q = strata::kernels::q8_1_quant(xi, d, amax);
+    y_[i >> 5].qs[i & 31] = q;
+    if ((i & 31) == 0) y_[i >> 5].ds = strata::kernels::q8_1_ds(d, sum);
 }
 
 __device__ __forceinline__ float d_silu(float x) { return x / (1.0f + __expf(-x)); }
@@ -570,15 +602,13 @@ void GpuForward::Impl::moe(uint64_t il) {
         const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
         const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
         strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
-        k_relu_sqr<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, (int)ff);
-        strata::kernels::native_quantize_q8_1(d_ff, d_xq2, (int)ff, 1, st);
+        k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
         strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
                                      (int)ff, (int)e, 1, st);
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
-    k_relu_sqr<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, (int)sff);
-    strata::kernels::native_quantize_q8_1(d_ff, d_xq2, (int)sff, 1, st);
+    k_relu_sqr_quantize_q8_1<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)sff);
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
                                  (int)sff, (int)e, 1, st);
     k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, d_x, (int)used, (int)e);
@@ -992,16 +1022,15 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
             const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
             const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
             strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, xcol, d_ff, (int)e, (int)ff, 1, st);
-            k_relu_sqr<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, (int)ff);
-            strata::kernels::native_quantize_q8_1(d_ff, d_xq2, (int)ff, 1, st);
+            k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
             strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2,
                                          d_moeb + ((size_t)i * (size_t)used + (size_t)j) * (size_t)e, (int)ff, (int)e, 1, st);
         }
     }
     // shared expert for all n tokens at once
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xqb, d_ffb, (int)e, (int)sff, n, st);
-    k_relu_sqr<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, (int)(n * sff));
-    strata::kernels::native_quantize_q8_1(d_ffb, d_xq2b, (int)sff, n, st);
+    k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
+                                                                               (int)(n * sff));
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2b, d_moesb, (int)sff, (int)e, n, st);
     k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
 }
@@ -1086,6 +1115,90 @@ std::string GpuForward::vram_report() const {    if (!impl_) return "";
                   I.slot_bytes / 1048576.0, I.slots_bytes / 1048576.0, I.slices_free_b / 1048576.0,
                   I.slices_total_b / 1048576.0, (unsigned long long)I.hits, (unsigned long long)I.misses);
     return buf;
+}
+
+
+// ---------------------------------------------------------------- diagnostic micro-benchmark (--bench-gpu)
+void gpu_microbench(const Geometry& g, const Weights& w, int iters) {
+    const GgufFile& f = *w.file;
+    const LayerWeights* ml = nullptr;
+    for (const auto& lw : w.layers) if (lw.is_moe) { ml = &lw; break; }
+    if (!ml) return;
+    const int64_t e = (int64_t)g.n_embd, ff = (int64_t)g.expert_ff;
+    const int up_type = (int)ml->ffn_up_exps->type;
+    const size_t up_rb = strata::quant::row_bytes(up_type, e);
+    const size_t up_bytes = (size_t)ff * up_rb;
+    cudaStream_t st = nullptr;
+    cu(cudaStreamCreate(&st), "bench stream");
+    void* d_up = nullptr;
+    cu(cudaMalloc(&d_up, up_bytes), "d_up");
+    cu(cudaMemcpy(d_up, f.tensor_data(*ml->ffn_up_exps), up_bytes, cudaMemcpyHostToDevice), "up copy");
+    float* d_x = nullptr;
+    cu(cudaMalloc(&d_x, (size_t)e * sizeof(float)), "d_x");
+    {
+        float* h_x = nullptr;
+        cu(cudaHostAlloc((void**)&h_x, (size_t)e * sizeof(float), cudaHostAllocDefault), "h_x");
+        for (int64_t i = 0; i < e; ++i) h_x[i] = (float)((i % 17) - 8) * 0.01f;
+        cu(cudaMemcpy(d_x, h_x, (size_t)e * sizeof(float), cudaMemcpyHostToDevice), "x copy");
+        cu(cudaFreeHost(h_x), "h_x");
+    }
+    void* d_xq = nullptr;
+    cu(cudaMalloc(&d_xq, strata::kernels::native_q8_1_bytes((int)e, 1)), "d_xq1");
+    void* d_xq8 = nullptr;
+    cu(cudaMalloc(&d_xq8, strata::kernels::native_q8_1_bytes((int)e, 8)), "d_xq8");
+    float* d_x8 = nullptr;
+    cu(cudaMalloc(&d_x8, (size_t)8 * (size_t)e * sizeof(float)), "d_x8");
+    for (int k = 0; k < 8; ++k)
+        cu(cudaMemcpy(d_x8 + (size_t)k * (size_t)e, d_x, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice), "x8 col");
+    strata::kernels::native_quantize_q8_1(d_x, d_xq, (int)e, 1, st);
+    strata::kernels::native_quantize_q8_1(d_x8, d_xq8, (int)e, 8, st);
+    float* d_y = nullptr;
+    cu(cudaMalloc(&d_y, (size_t)8 * (size_t)e * sizeof(float)), "d_y");
+    cu(cudaStreamSynchronize(st), "bench sync");
+    cudaEvent_t a, b;
+    cu(cudaEventCreate(&a), "ev a");
+    cu(cudaEventCreate(&b), "ev b");
+    auto report = [&](const char* what, double bytes_per_call) {
+        float ms = 0;
+        cu(cudaEventElapsedTime(&ms, a, b), "elapsed");
+        const double us = ms * 1000.0 / iters;
+        std::printf("bench %-10s: %8.1f us/call  %7.2f GB/s  (%.2f MB/call)\n", what, us, bytes_per_call / (us * 1e3), bytes_per_call / 1048576.0);
+        std::fflush(stdout);
+    };
+    cu(cudaEventRecord(a, st), "ev");
+    for (int i = 0; i < iters; ++i) strata::kernels::native_mmvq(up_type, d_up, d_xq, d_y, (int)e, (int)ff, 1, st);
+    cu(cudaEventRecord(b, st), "ev");
+    cu(cudaStreamSynchronize(st), "sync");
+    report("mmvq1", (double)up_bytes);
+    cu(cudaEventRecord(a, st), "ev");
+    for (int i = 0; i < iters; ++i) strata::kernels::native_mmvq(up_type, d_up, d_xq8, d_y, (int)e, (int)ff, 8, st);
+    cu(cudaEventRecord(b, st), "ev");
+    cu(cudaStreamSynchronize(st), "sync");
+    report("mmvq8", 8.0 * (double)up_bytes);
+    cu(cudaEventRecord(a, st), "ev");
+    for (int i = 0; i < iters; ++i) strata::kernels::native_quantize_q8_1(d_x, d_xq, (int)e, 1, st);
+    cu(cudaEventRecord(b, st), "ev");
+    cu(cudaStreamSynchronize(st), "sync");
+    report("quant1", (double)e * 4.0);
+    void* h_pin = nullptr;
+    cu(cudaHostAlloc(&h_pin, up_bytes, cudaHostAllocDefault), "h_pin");
+    std::memset(h_pin, 0, up_bytes);
+    void* h_page = std::malloc(up_bytes);
+    std::memset(h_page, 0, up_bytes);
+    cu(cudaEventRecord(a, st), "ev");
+    for (int i = 0; i < iters; ++i) cudaMemcpyAsync(d_up, h_page, up_bytes, cudaMemcpyHostToDevice, st);
+    cu(cudaEventRecord(b, st), "ev");
+    cu(cudaStreamSynchronize(st), "sync");
+    report("h2d_page", (double)up_bytes);
+    cu(cudaEventRecord(a, st), "ev");
+    for (int i = 0; i < iters; ++i) cudaMemcpyAsync(d_up, h_pin, up_bytes, cudaMemcpyHostToDevice, st);
+    cu(cudaEventRecord(b, st), "ev");
+    cu(cudaStreamSynchronize(st), "sync");
+    report("h2d_pin", (double)up_bytes);
+    std::free(h_page);
+    cu(cudaFreeHost(h_pin), "h_pin");
+    cu(cudaEventDestroy(a), "ev");
+    cu(cudaEventDestroy(b), "ev");
 }
 
 }  // namespace strata::nemotron
