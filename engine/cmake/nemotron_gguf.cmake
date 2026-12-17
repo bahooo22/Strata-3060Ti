@@ -3,6 +3,9 @@
 # Opt-in: STRATA_BUILD_NEMOTRON=ON (the default build has no Nemotron; `strata --families` lists it only in this build).
 add_library(strata_nemotron STATIC
     src/nemotron/nemotron_geometry.cpp
+    src/nemotron/nemotron_tensor.cpp
+    src/nemotron/nemotron_weights.cpp
+    src/nemotron/nemotron_forward.cpp
     src/nemotron/nemotron_main.cpp)
 target_include_directories(strata_nemotron PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
