@@ -1951,7 +1951,79 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     const int64_t pairs = (int64_t)n * used;
     cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
+    // diagnostic: MoE routing dump (STRATA_NEMOTRON_MOE_DUMP=DIR, STRATA_NEMOTRON_MOE_DUMP_LAYERS=24,27)
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP")) {
+        if (*dd) {
+            const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");
+            bool want = !ls || !*ls;
+            if (ls && *ls) {
+                for (const char* p = ls; *p;) {
+                    char* ep = nullptr;
+                    const long v = std::strtol(p, &ep, 10);
+                    if (ep == p) break;
+                    if (v == (long)il) want = true;
+                    p = (*ep == ',') ? ep + 1 : ep;
+                }
+            }
+            if (want) {
+                std::vector<float> hr((size_t)n * (size_t)n_exp), hw((size_t)n * (size_t)used);
+                std::vector<int> hi((size_t)n * (size_t)used);
+                cu(cudaMemcpy(hr.data(), d_routerb, hr.size() * sizeof(float), cudaMemcpyDeviceToHost), "mdump router");
+                cu(cudaMemcpy(hi.data(), d_idxb, hi.size() * sizeof(int), cudaMemcpyDeviceToHost), "mdump idx");
+                cu(cudaMemcpy(hw.data(), d_wb, hw.size() * sizeof(float), cudaMemcpyDeviceToHost), "mdump w");
+                auto wr = [&](const char* suf, const void* data, size_t bytes) {
+                    char path[1024];
+                    std::snprintf(path, sizeof path, "%s/gpu_l%02d_%s.bin", dd, (int)il, suf);
+                    FILE* fp = std::fopen(path, "wb");
+                    if (fp) { std::fwrite(data, 1, bytes, fp); std::fclose(fp); }
+                };
+                wr("router", hr.data(), hr.size() * sizeof(float));
+                wr("idx", hi.data(), hi.size() * sizeof(int));
+                wr("w", hw.data(), hw.size() * sizeof(float));
+            }
+        }
+    }
 
+    // diagnostic A: force the CPU router (indices + weights) for the listed layers, GPU expert math unchanged
+    if (const char* fd = std::getenv("STRATA_NEMOTRON_MOE_FORCE_DIR")) {
+        if (*fd) {
+            const char* ls = std::getenv("STRATA_NEMOTRON_MOE_FORCE_LAYERS");
+            bool want = !ls || !*ls;
+            if (ls && *ls) {
+                for (const char* p = ls; *p;) {
+                    char* ep = nullptr;
+                    const long v = std::strtol(p, &ep, 10);
+                    if (ep == p) break;
+                    if (v == (long)il) want = true;
+                    p = (*ep == ',') ? ep + 1 : ep;
+                }
+            }
+            if (want) {
+                std::vector<float> hw((size_t)n * (size_t)used);
+                bool okf = true;
+                for (int i = 0; i < n && okf; ++i) {
+                    char p1[1024], p2[1024];
+                    std::snprintf(p1, sizeof p1, "%s/cpu_l%02d_p%d_idx.bin", fd, (int)il, i);
+                    std::snprintf(p2, sizeof p2, "%s/cpu_l%02d_p%d_w.bin", fd, (int)il, i);
+                    FILE* f1 = std::fopen(p1, "rb");
+                    FILE* f2 = std::fopen(p2, "rb");
+                    if (f1 && f2) {
+                        okf = std::fread(idx_host_b.data() + (size_t)i * used, sizeof(int), (size_t)used, f1) == (size_t)used &&
+                              std::fread(hw.data() + (size_t)i * used, sizeof(float), (size_t)used, f2) == (size_t)used;
+                    } else {
+                        okf = false;
+                    }
+                    if (f1) std::fclose(f1);
+                    if (f2) std::fclose(f2);
+                }
+                if (okf) {
+                    cu(cudaMemcpy(d_wb, hw.data(), hw.size() * sizeof(float), cudaMemcpyHostToDevice), "force w");
+                } else {
+                    std::fprintf(stderr, "force-cpu routing: no dump for layer %llu\n", (unsigned long long)il);
+                }
+            }
+        }
+    }
     // group the (token, expert) pairs by expert: the grouped row r holds the original pair order[r], and
     // the expert groups are the runs of equal expert ids inside it. Counting sort over the n_exp buckets keeps
     // the stable order of std::stable_sort (pairs of an expert stay in pair order) at O(pairs).
@@ -2123,6 +2195,19 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         cu(cudaMemcpyAsync(I.d_xb + (size_t)i * (size_t)e, I.x_.data(), (size_t)e * sizeof(float), cudaMemcpyHostToDevice, I.st),
            "embed h2d");
     }
+    // diagnostic: dump the batch residual stream rows as raw float32 (STRATA_NEMOTRON_LAYERDUMP=DIR)
+    static const char* ldump = std::getenv("STRATA_NEMOTRON_LAYERDUMP");
+    auto dump_xb = [&](const char* what) {
+        if (!ldump || !*ldump) return;
+        I.sync();
+        std::vector<float> hb((size_t)n * (size_t)e);
+        cu(cudaMemcpy(hb.data(), I.d_xb, hb.size() * sizeof(float), cudaMemcpyDeviceToHost), "ldump xb");
+        char path[1024];
+        std::snprintf(path, sizeof path, "%s/gpu_%s.bin", ldump, what);
+        FILE* fp = std::fopen(path, "wb");
+        if (fp) { std::fwrite(hb.data(), sizeof(float), hb.size(), fp); std::fclose(fp); }
+    };
+    dump_xb("e");
     const bool prof_on = I.prof && I.prof_left > 0;
     if (prof_on) cu(cudaEventRecord(I.prof_ev[0], I.st), "prof ev0");
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
@@ -2133,6 +2218,11 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free");
+        {
+            char dnm[16];
+            std::snprintf(dnm, sizeof dnm, "l%02d", (int)il);
+            dump_xb(dnm);
+        }
         if (std::getenv("STRATA_NEMOTRON_TRACE") != nullptr) {
             I.sync();
             const cudaError_t ce = cudaGetLastError();

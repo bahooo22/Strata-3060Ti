@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <numeric>
 #include <stdexcept>
@@ -29,6 +31,51 @@ const float* f32_data(const GgufFile& f, const TensorInfo& t) {
     if (t.type != (uint32_t)strata::quant::Type::F32)
         throw std::runtime_error("nemotron: tensor " + t.name + " expected F32, got type " + std::to_string(t.type));
     return reinterpret_cast<const float*>(f.tensor_data(t));
+}
+
+// diagnostic: dump the residual stream as raw float32 (STRATA_NEMOTRON_LAYERDUMP=DIR)
+void layer_dump(const char* what, int64_t pos, const float* x, size_t n) {
+    const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP");
+    if (!dd || !*dd) return;
+    char path[1024];
+    std::snprintf(path, sizeof path, "%s/cpu_p%lld_%s.bin", dd, (long long)pos, what);
+    FILE* fp = std::fopen(path, "wb");
+    if (fp) { std::fwrite(x, sizeof(float), n, fp); std::fclose(fp); }
+}
+
+// diagnostic: MoE routing dump (STRATA_NEMOTRON_MOE_DUMP=DIR, STRATA_NEMOTRON_MOE_DUMP_LAYERS=24,27)
+void moe_dump(int64_t il, int64_t pos, const float* router, const float* bias, const int* top_idx,
+              const float* probs, float weight_mul, int64_t n_exp, int64_t used) {
+    const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP");
+    if (!dd || !*dd) return;
+    const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");
+    if (ls && *ls) {
+        bool want = false;
+        for (const char* p = ls; *p;) {
+            char* ep = nullptr;
+            const long v = std::strtol(p, &ep, 10);
+            if (ep == p) break;
+            if (v == (long)il) want = true;
+            p = (*ep == ',') ? ep + 1 : ep;
+        }
+        if (!want) return;
+    }
+    auto wr = [&](const char* suffix, const void* data, size_t bytes) {
+        char path[1024];
+        std::snprintf(path, sizeof path, "%s/cpu_l%02d_p%lld_%s.bin", dd, (int)il, (long long)pos, suffix);
+        FILE* fp = std::fopen(path, "wb");
+        if (fp) { std::fwrite(data, 1, bytes, fp); std::fclose(fp); }
+    };
+    wr("router", router, (size_t)n_exp * sizeof(float));
+    wr("bias", bias, (size_t)n_exp * sizeof(float));
+    int id[8];
+    float w[8];
+    for (int i = 0; i < (int)used; ++i) {
+        id[i] = top_idx[i];
+        w[i] = probs[top_idx[i]] * weight_mul;
+    }
+    wr("idx", id, (size_t)used * sizeof(int));
+    wr("w", w, (size_t)used * sizeof(float));
 }
 
 }  // namespace
@@ -245,6 +292,7 @@ void Forward::moe(int64_t il, const float* xn, float* out) {
     else wsum = 1.0f;
     const float wscale = (float)g_->expert_weights_scale;
     const float weight_mul = wscale / wsum;   // (w_scale != 0 && w_scale != 1 applied after the norm)
+    moe_dump(il, pos_, router_.data(), bias, top_idx_.data(), probs_.data(), weight_mul, n_exp, used);
 
     std::fill(out, out + e, 0.0f);
     const Matrix up_exps = matrix_of(f, *lw.ffn_up_exps);
@@ -272,6 +320,7 @@ void Forward::step(int32_t token) {
     if (token < 0 || (uint64_t)token >= g_->n_vocab) throw std::runtime_error("nemotron: token id out of range");
     const GgufFile& f = *w_->file;
     dequant_row_to(matrix_of(f, *w_->token_embd), token, x_.data());
+    layer_dump("e", pos_, x_.data(), x_.size());
 
     for (uint64_t il = 0; il < g_->n_trunk; ++il) {
         const LayerWeights& lw = w_->layers[(size_t)il];
@@ -281,6 +330,9 @@ void Forward::step(int32_t token) {
         else if (lw.is_moe) moe((int64_t)il, xn_.data(), out_.data());
         else throw std::runtime_error("nemotron: layer " + std::to_string(il) + " is neither mamba, attn nor moe");
         for (uint64_t i = 0; i < g_->n_embd; ++i) x_[(size_t)i] += out_[(size_t)i];
+        char nm[16];
+        std::snprintf(nm, sizeof nm, "l%02d", (int)il);
+        layer_dump(nm, pos_, x_.data(), x_.size());
     }
     rmsnorm(x_.data(), f32_data(f, *w_->output_norm), xn_.data());
     matvec(matrix_of(f, *w_->output), xn_.data(), logits_.data());
