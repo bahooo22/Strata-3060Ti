@@ -452,7 +452,7 @@ struct GpuForward::Impl {
     std::vector<int> idx_host;
 
     // batched prefill buffers (up to kMaxBatch tokens)
-    static constexpr int kMaxBatch = 512;
+    static constexpr int kMaxBatch = 1024;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     float *d_projb = nullptr, *d_ynormb = nullptr, *d_yb = nullptr, *d_xbcm = nullptr;
     float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
