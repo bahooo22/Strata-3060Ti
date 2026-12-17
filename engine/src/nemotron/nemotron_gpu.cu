@@ -3,6 +3,7 @@
 // native_mmvq family (IQ4_NL / IQ4_XS / Q8_0 via q8_1 activations), attention is three small kernels over an fp16
 // K/V cache; Mamba-2 conv/scan and RMSNorm stay on the CPU.
 #include "nemotron_gpu.hpp"
+#include "nemotron_fa.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -146,6 +147,112 @@ __device__ __forceinline__ float d_silu(float x) { return x / (1.0f + __expf(-x)
 // silu(z) * y + grouped RMSNorm post-op.  Same arithmetic as the CPU reference (proj is the d_in_proj vector).
 // MoE grouping: gather the q8_1 activation columns of the tokens that chose one expert, and scatter the
 // weighted expert outputs back into the residual stream.
+// Pack the visible prefix of K/V for the flash-attention kernel: it wants [kv head][position][head dim],
+// while the context keeps them by position ([position][kv head][head dim]).
+__global__ void k_pack_kv(const __half* src, __half* dst, int kv_dim, int HKV, int HD, int P) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int d = idx % HD;
+    const int j = (idx / HD) % P;
+    const int kvh = idx / (HD * P);
+    if (kvh >= HKV) return;
+    // the visible prefix starts at position 0, so the source is read from the first position
+    dst[idx] = src[(size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD + (size_t)d];
+}
+
+__global__ void k_f32_to_f16(const float* src, __half* dst, int n) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    dst[i] = __float2half(src[i]);
+}
+
+// Flash-attention for the batched prefill (FP32): a block keeps 16 query tokens, every thread owns one key and
+// walks the visible prefix, so the K/V pages are read once per 16 queries instead of once per query.
+#define FA_TT 16
+#define FA_KB 128
+#define FA_HD 128
+#define FA_VD 128
+__global__ void k_fa_batched(const float* __restrict__ q, const __half* __restrict__ kc, const __half* __restrict__ vc,
+                             float* __restrict__ out, int T, int P, int p0, int H, int HD, int VD, int kv_dim, int kvh,
+                             float scale) {
+    const int h = blockIdx.x;
+    const int i0 = blockIdx.y * FA_TT;
+    const int tid = threadIdx.x;
+    __shared__ float sq[FA_TT][FA_HD];
+    __shared__ float sp[FA_TT][FA_KB];
+    __shared__ float so[FA_TT][FA_VD];
+    __shared__ float sm[FA_TT], sl[FA_TT];
+
+    for (int idx = tid; idx < FA_TT * FA_HD; idx += blockDim.x) {
+        const int t = idx / FA_HD, c = idx % FA_HD;
+        const int i = i0 + t;
+        sq[t][c] = (i < T) ? q[((size_t)i * H + h) * HD + c] : 0.0f;
+    }
+    if (tid < FA_TT) { sm[tid] = -INFINITY; sl[tid] = 0.0f; }
+    __syncthreads();
+
+    for (int j0 = 0; j0 < P; j0 += FA_KB) {
+        const int j = j0 + tid;
+        float acc[FA_TT];
+#pragma unroll
+        for (int t = 0; t < FA_TT; ++t) acc[t] = 0.0f;
+        if (j < P) {
+            const __half* krow = kc + (size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD;
+            for (int c = 0; c < HD; ++c) {
+                const float kv = __half2float(krow[c]);
+#pragma unroll
+                for (int t = 0; t < FA_TT; ++t) acc[t] += sq[t][c] * kv;
+            }
+        }
+#pragma unroll
+        for (int t = 0; t < FA_TT; ++t) {
+            const int i = i0 + t;
+            const bool vis = (i < T) && (j <= p0 + i);
+            sp[t][tid] = (j < P && vis) ? acc[t] * scale : -INFINITY;
+        }
+        __syncthreads();
+
+        for (int t = tid; t < FA_TT; t += blockDim.x) {
+            float m = -INFINITY;
+            for (int c = 0; c < FA_KB; ++c) {
+                const int j = j0 + c;
+                if (j < P && sp[t][c] > m) m = sp[t][c];
+            }
+            float sum = 0.0f;
+            const float m_new = fmaxf(sm[t], m);
+            if (m_new > -INFINITY) {
+                const float corr = (sm[t] > -INFINITY) ? __expf(sm[t] - m_new) : 0.0f;
+                for (int c = 0; c < FA_KB; ++c) {
+                    const int j = j0 + c;
+                    if (j < P) {
+                        const float p = __expf(sp[t][c] - m_new);
+                        sp[t][c] = p;
+                        sum += p;
+                    }
+                }
+                sl[t] = sl[t] * corr + sum;
+            }
+            sm[t] = m_new;
+        }
+        __syncthreads();
+
+        if (j < P) {
+            const __half* vrow = vc + (size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)VD;
+            for (int c = 0; c < VD; ++c) {
+                const float vv = __half2float(vrow[c]);
+#pragma unroll
+                for (int t = 0; t < FA_TT; ++t) so[t][c] += sp[t][tid] * vv;
+            }
+        }
+        __syncthreads();
+    }
+
+    for (int idx = tid; idx < FA_TT * FA_VD; idx += blockDim.x) {
+        const int t = idx / FA_VD, c = idx % FA_VD;
+        const int i = i0 + t;
+        if (i < T) out[((size_t)i * H + h) * VD + c] = (sl[t] > 0.0f) ? so[t][c] / sl[t] : 0.0f;
+    }
+}
+
 __global__ void k_gather_cols(const uint8_t* src, uint8_t* dst, const int* tok, int n_pairs, int colbytes) {
     const int r = blockIdx.y;
     if (r >= n_pairs) return;
@@ -221,33 +328,43 @@ __global__ void k_mamba_conv_b(const float* projb, const float* cw, const float*
     }
 }
 
+// The state scan: 4 threads share one (head, dim) row, each owning a quarter of the d_state entries in
+// registers; the sum over the state is reduced across the quad with two shuffles.
 __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const float* dt_b, const float* A, const float* D,
                                float* ss, float* yrawb, int n_tok, int n_head, int head_dim, int d_state, int n_group,
                                int dt_off, int b_base, int c_base, int d_in_proj, int conv_dim) {
     const int h = blockIdx.x;
-    const int d = threadIdx.x;
+    const int tid = threadIdx.x;
+    const int d = tid >> 2, p = tid & 3;
     if (d >= head_dim) return;
     const int grp = h / (n_head / n_group);
     const int i = h * head_dim + d;
     float* row = ss + (size_t)i * d_state;
+    const int SB = d_state >> 2;
+    float st[64];
+    for (int c = 0; c < SB; ++c) st[c] = row[p * SB + c];
+    const float Ah = A[h], Dh = D[h];
     for (int t = 0; t < n_tok; ++t) {
         const float* proj = projb + (size_t)t * d_in_proj;
         const float* xbc = xbcb + (size_t)t * conv_dim;
         const float dt = proj[dt_off + h] + dt_b[h];
         const float dt_sp = dt > 20.0f ? dt : log1pf(__expf(dt));
-        const float dA = __expf(dt_sp * A[h]);
-        const float* B = xbc + b_base + grp * d_state;
-        const float* C = xbc + c_base + grp * d_state;
+        const float dA = __expf(dt_sp * Ah);
+        const float* B = xbc + b_base + grp * d_state + p * SB;
+        const float* C = xbc + c_base + grp * d_state + p * SB;
         const float x = xbc[i];
         const float xd = x * dt_sp;
         float sum = 0.0f;
-        for (int s = 0; s < d_state; ++s) {
-            const float v = row[s] * dA + xd * B[s];
-            row[s] = v;
-            sum += v * C[s];
+        for (int c = 0; c < SB; ++c) {
+            const float v = st[c] * dA + xd * B[c];
+            st[c] = v;
+            sum += v * C[c];
         }
-        yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * D[h];
+        sum += __shfl_xor_sync(0xffffffffu, sum, 1);
+        sum += __shfl_xor_sync(0xffffffffu, sum, 2);
+        if (p == 0) yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * Dh;
     }
+    for (int c = 0; c < SB; ++c) row[p * SB + c] = st[c];
 }
 
 __global__ void k_mamba_norm_b(const float* projb, const float* yrawb, const float* nw, float* outb, int n_tok,
@@ -490,9 +607,10 @@ struct GpuForward::Impl {
     float *d_ffb = nullptr, *d_moeb = nullptr, *d_moesb = nullptr;
     std::vector<int> idx_host_b;
     std::vector<int> list_tok, old_pos;
+    std::vector<int> moe_il;             // the MoE layers, in order
 
     // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
-    static constexpr int kStage = 8;
+    static constexpr int kStage = 64;   // deep ring: the host never waits for the previous slot uploads
     uint8_t* h_stage[kStage] = {};
     cudaEvent_t stage_ev[kStage] = {};
     int stage_next = 0;
@@ -510,6 +628,9 @@ struct GpuForward::Impl {
 
     __half* d_kc = nullptr;   // n_attn * max_ctx * kv_dim
     __half* d_vc = nullptr;
+    __half* d_qh = nullptr;   // n_batch * n_head * head_dim, the half activations for the TC attention
+    __half* d_kpack = nullptr;  // kv head * max_ctx * head_dim: the visible prefix packed for that kernel
+    __half* d_vpack = nullptr;
     int64_t kv_dim = 0;
     int64_t kv_stride = 0;    // max_ctx * kv_dim
 
@@ -768,7 +889,6 @@ void GpuForward::Impl::moe(uint64_t il) {
                                   (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
-
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     for (int64_t i = 0; i < used; ++i) {
         const int ex = idx_host[(size_t)i];
@@ -793,6 +913,9 @@ GpuForward::GpuForward() = default;
 GpuForward::~GpuForward() {
     if (impl_) {
         Impl& I = *impl_;
+        if (I.d_qh) cudaFree(I.d_qh);
+        if (I.d_kpack) cudaFree(I.d_kpack);
+        if (I.d_vpack) cudaFree(I.d_vpack);
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
         for (int k = 0; k < Impl::kStage; ++k) {
@@ -930,6 +1053,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                     return false;
                 }
             } else {
+                I.moe_il.push_back((int) il);
                 L.gate = I.upload_f32(*lw.ffn_gate_inp);
                 L.gbias = I.upload_f32(*lw.exp_probs_b);
                 L.up_shexp = I.upload_mat(*lw.ffn_up_shexp);
@@ -990,6 +1114,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         {
             const int nb = Impl::kMaxBatch;
+            cu(cudaMalloc((void**)&I.d_qh, (size_t)nb * (size_t)g.n_head * (size_t)g.key_len * sizeof(__half)), "d_qh");
+            int64_t kv_max = 1;
+            for (size_t k = 0; k < g.kv_heads.size(); ++k)
+                if ((int64_t) g.kv_heads[k] > kv_max) kv_max = (int64_t) g.kv_heads[k];
+            cu(cudaMalloc((void**)&I.d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g.key_len * sizeof(__half)), "d_kpack");
+            cu(cudaMalloc((void**)&I.d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g.value_len * sizeof(__half)), "d_vpack");
             const size_t qe = (size_t)nb * (size_t)(max_in / 32) * 36;   // q8_1 columns are quantized in passes of 8
             cu(cudaMalloc((void**)&I.d_xb, (size_t)nb * (size_t)e * sizeof(float)), "d_xb");
             cu(cudaMalloc((void**)&I.d_xnb, (size_t)nb * (size_t)e * sizeof(float)), "d_xnb");
@@ -1153,20 +1283,47 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     const int64_t d_in_proj = 2 * d_inner + 2 * n_group * d_state + n_head;
     const int64_t gs = d_inner / n_group;
 
-    mmvq_cols(L.ssm_in, d_xqb, d_projb, n);
+    static const bool prof_m = std::getenv("STRATA_NEMOTRON_PROF_MAMBA") != nullptr;
+    auto pm = [&](int phase) {
+        if (!prof_m) return;
+        sync();
+        static double acc[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        static thread_local double t0 = 0.0;
+        const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (phase >= 0) acc[phase] += now - t0;
+        t0 = now;
+        static int cnt = 0;
+        if (phase == 7) {
+            if (++cnt % 23 == 0) {
+                std::printf("mamba phases ms/batch: in=%.1f conv=%.1f scan=%.1f norm=%.1f quant=%.1f out=%.1f add=%.1f\n",
+                            acc[0], acc[1], acc[2], acc[3], acc[4], acc[5], acc[6]);
+                std::fflush(stdout);
+                for (int k = 0; k < 8; ++k) acc[k] = 0;
+            }
+        }
+    };
+    pm(-1);
+    tc_prefill_cols(L.ssm_in, d_xqb, d_projb, n);
+    pm(0);
     k_mamba_conv_b<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
                                                                      (int)conv_dim, (int)d_conv, (int)d_in_proj);
-    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)head_dim, 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
+    pm(1);
+    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 4), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
                                                                   (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
                                                                   (int)(d_inner + conv_dim), (int)d_inner,
                                                                   (int)(d_inner + n_group * d_state), (int)d_in_proj,
                                                                   (int)conv_dim);
+    pm(2);
     k_mamba_norm_b<<<dim3((unsigned)n_group, (unsigned)n), (unsigned)gs, 0, st>>>(d_projb, d_attnb, L.nw, d_ynormb, n,
                                                                                 (int)d_inner, (int)gs, (float)g->eps,
                                                                                 (int)d_in_proj);
+    pm(3);
     quantize_cols(d_ynormb, d_xqb, (int)d_inner, n);
-    mmvq_cols(L.ssm_out, d_xqb, d_yb, n);
+    pm(4);
+    tc_prefill_cols(L.ssm_out, d_xqb, d_yb, n);
+    pm(5);
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
+    pm(7);
 }
 
 void GpuForward::Impl::attn_batch(uint64_t il, int n) {
@@ -1189,14 +1346,37 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
                                                                   kc + (size_t)(pos + i) * (size_t)kvd,
                                                                   vc + (size_t)(pos + i) * (size_t)kvd, (int)kvd);
     const float kq_scale = 1.0f / std::sqrt((float)klen);
-    for (int i = 0; i < n; ++i) {
-        const int64_t n_pos = pos + i + 1;
-        const unsigned tb = (unsigned)((n_pos + 127) / 128);
-        k_attn_scores<<<dim3((unsigned)n_head, tb), 128, 0, st>>>(d_qb + (size_t)i * (size_t)qdim, kc, d_scores, (int)n_head,
+    // the TC flash-attention kernel wants the visible prefix packed by KV head
+    {
+        const int P = pos + n;
+        const int pack_elems = (int)kvh * P * (int)klen;
+        const unsigned pg = (unsigned)((pack_elems + 255) / 256);
+        const int qelems = n * (int)qdim;
+        const bool fa_on = std::getenv("STRATA_NEMOTRON_NO_FA") == nullptr;
+        if (fa_on) {
+            k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
+            k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
+            k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
+        }
+        constexpr int kQs = 8, kSlice = 32;
+        using C = nemofa::Cfg<kQs, kSlice>;
+        dim3 grid((unsigned)((n + kQs - 1) / kQs), (unsigned)kvh);
+        dim3 block((unsigned)C::Threads);
+        const bool ok = fa_on && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
+                                                       (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
+                                                       nemofa::k8x32);
+        if (!ok) {
+            // the kernel could not serve this geometry: the per-token path stays as the fallback
+            for (int i = 0; i < n; ++i) {
+                const int64_t n_pos = pos + i + 1;
+                const unsigned tb = (unsigned)((n_pos + 127) / 128);
+                k_attn_scores<<<dim3((unsigned)n_head, tb), 128, 0, st>>>(d_qb + (size_t)i * (size_t)qdim, kc, d_scores, (int)n_head,
                                                                   (int)kvh, (int)klen, (int)n_pos, kq_scale);
-        k_attn_softmax<<<(unsigned)n_head, 256, 0, st>>>(d_scores, (int)n_pos, (int)n_head);
-        k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, vc, d_attnb + (size_t)i * (size_t)(n_head * vlen),
+                k_attn_softmax<<<(unsigned)n_head, 256, 0, st>>>(d_scores, (int)n_pos, (int)n_head);
+                k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, vc, d_attnb + (size_t)i * (size_t)(n_head * vlen),
                                                                (int)n_head, (int)kvh, (int)vlen, (int)n_pos);
+            }
+        }
     }
     quantize_cols(d_attnb, d_xqb, (int)(n_head * vlen), n);
     mmvq_cols(L.ao, d_xqb, d_yb, n);
@@ -1350,6 +1530,15 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         else if (lw.is_attn) I.attn_batch(il, n);
         else I.moe_batch(il, n);
         cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free");
+        if (std::getenv("STRATA_NEMOTRON_TRACE") != nullptr) {
+            I.sync();
+            const cudaError_t ce = cudaGetLastError();
+            if (ce != cudaSuccess) {
+                std::printf("CUDA ERR at layer %llu: %s\n", (unsigned long long)il, cudaGetErrorString(ce));
+                std::fflush(stdout);
+                return;
+            }
+        }
         if (prof_on) cu(cudaEventRecord(I.prof_ev[(size_t)il + 1], I.st), "prof ev");
     }
     // final norm for all rows; logits only for the last token
