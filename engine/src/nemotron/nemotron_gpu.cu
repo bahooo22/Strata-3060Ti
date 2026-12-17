@@ -131,6 +131,15 @@ static bool stage_prof_on() {
     return v;
 }
 
+// STRATA_NEMOTRON_NOSYNC_ROUTING=0 restores the blocking routing read-back and the shared chain after the groups
+static bool route_async_on() {
+    static const bool v = [] {
+        const char* s = std::getenv("STRATA_NEMOTRON_NOSYNC_ROUTING");
+        return !(s && std::atoi(s) == 0);
+    }();
+    return v;
+}
+
 // experts whose pinned staging runs ahead of the compute; STRATA_NEMOTRON_PREFETCH=0 restores the serial path
 static int prefetch_depth() {
     static const int v = [] {
@@ -938,6 +947,33 @@ struct GpuForward::Impl {
     float *d_ffb = nullptr, *d_moesb = nullptr;
     std::vector<int> idx_host_b;
     std::vector<int> list_tok, old_pos, inv_pair;
+    // Pinned routing read-back: with pageable vectors the D2H of the expert ids and the H2D of the grouping block
+    // the host, so the GPU has nothing queued while the counting sort runs. The side stream lets the host wait for
+    // the routing alone, not for the compute stream behind it.
+    int *idx_pin = nullptr, *list_pin = nullptr, *old_pin = nullptr, *inv_pin = nullptr;
+    size_t pin_pairs = 0;
+    cudaStream_t st_route = nullptr;
+    cudaEvent_t route_ev = nullptr, route_d2h = nullptr;
+
+    void route_pins(int64_t pairs) {
+        if (pairs <= 0 || (size_t)pairs <= pin_pairs) return;
+        const size_t want = (size_t)pairs + (size_t)pairs / 4 + 4096;
+        if (!st_route) cu(cudaStreamCreateWithFlags(&st_route, cudaStreamNonBlocking), "st_route");
+        if (!route_ev) cu(cudaEventCreateWithFlags(&route_ev, cudaEventDisableTiming), "route_ev");
+        if (!route_d2h) cu(cudaEventCreateWithFlags(&route_d2h, cudaEventDisableTiming), "route_d2h");
+        int *ip = nullptr, *lp = nullptr, *op = nullptr, *vp = nullptr;
+        cu(cudaMallocHost((void**)&ip, want * sizeof(int)), "idx_pin");
+        cu(cudaMallocHost((void**)&lp, want * sizeof(int)), "list_pin");
+        cu(cudaMallocHost((void**)&op, want * sizeof(int)), "old_pin");
+        cu(cudaMallocHost((void**)&vp, want * sizeof(int)), "inv_pin");
+        if (idx_pin) cudaFreeHost(idx_pin);
+        if (list_pin) cudaFreeHost(list_pin);
+        if (old_pin) cudaFreeHost(old_pin);
+        if (inv_pin) cudaFreeHost(inv_pin);
+        idx_pin = ip; list_pin = lp; old_pin = op; inv_pin = vp; pin_pairs = want;
+    }
+    bool route_ready() const { return route_async_on() && idx_pin != nullptr && st_route != nullptr; }
+
     std::vector<int> moe_il;             // the MoE layers, in order
 
     // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
@@ -1387,6 +1423,10 @@ GpuForward::~GpuForward() {
             if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
             if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
         }
+        for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
+        if (I.st_route) cudaStreamDestroy(I.st_route);
+        if (I.route_ev) cudaEventDestroy(I.route_ev);
+        if (I.route_d2h) cudaEventDestroy(I.route_d2h);
         {
             std::lock_guard<std::mutex> lk(I.copy_mu);
             I.copy_stop = true;
@@ -1523,6 +1563,7 @@ void GpuForward::Impl::batch_set(int nb_new) {
         list_tok.assign(pairs, 0);
         old_pos.assign(pairs, 0);
         inv_pair.assign(pairs, 0);
+        route_pins((int64_t)pairs);
         cu(cudaMalloc((void**)&d_yb, (size_t)nb * (size_t)e * sizeof(float)), "d_yb");
         cu(cudaMalloc((void**)&d_qb, (size_t)nb * (size_t)(g->n_head * g->key_len) * sizeof(float)), "d_qb");
         cu(cudaMalloc((void**)&d_kb, (size_t)nb * (size_t)kv_dim * sizeof(float)), "d_kb");
@@ -1534,6 +1575,7 @@ void GpuForward::Impl::batch_set(int nb_new) {
         cu(cudaMalloc((void**)&d_ffb, (size_t)nb * (size_t)std::max(g->expert_ff, g->shared_ff) * sizeof(float)), "d_ffb");
         cu(cudaMalloc((void**)&d_moesb, (size_t)nb * (size_t)e * sizeof(float)), "d_moesb");
         idx_host_b.assign((size_t)nb * (size_t)g->n_expert_used, 0);
+        route_pins((int64_t)((size_t)nb * (size_t)g->n_expert_used));
         size_t free_b = 0, total_b = 0;
         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
         const size_t reserve = (size_t)(64ull << 20);
@@ -1709,6 +1751,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.list_tok.assign(pairs, 0);
             I.old_pos.assign(pairs, 0);
             I.inv_pair.assign(pairs, 0);
+            I.route_pins((int64_t)pairs);
             cu(cudaMalloc((void**)&I.d_yb, (size_t)nb * (size_t)e * sizeof(float)), "d_yb");
             cu(cudaMalloc((void**)&I.d_qb, (size_t)nb * (size_t)(g.n_head * g.key_len) * sizeof(float)), "d_qb");
             cu(cudaMalloc((void**)&I.d_kb, (size_t)nb * (size_t)I.kv_dim * sizeof(float)), "d_kb");
@@ -1720,6 +1763,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_ffb, (size_t)nb * (size_t)std::max(g.expert_ff, g.shared_ff) * sizeof(float)), "d_ffb");
             cu(cudaMalloc((void**)&I.d_moesb, (size_t)nb * (size_t)e * sizeof(float)), "d_moesb");
             I.idx_host_b.assign((size_t)nb * (size_t)g.n_expert_used, 0);
+            I.route_pins((int64_t)((size_t)nb * (size_t)g.n_expert_used));
         }
         I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
@@ -2191,8 +2235,61 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     k_moe_topk<<<(unsigned)n, 256, 0, st>>>(d_routerb, L.gbias, d_idxb, d_wb, (int)n_exp, (int)used,
                                             (float)g->expert_weights_scale, (int)g->expert_weights_norm);
     const int64_t pairs = (int64_t)n * used;
-    cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
-    sync();
+    const size_t colq = (size_t)(e / 32) * 36;
+    const size_t colq2 = (size_t)(ff / 32) * 36;
+    static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
+                                std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+    static const long kMoeTrack = 16;   // expert groups whose up/relu/down get their own events
+    static double mgacc[7] = {0, 0, 0, 0, 0, 0, 0}, mhacc[7] = {0, 0, 0, 0, 0, 0, 0}, mgspan = 0.0;
+    static long mtracked = 0;
+    static int msamples = 0;
+    int mslot = -1;
+    if (prof_mo) {
+        moe_ev.drain([&](const double* g, const double* h, int n) {
+            if (n < 4) return;
+            // slot layout: [pre-shared when the routing is async] gather | (up,relu,down) x tr | rest | accum | tail
+            const int off = route_async_on() ? 1 : 0;
+            const int tr = (n - 4 - off) / 3;
+            if (off) { mgacc[6] += g[0]; mhacc[6] += h[0]; }   // the shared chain now runs before the host sort
+            mgacc[0] += g[off]; mhacc[0] += h[off];
+            for (int i = 0; i < tr; ++i) {
+                mgacc[1] += g[off + 1 + 3 * i]; mhacc[1] += h[off + 1 + 3 * i];
+                mgacc[2] += g[off + 2 + 3 * i]; mhacc[2] += h[off + 2 + 3 * i];
+                mgacc[3] += g[off + 3 + 3 * i]; mhacc[3] += h[off + 3 + 3 * i];
+            }
+            mgacc[4] += g[off + 1 + 3 * tr]; mhacc[4] += h[off + 1 + 3 * tr];   // the groups after the tracked window
+            mgacc[5] += g[off + 2 + 3 * tr]; mhacc[5] += h[off + 2 + 3 * tr];   // group accumulation
+            if (!off) { mgacc[6] += g[3 + 3 * tr]; mhacc[6] += h[3 + 3 * tr]; } // shared expert + residual add
+            double gs = 0.0;
+            for (int i = 0; i < n; ++i) gs += g[i];
+            mgspan += gs;
+            mtracked += tr; ++msamples;
+        });
+        mslot = moe_ev.begin(st);
+    }
+    // the buckets follow the chronological slot order, not the argument: the shared chain runs before the group loop
+    // in the async routing arm and after it in the serial one, and the labels must mean the same thing in both
+    auto mm = [&](int) { if (mslot >= 0) moe_ev.mark(mslot, st); };
+    // The shared chain reads d_xqb and writes d_moesb, none of which the grouped path touches, so it can occupy the
+    // GPU while the host reads the expert ids back; the pinned copies keep the read-back off the compute stream, so
+    // the wait covers gate+topk only instead of everything queued before it.
+    const bool route_async = route_ready();
+    if (route_async) {
+        cu(cudaEventRecord(route_ev, st), "route ev");
+        cu(cudaStreamWaitEvent(st_route, route_ev, 0), "route ev wait");
+        cu(cudaMemcpyAsync(idx_pin, d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st_route), "idx d2h pin");
+        cu(cudaEventRecord(route_d2h, st_route), "route d2h");
+        tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
+        k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
+                                                                                   (int)(n * sff));
+        tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
+        mm(6);
+        cu(cudaEventSynchronize(route_d2h), "route d2h sync");
+        std::memcpy(idx_host_b.data(), idx_pin, (size_t)pairs * sizeof(int));
+    } else {
+        cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+        sync();
+    }
     // diagnostic: MoE routing dump (STRATA_NEMOTRON_MOE_DUMP=DIR, STRATA_NEMOTRON_MOE_DUMP_LAYERS=24,27)
     if (const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP")) {
         if (*dd) {
@@ -2272,47 +2369,22 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     std::vector<int> cnt((size_t)n_exp + 1, 0);
     for (int64_t p = 0; p < pairs; ++p) cnt[(size_t)idx_host_b[(size_t)p] + 1]++;
     for (int64_t ex = 0; ex < n_exp; ++ex) cnt[(size_t)ex + 1] += cnt[(size_t)ex];
+    // the grouped rows are runs of equal expert ids, and the pins are reused one layer later: the routing wait of
+    // that layer happens before this sort writes them again, so no in-flight H2D can be overwritten
+    int* lt = route_async ? list_pin : list_tok.data();
+    int* op = route_async ? old_pin : old_pos.data();
+    int* ip = route_async ? inv_pin : inv_pair.data();
     for (int64_t p = 0; p < pairs; ++p) {
         const int ex = idx_host_b[(size_t)p];
         const int r = cnt[(size_t)ex]++;
-        list_tok[(size_t)r] = (int)(p / used);
-        old_pos[(size_t)r] = (int)p;
-        inv_pair[(size_t)p] = r;
+        lt[(size_t)r] = (int)(p / used);
+        op[(size_t)r] = (int)p;
+        ip[(size_t)p] = r;
     }
-    cu(cudaMemcpyAsync(d_list_tok, list_tok.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
-    cu(cudaMemcpyAsync(d_old_pos, old_pos.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
-    cu(cudaMemcpyAsync(d_inv_pair, inv_pair.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "inv pair");
+    cu(cudaMemcpyAsync(d_list_tok, lt, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
+    cu(cudaMemcpyAsync(d_old_pos, op, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
+    cu(cudaMemcpyAsync(d_inv_pair, ip, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "inv pair");
 
-    const size_t colq = (size_t)(e / 32) * 36;
-    const size_t colq2 = (size_t)(ff / 32) * 36;
-    static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
-                                std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
-    static const long kMoeTrack = 16;   // expert groups whose up/relu/down get their own events
-    static double mgacc[7] = {0, 0, 0, 0, 0, 0, 0}, mhacc[7] = {0, 0, 0, 0, 0, 0, 0}, mgspan = 0.0;
-    static long mtracked = 0;
-    static int msamples = 0;
-    int mslot = -1;
-    if (prof_mo) {
-        moe_ev.drain([&](const double* g, const double* h, int n) {
-            if (n < 4) return;
-            const int tr = (n - 4) / 3;   // gather | (up,relu,down) x tr | rest | accum | shared
-            mgacc[0] += g[0]; mhacc[0] += h[0];
-            for (int i = 0; i < tr; ++i) {
-                mgacc[1] += g[1 + 3 * i]; mhacc[1] += h[1 + 3 * i];
-                mgacc[2] += g[2 + 3 * i]; mhacc[2] += h[2 + 3 * i];
-                mgacc[3] += g[3 + 3 * i]; mhacc[3] += h[3 + 3 * i];
-            }
-            mgacc[4] += g[1 + 3 * tr]; mhacc[4] += h[1 + 3 * tr];   // the groups after the tracked window
-            mgacc[5] += g[2 + 3 * tr]; mhacc[5] += h[2 + 3 * tr];   // group accumulation
-            mgacc[6] += g[3 + 3 * tr]; mhacc[6] += h[3 + 3 * tr];   // shared expert + residual add
-            double gs = 0.0;
-            for (int i = 0; i < n; ++i) gs += g[i];
-            mgspan += gs;
-            mtracked += tr; ++msamples;
-        });
-        mslot = moe_ev.begin(st);
-    }
-    auto mm = [&](int) { if (mslot >= 0) moe_ev.mark(mslot, st); };
     const double loop_t0 = prof_mo ? EvProf::now_ms() : 0.0;
     long ngrp = 0;
     k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
@@ -2409,10 +2481,12 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         }
     }
     mm(4);
-    tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
-    k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
+    if (!route_async) {
+        tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
+        k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
-    tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
+        tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
+    }
     if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
         if (*dd) {
             sync();
