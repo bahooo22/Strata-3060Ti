@@ -241,8 +241,8 @@ __global__ void k_decode_attn_combine(const float* __restrict__ part_acc, const 
         float l = 0.0f, acc = 0.0f;
         for (int s = 0; s < split; ++s) {
             const size_t idx = (size_t)(s * kvh + hkv) * 16 + g;
-            const float w = part_l[idx] * __expf(part_m[idx] - mx);
-            l += w;
+            const float w = __expf(part_m[idx] - mx);
+            l += part_l[idx] * w;
             acc += w * part_acc[idx * 128 + dim];
         }
         out[h * 128 + dim] = acc / l;
@@ -1135,7 +1135,7 @@ void GpuForward::Impl::attn(uint64_t il) {
     mmvq_q1(L.av, d_v);
     k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
     const float kq_scale = 1.0f / std::sqrt((float)klen);
-    if (std::getenv("STRATA_NEMOTRON_NEW_DEC") == nullptr) {
+    if (std::getenv("STRATA_NEMOTRON_OLD_DEC") != nullptr) {
         const unsigned int tb = (unsigned int)((n_pos + 127) / 128);
         k_attn_scores<<<dim3((unsigned int)n_head, tb), 128, 0, st>>>(d_q, kc, d_scores, (int)n_head, (int)kvh, (int)klen,
                                                                      (int)n_pos, kq_scale);
