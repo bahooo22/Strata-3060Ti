@@ -1760,6 +1760,35 @@ void gpu_microbench(const Geometry& g, const Weights& w, int iters) {
     report("h2d_pin", (double)up_bytes);
     std::free(h_page);
     cu(cudaFreeHost(h_pin), "h_pin");
+    {
+        // TC prefill GEMM: the up shape (N=ff, K=e) against the down shape (N=e, K=ff)
+        const int dn_type = (int)ml->ffn_down_exps->type;
+        const size_t dn_rb = strata::quant::row_bytes(dn_type, ff);
+        const size_t dn_bytes = (size_t)e * dn_rb;
+        void* d_dn = nullptr;
+        cu(cudaMalloc(&d_dn, dn_bytes), "d_dn");
+        cu(cudaMemcpy(d_dn, f.tensor_data(*ml->ffn_down_exps), dn_bytes, cudaMemcpyHostToDevice), "dn copy");
+        const int T = 64;
+        const size_t xqe = (size_t)T * (e / 32) * 36, xqf = (size_t)T * (ff / 32) * 36;
+        void *d_xqe = nullptr, *d_xqf = nullptr;
+        float *d_yf = nullptr, *d_ye = nullptr;
+        cu(cudaMalloc(&d_xqe, xqe), "xqe"); cu(cudaMalloc(&d_xqf, xqf), "xqf");
+        cu(cudaMalloc(&d_yf, (size_t)T * ff * sizeof(float)), "yf"); cu(cudaMalloc(&d_ye, (size_t)T * e * sizeof(float)), "ye");
+        cu(cudaMemset(d_xqe, 0, xqe), "m1"); cu(cudaMemset(d_xqf, 0, xqf), "m2");
+        auto prefill = [&](void* xq, int ty, void* w, float* y, int64_t N, int64_t K, const char* tag) {
+            cu(cudaEventRecord(a, st), "ev");
+            for (int i = 0; i < iters; ++i)
+                strata::kernels::dense_i8_tc_prefill_from_q8(xq, ty, w, y, T, N, K, N, 0.0f, st);
+            cu(cudaEventRecord(b, st), "ev");
+            cu(cudaStreamSynchronize(st), "sync");
+            float ms = 0; cu(cudaEventElapsedTime(&ms, a, b), "el");
+            std::printf("bench %-10s: %8.1f us/call (T=%d N=%lld K=%lld)\n", tag, ms * 1000.0 / iters, T, (long long)N, (long long)K);
+            std::fflush(stdout);
+        };
+        prefill(d_xqe, up_type, d_up, d_yf, ff, e, "tc_up");
+        prefill(d_xqf, dn_type, d_dn, d_ye, e, ff, "tc_down");
+        cudaFree(d_dn); cudaFree(d_xqe); cudaFree(d_xqf); cudaFree(d_yf); cudaFree(d_ye);
+    }
     cu(cudaEventDestroy(a), "ev");
     cu(cudaEventDestroy(b), "ev");
 }
