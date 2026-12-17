@@ -22,6 +22,7 @@
 #include "nemotron_tensor.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
 #include "strata/kernels/q8_1_finite.hpp"
+#include "strata/kernels/dense_i8_tc.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/quant/types.hpp"
 
@@ -567,10 +568,19 @@ struct GpuForward::Impl {
     }
     void mmvq_cols(const Mat& m, const void* XQ, float* Y, int n) const {
         const size_t colq = (size_t)(m.n_in / 32) * 36;
-        for (int j = 0; j < n; j += 8) {
+        int j = 0;
+        while (j < n) {
+            const int tcT = std::min(16, n - j);
+            if (tcT >= 3 &&
+                strata::kernels::dense_i8_tc_mmvq(m.type, m.w, reinterpret_cast<const uint8_t*>(XQ) + (size_t)j * colq,
+                                                  Y + (size_t)j * (size_t)m.n_out, m.n_in, m.n_out, tcT, st)) {
+                j += tcT;
+                continue;
+            }
             const int nj = std::min(8, n - j);
             strata::kernels::native_mmvq(m.type, m.w, reinterpret_cast<const uint8_t*>(XQ) + (size_t)j * colq,
                                          Y + (size_t)j * (size_t)m.n_out, m.n_in, m.n_out, nj, st);
+            j += nj;
         }
     }
     void d2h(float* dst, const float* src, int n) const {
