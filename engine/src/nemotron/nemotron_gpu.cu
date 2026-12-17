@@ -40,6 +40,75 @@ void cu(cudaError_t e, const char* what) {
     if (e != cudaSuccess) throw std::runtime_error(std::string("nemotron gpu: ") + what + ": " + cudaGetErrorString(e));
 }
 
+// ---------------------------------------------------------------- sync-free phase profiler
+// Phase boundaries are CUDA events on the compute stream; a sample is read only after its last event has
+// completed, so profiling never forces a cudaStreamSynchronize and the measured run keeps the same host/GPU
+// overlap as the plain run.  Durations come back in record order (g[i] = stream time, h[i] = host wall time
+// between the same two boundaries).  Used by STRATA_NEMOTRON_PROF_MOE / PROF_MAMBA.
+struct EvProf {
+    static const int kMaxPh = 56;   // boundaries per sample: MoE needs 1 + 3 * 16 + 2
+    static const int kSlots = 4;    // samples in flight before the profiler starts skipping
+
+    cudaEvent_t ev[kSlots][kMaxPh];
+    double hms[kSlots][kMaxPh];
+    int nph[kSlots] = {0, 0, 0, 0};
+    bool armed[kSlots] = {false, false, false, false};
+    int next = 0, live = 0, made = 0;
+
+    EvProf() { for (int s = 0; s < kSlots; ++s) for (int i = 0; i < kMaxPh; ++i) ev[s][i] = nullptr; }
+    ~EvProf() {
+        if (!made) return;
+        for (int s = 0; s < kSlots; ++s)
+            for (int i = 0; i < kMaxPh; ++i)
+                if (ev[s][i]) cudaEventDestroy(ev[s][i]);
+    }
+    static double now_ms() {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+    /// Starts a sample and records the first boundary; -1 when all slots are still in flight.
+    int begin(cudaStream_t st) {
+        if (!made) {
+            for (int s = 0; s < kSlots; ++s)
+                for (int i = 0; i < kMaxPh; ++i)
+                    if (cudaEventCreateWithFlags(&ev[s][i], cudaEventDefault) != cudaSuccess) { cudaGetLastError(); return -1; }
+            made = 1;
+        }
+        if (live >= kSlots || armed[next]) return -1;
+        const int s = next;
+        next = (next + 1) % kSlots;
+        if (cudaEventRecord(ev[s][0], st) != cudaSuccess) { cudaGetLastError(); return -1; }
+        hms[s][0] = now_ms();
+        nph[s] = 1; armed[s] = true; ++live;
+        return s;
+    }
+    void mark(int s, cudaStream_t st) {
+        if (s < 0 || !armed[s] || nph[s] >= kMaxPh) return;
+        const int i = nph[s];
+        if (cudaEventRecord(ev[s][i], st) != cudaSuccess) { cudaGetLastError(); return; }
+        hms[s][i] = now_ms();
+        ++nph[s];
+    }
+    /// Hands every finished sample to f(gpu_ms, host_ms, n_durations) and releases its slot.
+    template <class F>
+    void drain(F f) {
+        for (int s = 0; s < kSlots; ++s) {
+            if (!armed[s] || nph[s] < 2) continue;
+            if (cudaEventQuery(ev[s][nph[s] - 1]) != cudaSuccess) { cudaGetLastError(); continue; }
+            double g[kMaxPh - 1], h[kMaxPh - 1];
+            int n = nph[s] - 1;
+            bool ok = true;
+            for (int i = 0; i < n; ++i) {
+                float ms = 0;
+                if (cudaEventElapsedTime(&ms, ev[s][i], ev[s][i + 1]) != cudaSuccess) { cudaGetLastError(); ok = false; break; }
+                g[i] = ms;
+                h[i] = hms[s][i + 1] - hms[s][i];
+            }
+            armed[s] = false; --live;
+            if (ok) f(g, h, n);
+        }
+    }
+};
+
 // ---------------------------------------------------------------- kernels
 __global__ void k_kv_store(const float* k, const float* v, __half* kc, __half* vc, int kv_dim) {
     const int i = threadIdx.x + blockIdx.x * blockDim.x;
@@ -855,6 +924,12 @@ struct GpuForward::Impl {
     uint64_t copy_done_gen[kCopyWorkers] = {};   // per worker: the generation its memcpy finished
     bool copy_stop = false;
     double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
+    double stage_wait_ms = 0.0;          // host wait for a pinned ring buffer to become reusable (profile)
+    double copy_wait_ms = 0.0;           // host wait for the four staging memcpy workers (profile)
+    double dma_enq_ms = 0.0;             // H2D cudaMemcpyAsync + event records on the copy stream (profile)
+    double stream_wait_ms = 0.0;         // cudaStreamWaitEvent enqueues for the slot (profile)
+    long long staged_bytes = 0;          // expert-slot H2D bytes since the last report (profile)
+    EvProf moe_ev, mamba_ev;             // sync-free phase samples (touched only when profiling is on)
     std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
     cudaEvent_t slots_free_ev = nullptr; // the compute of the previous layer finished, the slots may be rewritten
 
@@ -1052,8 +1127,12 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
     // straight from the file mapping makes the driver register those pages, which fails on this host and
     // leaves them half-pinned.
     {
+        static const bool sp = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
+                               std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+        double t = sp ? EvProf::now_ms() : 0.0;
         const int k = stage_next++ % kStage;
         cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
+        if (sp) { const double n = EvProf::now_ms(); stage_wait_ms += n - t; t = n; }
         // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across 4 workers
         const size_t up_bytes = (size_t)ff * up_row;
         const size_t dn_bytes = (size_t)e * dn_row;
@@ -1084,11 +1163,15 @@ int GpuForward::Impl::expert_slot(uint64_t il, int ex) {
                 return true;
             });
         }
+        if (sp) { const double n = EvProf::now_ms(); copy_wait_ms += n - t; t = n; }
         cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+        if (sp) { const double n = EvProf::now_ms(); stream_wait_ms += n - t; t = n; }
         cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
         cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
         cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+        if (sp) { const double n = EvProf::now_ms(); dma_enq_ms += n - t; staged_bytes += (long long)slot_bytes; t = n; }
         cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
+        if (sp) stream_wait_ms += EvProf::now_ms() - t;
     }
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
@@ -1751,25 +1834,19 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     const int64_t d_in_proj = 2 * d_inner + 2 * n_group * d_state + n_head;
     const int64_t gs = d_inner / n_group;
 
-    static const bool prof_m = std::getenv("STRATA_NEMOTRON_PROF_MAMBA") != nullptr;
-    auto pm = [&](int phase) {
-        if (!prof_m) return;
-        sync();
-        static double acc[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        static thread_local double t0 = 0.0;
-        const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (phase >= 0) acc[phase] += now - t0;
-        t0 = now;
-        static int cnt = 0;
-        if (phase == 7) {
-            if (++cnt % 23 == 0) {
-                std::printf("mamba phases ms/batch: in=%.1f conv=%.1f scan=%.1f norm=%.1f quant=%.1f out=%.1f add=%.1f\n",
-                            acc[0], acc[1], acc[2], acc[3], acc[4], acc[5], acc[6]);
-                std::fflush(stdout);
-                for (int k = 0; k < 8; ++k) acc[k] = 0;
-            }
-        }
-    };
+    static const bool prof_m = std::getenv("STRATA_NEMOTRON_PROF_MAMBA") != nullptr &&
+                               std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+    static double gacc[7] = {0, 0, 0, 0, 0, 0, 0}, hacc[7] = {0, 0, 0, 0, 0, 0, 0};
+    static int msample = 0, mbatch = 0;
+    int ms = -1;
+    if (prof_m) {
+        mamba_ev.drain([&](const double* g, const double* h, int n) {
+            for (int k = 0; k < 7 && k < n; ++k) { gacc[k] += g[k]; hacc[k] += h[k]; }
+            ++msample;
+        });
+        ms = mamba_ev.begin(st);
+    }
+    auto pm = [&](int) { if (ms >= 0) mamba_ev.mark(ms, st); };
     pm(-1);
     tc_prefill_cols(L.ssm_in, d_xqb, d_projb, n);
     pm(0);
@@ -1800,6 +1877,16 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     pm(5);
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_yb, (int)(n * e));
     pm(7);
+    if (prof_m && ++mbatch % 23 == 0 && msample) {
+        const double d = (double)msample;
+        std::printf("mamba gpu ms/batch: in=%.1f conv=%.1f scan=%.1f norm=%.1f quant=%.1f out=%.1f add=%.1f (%d samples)\n",
+                    gacc[0] / d, gacc[1] / d, gacc[2] / d, gacc[3] / d, gacc[4] / d, gacc[5] / d, gacc[6] / d, msample);
+        std::printf("mamba host ms/batch: in=%.1f conv=%.1f scan=%.1f norm=%.1f quant=%.1f out=%.1f add=%.1f\n",
+                    hacc[0] / d, hacc[1] / d, hacc[2] / d, hacc[3] / d, hacc[4] / d, hacc[5] / d, hacc[6] / d);
+        std::fflush(stdout);
+        for (int k = 0; k < 7; ++k) { gacc[k] = 0.0; hacc[k] = 0.0; }
+        msample = 0;
+    }
 }
 
 void GpuForward::Impl::attn_batch(uint64_t il, int n) {
@@ -1878,22 +1965,40 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
         const bool fsh_ok = nemofa::nemofa_shape(fa_tile, n, (int)kvh, &fsh);
         const dim3 grid = fsh.grid, block = fsh.block;
         static unsigned long long* d_faprof = nullptr;
-        static const bool fa_prof = std::getenv("STRATA_NEMOTRON_FA_PROF") != nullptr;
+        static unsigned long long* h_faprof = nullptr;   // pinned: the counters are fetched without a stream sync
+        static cudaEvent_t fa_ev = nullptr;
+        static bool fa_pending = false;
+        static const bool fa_prof = std::getenv("STRATA_NEMOTRON_FA_PROF") != nullptr &&
+                                    std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+        unsigned long long* fa_counters = nullptr;
         if (fa_prof) {
-            if (!d_faprof) cu(cudaMalloc((void**)&d_faprof, 8 * sizeof(unsigned long long)), "fa prof");
-            cu(cudaMemsetAsync(d_faprof, 0, 8 * sizeof(unsigned long long), st), "fa prof zero");
+            if (fa_pending && cudaEventQuery(fa_ev) == cudaSuccess) {
+                fa_pending = false;
+                unsigned long long hp[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+                std::memcpy(hp, h_faprof, sizeof hp);
+                const double ft = (double)(hp[0] + hp[1] + hp[2] + hp[3] + hp[4]) + 1.0;
+                std::printf("fa prof n=%d P=%d: Kload %.1f%% QK %.1f%% Vload %.1f%% softmax %.1f%% PV %.1f%%\n", n, P,
+                            100.0 * hp[0] / ft, 100.0 * hp[1] / ft, 100.0 * hp[2] / ft, 100.0 * hp[3] / ft,
+                            100.0 * hp[4] / ft);
+                std::fflush(stdout);
+            }
+            if (!fa_pending) {
+                if (!d_faprof) {
+                    cu(cudaMalloc((void**)&d_faprof, 8 * sizeof(unsigned long long)), "fa prof");
+                    cu(cudaHostAlloc((void**)&h_faprof, 8 * sizeof(unsigned long long), cudaHostAllocDefault), "fa prof pin");
+                    cu(cudaEventCreate(&fa_ev), "fa prof ev");
+                }
+                cu(cudaMemsetAsync(d_faprof, 0, 8 * sizeof(unsigned long long), st), "fa prof zero");
+                fa_counters = d_faprof;
+            }
         }
         const bool ok = fa_on && fsh_ok && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
                                                        (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                                       fa_tile, fa_prof ? d_faprof : nullptr);
-        if (fa_prof && ok) {
-            sync();
-            unsigned long long hp[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-            cu(cudaMemcpy(hp, d_faprof, 8 * sizeof(unsigned long long), cudaMemcpyDeviceToHost), "fa prof d2h");
-            const double ft = (double)(hp[0] + hp[1] + hp[2] + hp[3] + hp[4]) + 1.0;
-            std::printf("fa prof n=%d P=%d: Kload %.1f%% QK %.1f%% Vload %.1f%% softmax %.1f%% PV %.1f%%\n", n, P,
-                        100.0 * hp[0] / ft, 100.0 * hp[1] / ft, 100.0 * hp[2] / ft, 100.0 * hp[3] / ft, 100.0 * hp[4] / ft);
-            std::fflush(stdout);
+                                                       fa_tile, fa_counters);
+        if (fa_counters && ok) {
+            cu(cudaMemcpyAsync(h_faprof, d_faprof, 8 * sizeof(unsigned long long), cudaMemcpyDeviceToHost, st), "fa prof d2h");
+            cu(cudaEventRecord(fa_ev, st), "fa prof ev");
+            fa_pending = true;
         }
         if (!ok) {
             // the kernel could not serve this geometry: the per-token path stays as the fallback
@@ -2125,29 +2230,36 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
 
     const size_t colq = (size_t)(e / 32) * 36;
     const size_t colq2 = (size_t)(ff / 32) * 36;
-    static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr;
-    static const bool nosync_prof = std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") != nullptr;
-    static double macc[10] = {0};
-    static double mt0 = 0.0;
-    auto mm = [&](int ph) {
-        if (!prof_mo || nosync_prof) return;
-        sync();
-        const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (ph >= 0) macc[ph] += now - mt0;
-        mt0 = now;
-        if (ph == 9) {
-            static int cnt = 0;
-            if (++cnt % 23 == 0) {
-                std::printf("moe phases ms/batch: gather=%.1f up=%.1f relu=%.1f down=%.1f copy=%.1f shared=%.1f slot_host=%.1f\n",
-                            macc[0], macc[2], macc[1], macc[3], macc[4], macc[9], slot_host_ms);
-                slot_host_ms = 0.0;
-                std::fflush(stdout);
-                for (int k = 0; k < 10; ++k) macc[k] = 0;
+    static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
+                                std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") == nullptr;
+    static const long kMoeTrack = 16;   // expert groups whose up/relu/down get their own events
+    static double mgacc[7] = {0, 0, 0, 0, 0, 0, 0}, mhacc[7] = {0, 0, 0, 0, 0, 0, 0}, mgspan = 0.0;
+    static long mtracked = 0;
+    static int msamples = 0;
+    int mslot = -1;
+    if (prof_mo) {
+        moe_ev.drain([&](const double* g, const double* h, int n) {
+            if (n < 4) return;
+            const int tr = (n - 4) / 3;   // gather | (up,relu,down) x tr | rest | accum | shared
+            mgacc[0] += g[0]; mhacc[0] += h[0];
+            for (int i = 0; i < tr; ++i) {
+                mgacc[1] += g[1 + 3 * i]; mhacc[1] += h[1 + 3 * i];
+                mgacc[2] += g[2 + 3 * i]; mhacc[2] += h[2 + 3 * i];
+                mgacc[3] += g[3 + 3 * i]; mhacc[3] += h[3 + 3 * i];
             }
-        }
-    };
-    const double loop_t0 = prof_mo ? std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() : 0.0;
-    mm(-1);
+            mgacc[4] += g[1 + 3 * tr]; mhacc[4] += h[1 + 3 * tr];   // the groups after the tracked window
+            mgacc[5] += g[2 + 3 * tr]; mhacc[5] += h[2 + 3 * tr];   // group accumulation
+            mgacc[6] += g[3 + 3 * tr]; mhacc[6] += h[3 + 3 * tr];   // shared expert + residual add
+            double gs = 0.0;
+            for (int i = 0; i < n; ++i) gs += g[i];
+            mgspan += gs;
+            mtracked += tr; ++msamples;
+        });
+        mslot = moe_ev.begin(st);
+    }
+    auto mm = [&](int) { if (mslot >= 0) moe_ev.mark(mslot, st); };
+    const double loop_t0 = prof_mo ? EvProf::now_ms() : 0.0;
+    long ngrp = 0;
     k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
     mm(0);
 
@@ -2177,10 +2289,11 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
                                              d_gxq + (size_t)(off + r) * colq, d_gff + (size_t)(off + r) * (size_t)ff,
                                              (int)e, (int)ff, 1, st);
         }
-        mm(2);
+        const bool mtrack = mslot >= 0 && ngrp < kMoeTrack;
+        if (mtrack) mm(2);
         k_relu_sqr_quantize_q8_1<<<(unsigned)(((size_t)k * (size_t)ff + 255) / 256), 256, 0, st>>>(
             d_gff + (size_t)off * (size_t)ff, reinterpret_cast<NemQ81*>(d_gxq2 + (size_t)off * colq2), (int)(k * ff));
-        mm(1);
+        if (mtrack) mm(1);
         const auto st_dn = strata::kernels::dense_i8_tc_prefill_from_q8(
             d_gxq2 + (size_t)off * colq2, (int)lw.ffn_down_exps->type, dn_ptr, d_ge + (size_t)off * (size_t)e, k, e, ff, e, 0.0f, st);
         if (no_tc || st_dn != strata::kernels::DenseI8PrefillStatus::Submitted) {
@@ -2189,11 +2302,13 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
                                              d_gxq2 + (size_t)(off + r) * colq2, d_ge + (size_t)(off + r) * (size_t)e,
                                              (int)ff, (int)e, 1, st);
         }
-        mm(3);
+        if (mtrack) mm(3);
+        if (prof_mo) ++ngrp;
         r0 = r1;
     }
                                 // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
     // (shared expert + weighted expert rows) can be reused unchanged
+    mm(5);
     k_moe_group_accum<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_ge, d_inv_pair, d_wb, d_xb,
                                                                                      (int)used, (int)e);
     if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
@@ -2224,17 +2339,35 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         }
     }
     k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_moesb, (int)(n * e));
+    mm(9);
     if (prof_mo) {
-        static double loop_ms = 0.0;
-        loop_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() - loop_t0;
-        static int lcnt = 0;
-        if (++lcnt % 23 == 0) {
-            std::printf("moe host loop ms/batch: %.1f\n", loop_ms);
+        static int mwin = 0;
+        static double w_loop = 0.0, p_slot = 0.0, p_stage = 0.0, p_copy = 0.0, p_dma = 0.0, p_sw = 0.0;
+        static long long w_groups = 0, p_bytes = 0;
+        w_loop += EvProf::now_ms() - loop_t0;
+        w_groups += ngrp;
+        if (++mwin % 23 == 0 && msamples) {
+            const double d = (double)msamples, wd = (double)mwin;
+            std::printf("moe gpu ms/batch: gather=%.1f up+slot=%.1f relu=%.1f down=%.1f rest=%.1f accum=%.1f shared=%.1f "
+                        "| span=%.1f  (%d samples, %.1f of %.1f groups tracked)\n",
+                        mgacc[0] / d, mgacc[1] / d, mgacc[2] / d, mgacc[3] / d, mgacc[4] / d, mgacc[5] / d, mgacc[6] / d,
+                        mgspan / d, msamples, (double)mtracked / d, (double)w_groups / wd);
+            std::printf("moe host ms/batch: gather=%.1f up+slot=%.1f relu=%.1f down=%.1f rest=%.1f accum=%.1f shared=%.1f "
+                        "| loop=%.1f\n",
+                        mhacc[0] / d, mhacc[1] / d, mhacc[2] / d, mhacc[3] / d, mhacc[4] / d, mhacc[5] / d, mhacc[6] / d,
+                        w_loop / wd);
+            std::printf("moe staging ms/batch: slot_host=%.1f stage_wait=%.1f copy_wait=%.1f dma_enq=%.1f stream_wait=%.1f "
+                        "| h2d=%.2f GB\n",
+                        (slot_host_ms - p_slot) / wd, (stage_wait_ms - p_stage) / wd, (copy_wait_ms - p_copy) / wd,
+                        (dma_enq_ms - p_dma) / wd, (stream_wait_ms - p_sw) / wd,
+                        (double)(staged_bytes - p_bytes) / (wd * 1073741824.0));
             std::fflush(stdout);
-            loop_ms = 0;
+            p_slot = slot_host_ms; p_stage = stage_wait_ms; p_copy = copy_wait_ms; p_dma = dma_enq_ms; p_sw = stream_wait_ms;
+            p_bytes = staged_bytes;
+            for (int k = 0; k < 7; ++k) { mgacc[k] = 0.0; mhacc[k] = 0.0; }
+            mgspan = 0.0; mtracked = 0; msamples = 0; mwin = 0; w_loop = 0.0; w_groups = 0;
         }
     }
-    mm(9);
     }
 
 void GpuForward::set_batch_cap(int n) {
@@ -2500,25 +2633,40 @@ void gpu_microbench(const Geometry& g, const Weights& w, int iters) {
         void* d_dn = nullptr;
         cu(cudaMalloc(&d_dn, dn_bytes), "d_dn");
         cu(cudaMemcpy(d_dn, f.tensor_data(*ml->ffn_down_exps), dn_bytes, cudaMemcpyHostToDevice), "dn copy");
-        const int T = 64;
+        static const int kBenchTs[] = {64, 128, 256, 384, 512};
+        int tList[5], nT = 0;
+        if (const char* bs = std::getenv("STRATA_NEMOTRON_BENCH_T")) {
+            const int v = std::atoi(bs);
+            if (v > 0) tList[nT++] = v;
+        }
+        if (!nT) { nT = (int)(sizeof kBenchTs / sizeof *kBenchTs); for (int i = 0; i < nT; ++i) tList[i] = kBenchTs[i]; }
+        const int T = tList[nT - 1];
         const size_t xqe = (size_t)T * (e / 32) * 36, xqf = (size_t)T * (ff / 32) * 36;
         void *d_xqe = nullptr, *d_xqf = nullptr;
         float *d_yf = nullptr, *d_ye = nullptr;
         cu(cudaMalloc(&d_xqe, xqe), "xqe"); cu(cudaMalloc(&d_xqf, xqf), "xqf");
         cu(cudaMalloc(&d_yf, (size_t)T * ff * sizeof(float)), "yf"); cu(cudaMalloc(&d_ye, (size_t)T * e * sizeof(float)), "ye");
         cu(cudaMemset(d_xqe, 0, xqe), "m1"); cu(cudaMemset(d_xqf, 0, xqf), "m2");
-        auto prefill = [&](void* xq, int ty, void* w, float* y, int64_t N, int64_t K, const char* tag) {
+        auto prefill = [&](void* xq, int ty, void* w, float* y, int64_t N, int64_t K, const char* tag, int rows) {
             cu(cudaEventRecord(a, st), "ev");
             for (int i = 0; i < iters; ++i)
-                strata::kernels::dense_i8_tc_prefill_from_q8(xq, ty, w, y, T, N, K, N, 0.0f, st);
+                strata::kernels::dense_i8_tc_prefill_from_q8(xq, ty, w, y, rows, N, K, N, 0.0f, st);
             cu(cudaEventRecord(b, st), "ev");
             cu(cudaStreamSynchronize(st), "sync");
             float ms = 0; cu(cudaEventElapsedTime(&ms, a, b), "el");
-            std::printf("bench %-10s: %8.1f us/call (T=%d N=%lld K=%lld)\n", tag, ms * 1000.0 / iters, T, (long long)N, (long long)K);
+            const double us = ms * 1000.0 / iters;
+            const double tflops = 2.0 * rows * (double)N * (double)K / (us * 1e-6) / 1e12;
+            std::printf("bench %-10s: %8.1f us/call (T=%d N=%lld K=%lld) %6.2f TFLOP/s  %6.2f GB/s\n",
+                        tag, us, rows, (long long)N, (long long)K, tflops,
+                        (double)(rows * (size_t)(N / 32) * 36 + (size_t)N * strata::quant::row_bytes(ty, K)
+                                 + (size_t)rows * N * sizeof(float)) / (us * 1e3));
             std::fflush(stdout);
         };
-        prefill(d_xqe, up_type, d_up, d_yf, ff, e, "tc_up");
-        prefill(d_xqf, dn_type, d_dn, d_ye, e, ff, "tc_down");
+        for (int ti = 0; ti < nT; ++ti) {
+            const int rows = tList[ti];
+            prefill(d_xqe, up_type, d_up, d_yf, ff, e, "tc_up", rows);
+            prefill(d_xqf, dn_type, d_dn, d_ye, e, ff, "tc_down", rows);
+        }
         cudaFree(d_dn); cudaFree(d_xqe); cudaFree(d_xqf); cudaFree(d_yf); cudaFree(d_ye);
     }
     cu(cudaEventDestroy(a), "ev");
