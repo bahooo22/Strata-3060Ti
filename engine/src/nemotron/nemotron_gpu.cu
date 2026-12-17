@@ -26,6 +26,7 @@
 #include "nemotron_tensor.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
 #include "strata/kernels/q8_1_finite.hpp"
+#include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/dense_i8_tc.hpp"
 #include "strata/kernels/native_mmvq.hpp"
 #include "strata/quant/types.hpp"
@@ -264,8 +265,21 @@ __global__ void k_gather_cols(const uint8_t* src, uint8_t* dst, const int* tok, 
     dst[(size_t)r * (size_t)colbytes + b] = src[(size_t)tok[r] * (size_t)colbytes + b];
 }
 
-// Copy the grouped expert outputs back into the original (token, top-k) pair order, so the proven
-// accumulation path (k_moe_accum_b) can be reused unchanged.
+// Add the grouped expert outputs into the residual stream: one thread per (token, column), the token's
+// `used` contributions come from the grouped rows listed in `inv` (original pair -> grouped row).
+__global__ void k_moe_group_accum(const float* Y, const int* inv, const float* w, float* X, int used, int e) {
+    const int row = blockIdx.y;
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= e) return;
+    float acc = 0.0f;
+    for (int j = 0; j < used; ++j) {
+        const int r = inv[(size_t)row * (size_t)used + (size_t)j];
+        acc += w[(size_t)row * (size_t)used + (size_t)j] * Y[(size_t)r * (size_t)e + (size_t)i];
+    }
+    X[(size_t)row * (size_t)e + (size_t)i] += acc;
+}
+
+// Copy the grouped expert outputs back into the original (token, top-k) pair order (kept for the old path).
 __global__ void k_group_rows_to_pairs(const float* src, const int* old_pos, float* dst, int n_pairs, int e) {
     const int r = blockIdx.y;
     if (r >= n_pairs) return;
@@ -338,12 +352,12 @@ __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const floa
                                int dt_off, int b_base, int c_base, int d_in_proj, int conv_dim) {
     const int h = blockIdx.x;
     const int tid = threadIdx.x;
-    const int d = tid >> 3, p = tid & 7;
+    const int d = tid >> 4, p = tid & 15;
     if (d >= head_dim) return;
     const int grp = h / (n_head / n_group);
     const int i = h * head_dim + d;
     float* row = ss + (size_t)i * d_state;
-    const int SB = d_state >> 3;
+    const int SB = d_state >> 4;
     float st[64];
     for (int c = 0; c < SB; ++c) st[c] = row[p * SB + c];
     const float Ah = A[h], Dh = D[h];
@@ -366,6 +380,7 @@ __global__ void k_mamba_scan_b(const float* projb, const float* xbcb, const floa
         sum += __shfl_xor_sync(0xffffffffu, sum, 1);
         sum += __shfl_xor_sync(0xffffffffu, sum, 2);
         sum += __shfl_xor_sync(0xffffffffu, sum, 4);
+        sum += __shfl_xor_sync(0xffffffffu, sum, 8);
         if (p == 0) yrawb[(size_t)t * (n_head * head_dim) + i] = sum + x * Dh;
     }
     for (int c = 0; c < SB; ++c) row[p * SB + c] = st[c];
@@ -594,7 +609,7 @@ struct GpuForward::Impl {
     std::vector<int> idx_host;
 
     // batched prefill buffers (up to kMaxBatch tokens)
-    static constexpr int kMaxBatch = 4096;
+    static constexpr int kMaxBatch = 8192;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
     uint8_t* d_gxq = nullptr;     // n_pairs x (e/32*36)  q8_1 columns
@@ -608,9 +623,9 @@ struct GpuForward::Impl {
     float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
     float *d_routerb = nullptr, *d_wb = nullptr;
     int* d_idxb = nullptr;
-    float *d_ffb = nullptr, *d_moeb = nullptr, *d_moesb = nullptr;
+    float *d_ffb = nullptr, *d_moesb = nullptr;
     std::vector<int> idx_host_b;
-    std::vector<int> list_tok, old_pos;
+    std::vector<int> list_tok, old_pos, inv_pair;
     std::vector<int> moe_il;             // the MoE layers, in order
 
     // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
@@ -997,6 +1012,7 @@ GpuForward::~GpuForward() {
         if (I.d_ge) cudaFree(I.d_ge);
         if (I.d_list_tok) cudaFree(I.d_list_tok);
         if (I.d_old_pos) cudaFree(I.d_old_pos);
+        if (I.d_inv_pair) cudaFree(I.d_inv_pair);
         if (I.d_yb) cudaFree(I.d_yb);
         if (I.d_qb) cudaFree(I.d_qb);
         if (I.d_kb) cudaFree(I.d_kb);
@@ -1006,7 +1022,6 @@ GpuForward::~GpuForward() {
         if (I.d_wb) cudaFree(I.d_wb);
         if (I.d_idxb) cudaFree(I.d_idxb);
         if (I.d_ffb) cudaFree(I.d_ffb);
-        if (I.d_moeb) cudaFree(I.d_moeb);
         if (I.d_moesb) cudaFree(I.d_moesb);
         for (auto& L : I.layers) {
             if (L.cw) cudaFree(L.cw);
@@ -1172,9 +1187,11 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_ge, pairs * (size_t)g.n_embd * sizeof(float)), "d_ge");
             cu(cudaMalloc((void**)&I.d_list_tok, pairs * sizeof(int)), "d_list_tok");
             cu(cudaMalloc((void**)&I.d_old_pos, pairs * sizeof(int)), "d_old_pos");
+            cu(cudaMalloc((void**)&I.d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
             I.idx_host_b.assign(pairs, 0);
             I.list_tok.assign(pairs, 0);
             I.old_pos.assign(pairs, 0);
+            I.inv_pair.assign(pairs, 0);
             cu(cudaMalloc((void**)&I.d_yb, (size_t)nb * (size_t)e * sizeof(float)), "d_yb");
             cu(cudaMalloc((void**)&I.d_qb, (size_t)nb * (size_t)(g.n_head * g.key_len) * sizeof(float)), "d_qb");
             cu(cudaMalloc((void**)&I.d_kb, (size_t)nb * (size_t)I.kv_dim * sizeof(float)), "d_kb");
@@ -1184,7 +1201,6 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_wb, (size_t)nb * (size_t)g.n_expert_used * sizeof(float)), "d_wb");
             cu(cudaMalloc((void**)&I.d_idxb, (size_t)nb * (size_t)g.n_expert_used * sizeof(int)), "d_idxb");
             cu(cudaMalloc((void**)&I.d_ffb, (size_t)nb * (size_t)std::max(g.expert_ff, g.shared_ff) * sizeof(float)), "d_ffb");
-            cu(cudaMalloc((void**)&I.d_moeb, (size_t)nb * (size_t)g.n_expert_used * (size_t)e * sizeof(float)), "d_moeb");
             cu(cudaMalloc((void**)&I.d_moesb, (size_t)nb * (size_t)e * sizeof(float)), "d_moesb");
             I.idx_host_b.assign((size_t)nb * (size_t)g.n_expert_used, 0);
         }
@@ -1359,10 +1375,10 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
     pm(-1);
     tc_prefill_cols(L.ssm_in, d_xqb, d_projb, n);
     pm(0);
-    k_mamba_conv_b<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
+    k_mamba_conv_b<<<(unsigned)((conv_dim + 127) / 128), 128, 0, st>>>(d_projb, L.cw, L.cb, L.conv_st, d_xbcm, n, (int)d_inner,
                                                                      (int)conv_dim, (int)d_conv, (int)d_in_proj);
     pm(1);
-    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 8), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
+    k_mamba_scan_b<<<(unsigned)n_head, (unsigned)(head_dim * 16), 0, st>>>(d_projb, d_xbcm, L.dt_b, L.A, L.D, L.ssm_st, d_attnb, n,
                                                                   (int)n_head, (int)head_dim, (int)d_state, (int)n_group,
                                                                   (int)(d_inner + conv_dim), (int)d_inner,
                                                                   (int)(d_inner + n_group * d_state), (int)d_in_proj,
@@ -1372,7 +1388,7 @@ void GpuForward::Impl::mamba_batch(uint64_t il, int n) {
                                                                                 (int)d_inner, (int)gs, (float)g->eps,
                                                                                 (int)d_in_proj);
     pm(3);
-    quantize_cols(d_ynormb, d_xqb, (int)d_inner, n);
+    strata::kernels::quantize_q8_1_rows(d_ynormb, n, d_inner, d_xqb, st);
     pm(4);
     tc_prefill_cols(L.ssm_out, d_xqb, d_yb, n);
     pm(5);
@@ -1464,7 +1480,7 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
             strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, xcol, d_ff, (int)e, (int)ff, 1, st);
             k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
             strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2,
-                                         d_moeb + ((size_t)i * (size_t)used + (size_t)j) * (size_t)e, (int)ff, (int)e, 1, st);
+                                         d_ge + ((size_t)i * (size_t)used + (size_t)j) * (size_t)e, (int)ff, (int)e, 1, st);
         }
     }
     // shared expert for all n tokens at once
@@ -1472,7 +1488,7 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
     k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
     mmvq_cols(L.down_shexp, d_xq2b, d_moesb, n);
-    k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
+    k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_ge, d_wb, d_xb, (int)used, (int)e);
 }
 
 void GpuForward::Impl::moe_batch(uint64_t il, int n) {
@@ -1503,17 +1519,20 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         const int p = order[(size_t)r];
         list_tok[(size_t)r] = (int)(p / used);
         old_pos[(size_t)r] = p;
+        inv_pair[p] = (int)r;
     }
     cu(cudaMemcpyAsync(d_list_tok, list_tok.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
     cu(cudaMemcpyAsync(d_old_pos, old_pos.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
+    cu(cudaMemcpyAsync(d_inv_pair, inv_pair.data(), (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "inv pair");
 
     const size_t colq = (size_t)(e / 32) * 36;
     const size_t colq2 = (size_t)(ff / 32) * 36;
     static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr;
+    static const bool nosync_prof = std::getenv("STRATA_NEMOTRON_PROF_NOSYNC") != nullptr;
     static double macc[10] = {0};
     static double mt0 = 0.0;
     auto mm = [&](int ph) {
-        if (!prof_mo) return;
+        if (!prof_mo || nosync_prof) return;
         sync();
         const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
         if (ph >= 0) macc[ph] += now - mt0;
@@ -1529,6 +1548,7 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
             }
         }
     };
+    const double loop_t0 = prof_mo ? std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() : 0.0;
     mm(-1);
     k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
     mm(0);
@@ -1576,14 +1596,24 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     }
                                 // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
     // (shared expert + weighted expert rows) can be reused unchanged
-    k_group_rows_to_pairs<<<dim3((unsigned)((e + 255) / 256), (unsigned)pairs), 256, 0, st>>>(d_ge, d_old_pos, d_moeb,
-                                                                                                    (int)pairs, (int)e);
+    k_moe_group_accum<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_ge, d_inv_pair, d_wb, d_xb,
+                                                                                     (int)used, (int)e);
     mm(4);
-        tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
+    tc_prefill_cols(L.up_shexp, d_xqb, d_ffb, n);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((n * sff + 255) / 256), 256, 0, st>>>(d_ffb, reinterpret_cast<NemQ81*>(d_xq2b),
                                                                                (int)(n * sff));
     tc_prefill_cols(L.down_shexp, d_xq2b, d_moesb, n);
-    k_moe_accum_b<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_moesb, d_moeb, d_wb, d_xb, (int)used, (int)e);
+    k_add_dev<<<(unsigned)((n * e + 255) / 256), 256, 0, st>>>(d_xb, d_moesb, (int)(n * e));
+    if (prof_mo) {
+        static double loop_ms = 0.0;
+        loop_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count() - loop_t0;
+        static int lcnt = 0;
+        if (++lcnt % 23 == 0) {
+            std::printf("moe host loop ms/batch: %.1f\n", loop_ms);
+            std::fflush(stdout);
+            loop_ms = 0;
+        }
+    }
     mm(9);
     }
 
