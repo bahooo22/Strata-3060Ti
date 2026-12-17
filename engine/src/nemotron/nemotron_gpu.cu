@@ -1817,6 +1817,23 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     mmvq_cols(L.aq, d_xqb, d_qb, n);
     mmvq_cols(L.ak, d_xqb, d_kb, n);
     mmvq_cols(L.av, d_xqb, d_vb, n);
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
+        if (*dd) {
+            sync();
+            auto dmp = [&](const void* src, size_t count, const char* suf) {
+                std::vector<float> h(count);
+                cu(cudaMemcpy(h.data(), src, count * sizeof(float), cudaMemcpyDeviceToHost), "ldump qkv");
+                char path[1024];
+                std::snprintf(path, sizeof path, "%s/gpu_l%02d_%s.bin", dd, (int)il, suf);
+                FILE* fp = std::fopen(path, "wb");
+                if (fp) { std::fwrite(h.data(), sizeof(float), count, fp); std::fclose(fp); }
+            };
+            dmp(d_xnb, (size_t)n * (size_t)e, "attn_xn");
+            dmp(d_qb, (size_t)n * (size_t)qdim, "attn_q");
+            dmp(d_kb, (size_t)n * (size_t)kvd, "attn_k");
+            dmp(d_vb, (size_t)n * (size_t)kvd, "attn_v");
+        }
+    }
     {
         const size_t total = (size_t)n * (size_t)kvd;
         k_kv_store_b<<<(unsigned)((total + 255) / 256), 256, 0, st>>>(d_kb, d_vb, kc + (size_t)pos * (size_t)kvd,
@@ -1889,6 +1906,18 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
                 k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, vc, d_attnb + (size_t)i * (size_t)(n_head * vlen),
                                                                (int)n_head, (int)kvh, (int)vlen, (int)n_pos);
             }
+        }
+    }
+    if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
+        if (*dd) {
+            sync();
+            const size_t cnt = (size_t)n * (size_t)(n_head * vlen);
+            std::vector<float> h(cnt);
+            cu(cudaMemcpy(h.data(), d_attnb, cnt * sizeof(float), cudaMemcpyDeviceToHost), "ldump pv");
+            char path[1024];
+            std::snprintf(path, sizeof path, "%s/gpu_l%02d_attn_pv.bin", dd, (int)il);
+            FILE* fp = std::fopen(path, "wb");
+            if (fp) { std::fwrite(h.data(), sizeof(float), cnt, fp); std::fclose(fp); }
         }
     }
     strata::kernels::quantize_q8_1_rows(d_attnb, n, n_head * vlen, d_xqb, st);
@@ -2288,6 +2317,29 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     for (uint64_t il = 0; il < g.n_trunk; ++il) {
         const LayerWeights& lw = w.layers[(size_t)il];
         k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.layers[(size_t)il].norm, I.d_xnb, (int)e, (float)g.eps);
+        if (const char* fx = std::getenv("STRATA_NEMOTRON_ATTN_FORCE_X")) {
+            if (*fx) {
+                const char* fl = std::getenv("STRATA_NEMOTRON_ATTN_FORCE_LAYER");
+                const int flayer = fl ? std::atoi(fl) : 42;
+                if ((int)il == flayer) {
+                    std::vector<float> hx((size_t)n * (size_t)e);
+                    bool okf = true;
+                    for (int i = 0; i < n && okf; ++i) {
+                        char path[1024];
+                        std::snprintf(path, sizeof path, "%s/cpu_p%d_l%02d_attn_xn.bin", fx, i, (int)il);
+                        FILE* fp = std::fopen(path, "rb");
+                        if (fp) {
+                            okf = std::fread(hx.data() + (size_t)i * (size_t)e, sizeof(float), (size_t)e, fp) == (size_t)e;
+                            std::fclose(fp);
+                        } else {
+                            okf = false;
+                        }
+                    }
+                    if (okf) cu(cudaMemcpy(I.d_xnb, hx.data(), hx.size() * sizeof(float), cudaMemcpyHostToDevice), "attn force xn");
+                    else std::fprintf(stderr, "attn force-x: no cpu xn for layer %llu\n", (unsigned long long)il);
+                }
+            }
+        }
         strata::kernels::quantize_q8_1_rows(I.d_xnb, n, e, I.d_xqb, I.st);
         if (lw.is_mamba) I.mamba_batch(il, n);
         else if (lw.is_attn) I.attn_batch(il, n);

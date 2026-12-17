@@ -250,9 +250,23 @@ void Forward::attn(int64_t il, const float* xn, float* out) {
     if (kvh <= 0 || n_head % kvh != 0 || vlen != klen)
         throw std::runtime_error("nemotron: bad attention dims in layer " + std::to_string(il));
 
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_attn_xn", (int)il);
+        layer_dump(nm, pos_, xn, (size_t)g_->n_embd);
+    }
     matvec(matrix_of(f, *lw.attn_q), xn, q_.data());
     matvec(matrix_of(f, *lw.attn_k), xn, k_.data());
     matvec(matrix_of(f, *lw.attn_v), xn, v_.data());
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_attn_q", (int)il);
+        layer_dump(nm, pos_, q_.data(), q_.size());
+        std::snprintf(nm, sizeof nm, "l%02d_attn_k", (int)il);
+        layer_dump(nm, pos_, k_.data(), k_.size());
+        std::snprintf(nm, sizeof nm, "l%02d_attn_v", (int)il);
+        layer_dump(nm, pos_, v_.data(), v_.size());
+    }
 
     std::vector<float>& kc = k_cache_[(size_t)il];
     std::vector<float>& vc = v_cache_[(size_t)il];
@@ -292,6 +306,11 @@ void Forward::attn(int64_t il, const float* xn, float* out) {
             const float* vt = vc.data() + t * kv_dim + kv * vlen;
             for (int64_t d = 0; d < vlen; ++d) oh[d] += p * vt[d];
         }
+    }
+    {
+        char nm[32];
+        std::snprintf(nm, sizeof nm, "l%02d_attn_pv", (int)il);
+        layer_dump(nm, pos_, attn_out_.data(), attn_out_.size());
     }
     matvec(matrix_of(f, *lw.attn_output), attn_out_.data(), out);
     {
