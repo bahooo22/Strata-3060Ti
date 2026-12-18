@@ -510,10 +510,13 @@ __global__ void k_fa_batched(const float* __restrict__ q, const __half* __restri
     }
 }
 
-__global__ void k_gather_cols(const uint8_t* src, uint8_t* dst, const int* tok, int n_pairs, int colbytes) {
-    const int r = blockIdx.y;
+// One block gathers one 256-byte column window of one grouped row. The row index goes through blockIdx.x
+// because gridDim.y caps at 65535: a batch above 10922 rows x used silently fails to launch, and an
+// unlaunched gather leaves d_gxq holding the previous layer's columns instead of reporting an error.
+__global__ void k_gather_cols(const uint8_t* src, uint8_t* dst, const int* tok, int n_pairs, int colbytes, int blocks_per_row) {
+    const int r = blockIdx.x / blocks_per_row;
     if (r >= n_pairs) return;
-    const int b = blockIdx.x * blockDim.x + threadIdx.x;
+    const int b = (blockIdx.x - r * blocks_per_row) * blockDim.x + threadIdx.x;
     if (b >= colbytes) return;
     dst[(size_t)r * (size_t)colbytes + b] = src[(size_t)tok[r] * (size_t)colbytes + b];
 }
@@ -939,7 +942,7 @@ struct GpuForward::Impl {
     std::vector<int> idx_host;
 
     // batched prefill buffers (up to kMaxBatch tokens)
-    static constexpr int kMaxBatch = 8192;
+    static constexpr int kMaxBatch = 32768;
     int batch_cap = kMaxBatch;
     float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
     // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
@@ -2400,7 +2403,19 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
 
     const double loop_t0 = prof_mo ? EvProf::now_ms() : 0.0;
     long ngrp = 0;
-    k_gather_cols<<<dim3((unsigned)((colq + 255) / 256), (unsigned)pairs), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok, (int)pairs, (int)colq);
+    const int gather_bpr = (int)((colq + 255) / 256);
+    k_gather_cols<<<(unsigned)((size_t)pairs * (size_t)gather_bpr), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok,
+                                                                                 (int)pairs, (int)colq, gather_bpr);
+    // a rejected launch used to be invisible here: the gather is the first kernel after the routing sort, so an
+    // oversized grid left the previous group's columns in d_gxq and the layer produced plausible-looking garbage
+    if (const cudaError_t le = cudaGetLastError(); le != cudaSuccess) {
+        static bool warned_launch = false;
+        if (!warned_launch) {
+            warned_launch = true;
+            std::fprintf(stderr, "nemotron gpu: moe batch %lld x %d gather launch failed: %s\n",
+                         (long long)pairs, (int)used, cudaGetErrorString(le));
+        }
+    }
     mm(0);
 
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
@@ -2703,6 +2718,26 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
 
 void GpuForward::prefill(const int32_t* tokens, int64_t n, bool timing) {
     Impl& I = *impl_;
+    // STRATA_NEMOTRON_PBATCH widens the batched-prefill buffers for the whole prompt, which puts more rows into
+    // every expert group: batch_cap * n_expert_used / n_expert, so 8192 is T=384 per expert where the kernel bench
+    // measures 14.66/15.81 TFLOP/s against 16.08/19.60 at T=1024. It does not pay: the buffers are linear in
+    // batch_cap and batch_set takes the expert slots out of whatever the wider buffers leave, so at ctx 40960 the
+    // 508 prefill slots fall to 33 - below the 128 experts of one layer, which is what the band relies on. Measured
+    // on the band: 32k prompt 1301 -> 1561 tok/s, 200k 921 -> 919. Shifting the chunk boundary is also not
+    // bit-exact (32k logits cos 0.994, argmax stable): an experiment knob, not a faster default. A failed resize
+    // restores the previous cap.
+    if (const char* pb = std::getenv("STRATA_NEMOTRON_PBATCH")) {
+        const int want = std::atoi(pb);
+        if (want > I.batch_cap && want <= Impl::kMaxBatch) {
+            const int old = I.batch_cap;
+            try {
+                resize_batch(want);
+            } catch (...) {
+                resize_batch(old);
+            }
+            if (timing) std::printf("pbatch %d -> %d (slots %lld)\n", old, I.batch_cap, (long long)I.n_slots);
+        }
+    }
     const int band = band_chunks();
     if (band >= 2 && n >= (int64_t)band * I.batch_cap && prefill_band(tokens, n, band, timing)) return;
     using clk = std::chrono::steady_clock;
