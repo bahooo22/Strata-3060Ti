@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T18:06:12Z",
+ "generated_utc": "2026-12-18T18:23:11Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "a6069387d",
+ "head_commit": "e94890b67",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -3185,6 +3185,88 @@
        "file": "engine/src/kernels/cuda/loop/loop_adapter_ops.cuh",
        "header_lines": 4,
        "include_line_in_entry": 29
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mla",
+   "move_commit": "7f9ef176d",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/mla_latent_attn.cu",
+     "entry_path": "engine/src/kernels/cuda/mla/mla_latent_attn.cu",
+     "split_commit": "f44c1e370",
+     "parent_line_count": 1030,
+     "pure_move": true,
+     "monolith_lines_mapped": 999,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          543
+         ],
+         "mono_span": [
+          30,
+          568
+         ]
+        }
+       ],
+       "mapped_lines": 539,
+       "segment_lines": 539,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "38fadce59a1004bc9350c5d7f3a99895a53699e0556ef37566aba848baf70436",
+       "file": "engine/src/kernels/cuda/mla/mla_latent_attn_base.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 31
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          405
+         ],
+         "mono_span": [
+          571,
+          971
+         ]
+        }
+       ],
+       "mapped_lines": 401,
+       "segment_lines": 401,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "23ee561a9c6013234a742da9491b5782e7fcbc282e63f801075cc8c1516b5fee",
+       "file": "engine/src/kernels/cuda/mla/mla_latent_attn_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 34
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          63
+         ],
+         "mono_span": [
+          972,
+          1030
+         ]
+        }
+       ],
+       "mapped_lines": 59,
+       "segment_lines": 59,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b3cd9a26bdbce89f83f06763d942682781592ff40029ef62b2ed1804973bf237",
+       "file": "engine/src/kernels/cuda/mla/mla_latent_attn_host.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 35
       }
      ]
     }
