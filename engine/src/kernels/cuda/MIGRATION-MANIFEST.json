@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T16:30:42Z",
+ "generated_utc": "2026-12-18T16:51:21Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "6813753db",
+ "head_commit": "d522fa637",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -4487,6 +4487,198 @@
        "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_verify.cuh",
        "header_lines": 4,
        "include_line_in_entry": 53
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "sampler",
+   "move_commit": "020ed4b05",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/sampler.cu",
+     "entry_path": "engine/src/kernels/cuda/sampler/sampler.cu",
+     "split_commit": "334fd7391",
+     "parent_line_count": 2270,
+     "pure_move": true,
+     "monolith_lines_mapped": 2220,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          243
+         ],
+         "mono_span": [
+          40,
+          278
+         ]
+        }
+       ],
+       "mapped_lines": 239,
+       "segment_lines": 239,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "403815720c147aaa210af4a8ea3170cb60b7b3c03a32b04712c78dc455b96dd9",
+       "file": "engine/src/kernels/cuda/sampler/sampler_core.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          359
+         ],
+         "mono_span": [
+          280,
+          634
+         ]
+        }
+       ],
+       "mapped_lines": 355,
+       "segment_lines": 355,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6cf0a16a7c47ece0b560842554f9187fe18867e8bd1f99c07984293a4a0333e6",
+       "file": "engine/src/kernels/cuda/sampler/sampler_chain.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          281
+         ],
+         "mono_span": [
+          636,
+          912
+         ]
+        }
+       ],
+       "mapped_lines": 277,
+       "segment_lines": 277,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6ae9b78048f4272465e5bf3b25acbd049bac791eea6a29a4ebec11550faa5274",
+       "file": "engine/src/kernels/cuda/sampler/sampler_split.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          413
+         ],
+         "mono_span": [
+          914,
+          1322
+         ]
+        }
+       ],
+       "mapped_lines": 409,
+       "segment_lines": 409,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "40387d2a4717e862e27004926e2afd863edf3a053297d8660ed102764ccd7b7a",
+       "file": "engine/src/kernels/cuda/sampler/sampler_coupled.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 46
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          145
+         ],
+         "mono_span": [
+          1326,
+          1466
+         ]
+        }
+       ],
+       "mapped_lines": 141,
+       "segment_lines": 141,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ed73f5cc82561029ae795470fe3f3a5462ccdeeb8d330724f73c895f33f11659",
+       "file": "engine/src/kernels/cuda/sampler/sampler_api_tokens.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          117
+         ],
+         "mono_span": [
+          1468,
+          1580
+         ]
+        }
+       ],
+       "mapped_lines": 113,
+       "segment_lines": 113,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3a9d87fdd1818cb71c602dc0921e40d83aac2b4027b40857c25d6fbcc99401e3",
+       "file": "engine/src/kernels/cuda/sampler/sampler_coupled_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          557
+         ],
+         "mono_span": [
+          1582,
+          2134
+         ]
+        }
+       ],
+       "mapped_lines": 553,
+       "segment_lines": 553,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b95b41bef397e90e7e4437f28d3902cbb02c408c92d9db1550b9baffcded28e7",
+       "file": "engine/src/kernels/cuda/sampler/sampler_mtp.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 54
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          137
+         ],
+         "mono_span": [
+          2136,
+          2268
+         ]
+        }
+       ],
+       "mapped_lines": 133,
+       "segment_lines": 133,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4361ef697e072f035d9cfcfea3130b67dfd08b1fb72b1502117b93bbcc76c367",
+       "file": "engine/src/kernels/cuda/sampler/sampler_api_spec.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 56
       }
      ]
     }
