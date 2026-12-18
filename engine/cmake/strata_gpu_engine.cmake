@@ -67,9 +67,9 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/gdn.cu
                           src/kernels/cuda/qsa/qsa.cu
                           src/kernels/cuda/elementwise.cu
-                          src/kernels/cuda/bf16_gemv.cu
+                          src/kernels/cuda/bf16/bf16_gemv.cu
                           src/kernels/cuda/mmvq/native_mmvq.cu
-                          src/kernels/cuda/native_bf16.cu
+                          src/kernels/cuda/bf16/native_bf16.cu
                           src/kernels/cuda/gr/native_gr_norm.cu
                           src/kernels/cuda/native_moe.cu
                           src/kernels/cuda/native_gdn.cu
@@ -92,7 +92,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/qsa/qsa_decode_attn.cu
                           src/kernels/cuda/qsa/qsa_prompt_attn.cu
                           src/kernels/cuda/fused_gdn.cu
-                          src/kernels/cuda/dequant_bf16.cu
+                          src/kernels/cuda/bf16/dequant_bf16.cu
                           src/kernels/cuda/qsa/qsa_select.cu
                           src/kernels/cuda/qsa/qsa_pattn.cu
                           src/kernels/cuda/dflash2/verify_kernels.cu
@@ -279,7 +279,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   target_include_directories(strata_kernels PRIVATE third_party/ggml)
   # Match the pinned llama.cpp CUDA arithmetic contract for this adapter only.
   if(STRATA_ENABLE_CUDA)
-    set_source_files_properties(src/kernels/cuda/mmvq/native_mmvq.cu src/kernels/cuda/native_bf16.cu
+    set_source_files_properties(src/kernels/cuda/mmvq/native_mmvq.cu src/kernels/cuda/bf16/native_bf16.cu
       src/kernels/cuda/gr/native_gr_norm.cu
       src/kernels/cuda/native_moe.cu
       src/kernels/cuda/native_gdn.cu
