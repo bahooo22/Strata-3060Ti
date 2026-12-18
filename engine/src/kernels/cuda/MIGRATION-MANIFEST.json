@@ -1,13 +1,183 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T16:04:36Z",
+ "generated_utc": "2026-12-18T16:30:42Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "a6166a269",
+ "head_commit": "6813753db",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
  "scope": "split monoliths of engine/src/kernels/cuda only; files moved or added whole are not covered and merge as normal files",
  "features": [
+  {
+   "name": "bf16",
+   "move_commit": "8efebc67e",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/native_bf16.cu",
+     "entry_path": "engine/src/kernels/cuda/bf16/native_bf16.cu",
+     "split_commit": "bcc65aaaf",
+     "parent_line_count": 2282,
+     "pure_move": true,
+     "monolith_lines_mapped": 2251,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          433
+         ],
+         "mono_span": [
+          22,
+          450
+         ]
+        }
+       ],
+       "mapped_lines": 429,
+       "segment_lines": 429,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "c7fac7db737ee6ef31c5b5fa5f48f61ff0868143058149e84fcfcb1d1878f241",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_mmvf.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 22
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          148
+         ],
+         "mono_span": [
+          453,
+          596
+         ]
+        }
+       ],
+       "mapped_lines": 144,
+       "segment_lines": 144,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "020fade5a06fa75b6ca6d6dda2d96af2779a803a5ae57f7330a926849107673c",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_q4_aux.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 25
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          427
+         ],
+         "mono_span": [
+          598,
+          1020
+         ]
+        }
+       ],
+       "mapped_lines": 423,
+       "segment_lines": 423,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "53baca4e58b3ca24a6f1e9bde8ad23f499e6029d3cfbab4b811be432677ddb5f",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_wmma_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 27
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          340
+         ],
+         "mono_span": [
+          1022,
+          1357
+         ]
+        }
+       ],
+       "mapped_lines": 336,
+       "segment_lines": 336,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "dbf8afb1051455fdd9fad54bb608309ebb4ae4638aa7e21eb20ca96bd8084131",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_rows_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 29
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          173
+         ],
+         "mono_span": [
+          1359,
+          1527
+         ]
+        }
+       ],
+       "mapped_lines": 169,
+       "segment_lines": 169,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "5cb3a64fec511548db936529bfbfb1cd8ab4616286399c531a3601bc0cbb5d81",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_multi_aux.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 31
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          505
+         ],
+         "mono_span": [
+          1530,
+          2030
+         ]
+        }
+       ],
+       "mapped_lines": 501,
+       "segment_lines": 501,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ffcc9bda697e1f6ea8488dbc8f4104d8881a2009b3bbd2869f3407307c2aabc6",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 34
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          253
+         ],
+         "mono_span": [
+          2032,
+          2280
+         ]
+        }
+       ],
+       "mapped_lines": 249,
+       "segment_lines": 249,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "99aa165ee09aead56a6b0015d6008b1635d39d865f8040fcceffe9e3b08649e2",
+       "file": "engine/src/kernels/cuda/bf16/native_bf16_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      }
+     ]
+    }
+   ]
+  },
   {
    "name": "dense_tc",
    "move_commit": "32a217d89",
