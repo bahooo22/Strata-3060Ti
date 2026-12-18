@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T17:07:47Z",
+ "generated_utc": "2026-12-18T17:16:06Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "e08422f8d",
+ "head_commit": "b25c32b66",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -4657,6 +4657,154 @@
        "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_verify.cuh",
        "header_lines": 4,
        "include_line_in_entry": 53
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "s2",
+   "move_commit": "57814ce3f",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/shared_expert.cu",
+     "entry_path": "engine/src/kernels/cuda/s2/shared_expert.cu",
+     "split_commit": "b1ba0371c",
+     "parent_line_count": 2200,
+     "pure_move": true,
+     "monolith_lines_mapped": 2129,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          126
+         ],
+         "mono_span": [
+          53,
+          174
+         ]
+        }
+       ],
+       "mapped_lines": 122,
+       "segment_lines": 122,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "624e32ca187d45ea4109a8e7647e1d06d9e652bf6e0e4172702faadb99ad4357",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_scalar.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          54
+         ],
+         "mono_span": [
+          175,
+          224
+         ]
+        }
+       ],
+       "mapped_lines": 50,
+       "segment_lines": 50,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e63f8f155111355f415c8bdeb86034d67bb7b14b4121cb75d013f7167ca7185f",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_rows.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 54
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          474
+         ],
+         "mono_span": [
+          225,
+          694
+         ]
+        }
+       ],
+       "mapped_lines": 470,
+       "segment_lines": 470,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f83c7b7df74ef3ef20807b7c9d6471425d46128a97b5610ea6af555a5bd49193",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_w64_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          520
+         ],
+         "mono_span": [
+          709,
+          1224
+         ]
+        }
+       ],
+       "mapped_lines": 516,
+       "segment_lines": 516,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "db1ec01c4dda13c90ade10ee627d59678c7d784cf44aea4acd3f17fd0a670d72",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_r97_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 70
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          563
+         ],
+         "mono_span": [
+          1225,
+          1783
+         ]
+        }
+       ],
+       "mapped_lines": 559,
+       "segment_lines": 559,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "95bb34f9bd35f1e0b8a48711e624a1f9c6de01b1c444d489da9a2616b6a96b86",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_r97_coop.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 71
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          416
+         ],
+         "mono_span": [
+          1787,
+          2198
+         ]
+        }
+       ],
+       "mapped_lines": 412,
+       "segment_lines": 412,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "8baeac014e50d90e79fd66e7f95b074c77e0b99ecf5750f2ae1b500693f87849",
+       "file": "engine/src/kernels/cuda/s2/shared_expert_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 75
       }
      ]
     }
