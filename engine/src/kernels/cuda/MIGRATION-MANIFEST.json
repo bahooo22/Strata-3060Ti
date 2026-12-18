@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T17:38:37Z",
+ "generated_utc": "2026-12-18T17:52:34Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "d6e8dc2c0",
+ "head_commit": "4e9814e93",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -2917,6 +2917,148 @@
        "file": "engine/src/kernels/cuda/iq/iq_grouped.cuh",
        "header_lines": 4,
        "include_line_in_entry": 626
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/i8_expert.cuh",
+     "entry_path": "engine/src/kernels/cuda/iq/i8_expert.cuh",
+     "split_commit": "e6d91f51c",
+     "parent_line_count": 1308,
+     "pure_move": true,
+     "monolith_lines_mapped": 1271,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          111
+         ],
+         "mono_span": [
+          38,
+          144
+         ]
+        }
+       ],
+       "mapped_lines": 107,
+       "segment_lines": 107,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "02732a2162dc46b5ed5453a5e131cceb4bf909e7cc4363813491e05bda8346bc",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_base.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          351
+         ],
+         "mono_span": [
+          145,
+          491
+         ]
+        }
+       ],
+       "mapped_lines": 347,
+       "segment_lines": 347,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "cc4efc03868f4fe6cac9a6834b93260454f8fdeb3748baf85d14b7f00af2d5ed",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_decode.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          383
+         ],
+         "mono_span": [
+          492,
+          870
+         ]
+        }
+       ],
+       "mapped_lines": 379,
+       "segment_lines": 379,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "57ff6238124371c0391088b33a02b6c9680158c44b626e627b6c67104fac8e05",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_tiles.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          290
+         ],
+         "mono_span": [
+          871,
+          1156
+         ]
+        }
+       ],
+       "mapped_lines": 286,
+       "segment_lines": 286,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6ede4337652b7f93645774a7361b700450f5a8b5fd86ad38ddb1d4f0bfc9bf7b",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_bp.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          99
+         ],
+         "mono_span": [
+          1157,
+          1251
+         ]
+        }
+       ],
+       "mapped_lines": 95,
+       "segment_lines": 95,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "07539c7e1c734c1019a32b0bbd8c369a6208824464f5eb17e7abd9a0bebd6832",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          61
+         ],
+         "mono_span": [
+          1252,
+          1308
+         ]
+        }
+       ],
+       "mapped_lines": 57,
+       "segment_lines": 57,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "828ad893ac51e92605754d4216a29ca3247ae4f279235334f9e16832a0c3c85b",
+       "file": "engine/src/kernels/cuda/iq/i8_expert_tail.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
       }
      ]
     }
