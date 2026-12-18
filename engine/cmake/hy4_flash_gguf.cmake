@@ -6,7 +6,7 @@ target_compile_options(strata_hy4_flash_own PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-
 target_link_libraries(strata_hy4_flash_own PUBLIC CUDA::cudart CUDA::cublas)
 if(NOT STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
   # Strata own tensor-core MLA attention (strata/kernels/mla_latent_attn.hpp); replaces the third-party-derived kernel
-  target_sources(strata_kernels PRIVATE src/kernels/cuda/mla_latent_attn.cu)
+  target_sources(strata_kernels PRIVATE src/kernels/cuda/mla/mla_latent_attn.cu)
 endif()
 add_library(strata_hy4_flash_cpu STATIC
     src/hy4flash_gguf/host_memory.cpp src/hy4flash_gguf/cpu/expert_layout.cpp
