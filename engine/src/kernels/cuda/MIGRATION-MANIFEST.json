@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T17:28:18Z",
+ "generated_utc": "2026-12-18T17:38:37Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "b6a0bf34d",
+ "head_commit": "d6e8dc2c0",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -4931,6 +4931,192 @@
        "file": "engine/src/kernels/cuda/s2/shared_expert_api.cuh",
        "header_lines": 4,
        "include_line_in_entry": 75
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/s2_expert_grouped.cu",
+     "entry_path": "engine/src/kernels/cuda/s2/s2_expert_grouped.cu",
+     "split_commit": "b083cf616",
+     "parent_line_count": 1452,
+     "pure_move": true,
+     "monolith_lines_mapped": 1415,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          485
+         ],
+         "mono_span": [
+          36,
+          516
+         ]
+        }
+       ],
+       "mapped_lines": 481,
+       "segment_lines": 481,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "08a581e1746020ca642bc2650cddeb3628359b1169a83b2eaf330ff1095930ef",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          132
+         ],
+         "mono_span": [
+          517,
+          644
+         ]
+        }
+       ],
+       "mapped_lines": 128,
+       "segment_lines": 128,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "8ad991352597db023f200c937c8047fd244bc9f4cb3d136e51ea43667b163147",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 37
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          49
+         ],
+         "mono_span": [
+          646,
+          690
+         ]
+        }
+       ],
+       "mapped_lines": 45,
+       "segment_lines": 45,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "fe2d2f12b1a64b5f0c54d6cda7f979b6ac3559c5c3631589887544ac142dd410",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_hit_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          59
+         ],
+         "mono_span": [
+          691,
+          745
+         ]
+        }
+       ],
+       "mapped_lines": 55,
+       "segment_lines": 55,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d4941618a7203324afa68a50dc39c9360c9598c9933970f5745dbcc9b997394e",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_select.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          67
+         ],
+         "mono_span": [
+          746,
+          808
+         ]
+        }
+       ],
+       "mapped_lines": 63,
+       "segment_lines": 63,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d8771b68cb23d356942ba885b353e3949f0b558f73e79c9734df358be81995dd",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_multi_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          393
+         ],
+         "mono_span": [
+          809,
+          1197
+         ]
+        }
+       ],
+       "mapped_lines": 389,
+       "segment_lines": 389,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "9088266afd1612591f0c162ffbf5fac9739532aa30141148461e331bc5470233",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_blocks.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          50
+         ],
+         "mono_span": [
+          1198,
+          1243
+         ]
+        }
+       ],
+       "mapped_lines": 46,
+       "segment_lines": 46,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "df91300770c27de24fc7961f6bc5e76646a348f511e04357c51a45491dd3060c",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_resident.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          212
+         ],
+         "mono_span": [
+          1244,
+          1451
+         ]
+        }
+       ],
+       "mapped_lines": 208,
+       "segment_lines": 208,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "dfc9688d95faaead5e3647a487219bad63a698f1c74d2d23a8a096e76a585630",
+       "file": "engine/src/kernels/cuda/s2/s2_expert_grouped_entry.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
       }
      ]
     }
