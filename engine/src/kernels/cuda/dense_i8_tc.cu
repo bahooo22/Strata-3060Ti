@@ -1802,16 +1802,16 @@ __global__ void __launch_bounds__(256) dense_q8_0_tc_prefill_sm80_kernel(
 #endif  // !__HIPCC__
 
 #endif  // STRATA_RTX30_CUDA
-// ---- Prompt Prefill Kernel: 8 warps (256 threads) = 64 output rows x 64 tokens per CTA ----
-// Grid: (ceil(T / 64), min(65535, ceil(N / 64))). Token axis T sits on gridDim.x (2^31 - 1 limit).
-template <int GTYPE>
+// ---- Prompt Prefill Kernel: 8 warps (256 threads) = 64 output rows x BN tokens per CTA ----
+// Grid: (ceil(T / BN), min(65535, ceil(N / 64))). Token axis T sits on gridDim.x (2^31 - 1 limit).
+template <int GTYPE, int BNW = 64>
 __global__ void __launch_bounds__(256) dense_i8_tc_prefill_kernel(
     const uint8_t* __restrict__ weights, const Q81Block* __restrict__ xq, float* __restrict__ y,
     int64_t T, int64_t N, int64_t K, int64_t ldy, float beta) {
 #if STRATA_DENSE_I8_SM80
     constexpr int BM = 64;
-    constexpr int BN = 64;
-    constexpr int NTILES_W = 4;  // 32 tokens per warp
+    constexpr int BN = BNW;
+    constexpr int NTILES_W = BN / 16;  // BN/2 tokens per warp -> (BN/2)/8 m-n tiles
     constexpr int kXsMul = (GTYPE == kTypeQ2_K) ? 2 : 1;
     const int tid = (int) threadIdx.x;
     const int warp = tid >> 5;
@@ -1833,7 +1833,7 @@ __global__ void __launch_bounds__(256) dense_i8_tc_prefill_kernel(
     __shared__ alignas(16) uint32_t s_grid[grid_u32_of<GTYPE>()];
     stage_type_grid<GTYPE>(s_grid, tid, 256);
 
-    const int tok_base = wn * 32;
+    const int tok_base = wn * (BN / 2);
     const int8_t* my_xq = s_xq + tok_base * 256;
     const float* my_dx = s_dx + tok_base * 8;
     const float* my_xs = s_xs + tok_base * 8 * kXsMul;
@@ -6047,6 +6047,35 @@ DenseI8PrefillStatus dense_i8_tc_prefill_quantize_x(const uint16_t* X_f16, int64
 #endif
 }
 
+// IQ4_NL prefill token tile: 128 tokens per CTA instead of 64, so the expert weight rows of a k-chunk cross an SM
+// half as often. The win is not free: the tile halves gridDim.x, and where the wide grid no longer covers the
+// machine the lost parallelism costs more than the saved weight traffic. Measured with --bench-gpu on the narrow
+// bench shape (N=1856, 29 row tiles), two rounds per point: the wide tile is 2-13 % slower up to T=576 (326.5
+// against 319.0 us, 280.4 against 236.8 at T=384) and 4.5-10 % faster from T=768 (430.3 against 450.4 us, 1061.5
+// against 1119.7 at T=2048). T=640 measured 328.4 against 363.9, so with 145 wide CTAs it already pays and the
+// 152-CTA floor below is conservative by one tile row. On the wide expert shapes the tile wins at every prompt
+// length: end to end this gate gave 971.7 against 946.1 tok/s on the 4k prompt and 915.3 against 893.6 on the
+// 200k one (PP medians of three and two rounds).
+// The tile needs 40 976 B of shared (s_xq 32 768 + s_dx/s_xs 4 096 each), which still fits two CTAs in the
+// 102 400 B carveout, so below sm_80 - where one CTA is all an SM holds - the narrow tile stays.
+// STRATA_DENSE_IQ4NL_BN128=0 keeps the 64-token tile everywhere, =1 drops the CTA floor, and
+// STRATA_DENSE_IQ4NL_BN128_MIN_CTAS replaces 152. The choice is bitwise invisible: the k-chunk accumulation order
+// does not depend on BN.
+static bool dense_iq4nl_bn128(int64_t T, int64_t N) {
+    static const int mode = [] {
+        const char* e = std::getenv("STRATA_DENSE_IQ4NL_BN128");
+        if (e && e[0] == '0') return 0;
+        if (e && e[0] == '1') return 2;
+        return current_cc() >= 80 ? 1 : 0;
+    }();
+    if (mode != 1) return mode == 2;
+    static const int64_t min_ctas = [] {
+        const char* e = std::getenv("STRATA_DENSE_IQ4NL_BN128_MIN_CTAS");
+        return e ? (int64_t) std::atoll(e) : 152LL;
+    }();
+    return ((T + 127) / 128) * ((N + 63) / 64) >= min_ctas;
+}
+
 DenseI8PrefillStatus dense_i8_tc_prefill_from_q8(const void* xq_in, int ggml_type, const void* W_blocks, float* Y,
                                                  int64_t T, int64_t N, int64_t K, int64_t ldy, float beta,
                                                  void* stream) {
@@ -6096,7 +6125,15 @@ DenseI8PrefillStatus dense_i8_tc_prefill_from_q8(const void* xq_in, int ggml_typ
             break;
         }
         case kTypeIQ3_XXS: dense_i8_tc_prefill_kernel<kTypeIQ3_XXS><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta); break;
-        case kTypeIQ4_NL: dense_i8_tc_prefill_kernel<kTypeIQ4_NL><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta); break;
+        case kTypeIQ4_NL: {
+            if (dense_iq4nl_bn128(T, N)) {
+                dense_i8_tc_prefill_kernel<kTypeIQ4_NL, 128>
+                    <<<dim3((unsigned) ((T + 127) / 128), gy), 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta);
+            } else {
+                dense_i8_tc_prefill_kernel<kTypeIQ4_NL><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta);
+            }
+            break;
+        }
         case kTypeIQ3_S: dense_i8_tc_prefill_kernel<kTypeIQ3_S><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta); break;
         case kTypeIQ4_XS: dense_i8_tc_prefill_kernel<kTypeIQ4_XS><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta); break;
         default: return DenseI8PrefillStatus::Unsupported;
