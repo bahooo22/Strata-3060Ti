@@ -77,7 +77,7 @@ endif()
 if(Q4LITE_SYCL)
   set(_sy_root ${engine_root}/sycl)
   set(_sy_kc ${_sy_root}/src/kernels/cuda)
-  set(_q4_host_srcs q4_model.cu q4_engine.cu q4_mixers_fn.cu q4_loop.cu q4_mtp.cu q4_vision.cu q4_dflash2_sy.cu ${engine_root}/src/kernels/cuda/qsa_pattn.cu)
+  set(_q4_host_srcs q4_model.cu q4_engine.cu q4_mixers_fn.cu q4_loop.cu q4_mtp.cu q4_vision.cu q4_dflash2_sy.cu ${engine_root}/src/kernels/cuda/qsa/qsa_pattn.cu)
   set_source_files_properties(${_q4_host_srcs} PROPERTIES LANGUAGE CXX)
 
   set(_q4_sy_srcs

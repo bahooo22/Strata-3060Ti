@@ -22,11 +22,11 @@ engine/src/kernels/cuda/gr/native_gr_postops.cu
 engine/src/kernels/cuda/mmvq/native_mmvq.cu
 engine/src/kernels/cuda/native_moe.cu
 engine/src/kernels/cuda/native_ple_postops.cu
-engine/src/kernels/cuda/native_qsa.cu
-engine/src/kernels/cuda/native_qsa_indexer.cu
-engine/src/kernels/cuda/native_qsa_score.cu
 engine/src/kernels/cuda/native_rope.cu
 engine/src/kernels/cuda/native_router.cu
+engine/src/kernels/cuda/qsa/native_qsa.cu
+engine/src/kernels/cuda/qsa/native_qsa_indexer.cu
+engine/src/kernels/cuda/qsa/native_qsa_score.cu
 engine/src/kernels/cuda/s_gemv.cu
 engine/src/kernels/cuda/sampler.cu
 engine/src/kernels/dequant_s2_parity.cpp

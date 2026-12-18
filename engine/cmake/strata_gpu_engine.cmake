@@ -65,7 +65,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/shared_expert.cu
                           src/kernels/cuda/gr/gr.cu
                           src/kernels/cuda/gdn.cu
-                          src/kernels/cuda/qsa.cu
+                          src/kernels/cuda/qsa/qsa.cu
                           src/kernels/cuda/elementwise.cu
                           src/kernels/cuda/bf16_gemv.cu
                           src/kernels/cuda/mmvq/native_mmvq.cu
@@ -77,24 +77,24 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/native_router.cu
                           src/kernels/cuda/route_prior.cu
                           src/kernels/cuda/native_gdn_preprocess.cu
-                          src/kernels/cuda/native_qsa.cu
+                          src/kernels/cuda/qsa/native_qsa.cu
                           src/kernels/cuda/native_rope.cu
                           src/kernels/cuda/native_ple_postops.cu
                           src/kernels/cuda/native_flash_attn.cu
-                          src/kernels/cuda/native_qsa_indexer.cu
-                          src/kernels/cuda/native_qsa_score.cu
+                          src/kernels/cuda/qsa/native_qsa_indexer.cu
+                          src/kernels/cuda/qsa/native_qsa_score.cu
                           src/kernels/cuda/ple.cu
                           src/kernels/cuda/kv_q8.cu
                           src/kernels/cuda/kv_stream.cu
                           src/kernels/cuda/kv_q4.cu
                           src/kernels/cuda/gr/fused_gr.cu
                           src/kernels/cuda/cvec.cu
-                          src/kernels/cuda/qsa_decode_attn.cu
-                          src/kernels/cuda/qsa_prompt_attn.cu
+                          src/kernels/cuda/qsa/qsa_decode_attn.cu
+                          src/kernels/cuda/qsa/qsa_prompt_attn.cu
                           src/kernels/cuda/fused_gdn.cu
                           src/kernels/cuda/dequant_bf16.cu
-                          src/kernels/cuda/qsa_select.cu
-                          src/kernels/cuda/qsa_pattn.cu
+                          src/kernels/cuda/qsa/qsa_select.cu
+                          src/kernels/cuda/qsa/qsa_pattn.cu
                           src/kernels/cuda/verify_kernels.cu
                           src/kernels/cuda/tree_verify_kernels.cu
                           src/kernels/cuda/dflash2.cu
@@ -134,10 +134,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   # also available where the published source omits tests/.
   option(STRATA_PARITY_GFX1100_QSA_SCORES "Build the exact gfx1100 QSA score/ID check" OFF)
   if(STRATA_ENABLE_HIP AND (STRATA_BUILD_TESTS OR STRATA_PARITY_GFX1100_QSA_SCORES))
-    set_source_files_properties(src/kernels/cuda/qsa_scores_gfx1100_test.cu
+    set_source_files_properties(src/kernels/cuda/qsa/qsa_scores_gfx1100_test.cu
                                 src/kernels/qsa_scores_gfx1100_parity.cpp PROPERTIES LANGUAGE HIP)
     add_executable(qsa_scores_gfx1100_parity src/kernels/qsa_scores_gfx1100_parity.cpp
-                                           src/kernels/cuda/qsa_scores_gfx1100_test.cu)
+                                           src/kernels/cuda/qsa/qsa_scores_gfx1100_test.cu)
     target_include_directories(qsa_scores_gfx1100_parity PRIVATE ${_strata_gpu_include_directories})
     target_link_libraries(qsa_scores_gfx1100_parity PRIVATE strata_kernels ${_strata_gpu_runtime_target})
     enable_testing()
@@ -286,12 +286,12 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
       src/kernels/cuda/gr/native_gr_postops.cu
       src/kernels/cuda/native_router.cu
       src/kernels/cuda/native_gdn_preprocess.cu
-      src/kernels/cuda/native_qsa.cu
+      src/kernels/cuda/qsa/native_qsa.cu
       src/kernels/cuda/native_rope.cu
       src/kernels/cuda/native_ple_postops.cu
       src/kernels/cuda/native_flash_attn.cu
-      src/kernels/cuda/native_qsa_indexer.cu
-      src/kernels/cuda/native_qsa_score.cu
+      src/kernels/cuda/qsa/native_qsa_indexer.cu
+      src/kernels/cuda/qsa/native_qsa_score.cu
       PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${STRATA_HIP_GFX906}>,,--use_fast_math>")
   elseif(STRATA_ENABLE_HIP)
     # Keep Q8_K's multiply and magic-bias rounding as separate FP32 operations on HIP; contraction to an
