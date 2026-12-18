@@ -2048,7 +2048,10 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
         }
         static const nemofa::Variant fa_tile = [] {
             const char* fv = std::getenv("STRATA_NEMOTRON_FA_TILE");
-            if (!fv) return nemofa::k16x32;
+            // 4x32 over 16x32, measured 2026-12-18 on two rounds each: 200k prefill 895.8 vs 831.9 tok/s, 32k plain
+            // 1265.7 vs 1232.9. 4x32 takes 41 216 B of shared per 256-thread block against 98 816 B for the single
+            // 1024-thread 16x32 block, so two blocks stay resident on an SM and one covers the other's slice barriers.
+            if (!fv) return nemofa::k4x32;
             if (std::strcmp(fv, "8x32") == 0) return nemofa::k8x32;
             if (std::strcmp(fv, "8x64") == 0) return nemofa::k8x64;
             if (std::strcmp(fv, "4x32") == 0) return nemofa::k4x32;
