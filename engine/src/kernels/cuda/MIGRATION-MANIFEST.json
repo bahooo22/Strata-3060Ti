@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T16:51:21Z",
+ "generated_utc": "2026-12-18T17:07:47Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "d522fa637",
+ "head_commit": "e08422f8d",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -3043,6 +3043,176 @@
        "file": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
        "header_lines": 4,
        "include_line_in_entry": 78
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "q4s",
+   "move_commit": "b019f5416",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/q4s_expert.cu",
+     "entry_path": "engine/src/kernels/cuda/q4s/q4s_expert.cu",
+     "split_commit": "732a2c3f7",
+     "parent_line_count": 2238,
+     "pure_move": true,
+     "monolith_lines_mapped": 2187,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          232
+         ],
+         "mono_span": [
+          43,
+          270
+         ]
+        }
+       ],
+       "mapped_lines": 228,
+       "segment_lines": 228,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bd959b563b48aadebcab18db0866c6c420aeae18de1849733790e5fe3a21933a",
+       "file": "engine/src/kernels/cuda/q4s/q4s_core.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          411
+         ],
+         "mono_span": [
+          271,
+          677
+         ]
+        }
+       ],
+       "mapped_lines": 407,
+       "segment_lines": 407,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d50732196bb0e0418cb25b1e95d3ffd0919996809b0e3c04781a1492ce44ac14",
+       "file": "engine/src/kernels/cuda/q4s/q4s_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          140
+         ],
+         "mono_span": [
+          682,
+          817
+         ]
+        }
+       ],
+       "mapped_lines": 136,
+       "segment_lines": 136,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2f297f3a88e9579d273832bd86038562d986defec6f14a2466c393a224d52175",
+       "file": "engine/src/kernels/cuda/q4s/q4s_tc_stage.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          323
+         ],
+         "mono_span": [
+          818,
+          1136
+         ]
+        }
+       ],
+       "mapped_lines": 319,
+       "segment_lines": 319,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "deb8881a7ef22b44177f70d06eecb6566e2911ea68e999ddadec54d589c3ba9d",
+       "file": "engine/src/kernels/cuda/q4s/q4s_tc_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          290
+         ],
+         "mono_span": [
+          1137,
+          1422
+         ]
+        }
+       ],
+       "mapped_lines": 286,
+       "segment_lines": 286,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2fdb286a7e044b8b4c95c368a839e99f38572453652be8c8f6a2db0b923f7775",
+       "file": "engine/src/kernels/cuda/q4s/q4s_tc_rtx30.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          310
+         ],
+         "mono_span": [
+          1426,
+          1731
+         ]
+        }
+       ],
+       "mapped_lines": 306,
+       "segment_lines": 306,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d87d264d51e5f0e25371ec74bb4b81874345d93793bdbb7cf5edb5c5f56f9738",
+       "file": "engine/src/kernels/cuda/q4s/q4s_prefill.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          509
+         ],
+         "mono_span": [
+          1733,
+          2237
+         ]
+        }
+       ],
+       "mapped_lines": 505,
+       "segment_lines": 505,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7a96b3314797b2865b805e826d79998c4a9e46c56fc335c1bfc8519fe0400932",
+       "file": "engine/src/kernels/cuda/q4s/q4s_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 57
       }
      ]
     }
