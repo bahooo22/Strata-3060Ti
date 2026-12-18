@@ -19,7 +19,7 @@
 #include "strata/kernels/verify_kernels.hpp"
 #include "strata/kernels/pdl.hpp"
 #include "strata/kernels/gfx_arch.hpp"
-#include "common/s26_tsum.cuh"
+#include "../common/s26_tsum.cuh"
 
 #include <cuda_fp16.h>
 #if !defined(__HIPCC__)

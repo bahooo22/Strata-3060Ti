@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FUSED_GR = ROOT / "engine" / "src" / "kernels" / "cuda" / "fused_gr.cu"
+FUSED_GR = ROOT / "engine" / "src" / "kernels" / "cuda" / "gr" / "fused_gr.cu"
 GR_PARITY = ROOT / "engine" / "src" / "kernels" / "gr_parity.cpp"
 
 _UNCONSTRAINED_SSP_RE = re.compile(

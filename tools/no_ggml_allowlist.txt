@@ -17,8 +17,8 @@ engine/src/kernels/cuda/native_bf16.cu
 engine/src/kernels/cuda/native_flash_attn.cu
 engine/src/kernels/cuda/native_gdn.cu
 engine/src/kernels/cuda/native_gdn_preprocess.cu
-engine/src/kernels/cuda/native_gr_norm.cu
-engine/src/kernels/cuda/native_gr_postops.cu
+engine/src/kernels/cuda/gr/native_gr_norm.cu
+engine/src/kernels/cuda/gr/native_gr_postops.cu
 engine/src/kernels/cuda/mmvq/native_mmvq.cu
 engine/src/kernels/cuda/native_moe.cu
 engine/src/kernels/cuda/native_ple_postops.cu

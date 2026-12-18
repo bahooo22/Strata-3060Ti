@@ -63,17 +63,17 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
-                          src/kernels/cuda/gr.cu
+                          src/kernels/cuda/gr/gr.cu
                           src/kernels/cuda/gdn.cu
                           src/kernels/cuda/qsa.cu
                           src/kernels/cuda/elementwise.cu
                           src/kernels/cuda/bf16_gemv.cu
                           src/kernels/cuda/mmvq/native_mmvq.cu
                           src/kernels/cuda/native_bf16.cu
-                          src/kernels/cuda/native_gr_norm.cu
+                          src/kernels/cuda/gr/native_gr_norm.cu
                           src/kernels/cuda/native_moe.cu
                           src/kernels/cuda/native_gdn.cu
-                          src/kernels/cuda/native_gr_postops.cu
+                          src/kernels/cuda/gr/native_gr_postops.cu
                           src/kernels/cuda/native_router.cu
                           src/kernels/cuda/route_prior.cu
                           src/kernels/cuda/native_gdn_preprocess.cu
@@ -87,7 +87,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/kv_q8.cu
                           src/kernels/cuda/kv_stream.cu
                           src/kernels/cuda/kv_q4.cu
-                          src/kernels/cuda/fused_gr.cu
+                          src/kernels/cuda/gr/fused_gr.cu
                           src/kernels/cuda/cvec.cu
                           src/kernels/cuda/qsa_decode_attn.cu
                           src/kernels/cuda/qsa_prompt_attn.cu
@@ -99,7 +99,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/tree_verify_kernels.cu
                           src/kernels/cuda/dflash2.cu
                           src/kernels/cuda/iq/iq_kernels.cu
-                          src/kernels/cuda/rdna_gr.cu
+                          src/kernels/cuda/gr/rdna_gr.cu
                           src/kernels/cuda/mmvq/rdna_mmvq.cu
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
@@ -280,10 +280,10 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   # Match the pinned llama.cpp CUDA arithmetic contract for this adapter only.
   if(STRATA_ENABLE_CUDA)
     set_source_files_properties(src/kernels/cuda/mmvq/native_mmvq.cu src/kernels/cuda/native_bf16.cu
-      src/kernels/cuda/native_gr_norm.cu
+      src/kernels/cuda/gr/native_gr_norm.cu
       src/kernels/cuda/native_moe.cu
       src/kernels/cuda/native_gdn.cu
-      src/kernels/cuda/native_gr_postops.cu
+      src/kernels/cuda/gr/native_gr_postops.cu
       src/kernels/cuda/native_router.cu
       src/kernels/cuda/native_gdn_preprocess.cu
       src/kernels/cuda/native_qsa.cu
