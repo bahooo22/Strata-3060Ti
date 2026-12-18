@@ -5,7 +5,7 @@
 #include "strata/core/nv8211.hpp"
 #include "strata/kernels/window_limits.hpp"
 #include "strata/core/r9700_q4.hpp"
-#include "s26_tsum.cuh"
+#include "common/s26_tsum.cuh"
 #include "strata/kernels/bf16_bits.hpp"
 #include "strata/kernels/pdl.hpp"
 

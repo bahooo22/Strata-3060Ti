@@ -50,7 +50,7 @@
 #include "ggml-common.h"
 // (STRATA_PF_FUSED_TQ=1: CUDA sm_80+, HIP gfx12) the trellis types' int8 codebook, the same table the decode kernels and the trellis MMQ tiles
 // read (tq.cuh's tq_lane_to_q8): the fused kernels take MMQ's int8 weight values exactly
-#include "../kernels/cuda/tq_lut_i8.cuh"
+#include "../kernels/cuda/iq/tq_lut_i8.cuh"
 
 #include <algorithm>
 #include <atomic>

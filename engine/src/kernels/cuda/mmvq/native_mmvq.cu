@@ -41,7 +41,7 @@
 #include "strata/core/rdna23_opt.hpp"
 #include "strata/core/halo_q4.hpp"
 #include "strata/core/r9700_q4.hpp"
-#include "s26_tsum.cuh"
+#include "../common/s26_tsum.cuh"
 #if !defined(STRATA_HIP_GFX906)
 #include "q8_1_il.cuh"
 #endif

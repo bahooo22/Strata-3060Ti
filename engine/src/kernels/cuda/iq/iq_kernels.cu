@@ -32,7 +32,7 @@
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
 #include "strata/kernels/hip_unsloth_wmma.hpp"
 #endif
-#include "s26_tsum.cuh"
+#include "../common/s26_tsum.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
