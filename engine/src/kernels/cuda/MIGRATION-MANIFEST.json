@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T15:31:14Z",
+ "generated_utc": "2026-12-18T16:04:36Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "3af6fea97",
+ "head_commit": "a6166a269",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -3889,6 +3889,434 @@
        "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_api.cuh",
        "header_lines": 4,
        "include_line_in_entry": 74
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/qsa_decode_attn.cu",
+     "entry_path": "engine/src/kernels/cuda/qsa/qsa_decode_attn.cu",
+     "split_commit": "a6166a269",
+     "parent_line_count": 3674,
+     "pure_move": true,
+     "monolith_lines_mapped": 3639,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          158
+         ],
+         "mono_span": [
+          33,
+          186
+         ]
+        }
+       ],
+       "mapped_lines": 154,
+       "segment_lines": 154,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "eee1944eec0585df4d21cf0b6c7af54b50b6f821e5fa3ff6222981c1ce7f0519",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_common.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 33
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          174
+         ],
+         "mono_span": [
+          187,
+          356
+         ]
+        }
+       ],
+       "mapped_lines": 170,
+       "segment_lines": 170,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "91d8008913a8a829e5729fd2fa3866d7b8112855d9d25fd646defc7cbd8874bd",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_chunk_body.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 34
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          70
+         ],
+         "mono_span": [
+          357,
+          422
+         ]
+        }
+       ],
+       "mapped_lines": 66,
+       "segment_lines": 66,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "38c7f589830fba9e404817bb6d12eb0c2de7cc773a3547faa34464bd1dd9696b",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_slots.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 35
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          290
+         ],
+         "mono_span": [
+          423,
+          708
+         ]
+        }
+       ],
+       "mapped_lines": 286,
+       "segment_lines": 286,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "116c98371efe307945dd834509858e43340c2bb0208116818956b7e6ed1ca044",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          19
+         ],
+         "mono_span": [
+          709,
+          723
+         ]
+        }
+       ],
+       "mapped_lines": 15,
+       "segment_lines": 15,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "caba5e034725f9f4501d9c03040dce0fcc99bbf328df1880a7801be747d47963",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_rows.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 37
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          131
+         ],
+         "mono_span": [
+          724,
+          850
+         ]
+        }
+       ],
+       "mapped_lines": 127,
+       "segment_lines": 127,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "879a8cd96a93d20c06dcf23aa34248a0c0c4953e7f4979ca68c72260e269ff56",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_turing.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 38
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          428
+         ],
+         "mono_span": [
+          851,
+          1274
+         ]
+        }
+       ],
+       "mapped_lines": 424,
+       "segment_lines": 424,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e79d18fd0afa8f863c22fb3a916ed7a44359796a63ac4b3c72a445276b04fc44",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_pre75.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          212
+         ],
+         "mono_span": [
+          1275,
+          1482
+         ]
+        }
+       ],
+       "mapped_lines": 208,
+       "segment_lines": 208,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "97d33281d028a34e44dc71c6c6df7690ccd94f234d8f105f2c87029419a7c7ca",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_wmma_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          124
+         ],
+         "mono_span": [
+          1483,
+          1602
+         ]
+        }
+       ],
+       "mapped_lines": 120,
+       "segment_lines": 120,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b6f7f08d633c16817412956656278a810f028ef81066847c686b91f13dbbf5ed",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_merge.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          556
+         ],
+         "mono_span": [
+          1603,
+          2154
+         ]
+        }
+       ],
+       "mapped_lines": 552,
+       "segment_lines": 552,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a873269a67d4f3b7b06519e427b8a3bf40247201cfc3df3420801f29cafba97e",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_r97_flash.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          141
+         ],
+         "mono_span": [
+          2155,
+          2291
+         ]
+        }
+       ],
+       "mapped_lines": 137,
+       "segment_lines": 137,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "69af8ec70034b2a16124e92e321b9ed92a4c2ad9f48e59d4fb8aaecd8d4bf18d",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_flags.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          166
+         ],
+         "mono_span": [
+          2292,
+          2453
+         ]
+        }
+       ],
+       "mapped_lines": 162,
+       "segment_lines": 162,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "12c25997de2f7ac24a51eca77c26480fe27628b0fae08d1ae88cc30c3a66a7bd",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          128
+         ],
+         "mono_span": [
+          2456,
+          2579
+         ]
+        }
+       ],
+       "mapped_lines": 124,
+       "segment_lines": 124,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "63789b37660ed0929ad4d9843e06209285083061e005ba8c3819b8492202aa5c",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_batch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 47
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          157
+         ],
+         "mono_span": [
+          2580,
+          2732
+         ]
+        }
+       ],
+       "mapped_lines": 153,
+       "segment_lines": 153,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "084c9ed52a30169ff7fc498dedc92bd47245888af0856bac0c411c7fdbd0abc2",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_slots.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 48
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          168
+         ],
+         "mono_span": [
+          2733,
+          2896
+         ]
+        }
+       ],
+       "mapped_lines": 164,
+       "segment_lines": 164,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "1848d889089ce87d5d7d67afd8fcdf733ed3ee0fc3b744976b4c6632c99b13c1",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_tail.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          423
+         ],
+         "mono_span": [
+          2897,
+          3315
+         ]
+        }
+       ],
+       "mapped_lines": 419,
+       "segment_lines": 419,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7e2f07bdd6325797aba64666c9d28fb38db8dd21f1a0950b4ed841d67a94f435",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_rx6700.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          45
+         ],
+         "mono_span": [
+          3316,
+          3356
+         ]
+        }
+       ],
+       "mapped_lines": 41,
+       "segment_lines": 41,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "fff737bf10dd5d40da9552fe3d2aba6279f3c4940edf14fcb9bcf906b2c1739e",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_rx6700.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          271
+         ],
+         "mono_span": [
+          3357,
+          3623
+         ]
+        }
+       ],
+       "mapped_lines": 267,
+       "segment_lines": 267,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "52fd9c15fe06573635df7ff4764787e36a657663d71aac2a65a5aa26f4e1f686",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_verify.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          54
+         ],
+         "mono_span": [
+          3624,
+          3673
+         ]
+        }
+       ],
+       "mapped_lines": 50,
+       "segment_lines": 50,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "c95a28156a7fb05a44c55053c52ed42d463c2af87ba92b303576d0cd5b775850",
+       "file": "engine/src/kernels/cuda/qsa/qsa_decode_attn_api_verify.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53
       }
      ]
     }
