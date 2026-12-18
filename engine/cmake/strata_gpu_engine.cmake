@@ -109,7 +109,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/ngram/ple_reader.cpp
                           src/platform/direct_file.cpp)
   if(STRATA_HAVE_Q4S_BUILD)   # the Qwen4 .strata (Q4S) experts' kernels: the q4_lite shape only (cmake/strata_geometry.cmake)
-    target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s_expert.cu)
+    target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s/q4s_expert.cu)
   endif()
   if(STRATA_ENABLE_HIP)
     target_sources(strata_kernels PRIVATE
@@ -299,7 +299,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_source_files_properties(src/kernels/cuda/elementwise.cu src/kernels/cuda/quantize_act.cu
       PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
     if(STRATA_HAVE_Q4S_BUILD)   # the Q4S FWHT / dot parity relies on explicit rounding too
-      set_source_files_properties(src/kernels/cuda/q4s_expert.cu PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+      set_source_files_properties(src/kernels/cuda/q4s/q4s_expert.cu PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
     endif()
   endif()
 

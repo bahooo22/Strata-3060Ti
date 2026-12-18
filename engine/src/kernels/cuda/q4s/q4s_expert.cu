@@ -21,7 +21,7 @@
 #include "strata/core/rtx30_q4.hpp"
 #include "strata/prefill/rtx30_pf_exp.hpp"
 #endif  // STRATA_RTX30_CUDA
-#include "../../q4lite/q4_codec.hpp"
+#include "../../../q4lite/q4_codec.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
