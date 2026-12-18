@@ -59,7 +59,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/router_top10.cu
                           src/kernels/cuda/quantize_act.cu
                           src/kernels/cuda/rope.cu
-                          src/kernels/cuda/sampler.cu
+                          src/kernels/cuda/sampler/sampler.cu
                           src/kernels/cuda/s2_gemv_q8.cu
     src/kernels/cuda/s2_expert_grouped.cu
                           src/kernels/cuda/shared_expert.cu
@@ -104,7 +104,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/megakernel_gdn.cu
                           src/kernels/cuda/vhead_bitplane.cu
                           src/kernels/cuda/dense_tc/dense_i8_tc.cu
-                          src/kernels/cuda/r9700_suffix_sam.cu
+                          src/kernels/cuda/sampler/r9700_suffix_sam.cu
                           src/kernels/ngram.cpp
                           src/ngram/ple_reader.cpp
                           src/platform/direct_file.cpp)

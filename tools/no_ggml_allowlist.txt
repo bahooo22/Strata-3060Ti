@@ -28,7 +28,7 @@ engine/src/kernels/cuda/qsa/native_qsa.cu
 engine/src/kernels/cuda/qsa/native_qsa_indexer.cu
 engine/src/kernels/cuda/qsa/native_qsa_score.cu
 engine/src/kernels/cuda/s_gemv.cu
-engine/src/kernels/cuda/sampler.cu
+engine/src/kernels/cuda/sampler/sampler.cu
 engine/src/kernels/dequant_s2_parity.cpp
 engine/src/kernels/quantize_act_parity.cpp
 engine/src/kernels/rope_parity.cpp
