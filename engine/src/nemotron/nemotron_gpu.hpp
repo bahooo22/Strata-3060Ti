@@ -37,6 +37,9 @@ public:
     void step(int32_t token);
     /// Batched prefill: up to 8 tokens at a time through the trunk (logits() is the last token's).
     void step_many(const int32_t* tokens, int n);
+    /// Whole-prompt prefill: chunk-sequential, or (STRATA_NEMOTRON_BAND=<chunks>) band-major, which streams the
+    /// expert weights once per band instead of once per chunk. Prints per-chunk/band measures when timing.
+    void prefill(const int32_t* tokens, int64_t n, bool timing);
 
     const std::vector<float>& logits() const { return logits_; }
     const std::vector<float>& hidden() const;
@@ -50,6 +53,8 @@ public:
 private:
     struct Impl;
     Impl* impl_ = nullptr;
+    /// Layer-major sweep of a band of chunks; false when the band stream does not fit, so the caller falls back.
+    bool prefill_band(const int32_t* tokens, int64_t n, int band, bool timing);
     int batch_cap_ = 0;
     std::vector<float> logits_;
     int64_t pos_ = 0;
