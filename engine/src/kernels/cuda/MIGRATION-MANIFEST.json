@@ -1,0 +1,3898 @@
+{
+ "format": "strata-split-manifest-v1",
+ "generated_utc": "2026-12-18T15:31:14Z",
+ "branch": "task/NEMOTRON-2026-12-17",
+ "head_commit": "3af6fea97",
+ "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
+ "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
+ "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
+ "scope": "split monoliths of engine/src/kernels/cuda only; files moved or added whole are not covered and merge as normal files",
+ "features": [
+  {
+   "name": "dense_tc",
+   "move_commit": "32a217d89",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/dense_i8_tc.cu",
+     "entry_path": "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu",
+     "split_commit": "9ceaa9c49",
+     "parent_line_count": 6276,
+     "pure_move": false,
+     "monolith_lines_mapped": 5035,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          44
+         ],
+         "mono_span": [
+          197,
+          236
+         ]
+        }
+       ],
+       "mapped_lines": 40,
+       "segment_lines": 40,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f3d2a4e871693bb8469f89d2e420f55beb58b2862c786e6f040ba2d8ebb80dfc",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_quant.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 197
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          787
+         ],
+         "mono_span": [
+          237,
+          1019
+         ]
+        }
+       ],
+       "mapped_lines": 783,
+       "segment_lines": 783,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "945792cbf8e7bc3b5504c0585bac5718fbb33949d938f6e4836407f48a3a5140",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_core.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 198
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          578
+         ],
+         "mono_span": [
+          1020,
+          1593
+         ]
+        },
+        {
+         "part_lines": [
+          579,
+          696
+         ],
+         "mono_span": [
+          1939,
+          2056
+         ]
+        },
+        {
+         "part_lines": [
+          697,
+          1372
+         ],
+         "mono_span": [
+          4625,
+          5300
+         ]
+        }
+       ],
+       "mapped_lines": 1368,
+       "segment_lines": 1368,
+       "reordered": true,
+       "out_of_order": false,
+       "segment_sha256": "00cb6675d57a0e731174ca024f162983ab125ea503674268ebc0dd1421d28cdf",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 216
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          349
+         ],
+         "mono_span": [
+          1594,
+          1938
+         ]
+        }
+       ],
+       "mapped_lines": 345,
+       "segment_lines": 345,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e28612602deaaaa221664b04a41c65a57304fa0777f5df21e2a0c3d095e13d1a",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_prefill.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 217
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          132
+         ],
+         "mono_span": [
+          2074,
+          2201
+         ]
+        }
+       ],
+       "mapped_lines": 128,
+       "segment_lines": 128,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d98dfd96847e5f11cf22965a94bcb4588455472917d9b5d9c77d78bac682e7d8",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_l2act.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 218
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          2375
+         ],
+         "mono_span": [
+          2205,
+          4575
+         ]
+        }
+       ],
+       "mapped_lines": 2371,
+       "segment_lines": 2371,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "c8c27893f20a78e75b83f007bb49e8c80677f57008a85deb80098006cf1599f1",
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 222
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "dflash2",
+   "move_commit": "10897a997",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/verify_kernels.cu",
+     "entry_path": "engine/src/kernels/cuda/dflash2/verify_kernels.cu",
+     "split_commit": "c9f20699c",
+     "parent_line_count": 5561,
+     "pure_move": true,
+     "monolith_lines_mapped": 5486,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          78
+         ],
+         "mono_span": [
+          39,
+          112
+         ]
+        }
+       ],
+       "mapped_lines": 74,
+       "segment_lines": 74,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e19da34bc56a46c3cb3c8def64507d1395a451ec5b3899514517647e92b288c0",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_conv.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          243
+         ],
+         "mono_span": [
+          114,
+          352
+         ]
+        }
+       ],
+       "mapped_lines": 239,
+       "segment_lines": 239,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b6997ba8a8d790fe0171815603c837f3de039927afec0b714aeba9d842659d44",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_ab.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          140
+         ],
+         "mono_span": [
+          354,
+          489
+         ]
+        }
+       ],
+       "mapped_lines": 136,
+       "segment_lines": 136,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6aa06273f03645b918811bcd62e2ec60d07b417eb21153c194baa3e52e7a9b09",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_conv_ab.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          106
+         ],
+         "mono_span": [
+          491,
+          592
+         ]
+        }
+       ],
+       "mapped_lines": 102,
+       "segment_lines": 102,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4226d419f8b19f46b625b3cbff2eed4a7ed9c598377134c173ca224c251889f7",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_step_norm.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 45
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          122
+         ],
+         "mono_span": [
+          594,
+          711
+         ]
+        }
+       ],
+       "mapped_lines": 118,
+       "segment_lines": 118,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "76160e6dda53774db2dfca807691dffb3fe3e1eef7cd855b9bab42cc6596d78a",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_deferred.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 47
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          175
+         ],
+         "mono_span": [
+          713,
+          883
+         ]
+        }
+       ],
+       "mapped_lines": 171,
+       "segment_lines": 171,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "905358086c65ea4de9797af3e97079277c371c4c237125f70a82333eeae64d47",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_split.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          359
+         ],
+         "mono_span": [
+          885,
+          1239
+         ]
+        }
+       ],
+       "mapped_lines": 355,
+       "segment_lines": 355,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0f2e1836059b41dedd3fdc3e31c1cde72725bdf2e4fffbdef9d4c3989d861f97",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_maxt8.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          275
+         ],
+         "mono_span": [
+          1242,
+          1512
+         ]
+        }
+       ],
+       "mapped_lines": 271,
+       "segment_lines": 271,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "02de31006ab5b40fafe3ad43b30aab6db189df35c9cc39267e06cee677d28155",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_r97_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 54
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          171
+         ],
+         "mono_span": [
+          1514,
+          1680
+         ]
+        }
+       ],
+       "mapped_lines": 167,
+       "segment_lines": 167,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3a30adb2846ccd5ecfd3f72a6b2a7b68ba849f1c4290886c2d6ca895fc0c8d88",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_misc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 56
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          93
+         ],
+         "mono_span": [
+          1684,
+          1772
+         ]
+        }
+       ],
+       "mapped_lines": 89,
+       "segment_lines": 89,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "fd37816acd140678660d984404e3f5d08f63393c668d8d24c4957cc6adf67245",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_api1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 60
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          196
+         ],
+         "mono_span": [
+          1774,
+          1965
+         ]
+        }
+       ],
+       "mapped_lines": 192,
+       "segment_lines": 192,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b5be3d36105f5f61b7bb801270fd6f59157d8e7b4c06988bf786aa90f5501d46",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_argmax.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 62
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          99
+         ],
+         "mono_span": [
+          1967,
+          2061
+         ]
+        }
+       ],
+       "mapped_lines": 95,
+       "segment_lines": 95,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e19ec020bcdf95280a91677acab558daffe5d5855c7c4b6b644374fece1fa67e",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_head_ops.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 64
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          51
+         ],
+         "mono_span": [
+          2063,
+          2109
+         ]
+        }
+       ],
+       "mapped_lines": 47,
+       "segment_lines": 47,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "795b7c9dfb768194c4784523e765948a45c10bd0c33d324c146333430cba129c",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_window_ids.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 66
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          547
+         ],
+         "mono_span": [
+          2111,
+          2653
+         ]
+        }
+       ],
+       "mapped_lines": 543,
+       "segment_lines": 543,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "453d4dd8d72c85e8f76754b6b30acd28a63f564bdc7a0a9f103daf28bb29b44a",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_gdn_wrappers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 68
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          105
+         ],
+         "mono_span": [
+          2655,
+          2755
+         ]
+        }
+       ],
+       "mapped_lines": 101,
+       "segment_lines": 101,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d4ad20b1ed00ab441f84f57ae4ab1a96fbb19dfce0977a59f1f81f1a20691c91",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_handoff_pdl.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 70
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          215
+         ],
+         "mono_span": [
+          2758,
+          2968
+         ]
+        }
+       ],
+       "mapped_lines": 211,
+       "segment_lines": 211,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a35886f58f72a8ff8996abb0cce8fc09f68c2c2016c292276e4658980c208ab7",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_resident1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 73
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          101
+         ],
+         "mono_span": [
+          2971,
+          3067
+         ]
+        }
+       ],
+       "mapped_lines": 97,
+       "segment_lines": 97,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "052e74d7490bc38c2bfe68df01537e27275b113c8170aec769339d05bc6fd003",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_topk_t1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 76
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          196
+         ],
+         "mono_span": [
+          3069,
+          3260
+         ]
+        }
+       ],
+       "mapped_lines": 192,
+       "segment_lines": 192,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2ad766fbf23734744346683ca16fc6a59a90548d051ed399363be618b6a6a484",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_m4m8.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 78
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          139
+         ],
+         "mono_span": [
+          3261,
+          3395
+         ]
+        }
+       ],
+       "mapped_lines": 135,
+       "segment_lines": 135,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "9d9e03717f2a936f49f8a1611deb3484e234f32eb77c6fbe7f65f6933968dbd6",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_w64.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 79
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          144
+         ],
+         "mono_span": [
+          3397,
+          3536
+         ]
+        }
+       ],
+       "mapped_lines": 140,
+       "segment_lines": 140,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a4e0121d689481805368ddee904def07b1fd6f2a394cad58a528acc2f4d7e458",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_vsort_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 81
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          452
+         ],
+         "mono_span": [
+          3539,
+          3986
+         ]
+        }
+       ],
+       "mapped_lines": 448,
+       "segment_lines": 448,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7895b175b4bfae7e868bea6b0b2d32648437ba60cb25935753bfc37dd9b26375",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_warp_gemv.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 84
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          228
+         ],
+         "mono_span": [
+          3989,
+          4212
+         ]
+        }
+       ],
+       "mapped_lines": 224,
+       "segment_lines": 224,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d2a7cc6137cfd81142e4e12baeaf0721ca4888ba1ce1a2cb477244dcc0c7ed08",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_resident2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 87
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          60
+         ],
+         "mono_span": [
+          4215,
+          4270
+         ]
+        }
+       ],
+       "mapped_lines": 56,
+       "segment_lines": 56,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "77e8ba5240dc980d8a85e53377993edc5d6cb93b6ac70da6c8eceb9f5362869d",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_resident_wrapper.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 90
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          467
+         ],
+         "mono_span": [
+          4271,
+          4733
+         ]
+        }
+       ],
+       "mapped_lines": 463,
+       "segment_lines": 463,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "5a221f26763d9a055147fc19c2671e1e431f9edbcedbaf8a6d73ff513d59a4ba",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_q4_mtp_route.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 91
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          65
+         ],
+         "mono_span": [
+          4734,
+          4794
+         ]
+        }
+       ],
+       "mapped_lines": 61,
+       "segment_lines": 61,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "477cb718d8c791f2f2c686da1197dcac69250ceadc633f6880dc578c3a9e1d2a",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_plan_wrappers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 92
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          71
+         ],
+         "mono_span": [
+          4796,
+          4862
+         ]
+        }
+       ],
+       "mapped_lines": 67,
+       "segment_lines": 67,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bff9761951705f571bc9e3e7f944fcc42bf5d3d23669cc52c7273b70cac02f47",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_wait_l2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 94
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          88
+         ],
+         "mono_span": [
+          4864,
+          4947
+         ]
+        }
+       ],
+       "mapped_lines": 84,
+       "segment_lines": 84,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "45b5db1e23cdcc6055ec8c35ab5359dcd3b8a6dcce06cc6fcc0094051c32a44d",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_util_wrappers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 96
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          94
+         ],
+         "mono_span": [
+          4949,
+          5038
+         ]
+        }
+       ],
+       "mapped_lines": 90,
+       "segment_lines": 90,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "84566916035a830387459d74b2dd6c56cc4b5ce07f1fd1e52b340e02869d8d61",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_pdl_support.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 98
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          448
+         ],
+         "mono_span": [
+          5041,
+          5484
+         ]
+        }
+       ],
+       "mapped_lines": 444,
+       "segment_lines": 444,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a2ded0c068e8604bfcf9de302fd99d855c9b849b4287927be82f0a366e5fd906",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_r97_coop.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 101
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          78
+         ],
+         "mono_span": [
+          5486,
+          5559
+         ]
+        }
+       ],
+       "mapped_lines": 74,
+       "segment_lines": 74,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b76b1ad4852a858002fc48f67e1607a55bb9e533d0c8ef2d5c33dff8d3e484be",
+       "file": "engine/src/kernels/cuda/dflash2/verify_kernels_coop_wrappers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 103
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/dflash2.cu",
+     "entry_path": "engine/src/kernels/cuda/dflash2/dflash2.cu",
+     "split_commit": "8487d7cce",
+     "parent_line_count": 4636,
+     "pure_move": true,
+     "monolith_lines_mapped": 4604,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          90
+         ],
+         "mono_span": [
+          30,
+          115
+         ]
+        }
+       ],
+       "mapped_lines": 86,
+       "segment_lines": 86,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "17e3f7b27b86df5614101bb5aabe41f4d4bcd5358901b22dd3716d888eb9aa2c",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_common.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 30
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          95
+         ],
+         "mono_span": [
+          116,
+          206
+         ]
+        }
+       ],
+       "mapped_lines": 91,
+       "segment_lines": 91,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "af3b18a68f951a32a958c22060b7ca9371005017bab87d9dc34a18a3f258e951",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_conv_rope.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 31
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          163
+         ],
+         "mono_span": [
+          207,
+          365
+         ]
+        }
+       ],
+       "mapped_lines": 159,
+       "segment_lines": 159,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6e5e8fcc01dc492015ffbefd560fe37a86ea90b8ecc416e7e47e2c9d3f3bb16a",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_attn_part.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 32
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          429
+         ],
+         "mono_span": [
+          366,
+          790
+         ]
+        }
+       ],
+       "mapped_lines": 425,
+       "segment_lines": 425,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bdb39b42376ab53c0b00a13bb92c85f19793f593372cc226199fe4dcda0e7aac",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_attn_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 33
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          276
+         ],
+         "mono_span": [
+          791,
+          1062
+         ]
+        }
+       ],
+       "mapped_lines": 272,
+       "segment_lines": 272,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "9bb91150a2bd1f48e4e7b461631ffc2c6e6f2f07aec72d787c9a3a32c450c8a1",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_attn_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 34
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          33
+         ],
+         "mono_span": [
+          1063,
+          1091
+         ]
+        }
+       ],
+       "mapped_lines": 29,
+       "segment_lines": 29,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "fc13bd9ea3d49be073779086253b4dc277ef68d0c5fb49f6208967f58beb071b",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_attn_merge.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 35
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          496
+         ],
+         "mono_span": [
+          1092,
+          1583
+         ]
+        }
+       ],
+       "mapped_lines": 492,
+       "segment_lines": 492,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "88b108940c615394d7c34218c0359b0c0df1ef3f560db7cde47e33d10a858170",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_attn_split.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          132
+         ],
+         "mono_span": [
+          1584,
+          1711
+         ]
+        }
+       ],
+       "mapped_lines": 128,
+       "segment_lines": 128,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "943edee955a76f931fe143ca9ed081d8cedfa4260b893193153378d1403f727c",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_q8.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 37
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          121
+         ],
+         "mono_span": [
+          1712,
+          1828
+         ]
+        }
+       ],
+       "mapped_lines": 117,
+       "segment_lines": 117,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f454aa7a5a453295774cdf40894feb1f1ded48f2d881ad4634b2085a715756b6",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_q4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 38
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          36
+         ],
+         "mono_span": [
+          1829,
+          1860
+         ]
+        }
+       ],
+       "mapped_lines": 32,
+       "segment_lines": 32,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2b87fb4bf6109ecaa544015e08bfb483364b1503557bd3663666e10fad5c8346",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_tc_helpers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          141
+         ],
+         "mono_span": [
+          1861,
+          1997
+         ]
+        }
+       ],
+       "mapped_lines": 137,
+       "segment_lines": 137,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0a8a1c7a47467c81a4374e241aee8219dcaf3ca7b3fcc576bbcf428dbca8ef5a",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_tc_gfx12.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          115
+         ],
+         "mono_span": [
+          1998,
+          2108
+         ]
+        }
+       ],
+       "mapped_lines": 111,
+       "segment_lines": 111,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "063229ed08b226ad16ef0df6ebc18cb229b1afc8c4b34d98d045b8c75f0cf9fb",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          131
+         ],
+         "mono_span": [
+          2109,
+          2235
+         ]
+        }
+       ],
+       "mapped_lines": 127,
+       "segment_lines": 127,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e58a76710559d3da8b4c337855acd321f998e11631d89070696e0039c02e19d9",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_kv_all.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          130
+         ],
+         "mono_span": [
+          2236,
+          2361
+         ]
+        }
+       ],
+       "mapped_lines": 126,
+       "segment_lines": 126,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d0235c6472999933722eee6020d940427528ca1b8a2984c115c83ed74dea978e",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gemm_batch_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          195
+         ],
+         "mono_span": [
+          2362,
+          2552
+         ]
+        }
+       ],
+       "mapped_lines": 191,
+       "segment_lines": 191,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7b2c9064e407f3efb0c58b54fdae63382fb8720ff03d82a398d9468c88c5e33a",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_quant_kv.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          55
+         ],
+         "mono_span": [
+          2553,
+          2603
+         ]
+        }
+       ],
+       "mapped_lines": 51,
+       "segment_lines": 51,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "27850dc2260127790b2ae707339bba99cc14e6167b60a9e7c054e60fe25c5b9f",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_kv_ring_bf16.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 45
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          57
+         ],
+         "mono_span": [
+          2604,
+          2656
+         ]
+        }
+       ],
+       "mapped_lines": 53,
+       "segment_lines": 53,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6593af732845179f37596f06e804a283f926396eb663b7ef3bc9c9c405e9cfad",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_kv_ring_all.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 46
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          63
+         ],
+         "mono_span": [
+          2657,
+          2715
+         ]
+        }
+       ],
+       "mapped_lines": 59,
+       "segment_lines": 59,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7f799fc5613b8edeb5569309ad0c459ccf9c05d3224b4411348fc3b02ecb9f20",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_swiglu_tiles.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 47
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          124
+         ],
+         "mono_span": [
+          2716,
+          2835
+         ]
+        }
+       ],
+       "mapped_lines": 120,
+       "segment_lines": 120,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4b7167eeac44f93798e40dcfb02d15c77f9fc21f5e3c34a952e215416b70b2b0",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_topk.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 48
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          134
+         ],
+         "mono_span": [
+          2836,
+          2965
+         ]
+        }
+       ],
+       "mapped_lines": 130,
+       "segment_lines": 130,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f6825d616daff2c9907ef34e52e09d448b5ddea366f7d116ef1ede2fb3459afb",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_select.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          27
+         ],
+         "mono_span": [
+          2966,
+          2988
+         ]
+        }
+       ],
+       "mapped_lines": 23,
+       "segment_lines": 23,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b13726f82a1630cf29d8487196aeec44a4dcd0b79f1a36e7f6e7b5a5d8060e99",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_tap_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          91
+         ],
+         "mono_span": [
+          2989,
+          3075
+         ]
+        }
+       ],
+       "mapped_lines": 87,
+       "segment_lines": 87,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7188c867cfe50e1b33badfd1ddbb0ac79659a50bc4f94a7d722f710cf42788f1",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_cuda_helpers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          248
+         ],
+         "mono_span": [
+          3078,
+          3321
+         ]
+        }
+       ],
+       "mapped_lines": 244,
+       "segment_lines": 244,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "863af92eb5365b74413e9057770d8083c16df6cbd9d1bc383e504854ef13b946",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_core.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 54
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          67
+         ],
+         "mono_span": [
+          3322,
+          3384
+         ]
+        }
+       ],
+       "mapped_lines": 63,
+       "segment_lines": 63,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2bba8d1589ce044eb4f1ce8d4f2ba14476bb48e7b7629ac4c4072ddb5590da53",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_auto.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          190
+         ],
+         "mono_span": [
+          3385,
+          3570
+         ]
+        }
+       ],
+       "mapped_lines": 186,
+       "segment_lines": 186,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6eb9c94a8c3016a701cf8ab57ddd8e797324612bb5e49fa32c9b473e4995f8de",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_gemm.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 56
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          75
+         ],
+         "mono_span": [
+          3571,
+          3641
+         ]
+        }
+       ],
+       "mapped_lines": 71,
+       "segment_lines": 71,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ceaba9af11392f123e564cba2e2672e5d2a112fb276cad9af9ec7c61456075d4",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_quant_select.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 57
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          215
+         ],
+         "mono_span": [
+          3642,
+          3852
+         ]
+        }
+       ],
+       "mapped_lines": 211,
+       "segment_lines": 211,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "73768416eab709fd4628d88f9bc1a043165e549ef0ba280c2e28ebf2b3f0ea8d",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_tree16.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 58
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          24
+         ],
+         "mono_span": [
+          3853,
+          3872
+         ]
+        }
+       ],
+       "mapped_lines": 20,
+       "segment_lines": 20,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "32ba0c2f3710e610154d3aadc3fec979dfb6f937774e18be766d42267d52fc6f",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_tree16.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 59
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          582
+         ],
+         "mono_span": [
+          3873,
+          4450
+         ]
+        }
+       ],
+       "mapped_lines": 578,
+       "segment_lines": 578,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "083383549cfdbb64fa9c895283d19d76d0c284b8f8515c825f63ab0b05d23337",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_sparse_pool.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 60
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          64
+         ],
+         "mono_span": [
+          4451,
+          4510
+         ]
+        }
+       ],
+       "mapped_lines": 60,
+       "segment_lines": 60,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6b252fc5fe615730ac936ed0e3af5d34f7c3be8f5700a7c31ca8d4af9392e241",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_sparse.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 61
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          72
+         ],
+         "mono_span": [
+          4511,
+          4578
+         ]
+        }
+       ],
+       "mapped_lines": 68,
+       "segment_lines": 68,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "62df0c90a2ff55c5079ac492718b04e532f8a371d8cec803a6d8826e88fb2dea",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_gather_2br.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 62
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          61
+         ],
+         "mono_span": [
+          4579,
+          4635
+         ]
+        }
+       ],
+       "mapped_lines": 57,
+       "segment_lines": 57,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a2ce333725eee3243e6cc7e2705890c0ab4f1eef603a1e1e5435e023224059db",
+       "file": "engine/src/kernels/cuda/dflash2/dflash2_api_tail.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 63
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/tree_verify_kernels.cu",
+     "entry_path": "engine/src/kernels/cuda/dflash2/tree_verify_kernels.cu",
+     "split_commit": "0e940423d",
+     "parent_line_count": 1380,
+     "pure_move": true,
+     "monolith_lines_mapped": 1353,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          38
+         ],
+         "mono_span": [
+          25,
+          58
+         ]
+        }
+       ],
+       "mapped_lines": 34,
+       "segment_lines": 34,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e096eae8dece05a132e6fcb5f064c516119d62c94c7dd030d2c2766f7eef1584",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_common.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 25
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          123
+         ],
+         "mono_span": [
+          59,
+          177
+         ]
+        }
+       ],
+       "mapped_lines": 119,
+       "segment_lines": 119,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "26b50352ca6720d287ea37ffb06a1ae8f0449882f8582b76d4d34f568069282c",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_tail_sink.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 26
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          173
+         ],
+         "mono_span": [
+          178,
+          346
+         ]
+        }
+       ],
+       "mapped_lines": 169,
+       "segment_lines": 169,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "32fb35e41b52b112dd2445d6c1c175ff50531ec3d759f45a3a4a1877c8461ebd",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_select_tree.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 27
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          39
+         ],
+         "mono_span": [
+          347,
+          381
+         ]
+        }
+       ],
+       "mapped_lines": 35,
+       "segment_lines": 35,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "23c55b5383cf3d95edac05424ec66fbc3bec90108d305614fb50973f7445bd7a",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_conv_l2_tree.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 28
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          156
+         ],
+         "mono_span": [
+          382,
+          533
+         ]
+        }
+       ],
+       "mapped_lines": 152,
+       "segment_lines": 152,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b8111ba9dccd5424c54ee1006975fc50850b46246c17bb007541681b398133aa",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_tree_dfs.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 29
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          78
+         ],
+         "mono_span": [
+          534,
+          607
+         ]
+        }
+       ],
+       "mapped_lines": 74,
+       "segment_lines": 74,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a7c81d014e608fad663e705d40485be8db405667dbc4b7b48e6d43fd2423a4dd",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_qsa_sel.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 30
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          92
+         ],
+         "mono_span": [
+          608,
+          695
+         ]
+        }
+       ],
+       "mapped_lines": 88,
+       "segment_lines": 88,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "34b1226c56d65b26ff84a49f1a560ca50613cf96132b5a48f41e04be57a7c804",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_commit_layers.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 31
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          195
+         ],
+         "mono_span": [
+          696,
+          886
+         ]
+        }
+       ],
+       "mapped_lines": 191,
+       "segment_lines": 191,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f09197d38af900dcfc9757618cb6e5490226070607fd3da6251ecc2be42b0fde",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_compact_kv.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 32
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          100
+         ],
+         "mono_span": [
+          887,
+          982
+         ]
+        }
+       ],
+       "mapped_lines": 96,
+       "segment_lines": 96,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "668253ffbf20e6702ee96bfd8d7c18d2ae98d0f118f358ee0eb33de121cbf68a",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_mtp_top4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 33
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          49
+         ],
+         "mono_span": [
+          985,
+          1029
+         ]
+        }
+       ],
+       "mapped_lines": 45,
+       "segment_lines": 45,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "043cefe85df32fa988d381e90827150177e1282fe39c5210c0c39dc7d1526f2e",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_api_sink_sel.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          52
+         ],
+         "mono_span": [
+          1030,
+          1077
+         ]
+        }
+       ],
+       "mapped_lines": 48,
+       "segment_lines": 48,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "9464bb46a9680efc838598a386a4ad6fc0b74e81034df069ca978105af3775da",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_api_wy.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 37
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          73
+         ],
+         "mono_span": [
+          1078,
+          1146
+         ]
+        }
+       ],
+       "mapped_lines": 69,
+       "segment_lines": 69,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "038cba4d5cea05e4a95fe1cc7dc0fd63eb301c467620e05c74a28b907e5865eb",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_api_qsa.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 38
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          237
+         ],
+         "mono_span": [
+          1147,
+          1379
+         ]
+        }
+       ],
+       "mapped_lines": 233,
+       "segment_lines": 233,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6e7c478a0f972e4c7ce92f788ec77896624cecb1c32f1a4a2dd9eba968f55552",
+       "file": "engine/src/kernels/cuda/dflash2/tree_verify_api_mtp.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "gr",
+   "move_commit": "0dbb6ea1e",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/fused_gr.cu",
+     "entry_path": "engine/src/kernels/cuda/gr/fused_gr.cu",
+     "split_commit": "cb6c286d0",
+     "parent_line_count": 10754,
+     "pure_move": true,
+     "monolith_lines_mapped": 9953,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          214
+         ],
+         "mono_span": [
+          52,
+          261
+         ]
+        }
+       ],
+       "mapped_lines": 210,
+       "segment_lines": 210,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "db1b97e14e632e85fddbb123cf40d039545b4cc49dd429752be26b1a22fd41ba",
+       "file": "engine/src/kernels/cuda/gr/gr_single.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          493
+         ],
+         "mono_span": [
+          262,
+          750
+         ]
+        }
+       ],
+       "mapped_lines": 489,
+       "segment_lines": 489,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4a077cecb299d65993185a9675fe5c13741d4129bc0de4639d2284eefda4285a",
+       "file": "engine/src/kernels/cuda/gr/gr_multi.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          418
+         ],
+         "mono_span": [
+          751,
+          1164
+         ]
+        }
+       ],
+       "mapped_lines": 414,
+       "segment_lines": 414,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "db0f933b2d70c27d5490b48311c58f9a18da8ced67c2c1583e414774dacc0043",
+       "file": "engine/src/kernels/cuda/gr/gr_v3_read.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 54
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          358
+         ],
+         "mono_span": [
+          1165,
+          1518
+         ]
+        }
+       ],
+       "mapped_lines": 354,
+       "segment_lines": 354,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2805916a875c0de28616c6f216ce6b46e0a07d06d626369e0bac1654406ab8e6",
+       "file": "engine/src/kernels/cuda/gr/gr_split_staged.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          100
+         ],
+         "mono_span": [
+          1530,
+          1625
+         ]
+        }
+       ],
+       "mapped_lines": 96,
+       "segment_lines": 96,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ae99362fed1e99f27124c100e17436ffa9fdad99ed367a7f2e4b9fc8ebec1c17",
+       "file": "engine/src/kernels/cuda/gr/gr_env.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 67
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          164
+         ],
+         "mono_span": [
+          1626,
+          1785
+         ]
+        }
+       ],
+       "mapped_lines": 160,
+       "segment_lines": 160,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "cb0d0f37a15347cb1fd733f5c1e3e27e4a2d3dd9a713eb49abc33331d0f3f5de",
+       "file": "engine/src/kernels/cuda/gr/gr_v70.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 68
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          173
+         ],
+         "mono_span": [
+          1786,
+          1954
+         ]
+        }
+       ],
+       "mapped_lines": 169,
+       "segment_lines": 169,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "42f0eed00e7622e1fff57f859f5c7d037d7111c226e4024847ef66595db8b51d",
+       "file": "engine/src/kernels/cuda/gr/gr_launch_multi.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 69
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          233
+         ],
+         "mono_span": [
+          1955,
+          2183
+         ]
+        }
+       ],
+       "mapped_lines": 229,
+       "segment_lines": 229,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3a770ece27b05abaa426a4654bff7bea3a116b9a057407f10fc3c264a9210616",
+       "file": "engine/src/kernels/cuda/gr/gr_fast_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 70
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          390
+         ],
+         "mono_span": [
+          2184,
+          2569
+         ]
+        }
+       ],
+       "mapped_lines": 386,
+       "segment_lines": 386,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "dbc0615f5f9630ca7652d686f0894c232abccd9dca974e7131b1b2f6eefde100",
+       "file": "engine/src/kernels/cuda/gr/gr_q8.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 71
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          638
+         ],
+         "mono_span": [
+          2570,
+          3203
+         ]
+        }
+       ],
+       "mapped_lines": 634,
+       "segment_lines": 634,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e9e64ec72e1ca3ea67b0a868a23df56e56bf13375f85b9ab6f6d85d0901a0b70",
+       "file": "engine/src/kernels/cuda/gr/gr_q8_fast.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 72
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          238
+         ],
+         "mono_span": [
+          3204,
+          3437
+         ]
+        }
+       ],
+       "mapped_lines": 234,
+       "segment_lines": 234,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a2494aebe834e1afad96da58edf13441315656590010f497241e8a28a499a72f",
+       "file": "engine/src/kernels/cuda/gr/gr_q8_sm70_v2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 73
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          653
+         ],
+         "mono_span": [
+          3438,
+          4086
+         ]
+        }
+       ],
+       "mapped_lines": 649,
+       "segment_lines": 649,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4f18a87303dab5412207cce404f23b255bfdb623266dd71add07b91c4cab5b5c",
+       "file": "engine/src/kernels/cuda/gr/gr_q8_tc.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 74
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          795
+         ],
+         "mono_span": [
+          4087,
+          4877
+         ]
+        }
+       ],
+       "mapped_lines": 791,
+       "segment_lines": 791,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "1132773709dba1e2caecc1ebaee6c89116ce9fca2da6aa26836f12f99348c2ac",
+       "file": "engine/src/kernels/cuda/gr/gr_q8_q4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 75
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          576
+         ],
+         "mono_span": [
+          4878,
+          5449
+         ]
+        }
+       ],
+       "mapped_lines": 572,
+       "segment_lines": 572,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b6067ad27dedce4c7aea80c49e5438c30aac5ca89e13114ccd7fd92c6ab5a463",
+       "file": "engine/src/kernels/cuda/gr/gr_soa128.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 76
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          417
+         ],
+         "mono_span": [
+          5450,
+          5862
+         ]
+        }
+       ],
+       "mapped_lines": 413,
+       "segment_lines": 413,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "68d01b2c6f008f5e9ec2aadd71359cf7415a3192c7918f4d7b61f8d7dc768a1d",
+       "file": "engine/src/kernels/cuda/gr/gr_q8_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 77
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          1330
+         ],
+         "mono_span": [
+          6263,
+          7588
+         ]
+        }
+       ],
+       "mapped_lines": 1326,
+       "segment_lines": 1326,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "5019888f81fefab456fec85c8d419a5b30aef435fef6465dc6e29b93189ae4cc",
+       "file": "engine/src/kernels/cuda/gr/gr_wide.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 478
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          408
+         ],
+         "mono_span": [
+          7589,
+          7992
+         ]
+        }
+       ],
+       "mapped_lines": 404,
+       "segment_lines": 404,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e3f0b3a08dd05e2769a2fccc0170f032b1d89c2803f9861be209c43aeb3fb975",
+       "file": "engine/src/kernels/cuda/gr/gr_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 479
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          1585
+         ],
+         "mono_span": [
+          7993,
+          9573
+         ]
+        }
+       ],
+       "mapped_lines": 1581,
+       "segment_lines": 1581,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "048efdb3097b238606f3e52456415702000cb968eb3e8d454fc5076005d9a259",
+       "file": "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 480
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          176
+         ],
+         "mono_span": [
+          9792,
+          9963
+         ]
+        }
+       ],
+       "mapped_lines": 172,
+       "segment_lines": 172,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f167b90f544af6048b4785b993bcbd736b5fe7fcb9aa75effb383bbdb3fa47de",
+       "file": "engine/src/kernels/cuda/gr/gr_selftest.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 699
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          172
+         ],
+         "mono_span": [
+          9965,
+          10132
+         ]
+        }
+       ],
+       "mapped_lines": 168,
+       "segment_lines": 168,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d4d70cf77e1db73c87a5e6a19cf31ffb37c8c6736fa3e4d88bab6e13c813df31",
+       "file": "engine/src/kernels/cuda/gr/gr_rdna_check.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 701
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          506
+         ],
+         "mono_span": [
+          10248,
+          10749
+         ]
+        }
+       ],
+       "mapped_lines": 502,
+       "segment_lines": 502,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ad149415dba0d4793874aca139682dd05190d6c1f9da8f4d65549bd123d11c8b",
+       "file": "engine/src/kernels/cuda/gr/gr_persist.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 817
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "iq",
+   "move_commit": "32a217d89",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/iq_kernels.cu",
+     "entry_path": "engine/src/kernels/cuda/iq/iq_kernels.cu",
+     "split_commit": "2e4bbfec0",
+     "parent_line_count": 10227,
+     "pure_move": true,
+     "monolith_lines_mapped": 9048,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          379
+         ],
+         "mono_span": [
+          69,
+          443
+         ]
+        }
+       ],
+       "mapped_lines": 375,
+       "segment_lines": 375,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ca9b8693b8898a064f59737567cd562a15487777b832405e808492ffa3fa2f06",
+       "file": "engine/src/kernels/cuda/iq/iq_vecdot.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 69
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          365
+         ],
+         "mono_span": [
+          444,
+          804
+         ]
+        }
+       ],
+       "mapped_lines": 361,
+       "segment_lines": 361,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "257c26e0a7d5a13ccac976cb0d373d48444df3c66eb1f8ad6d25dfdc487e8bf3",
+       "file": "engine/src/kernels/cuda/iq/iq_ud.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 70
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          180
+         ],
+         "mono_span": [
+          805,
+          980
+         ]
+        }
+       ],
+       "mapped_lines": 176,
+       "segment_lines": 176,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2fd75cc5016913ee489ba7113502b4cb7e1b0af6beb55158691350e77f29e361",
+       "file": "engine/src/kernels/cuda/iq/iq_tq.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 71
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          117
+         ],
+         "mono_span": [
+          981,
+          1093
+         ]
+        }
+       ],
+       "mapped_lines": 113,
+       "segment_lines": 113,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "169a251da2347eec1724b142a61537364116383922cea867185ea75bad003c66",
+       "file": "engine/src/kernels/cuda/iq/iq_fmt.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 72
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          1334
+         ],
+         "mono_span": [
+          1094,
+          2423
+         ]
+        }
+       ],
+       "mapped_lines": 1330,
+       "segment_lines": 1330,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "c9b544e2fbabc86a843099e4a56e3a931e2ae63336e4b3031904ad7e31903667",
+       "file": "engine/src/kernels/cuda/iq/iq_mmvq.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 73
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          644
+         ],
+         "mono_span": [
+          2424,
+          3063
+         ]
+        }
+       ],
+       "mapped_lines": 640,
+       "segment_lines": 640,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "372a9fd8f46ed07c6b0718a3622748c7c7d00d83838d64ff3e2156aac7adfad3",
+       "file": "engine/src/kernels/cuda/iq/iq_experts.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 74
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          445
+         ],
+         "mono_span": [
+          3064,
+          3504
+         ]
+        }
+       ],
+       "mapped_lines": 441,
+       "segment_lines": 441,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0ad6dafbde1c3dd6eda8ec7c763557f82a0551203a260bf9d4c73c39a5c43206",
+       "file": "engine/src/kernels/cuda/iq/iq_expdec.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 75
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          131
+         ],
+         "mono_span": [
+          3505,
+          3631
+         ]
+        }
+       ],
+       "mapped_lines": 127,
+       "segment_lines": 127,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e9fbc7f8238338dd7b777cd19247b070705404c54ee08a097e4487f913cb3795",
+       "file": "engine/src/kernels/cuda/iq/iq_q8_1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 76
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          633
+         ],
+         "mono_span": [
+          3632,
+          4260
+         ]
+        }
+       ],
+       "mapped_lines": 629,
+       "segment_lines": 629,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "c1a79b3830ab473647cd8c30d6207d1f2ca3ec9640b967ba4bf22c111c660800",
+       "file": "engine/src/kernels/cuda/iq/iq_dequant.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 77
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          362
+         ],
+         "mono_span": [
+          4261,
+          4618
+         ]
+        }
+       ],
+       "mapped_lines": 358,
+       "segment_lines": 358,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ce4f09108f1453e0d27fc9c82eb2272a116ff9ebbc2db838867b643e183f7c39",
+       "file": "engine/src/kernels/cuda/iq/iq_s26.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 78
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          203
+         ],
+         "mono_span": [
+          4619,
+          4817
+         ]
+        }
+       ],
+       "mapped_lines": 199,
+       "segment_lines": 199,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "cb37dbac33a683088c4c895faf3afaf8fbe505ce11817538b75dca60a1426c60",
+       "file": "engine/src/kernels/cuda/iq/iq_stream_b.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 79
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          287
+         ],
+         "mono_span": [
+          4818,
+          5100
+         ]
+        }
+       ],
+       "mapped_lines": 283,
+       "segment_lines": 283,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0b7dd3a8e22da4da56aac8e8c313ad6826b0a4679e6203562c5a19b70e4dff20",
+       "file": "engine/src/kernels/cuda/iq/iq_expdec_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 80
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          313
+         ],
+         "mono_span": [
+          5101,
+          5409
+         ]
+        }
+       ],
+       "mapped_lines": 309,
+       "segment_lines": 309,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "954c5462e42db63d39096f5e8189167e6079831ef9945a1f026e9db8b726948c",
+       "file": "engine/src/kernels/cuda/iq/iq_down_ws.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 81
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          702
+         ],
+         "mono_span": [
+          5410,
+          6107
+         ]
+        }
+       ],
+       "mapped_lines": 698,
+       "segment_lines": 698,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0b738dc0a2998ef76b386719841fb47d4d39be250a20fc5061eff49fe687951f",
+       "file": "engine/src/kernels/cuda/iq/iq_nibble.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 82
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          1713
+         ],
+         "mono_span": [
+          6486,
+          8194
+         ]
+        }
+       ],
+       "mapped_lines": 1709,
+       "segment_lines": 1709,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e96651a48c6b5081946010ea07bb1f7549e8b5083a9e8c1f981f6aeaab74ada5",
+       "file": "engine/src/kernels/cuda/iq/iq_amd.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 461
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          303
+         ],
+         "mono_span": [
+          8357,
+          8655
+         ]
+        }
+       ],
+       "mapped_lines": 299,
+       "segment_lines": 299,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ff320a105bc0227590f507053c474f5fd5541887ad7d8d489b503a5b4195cadc",
+       "file": "engine/src/kernels/cuda/iq/iq_i8_sh9.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 624
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          318
+         ],
+         "mono_span": [
+          8656,
+          8969
+         ]
+        }
+       ],
+       "mapped_lines": 314,
+       "segment_lines": 314,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e442d538d8934a822bbf210d4a772660efdd2a04784fe0e3ed68e650e9718ebf",
+       "file": "engine/src/kernels/cuda/iq/iq_r97_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 625
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          691
+         ],
+         "mono_span": [
+          8970,
+          9656
+         ]
+        }
+       ],
+       "mapped_lines": 687,
+       "segment_lines": 687,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b65c15c6acfb7679d7ca06a759f5db6a77455904c333c791174be8710ef9c588",
+       "file": "engine/src/kernels/cuda/iq/iq_grouped.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 626
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "mmvq",
+   "move_commit": "32a217d89",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/native_mmvq.cu",
+     "entry_path": "engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+     "split_commit": "3c95cad2c",
+     "parent_line_count": 5592,
+     "pure_move": true,
+     "monolith_lines_mapped": 3987,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          200
+         ],
+         "mono_span": [
+          74,
+          269
+         ]
+        }
+       ],
+       "mapped_lines": 196,
+       "segment_lines": 196,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7505f174ec6947ddd1344d4e3e2fc7a8db96f9ca616986f86ad55465a6325f9d",
+       "file": "engine/src/kernels/cuda/mmvq/native_mmvq_blocks.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 74
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          649
+         ],
+         "mono_span": [
+          270,
+          914
+         ]
+        }
+       ],
+       "mapped_lines": 645,
+       "segment_lines": 645,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "58f8206f936e59e448ab19cd113621eb8011716c79fa058ed02f4a19dbb7583d",
+       "file": "engine/src/kernels/cuda/mmvq/native_mmvq_kernels_k.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 75
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          368
+         ],
+         "mono_span": [
+          915,
+          1278
+         ]
+        }
+       ],
+       "mapped_lines": 364,
+       "segment_lines": 364,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "4dac1cba96c8217ef339757f60b61dd15ad8c66166cb787d2029754900af7fab",
+       "file": "engine/src/kernels/cuda/mmvq/native_mmvq_traits.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 76
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          366
+         ],
+         "mono_span": [
+          1279,
+          1640
+         ]
+        }
+       ],
+       "mapped_lines": 362,
+       "segment_lines": 362,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "5c2646a6d6c7ab1b7b154f90e9c1a1064c177094fb1348ed4f26f14a069e9363",
+       "file": "engine/src/kernels/cuda/mmvq/native_mmvq_multi.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 77
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          2424
+         ],
+         "mono_span": [
+          1641,
+          4060
+         ]
+        }
+       ],
+       "mapped_lines": 2420,
+       "segment_lines": 2420,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "b2afc658f3f6711ac1a147c171427f36feed733a36b4d3cda9f98c794c0ddb8c",
+       "file": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 78
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "qsa",
+   "move_commit": "03b8549fd",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/qsa_select.cu",
+     "entry_path": "engine/src/kernels/cuda/qsa/qsa_select.cu",
+     "split_commit": "98121bb6f",
+     "parent_line_count": 8485,
+     "pure_move": true,
+     "monolith_lines_mapped": 8449,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          146
+         ],
+         "mono_span": [
+          33,
+          174
+         ]
+        }
+       ],
+       "mapped_lines": 142,
+       "segment_lines": 142,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "514bf4e04ec18c6bc244741fd0b368c627e8ceb03ff7524489cd13f1b499c6af",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_base.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 33
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          503
+         ],
+         "mono_span": [
+          175,
+          673
+         ]
+        }
+       ],
+       "mapped_lines": 499,
+       "segment_lines": 499,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a34ddb846b786113881c48d26e69db583394ff82a56a263f5dea311369b05bdd",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_tc_scores.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 34
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          93
+         ],
+         "mono_span": [
+          674,
+          762
+         ]
+        }
+       ],
+       "mapped_lines": 89,
+       "segment_lines": 89,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "10bee052b7c123f704b8bbed685aa93065e433e3216bb4428f4846be430eac58",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_tc_shared.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 35
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          451
+         ],
+         "mono_span": [
+          763,
+          1209
+         ]
+        }
+       ],
+       "mapped_lines": 447,
+       "segment_lines": 447,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bd84e622eec7c5b33ea76a7f1c3ac6af07d5f457832b39bbab118e8f3b92dfb0",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 36
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          222
+         ],
+         "mono_span": [
+          1210,
+          1427
+         ]
+        }
+       ],
+       "mapped_lines": 218,
+       "segment_lines": 218,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "23498fe45b0f570035e65f7a2c1a30c638f3e5cb68ca1cf5833e4dd70a92f08f",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_tail_simt.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 37
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          155
+         ],
+         "mono_span": [
+          1428,
+          1578
+         ]
+        }
+       ],
+       "mapped_lines": 151,
+       "segment_lines": 151,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "1237e1a51bc704174bb2ab31ffe5d31c7ca6dda54e101e4287976dea5d104f27",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_reg.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 38
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          164
+         ],
+         "mono_span": [
+          1579,
+          1738
+         ]
+        }
+       ],
+       "mapped_lines": 160,
+       "segment_lines": 160,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ae7ea3d5baadefb8fab99cce14a682f7da607ae5ba4ad82073d6521f6dcc81d4",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_reg512.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 39
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          548
+         ],
+         "mono_span": [
+          1739,
+          2282
+         ]
+        }
+       ],
+       "mapped_lines": 544,
+       "segment_lines": 544,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "fad6b921cd5f839eb7198608344631751f9d885ee10f58afc8d10f802c4a9586",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_wide.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 40
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          124
+         ],
+         "mono_span": [
+          2283,
+          2402
+         ]
+        }
+       ],
+       "mapped_lines": 120,
+       "segment_lines": 120,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "05e2ff4bb522a3e8c9fafded4916d15928a548f71d25df535949e1e46af85f51",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_scores_multi.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 41
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          363
+         ],
+         "mono_span": [
+          2403,
+          2761
+         ]
+        }
+       ],
+       "mapped_lines": 359,
+       "segment_lines": 359,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ec62a1d0e2afa038db6d9ebeb2cf253630e2c0bc849da0b765c37c186a7e32d3",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_wide_l8_rows.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 42
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          138
+         ],
+         "mono_span": [
+          2762,
+          2895
+         ]
+        }
+       ],
+       "mapped_lines": 134,
+       "segment_lines": 134,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "deb66289d4a97b5a1fae3e5bb99ea20f48fc6cb66e554b1bcd3f12e9967e9ed2",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_thread_hip.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 43
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          89
+         ],
+         "mono_span": [
+          2896,
+          2980
+         ]
+        }
+       ],
+       "mapped_lines": 85,
+       "segment_lines": 85,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "23f7a0d36378e08bfc93d0a0dd66816cff031b298aa5d361f9ab56a6cc236f06",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_thread_turing.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 44
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          77
+         ],
+         "mono_span": [
+          2981,
+          3053
+         ]
+        }
+       ],
+       "mapped_lines": 73,
+       "segment_lines": 73,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3a4fc546da9fc3b519fe5b58018a5c87f13979658fe437c19117b18478b3eb53",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_thread_r97.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 45
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          237
+         ],
+         "mono_span": [
+          3054,
+          3286
+         ]
+        }
+       ],
+       "mapped_lines": 233,
+       "segment_lines": 233,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d4d17ed9545f7f2fab67a0dabd80a08e9cbe048807f1ec9f599e380a789c8a7f",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_cluster.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 46
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          382
+         ],
+         "mono_span": [
+          3287,
+          3664
+         ]
+        }
+       ],
+       "mapped_lines": 378,
+       "segment_lines": 378,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "46a69cfab1b7eb8baf92bf936b29e41855deae6e9b72066eb8b3b8785332d2ef",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_sm60.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 47
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          367
+         ],
+         "mono_span": [
+          3666,
+          4028
+         ]
+        }
+       ],
+       "mapped_lines": 363,
+       "segment_lines": 363,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "055b884a314a0e93df733f388d218130c1bdf4881822d76bedcfb330d258caae",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_scores_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          283
+         ],
+         "mono_span": [
+          4029,
+          4307
+         ]
+        }
+       ],
+       "mapped_lines": 279,
+       "segment_lines": 279,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d442411d76b81b2cff7c13a8b04f63ca57260646d05233a857ecd55a1c4274a4",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_tc_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          574
+         ],
+         "mono_span": [
+          4308,
+          4877
+         ]
+        }
+       ],
+       "mapped_lines": 570,
+       "segment_lines": 570,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "9dcd175233766c80c78136c1948ae5c82f0dc365d8ddd6018e3aee07855e4dd0",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          143
+         ],
+         "mono_span": [
+          4878,
+          5016
+         ]
+        }
+       ],
+       "mapped_lines": 139,
+       "segment_lines": 139,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7676b3054ea0d03a5dd68dd84d5def767e13984d37abfd87553e3fc2f7b46013",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_topk_main.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          154
+         ],
+         "mono_span": [
+          5017,
+          5166
+         ]
+        }
+       ],
+       "mapped_lines": 150,
+       "segment_lines": 150,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3e559a37e709dc0d93641ea52d69affb3e6e9cd618989079ce7c8a38d4498d81",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_sm60_long_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          768
+         ],
+         "mono_span": [
+          5168,
+          5931
+         ]
+        }
+       ],
+       "mapped_lines": 764,
+       "segment_lines": 764,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "def0fb94b9c77181d9224b8f92d6a1ab1e5edbb37d06f337838dcc02f2973b93",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          1481
+         ],
+         "mono_span": [
+          5933,
+          7409
+         ]
+        }
+       ],
+       "mapped_lines": 1477,
+       "segment_lines": 1477,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "45d49a74b700db8fb54a2c32d01c33d13b99d0d848558078e28a5a3369c7de9c",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 57
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          196
+         ],
+         "mono_span": [
+          7410,
+          7601
+         ]
+        }
+       ],
+       "mapped_lines": 192,
+       "segment_lines": 192,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a69b22bce3535aba155dd7248ea12c9f9344c7be12ef7ecf9c6ff861dfbc5856",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_lsa_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 58
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          757
+         ],
+         "mono_span": [
+          7602,
+          8354
+         ]
+        }
+       ],
+       "mapped_lines": 753,
+       "segment_lines": 753,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "76be011ad160ddaf6832d5f2966bd7873408fe49d8e7a6a2ddb84a2b3b117d91",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_ward.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 59
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          134
+         ],
+         "mono_span": [
+          8355,
+          8484
+         ]
+        }
+       ],
+       "mapped_lines": 130,
+       "segment_lines": 130,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "00177dfad4d1ae2479ca4f410574a02783c485f4dc4e0b92d848c66cd06c4db9",
+       "file": "engine/src/kernels/cuda/qsa/qsa_select_ward_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 60
+      }
+     ]
+    },
+    {
+     "upstream_path": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+     "entry_path": "engine/src/kernels/cuda/qsa/qsa_prompt_attn.cu",
+     "split_commit": "e831d1950",
+     "parent_line_count": 6348,
+     "pure_move": true,
+     "monolith_lines_mapped": 6293,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          482
+         ],
+         "mono_span": [
+          48,
+          525
+         ]
+        }
+       ],
+       "mapped_lines": 478,
+       "segment_lines": 478,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "43d4615890c736090ac5c01bfa5c138c86b097ad39787ca7ce89eff3a2a757b2",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 48
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          318
+         ],
+         "mono_span": [
+          526,
+          839
+         ]
+        }
+       ],
+       "mapped_lines": 314,
+       "segment_lines": 314,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "357de1762acdf2ed98e62a0b59aaf0c4b0e2fa523287f62cb428e61e715af287",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 49
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          297
+         ],
+         "mono_span": [
+          840,
+          1132
+         ]
+        }
+       ],
+       "mapped_lines": 293,
+       "segment_lines": 293,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3a8ba0f5c1124e710e4b2919f8a90f664a08bd585388a015385147f029eaefa6",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v2_decode.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          39
+         ],
+         "mono_span": [
+          1133,
+          1167
+         ]
+        }
+       ],
+       "mapped_lines": 35,
+       "segment_lines": 35,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "56dbc4d9b48deccc44dcb29b3edc0218eb73be81f82ee697f34ac0dfbcd6a003",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v2_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          458
+         ],
+         "mono_span": [
+          1168,
+          1621
+         ]
+        }
+       ],
+       "mapped_lines": 454,
+       "segment_lines": 454,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bfef5f45a65f66807ec8d5c92b5f020139eb07099278d252a901a512cbfb2ac6",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          321
+         ],
+         "mono_span": [
+          1622,
+          1938
+         ]
+        }
+       ],
+       "mapped_lines": 317,
+       "segment_lines": 317,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "372e869ce5152561032d18ad3b883ad9af2091450b21844f6bfb81d52347374b",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          403
+         ],
+         "mono_span": [
+          1940,
+          2338
+         ]
+        }
+       ],
+       "mapped_lines": 399,
+       "segment_lines": 399,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e900e52018fefaecd3567274464f773fb3757f1512c3f6a9f91d1c07411a5c03",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_p2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 55
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          463
+         ],
+         "mono_span": [
+          2339,
+          2797
+         ]
+        }
+       ],
+       "mapped_lines": 459,
+       "segment_lines": 459,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ad096a2437becf714ee96add92389deb90d6e1300c28e3eeeace06bc9cfe83ee",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_fp16.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 56
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          334
+         ],
+         "mono_span": [
+          2798,
+          3127
+         ]
+        }
+       ],
+       "mapped_lines": 330,
+       "segment_lines": 330,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "caa1ab2de151d89ffe175ff9a40287076cdc43447779da54d57718cb92ca294c",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_p2t.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 57
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          262
+         ],
+         "mono_span": [
+          3128,
+          3385
+         ]
+        }
+       ],
+       "mapped_lines": 258,
+       "segment_lines": 258,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "67a4e9e0f8b83f6230907f57bac380186df117771eac7b41cc7b0f75f762efb1",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_p2t_decode.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 58
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          277
+         ],
+         "mono_span": [
+          3386,
+          3658
+         ]
+        }
+       ],
+       "mapped_lines": 273,
+       "segment_lines": 273,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "54b8c3d89c5447d05ceb948168f61e666e7b7c4ead616a86c0f5bae2861b98f7",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_ozaki_g8.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 59
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          37
+         ],
+         "mono_span": [
+          3660,
+          3692
+         ]
+        }
+       ],
+       "mapped_lines": 33,
+       "segment_lines": 33,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a30767b3095c12c07eb738338b4d9cf04b210b56f37f33385375fb1a66955ebf",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 61
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          428
+         ],
+         "mono_span": [
+          3693,
+          4116
+         ]
+        }
+       ],
+       "mapped_lines": 424,
+       "segment_lines": 424,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "84ab8def3b4b951d64fab304e5e64b02d0107d649985fc1ab97e964d7ca18cc2",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v70.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 62
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          475
+         ],
+         "mono_span": [
+          4118,
+          4588
+         ]
+        }
+       ],
+       "mapped_lines": 471,
+       "segment_lines": 471,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d854a3f53665a2d904008e2bc55e751830cec71cd205e0e228772c04edb21655",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_wmma.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 64
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          388
+         ],
+         "mono_span": [
+          4589,
+          4972
+         ]
+        }
+       ],
+       "mapped_lines": 384,
+       "segment_lines": 384,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6d0191163ff933eb82b56b1c6b9ee1cabdca0e832491069b1901d89cbfde832a",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_wmma_q2_r9700.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 65
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          348
+         ],
+         "mono_span": [
+          4973,
+          5316
+         ]
+        }
+       ],
+       "mapped_lines": 344,
+       "segment_lines": 344,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ff4d9e07912802cc114802cfcdf1244b7f13d26c7d3c59b529b0351bb369ffa2",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_wmma_iu8_r9700.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 66
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          286
+         ],
+         "mono_span": [
+          5317,
+          5598
+         ]
+        }
+       ],
+       "mapped_lines": 282,
+       "segment_lines": 282,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6afa6514688c578a982a5481f87e9899b3e32488777ece6c13807623a642914e",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_wmma_launch.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 67
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          355
+         ],
+         "mono_span": [
+          5599,
+          5949
+         ]
+        }
+       ],
+       "mapped_lines": 351,
+       "segment_lines": 351,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "5f38fe7831f485ba964f2b4dfb67ab018f6829421ca34d1c02d9418decf5d4ee",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_wmma_halo.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 68
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          175
+         ],
+         "mono_span": [
+          5954,
+          6124
+         ]
+        }
+       ],
+       "mapped_lines": 171,
+       "segment_lines": 171,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "557d6692f5bf62117ebb878cb831990d004c556094ac452591492dd762541183",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_decode_split_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 73
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          227
+         ],
+         "mono_span": [
+          6125,
+          6347
+         ]
+        }
+       ],
+       "mapped_lines": 223,
+       "segment_lines": 223,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "928e1dc129bb3fbbd3f029b023c1e17dd6a4ac3dc200554ff4aa283029959c10",
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 74
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

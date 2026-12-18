@@ -23,3 +23,7 @@ Rules:
 - the `.cu` files still at this directory's root are not yet catalogued; they move into their feature
   directories in the following layout commits, and the splitting commits bring each part to or below
   600 lines. Until then a root file without a row here is not a violation.
+- `MIGRATION-MANIFEST.json` in this directory is the machine-readable split map for upstream merges:
+  monolith spans, per-part runs (part lines <-> monolith lines), segment hashes and commit anchors;
+  rebuilt from git history with `glm/scripts/build_split_manifest.py`, the merge workflow rule lives
+  in the user skill `strata-split-manifest`.
