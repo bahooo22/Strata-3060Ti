@@ -7,7 +7,9 @@ add_library(strata_nemotron STATIC
     src/nemotron/weights/weights.cpp
     src/nemotron/forward/forward.cpp
     src/nemotron/tokenizer/tokenizer.cpp
-    src/nemotron/http/http.cpp
+    src/nemotron/http/server.cpp
+    src/nemotron/http/json.cpp
+    src/nemotron/http/chat.cpp
     src/nemotron/serve/serve.cpp
     src/nemotron/gpu/init.cu
     src/nemotron/gpu/state.cu
