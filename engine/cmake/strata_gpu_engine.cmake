@@ -61,8 +61,8 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/kernels/cuda/rope.cu
                           src/kernels/cuda/sampler/sampler.cu
                           src/kernels/cuda/s2_gemv_q8.cu
-    src/kernels/cuda/s2_expert_grouped.cu
-                          src/kernels/cuda/shared_expert.cu
+    src/kernels/cuda/s2/s2_expert_grouped.cu
+                          src/kernels/cuda/s2/shared_expert.cu
                           src/kernels/cuda/gr/gr.cu
                           src/kernels/cuda/gdn.cu
                           src/kernels/cuda/qsa/qsa.cu
