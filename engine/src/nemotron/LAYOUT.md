@@ -14,7 +14,7 @@ dispatches `strata::nemotron::run(argc, argv)`.
 | `serve/` | line protocol | `serve.hpp`, `serve.cpp` | the engine stdin/stdout protocol: READY, GEN, T, DONE, QUIT |
 | `http/` | HTTP server | `http.hpp`, `http.cpp` | minimal OpenAI-compatible server: GET /health, GET /v1/models, POST /v1/chat/completions |
 | `cli/` | entry dispatch | `main.cpp` | argument parsing and the CPU reference / CUDA (`--gpu`) dispatch |
-| `gpu/` | CUDA path | `gpu.hpp`, `gpu.cu`, `fa.cuh` | the CUDA decode and prefill path; `fa.cuh` is the TC flash-attention prefill kernel |
+| `gpu/` | CUDA path | `gpu.hpp`, `gpu.cu`, `fa.cuh`, `internal.hpp`, `env.hpp`, `prof.hpp`, `kernels_attn.cuh`, `kernels_moe.cuh`, `kernels_mamba.cuh` | the CUDA decode and prefill path: `gpu.cu` is the compilation unit (Impl methods, prefill, micro-benchmark), `fa.cuh` is the TC flash-attention kernel, `kernels_attn.cuh`/`kernels_moe.cuh`/`kernels_mamba.cuh` are the device kernels, `internal.hpp`/`env.hpp`/`prof.hpp` are catalog-private (Impl, lazy flags, profiler) |
 
 Rules:
 

@@ -1,0 +1,327 @@
+// gpu: catalog-private declarations - GpuForward::Impl, common includes and defines
+#pragma once
+
+#include <cuda_fp16.h>
+#include <cuda_runtime.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <numeric>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+
+#include "prof.hpp"
+#include "env.hpp"
+#include "gpu/gpu.hpp"
+#include "tensor/tensor.hpp"
+#define STRATA_Q81_FASTMATH_DIV 1
+#include "strata/kernels/q8_1_finite.hpp"
+#include "strata/kernels/iq_kernels.hpp"
+#include "strata/kernels/dense_i8_tc.hpp"
+#include "strata/kernels/native_mmvq.hpp"
+#include "strata/quant/types.hpp"
+
+namespace strata::nemotron {
+
+// ---------------------------------------------------------------- Impl
+struct GpuForward::Impl {
+    struct Mat {
+        const void* w = nullptr;
+        int type = 0;
+        int n_in = 0;
+        int n_out = 0;
+    };
+    struct Layer {
+        Mat ssm_in, ssm_out;
+        Mat aq, ak, av, ao;
+        Mat up_shexp, down_shexp;
+        int mamba_slot = -1;
+        int attn_slot = -1;
+        // mamba-2 parameters and state in VRAM
+        float *cw = nullptr, *cb = nullptr, *dt_b = nullptr, *A = nullptr, *D = nullptr, *nw = nullptr;
+        float *conv_st = nullptr, *ssm_st = nullptr;
+        // device-resident layer path: attn_norm (all layers), MoE gate + selection bias (MoE layers), F32 in VRAM
+        float *norm = nullptr, *gate = nullptr, *gbias = nullptr;
+        bool expert_pinned = false;   // the layer's expert tensors are registered host memory (direct H2D DMA)
+    };
+
+    const Geometry* g = nullptr;
+    const Weights* w = nullptr;
+    const GgufFile* f = nullptr;
+    int64_t max_ctx = 0;
+    int64_t pos = 0;
+    cudaStream_t st = nullptr;
+
+    std::vector<Layer> layers;
+    Mat head;                 // lm_head in VRAM (Q8_0)
+    Matrix embed_cpu;         // token_embd (host dequant_row)
+
+    // device scratch
+    float* d_x = nullptr;     // n_embd (max n_in)
+    void* d_xq = nullptr;     // q8_1 blocks for n_embd / d_inner
+    void* d_xq2 = nullptr;    // q8_1 blocks for expert ff / shared_ff / d_inner
+    float* d_y = nullptr;     // max n_out (n_vocab)
+    float* d_ff = nullptr;    // expert ff / shared_ff scratch
+    float* d_q = nullptr;     // n_head * klen
+    float* d_k = nullptr;     // kv_dim
+    float* d_v = nullptr;     // kv_dim
+    float* d_attn = nullptr;  // n_head * vlen
+    float* d_scores = nullptr; // n_head * max_ctx
+    float *d_dec_acc = nullptr, *d_dec_m = nullptr, *d_dec_l = nullptr;  // decode attention partials (split-KV)
+    float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
+    float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
+    float *d_xn = nullptr, *d_outnorm = nullptr, *d_router = nullptr;
+    int* d_idx = nullptr;
+    float* d_w = nullptr;
+    std::vector<int> idx_host;
+
+    // batched prefill buffers (up to kMaxBatch tokens)
+    static constexpr int kMaxBatch = 32768;
+    int batch_cap = kMaxBatch;
+    float *d_xb = nullptr, *d_xnb = nullptr, *d_xqb = nullptr, *d_xq2b = nullptr;
+    // MoE grouping buffers: per (token, expert) pair rows of the gathered q8_1 columns and of the expert outputs
+    uint8_t* d_gxq = nullptr;     // n_pairs x (e/32*36)  q8_1 columns
+    uint8_t* d_gxq2 = nullptr;    // n_pairs x (ff/32*36) q8_1 columns
+    float* d_gff = nullptr;       // n_pairs x ff
+    float* d_ge = nullptr;        // n_pairs x e
+    int* d_list_tok = nullptr;
+    int* d_old_pos = nullptr;
+    int* d_inv_pair = nullptr;     // n_pairs: the original (token, top-k) pair index of every grouped row
+    float *d_projb = nullptr, *d_ynormb = nullptr, *d_yb = nullptr, *d_xbcm = nullptr;
+    float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
+    float *d_routerb = nullptr, *d_wb = nullptr;
+    int* d_idxb = nullptr;
+    float *d_ffb = nullptr, *d_moesb = nullptr;
+    std::vector<int> idx_host_b;
+    std::vector<int> list_tok, old_pos, inv_pair;
+    // Pinned routing read-back: with pageable vectors the D2H of the expert ids and the H2D of the grouping block
+    // the host, so the GPU has nothing queued while the counting sort runs. The side stream lets the host wait for
+    // the routing alone, not for the compute stream behind it.
+    int *idx_pin = nullptr, *list_pin = nullptr, *old_pin = nullptr, *inv_pin = nullptr;
+    size_t pin_pairs = 0;
+    cudaStream_t st_route = nullptr;
+    cudaEvent_t route_ev = nullptr, route_d2h = nullptr;
+
+    void route_pins(int64_t pairs) {
+        if (pairs <= 0 || (size_t)pairs <= pin_pairs) return;
+        const size_t want = (size_t)pairs + (size_t)pairs / 4 + 4096;
+        if (!st_route) cu(cudaStreamCreateWithFlags(&st_route, cudaStreamNonBlocking), "st_route");
+        if (!route_ev) cu(cudaEventCreateWithFlags(&route_ev, cudaEventDisableTiming), "route_ev");
+        if (!route_d2h) cu(cudaEventCreateWithFlags(&route_d2h, cudaEventDisableTiming), "route_d2h");
+        int *ip = nullptr, *lp = nullptr, *op = nullptr, *vp = nullptr;
+        cu(cudaMallocHost((void**)&ip, want * sizeof(int)), "idx_pin");
+        cu(cudaMallocHost((void**)&lp, want * sizeof(int)), "list_pin");
+        cu(cudaMallocHost((void**)&op, want * sizeof(int)), "old_pin");
+        cu(cudaMallocHost((void**)&vp, want * sizeof(int)), "inv_pin");
+        if (idx_pin) cudaFreeHost(idx_pin);
+        if (list_pin) cudaFreeHost(list_pin);
+        if (old_pin) cudaFreeHost(old_pin);
+        if (inv_pin) cudaFreeHost(inv_pin);
+        idx_pin = ip; list_pin = lp; old_pin = op; inv_pin = vp; pin_pairs = want;
+    }
+    bool route_ready() const { return route_async_on() && idx_pin != nullptr && st_route != nullptr; }
+
+    std::vector<int> moe_il;             // the MoE layers, in order
+
+    // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
+    static constexpr int kStage = 64;   // deep ring: the host never waits for the previous slot uploads
+    uint8_t* h_stage[kStage] = {};
+    cudaEvent_t stage_ev[kStage] = {};
+    int stage_next = 0;
+    cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
+    static constexpr int kCopyWorkers = 4;  // up and down are each halved across 4 threads
+    std::thread copy_workers[kCopyWorkers];
+    std::mutex copy_mu;
+    std::condition_variable copy_cv;
+    // one job stages one expert: worker w copies segment w, and every worker walks the jobs in publication order,
+    // so the copies of the next experts are already running while the GPU still chews on the current one
+    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; };
+    static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
+    StageJob stage_jobs[kStageJobs];
+    int64_t job_pub = 0;                     // next job id handed to the workers
+    int64_t job_cur[kCopyWorkers] = {};      // per worker: first job id whose segment is not copied yet
+    bool copy_stop = false;
+    double slot_host_ms = 0.0;           // host time spent inside expert_slot (profile)
+    double stage_wait_ms = 0.0;          // host wait for a pinned ring buffer to become reusable (profile)
+    double copy_wait_ms = 0.0;           // host wait for the four staging memcpy workers (profile)
+    double dma_enq_ms = 0.0;             // H2D cudaMemcpyAsync + event records on the copy stream (profile)
+    double stream_wait_ms = 0.0;         // cudaStreamWaitEvent enqueues for the slot (profile)
+    long long staged_bytes = 0;          // expert-slot H2D bytes since the last report (profile)
+    EvProf moe_ev, mamba_ev;             // sync-free phase samples (touched only when profiling is on)
+    std::vector<cudaEvent_t> slot_ev;    // per slot: the upload of that expert finished
+    cudaEvent_t slots_free_ev = nullptr; // the compute of the previous layer finished, the slots may be rewritten
+
+    // optional per-layer profile (STRATA_NEMOTRON_PROFILE=1): CUDA events around each trunk layer
+    bool prof = false;
+    int prof_left = 0;
+    std::vector<cudaEvent_t> prof_ev;
+    float* d_conv_st = nullptr;  // n_mamba * conv_state_per
+    float* d_ssm_st = nullptr;   // n_mamba * ssm_state_per
+    int64_t conv_state_per = 0, ssm_state_per = 0;
+
+    __half* d_kc = nullptr;   // n_attn * max_ctx * kv_dim
+    __half* d_vc = nullptr;
+    __half* d_qh = nullptr;   // n_batch * n_head * head_dim, the half activations for the TC attention
+    __half* d_kpack = nullptr;  // kv head * max_ctx * head_dim: the visible prefix packed for that kernel
+    __half* d_vpack = nullptr;
+    int64_t kv_dim = 0;
+    int64_t kv_stride = 0;    // max_ctx * kv_dim
+
+    uint8_t* d_slots = nullptr;
+    int64_t slot_bytes = 0;
+    int64_t n_slots = 0;
+    int64_t n_loaded = 0;
+    std::vector<int> slot_key;
+    std::vector<uint64_t> slot_stamp;
+    std::unordered_map<int, int> slot_map;
+    uint64_t tick = 0;
+    double vfrac = 0.98;        // vram_fraction of init: the slot budget of batch_set follows it
+    int64_t mamba_slots = 0;    // mamba layers (the rows of d_conv_st / d_ssm_st)
+
+    // prefix cache: the mamba state after snap_pos tokens plus those tokens (save_prefix_snapshot)
+    int64_t snap_pos = -1;
+    std::vector<int32_t> snap_tokens;
+    std::vector<float> snap_conv, snap_ssm;
+
+
+    size_t dense_bytes = 0;
+    size_t kv_bytes = 0;
+    size_t slots_bytes = 0;
+    size_t slices_free_b = 0, slices_total_b = 0;
+
+    // host state / scratch
+    std::vector<float> x_, xn_, proj_, xbc_, y_, hff_, tmp_, out_, router_, probs_;
+    std::vector<int> top_idx_;
+    uint64_t hits = 0, misses = 0;
+    int pinned_moe_layers = 0;
+    bool pin_mmap = false;   // cudaHostRegister on the mmap-ed expert weights fails (OOM) and leaves the pages half-pinned
+
+    // helpers ------------------------------------------------------------
+    void upload(void** dst, const void* src, size_t bytes) {
+        if (bytes == 0) return;
+        cu(cudaMalloc(dst, bytes), "cudaMalloc");
+        // The source is a page of the mmap-ed GGUF.  A pageable DMA straight from that mapping makes the
+        // driver pin the file pages, which fails on this host and leaves them half-pinned, so later reads
+        // of the file corrupt the heap.  Copy through a pinned staging buffer instead.
+        void* pinned = nullptr;
+        cu(cudaHostAlloc(&pinned, bytes, cudaHostAllocDefault), "pinned upload");
+        std::memcpy(pinned, src, bytes);
+        cu(cudaMemcpy(*dst, pinned, bytes, cudaMemcpyHostToDevice), "cudaMemcpy");
+        cu(cudaFreeHost(pinned), "pinned upload free");
+        dense_bytes += bytes;
+    }
+    Mat upload_mat(const TensorInfo& t) {
+        Mat m;
+        m.type = (int)t.type;
+        m.n_in = (int)t.shape[0];
+        m.n_out = 1;
+        for (size_t i = 1; i < t.shape.size(); ++i) m.n_out *= (int)t.shape[i];
+        const size_t bytes = t.type == 0 ? (size_t)t.elements() * sizeof(float)
+                                         : (size_t)strata::quant::row_bytes(m.type, m.n_in) * (size_t)m.n_out;
+        void* p = nullptr;
+        upload(&p, f->tensor_data(t), bytes);
+        m.w = p;
+        return m;
+    }
+    float* upload_f32(const TensorInfo& t) {
+        if (t.type != 0) throw std::runtime_error("nemotron gpu: expected an F32 tensor, got " + t.name);
+        void* p = nullptr;
+        upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
+        return reinterpret_cast<float*>(p);
+    }
+    // register the tensor's mmap pages for direct H2D DMA (page-aligned span); false if the driver refuses
+    bool try_pin(const TensorInfo& t) {
+        if (!pin_mmap) return false;
+        const uint8_t* p = f->tensor_data(t);
+        const size_t rb = strata::quant::row_bytes((int)t.type, (int64_t)t.shape[0]);
+        const size_t bytes = rb * (size_t)(t.elements() / t.shape[0]);
+        const uintptr_t a = (uintptr_t)p;
+        const uintptr_t p0 = a & ~(uintptr_t)4095;
+        const size_t add = (size_t)(a - p0);
+        const cudaError_t e = cudaHostRegister(reinterpret_cast<void*>(p0), add + bytes, cudaHostRegisterPortable);
+        if (e != cudaSuccess) {
+            (void)cudaGetLastError();
+            return false;
+        }
+        return true;
+    }
+    void rmsnorm(const float* x, const float* wgt, float* outv, float eps) const {
+        const int64_t n = (int64_t)g->n_embd;
+        double ss = 0.0;
+        for (int64_t i = 0; i < n; ++i) ss += (double)x[i] * (double)x[i];
+        const float sc = 1.0f / std::sqrt((float)(ss / (double)n) + eps);
+        for (int64_t i = 0; i < n; ++i) outv[i] = x[i] * sc * wgt[i];
+    }
+    void quant_from_host(const void* xh, int n) {
+        cu(cudaMemcpyAsync(d_x, xh, (size_t)n * sizeof(float), cudaMemcpyHostToDevice, st), "x h2d");
+        strata::kernels::native_quantize_q8_1(d_x, d_xq, n, 1, st);
+    }
+    void mmvq_q1(const Mat& m, float* ydev) const {
+        strata::kernels::native_mmvq(m.type, m.w, d_xq, ydev, m.n_in, m.n_out, 1, st);
+    }
+    // n columns in passes of up to 8 (the native_mmvq / native_quantize_q8_1 validated column limit)
+    void quantize_cols(const float* X, void* XQ, int n_in, int n) const {
+        const size_t colq = (size_t)(n_in / 32) * 36;
+        for (int j = 0; j < n; j += 8) {
+            const int nj = std::min(8, n - j);
+            strata::kernels::native_quantize_q8_1(X + (size_t)j * n_in, reinterpret_cast<uint8_t*>(XQ) + (size_t)j * colq,
+                                                  n_in, nj, st);
+        }
+    }
+    // one INT8 TC GEMM for the whole batch (T rows of q8_1), falling back to the per-column path
+    void tc_prefill_cols(const Mat& m, const void* XQ, float* Y, int n) const {
+        if (n >= 3) {
+            const auto stt = strata::kernels::dense_i8_tc_prefill_from_q8(
+                XQ, m.type, m.w, Y, n, m.n_out, m.n_in, m.n_out, 0.0f, st);
+            if (stt == strata::kernels::DenseI8PrefillStatus::Submitted) return;
+        }
+        mmvq_cols(m, XQ, Y, n);
+    }
+    void mmvq_cols(const Mat& m, const void* XQ, float* Y, int n) const {
+        const size_t colq = (size_t)(m.n_in / 32) * 36;
+        int j = 0;
+        while (j < n) {
+            const int tcT = std::min(16, n - j);
+            if (tcT >= 3 &&
+                strata::kernels::dense_i8_tc_mmvq(m.type, m.w, reinterpret_cast<const uint8_t*>(XQ) + (size_t)j * colq,
+                                                  Y + (size_t)j * (size_t)m.n_out, m.n_in, m.n_out, tcT, st)) {
+                j += tcT;
+                continue;
+            }
+            const int nj = std::min(8, n - j);
+            strata::kernels::native_mmvq(m.type, m.w, reinterpret_cast<const uint8_t*>(XQ) + (size_t)j * colq,
+                                         Y + (size_t)j * (size_t)m.n_out, m.n_in, m.n_out, nj, st);
+            j += nj;
+        }
+    }
+        void d2h(float* dst, const float* src, int n) const {
+        cu(cudaMemcpyAsync(dst, src, (size_t)n * sizeof(float), cudaMemcpyDeviceToHost, st), "d2h");
+    }
+    void sync() const { cu(cudaStreamSynchronize(st), "sync"); }
+
+    int expert_slot(uint64_t il, int ex);
+    // the upload of one expert split in three so several of them can be in flight: pick the slot and take it out
+    // of the LRU, hand the pinned staging to the workers, then wait for the copies and put the H2D on the stream
+    int slot_reserve(uint64_t il, int ex, bool* fresh);
+    int64_t slot_publish(uint64_t il, int ex, int s);
+    void slot_finish(int s, int64_t job);
+    void mamba(uint64_t il);
+    void attn(uint64_t il);
+    void moe(uint64_t il);
+    void mamba_batch(uint64_t il, int n);
+    void attn_batch(uint64_t il, int n);
+    void moe_batch(uint64_t il, int n);
+    void moe_batch_old(uint64_t il, int n);
+    void batch_set(int nb_new);
+};
+
+}  // namespace strata::nemotron
