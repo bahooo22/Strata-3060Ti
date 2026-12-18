@@ -9,7 +9,14 @@ add_library(strata_nemotron STATIC
     src/nemotron/tokenizer/tokenizer.cpp
     src/nemotron/http/http.cpp
     src/nemotron/serve/serve.cpp
-    src/nemotron/gpu/gpu.cu
+    src/nemotron/gpu/init.cu
+    src/nemotron/gpu/state.cu
+    src/nemotron/gpu/stage.cu
+    src/nemotron/gpu/decode.cu
+    src/nemotron/gpu/prefill_layers.cu
+    src/nemotron/gpu/prefill_moe.cu
+    src/nemotron/gpu/prefill.cu
+    src/nemotron/gpu/bench.cu
     src/nemotron/cli/main.cpp)
 target_include_directories(strata_nemotron PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
