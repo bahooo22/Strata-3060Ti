@@ -1,4 +1,5 @@
-"""Static contract tests for STRATA_HC_SOA128 in engine/src/kernels/cuda/fused_gr.cu and gr_parity.cpp.
+"""Static contract tests for STRATA_HC_SOA128 in engine/src/kernels/cuda/gr/fused_gr.cu
+(and its .cuh parts) and gr_parity.cpp.
 
 Guards against four regressions discovered during CUDA 13.3 + W64 validation:
   1. BUG A: 0-ULP down kernels (gr_down_q8_soa128_kernel, gr_down_q8_q4_kernel, gr_down_q8_nospill_kernel,
@@ -20,8 +21,24 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FUSED_GR = ROOT / "engine" / "src" / "kernels" / "cuda" / "gr" / "fused_gr.cu"
+GR_DIR = ROOT / "engine" / "src" / "kernels" / "cuda" / "gr"
+FUSED_GR = GR_DIR / "fused_gr.cu"
+# the C1 split moved these bodies into .cuh parts; the contract reads the joined text
+GR_PARTS = (
+    "gr_single.cuh", "gr_multi.cuh", "gr_v3_read.cuh", "gr_split_staged.cuh",
+    "gr_env.cuh", "gr_v70.cuh", "gr_launch_multi.cuh", "gr_fast_kernels.cuh",
+    "gr_q8.cuh", "gr_q8_fast.cuh", "gr_q8_sm70_v2.cuh", "gr_q8_tc.cuh",
+    "gr_q8_q4.cuh", "gr_soa128.cuh", "gr_q8_launch.cuh", "gr_wide.cuh",
+    "gr_r97.cuh", "gr_r97_wmma.cuh", "gr_selftest.cuh", "gr_rdna_check.cuh",
+    "gr_persist.cuh",
+)
 GR_PARITY = ROOT / "engine" / "src" / "kernels" / "gr_parity.cpp"
+
+
+def fused_gr_text() -> str:
+    """fused_gr.cu + all .cuh parts joined in include order (one text for extraction)."""
+    paths = [FUSED_GR] + [GR_DIR / name for name in GR_PARTS]
+    return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in paths)
 
 _UNCONSTRAINED_SSP_RE = re.compile(
     r"ssp\s*\[\s*k\s*\]\s*\+=\s*r\.x\s*\*\s*r\.x\s*\+\s*r\.y\s*\*\s*r\.y\s*\+\s*r\.z\s*\*\s*r\.z\s*\+\s*r\.w\s*\*\s*r\.w"
@@ -98,14 +115,14 @@ def audit_hc_soa128_sources(fused_gr_src: str, gr_parity_src: str) -> list[str]:
 
 class TestHcSoa128Contract(unittest.TestCase):
     def test_repo_sources_satisfy_contract(self) -> None:
-        fused_src = FUSED_GR.read_text(encoding="utf-8", errors="replace")
+        fused_src = fused_gr_text()
         parity_src = GR_PARITY.read_text(encoding="utf-8", errors="replace")
         self.assertEqual(audit_hc_soa128_sources(fused_src, parity_src), [])
 
     def test_fast_kernel_locks_only_on_cuda_13_2_and_newer(self) -> None:
         # int-0232: the lock moved the default greedy output on CUDA 13.0 (the release toolkit); 13.2+ keeps the drift fix, 13.0 / 12.9 / HIP
         # keep the released order
-        src = FUSED_GR.read_text(encoding="utf-8")
+        src = fused_gr_text()
         gate = src.split("#define STRATA_GR_FAST_SSP_LOCKED 1", 1)[0].rsplit("#if", 1)[1]
         self.assertIn("__CUDACC_VER_MINOR__ >= 2", gate)
         self.assertIn("!defined(__HIPCC__)", gate)
@@ -123,7 +140,7 @@ class TestHcSoa128Contract(unittest.TestCase):
         self.assertIn("return false;", before_registration)
 
     def test_wide_default_is_not_replaced_by_slices(self) -> None:
-        src = FUSED_GR.read_text(encoding="utf-8")
+        src = fused_gr_text()
         enabled = extract_function_body(src, "fused_gr_hc_soa128_enabled")
         self.assertIn("hc_wide_enabled()", enabled)
         self.assertIn("hc_wide_enabled()", extract_function_body(src, "fused_gr_q8_wide"))
