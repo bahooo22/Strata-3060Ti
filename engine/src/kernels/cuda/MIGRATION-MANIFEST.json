@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T17:16:06Z",
+ "generated_utc": "2026-12-18T17:28:18Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "b25c32b66",
+ "head_commit": "b6a0bf34d",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -2917,6 +2917,132 @@
        "file": "engine/src/kernels/cuda/iq/iq_grouped.cuh",
        "header_lines": 4,
        "include_line_in_entry": 626
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "loop",
+   "move_commit": "7b5faa3b7",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/loop_adapter.cu",
+     "entry_path": "engine/src/kernels/cuda/loop/loop_adapter.cu",
+     "split_commit": "f666e6d42",
+     "parent_line_count": 1724,
+     "pure_move": true,
+     "monolith_lines_mapped": 1699,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          319
+         ],
+         "mono_span": [
+          23,
+          337
+         ]
+        }
+       ],
+       "mapped_lines": 315,
+       "segment_lines": 315,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e6ccb3d52d08f76ba934d2204e306084305ca02cfe7b254ee35e47549c85ef1a",
+       "file": "engine/src/kernels/cuda/loop/loop_adapter_store.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 23
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          370
+         ],
+         "mono_span": [
+          338,
+          703
+         ]
+        }
+       ],
+       "mapped_lines": 366,
+       "segment_lines": 366,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a9302a88026b35d1209c89c9aa673aa794a5f04a88cb9b17cafff520cd988323",
+       "file": "engine/src/kernels/cuda/loop/loop_adapter_kernels.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 24
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          371
+         ],
+         "mono_span": [
+          704,
+          1070
+         ]
+        }
+       ],
+       "mapped_lines": 367,
+       "segment_lines": 367,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "105e50311a49e73b7b87e36976538e45dde5d86c6f575d4291303d8de2326def",
+       "file": "engine/src/kernels/cuda/loop/loop_adapter_upload.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 25
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          304
+         ],
+         "mono_span": [
+          1073,
+          1372
+         ]
+        }
+       ],
+       "mapped_lines": 300,
+       "segment_lines": 300,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "aab565f98102bff1eb4d130e2c33e3f9ad8230db358158bd92256ab32f2f0946",
+       "file": "engine/src/kernels/cuda/loop/loop_adapter_api.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 28
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          355
+         ],
+         "mono_span": [
+          1373,
+          1723
+         ]
+        }
+       ],
+       "mapped_lines": 351,
+       "segment_lines": 351,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6a086ce3f7244b74e24ba5f9d30eb5be7c7a77f2de048ff08817afc1824f69fc",
+       "file": "engine/src/kernels/cuda/loop/loop_adapter_ops.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 29
       }
      ]
     }
