@@ -2258,6 +2258,11 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     static const long kMoeTrack = 16;   // expert groups whose up/relu/down get their own events
     static double mgacc[7] = {0, 0, 0, 0, 0, 0, 0}, mhacc[7] = {0, 0, 0, 0, 0, 0, 0}, mgspan = 0.0;
     static long mtracked = 0;
+    // the kernel curve is steep below T=256 (8.38 TF/s at T=64 against 14.66 at T=384), so a layer whose groups are
+    // uneven costs time the average-T estimate hides; this histogram says which side of the cliff the real batches run
+    static long long k_hist[5] = {0, 0, 0, 0, 0};   // k<64, 64..127, 128..255, 256..511, >=512
+    static long long k_rows = 0, k_groups = 0, k_rows_b[5] = {0, 0, 0, 0, 0};
+    static int k_min = 2147483647, k_max = 0;
     static int msamples = 0;
     int mslot = -1;
     if (prof_mo) {
@@ -2456,6 +2461,17 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         const int64_t r0 = g_r0[(size_t)gi];
         const int64_t r1 = gi + 1 < ngroups ? g_r0[(size_t)gi + 1] : pairs;
         const int64_t k = r1 - r0;
+        if (prof_mo) {
+            static const int kBEdges[] = {64, 128, 256, 512};
+            int b = 0;
+            while (b < 4 && k >= kBEdges[b]) ++b;
+            ++k_hist[b];
+            k_rows_b[b] += (long long)k;
+            k_rows += (long long)k;
+            ++k_groups;
+            k_min = std::min(k_min, (int)k);
+            k_max = std::max(k_max, (int)k);
+        }
         const int64_t off = r0;
         const int sl = g_slot[(size_t)gi];
         if (g_job[(size_t)gi] >= 0) slot_finish(sl, g_job[(size_t)gi]);
@@ -2549,11 +2565,23 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
                         (slot_host_ms - p_slot) / wd, (stage_wait_ms - p_stage) / wd, (copy_wait_ms - p_copy) / wd,
                         (dma_enq_ms - p_dma) / wd, (stream_wait_ms - p_sw) / wd,
                         (double)(staged_bytes - p_bytes) / (wd * 1073741824.0));
+            const double mean_k = k_groups ? (double)k_rows / (double)k_groups : 0.0;
+            std::printf("moe group k: %lld groups, mean %.0f, min %d, max %d, buckets <64/%lld 64-127/%lld "
+                        "128-255/%lld 256-511/%lld >=512/%lld\n",
+                        k_groups, mean_k, k_min == 2147483647 ? 0 : k_min, k_max,
+                        k_hist[0], k_hist[1], k_hist[2], k_hist[3], k_hist[4]);
+            std::printf("moe group rows: %lld%% in k<64, %lld%% in 64-127, %lld%% in 128-255, %lld%% in 256-511, "
+                        "%lld%% in >=512\n",
+                        k_rows ? 100 * k_rows_b[0] / k_rows : 0, k_rows ? 100 * k_rows_b[1] / k_rows : 0,
+                        k_rows ? 100 * k_rows_b[2] / k_rows : 0, k_rows ? 100 * k_rows_b[3] / k_rows : 0,
+                        k_rows ? 100 * k_rows_b[4] / k_rows : 0);
             std::fflush(stdout);
             p_slot = slot_host_ms; p_stage = stage_wait_ms; p_copy = copy_wait_ms; p_dma = dma_enq_ms; p_sw = stream_wait_ms;
             p_bytes = staged_bytes;
             for (int k = 0; k < 7; ++k) { mgacc[k] = 0.0; mhacc[k] = 0.0; }
             mgspan = 0.0; mtracked = 0; msamples = 0; mwin = 0; w_loop = 0.0; w_groups = 0;
+            k_rows = 0; k_groups = 0; k_min = 2147483647; k_max = 0;
+            for (int b = 0; b < 5; ++b) { k_hist[b] = 0; k_rows_b[b] = 0; }
         }
     }
     }
@@ -2995,26 +3023,45 @@ void gpu_microbench(const Geometry& g, const Weights& w, int iters) {
         cu(cudaMalloc(&d_xqe, xqe), "xqe"); cu(cudaMalloc(&d_xqf, xqf), "xqf");
         cu(cudaMalloc(&d_yf, (size_t)T * ff * sizeof(float)), "yf"); cu(cudaMalloc(&d_ye, (size_t)T * e * sizeof(float)), "ye");
         cu(cudaMemset(d_xqe, 0, xqe), "m1"); cu(cudaMemset(d_xqf, 0, xqf), "m2");
-        auto prefill = [&](void* xq, int ty, void* w, float* y, int64_t N, int64_t K, const char* tag, int rows) {
+        // STRATA_NEMOTRON_BENCH_POOL=n replays the n expert weight blocks of a layer instead of one: the engine
+        // hands every group a different block, and if the in-situ rate drop is L2 or DRAM behaviour, the curve
+        // follows the pool size while a single reused block stays at the peak the plan quotes.
+        int pool = 1;
+        if (const char* ps = std::getenv("STRATA_NEMOTRON_BENCH_POOL")) pool = std::max(1, std::atoi(ps));
+        std::vector<void*> up_pool, dn_pool;
+        for (int i = 0; i < pool; ++i) {
+            void* u = nullptr;
+            void* d = nullptr;
+            if (cudaMalloc(&u, up_bytes) != cudaSuccess || cudaMalloc(&d, dn_bytes) != cudaSuccess) break;
+            cu(cudaMemcpy(u, f.tensor_data(*ml->ffn_up_exps), up_bytes, cudaMemcpyHostToDevice), "up pool copy");
+            cu(cudaMemcpy(d, f.tensor_data(*ml->ffn_down_exps), dn_bytes, cudaMemcpyHostToDevice), "dn pool copy");
+            up_pool.push_back(u);
+            dn_pool.push_back(d);
+        }
+        auto prefill = [&](void* xq, int ty, void* w, float* y, int64_t N, int64_t K, const char* tag, int rows,
+                           const std::vector<void*>& wp) {
             cu(cudaEventRecord(a, st), "ev");
             for (int i = 0; i < iters; ++i)
-                strata::kernels::dense_i8_tc_prefill_from_q8(xq, ty, w, y, rows, N, K, N, 0.0f, st);
+                strata::kernels::dense_i8_tc_prefill_from_q8(xq, ty, wp.empty() ? w : wp[(size_t)i % wp.size()],
+                                                             y, rows, N, K, N, 0.0f, st);
             cu(cudaEventRecord(b, st), "ev");
             cu(cudaStreamSynchronize(st), "sync");
             float ms = 0; cu(cudaEventElapsedTime(&ms, a, b), "el");
             const double us = ms * 1000.0 / iters;
             const double tflops = 2.0 * rows * (double)N * (double)K / (us * 1e-6) / 1e12;
-            std::printf("bench %-10s: %8.1f us/call (T=%d N=%lld K=%lld) %6.2f TFLOP/s  %6.2f GB/s\n",
-                        tag, us, rows, (long long)N, (long long)K, tflops,
+            std::printf("bench %-10s: %8.1f us/call (T=%d N=%lld K=%lld pool=%d) %6.2f TFLOP/s  %6.2f GB/s\n",
+                        tag, us, rows, (long long)N, (long long)K, (int)wp.size() ? (int)wp.size() : 1, tflops,
                         (double)(rows * (size_t)(N / 32) * 36 + (size_t)N * strata::quant::row_bytes(ty, K)
                                  + (size_t)rows * N * sizeof(float)) / (us * 1e3));
             std::fflush(stdout);
         };
         for (int ti = 0; ti < nT; ++ti) {
             const int rows = tList[ti];
-            prefill(d_xqe, up_type, d_up, d_yf, ff, e, "tc_up", rows);
-            prefill(d_xqf, dn_type, d_dn, d_ye, e, ff, "tc_down", rows);
+            prefill(d_xqe, up_type, d_up, d_yf, ff, e, "tc_up", rows, up_pool);
+            prefill(d_xqf, dn_type, d_dn, d_ye, e, ff, "tc_down", rows, dn_pool);
         }
+        for (void* p : up_pool) cudaFree(p);
+        for (void* p : dn_pool) cudaFree(p);
         cudaFree(d_dn); cudaFree(d_xqe); cudaFree(d_xqf); cudaFree(d_yf); cudaFree(d_ye);
     }
     cu(cudaEventDestroy(a), "ev");
