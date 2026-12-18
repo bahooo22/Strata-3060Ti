@@ -2,8 +2,8 @@
 // The arithmetic matches the CPU reference (nemotron_forward.cpp); quantized matvecs use the strata_kernels
 // native_mmvq family (IQ4_NL / IQ4_XS / Q8_0 via q8_1 activations), attention is three small kernels over an fp16
 // K/V cache; Mamba-2 conv/scan and RMSNorm stay on the CPU.
-#include "nemotron_gpu.hpp"
-#include "nemotron_fa.cuh"
+#include "gpu/gpu.hpp"
+#include "fa.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -23,7 +23,7 @@
 #include <mutex>
 #include <condition_variable>
 
-#include "nemotron_tensor.hpp"
+#include "tensor/tensor.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
 #include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/iq_kernels.hpp"

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "nemotron_geometry.hpp"
+#include "geometry/geometry.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
 namespace strata::nemotron {

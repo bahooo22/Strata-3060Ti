@@ -4,7 +4,7 @@
 // scan (dA = exp(softplus(dt) * A)), y + x*D, y = silu(z) * y, grouped RMSNorm, ssm_out.
 // MoE: sigmoid gating, selection bias exp_probs_b, top-6, sum-normalized weights * 2.5, ReLU^2 experts,
 // shared expert (ReLU^2) added.
-#include "nemotron_forward.hpp"
+#include "forward/forward.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "nemotron_tensor.hpp"
+#include "tensor/tensor.hpp"
 #include "strata/quant/types.hpp"
 
 namespace strata::nemotron {

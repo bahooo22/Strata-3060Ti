@@ -2,15 +2,15 @@
 # the engine core (generate.cpp) only includes the entry and dispatches: strata::nemotron::run(argc, argv).
 # Opt-in: STRATA_BUILD_NEMOTRON=ON (the default build has no Nemotron; `strata --families` lists it only in this build).
 add_library(strata_nemotron STATIC
-    src/nemotron/nemotron_geometry.cpp
-    src/nemotron/nemotron_tensor.cpp
-    src/nemotron/nemotron_weights.cpp
-    src/nemotron/nemotron_forward.cpp
-    src/nemotron/nemotron_tokenizer.cpp
-    src/nemotron/nemotron_http.cpp
-    src/nemotron/nemotron_serve.cpp
-    src/nemotron/nemotron_gpu.cu
-    src/nemotron/nemotron_main.cpp)
+    src/nemotron/geometry/geometry.cpp
+    src/nemotron/tensor/tensor.cpp
+    src/nemotron/weights/weights.cpp
+    src/nemotron/forward/forward.cpp
+    src/nemotron/tokenizer/tokenizer.cpp
+    src/nemotron/http/http.cpp
+    src/nemotron/serve/serve.cpp
+    src/nemotron/gpu/gpu.cu
+    src/nemotron/cli/main.cpp)
 target_include_directories(strata_nemotron PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src/nemotron)

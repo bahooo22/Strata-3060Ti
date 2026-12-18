@@ -1,6 +1,6 @@
 // src/nemotron/nemotron_http.cpp - a minimal OpenAI-compatible HTTP server for the Nemotron 3.5 Lightning CUDA path.
 // Greedy decode only; one request at a time (the decode path is stateful).  No deps beyond winsock2.
-#include "nemotron_http.hpp"
+#include "http/http.hpp"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -25,10 +25,10 @@
 #include <utility>
 #include <vector>
 
-#include "nemotron_gpu.hpp"
-#include "nemotron_geometry.hpp"
-#include "nemotron_tokenizer.hpp"
-#include "nemotron_weights.hpp"
+#include "gpu/gpu.hpp"
+#include "geometry/geometry.hpp"
+#include "tokenizer/tokenizer.hpp"
+#include "weights/weights.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
 namespace strata::nemotron {

@@ -15,13 +15,13 @@
 #include <type_traits>
 #include <vector>
 
-#include "nemotron_forward.hpp"
-#include "nemotron_gpu.hpp"
-#include "nemotron_geometry.hpp"
-#include "nemotron_http.hpp"
-#include "nemotron_serve.hpp"
-#include "nemotron_tokenizer.hpp"
-#include "nemotron_weights.hpp"
+#include "forward/forward.hpp"
+#include "gpu/gpu.hpp"
+#include "geometry/geometry.hpp"
+#include "http/http.hpp"
+#include "serve/serve.hpp"
+#include "tokenizer/tokenizer.hpp"
+#include "weights/weights.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
 namespace strata::nemotron {

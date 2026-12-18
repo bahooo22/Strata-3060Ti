@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "nemotron_geometry.hpp"
-#include "nemotron_weights.hpp"
+#include "geometry/geometry.hpp"
+#include "weights/weights.hpp"
 
 namespace strata::nemotron {
 

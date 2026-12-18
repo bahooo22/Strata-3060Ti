@@ -1,5 +1,5 @@
 // src/nemotron/nemotron_serve.cpp - the Strata engine stdin/stdout line protocol for Nemotron 3.5 Lightning.
-#include "nemotron_serve.hpp"
+#include "serve/serve.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "nemotron_gpu.hpp"
-#include "nemotron_tokenizer.hpp"
+#include "gpu/gpu.hpp"
+#include "tokenizer/tokenizer.hpp"
 
 namespace strata::nemotron {
 

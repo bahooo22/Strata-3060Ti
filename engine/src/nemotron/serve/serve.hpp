@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <string>
 
-#include "nemotron_geometry.hpp"
-#include "nemotron_weights.hpp"
+#include "geometry/geometry.hpp"
+#include "weights/weights.hpp"
 #include "strata/artifact/gguf_reader.hpp"
 
 namespace strata::nemotron {

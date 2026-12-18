@@ -2,7 +2,7 @@
 // (tokenizer.ggml.model = gpt2, pre = pixtral -> tekken-like pre-split + ignore_merges, as llama.cpp's
 // LLAMA_VOCAB_PRE_TYPE_TEKKEN branch).  The vocabulary arrays are read straight from the GGUF header: the shared
 // MetaValue keeps only a sample of huge string arrays, so the tokenizer scans the kv section itself.
-#include "nemotron_tokenizer.hpp"
+#include "tokenizer/tokenizer.hpp"
 
 #include <climits>
 #include <cstdint>
