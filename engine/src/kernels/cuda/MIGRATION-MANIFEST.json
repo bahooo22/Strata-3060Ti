@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-18T17:52:34Z",
+ "generated_utc": "2026-12-18T18:06:12Z",
  "branch": "task/NEMOTRON-2026-12-17",
- "head_commit": "4e9814e93",
+ "head_commit": "a6069387d",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -5451,6 +5451,110 @@
        "file": "engine/src/kernels/cuda/sampler/sampler_api_spec.cuh",
        "header_lines": 4,
        "include_line_in_entry": 56
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "vhead",
+   "move_commit": "e2ce3a2b7",
+   "monoliths": [
+    {
+     "upstream_path": "engine/src/kernels/cuda/vhead_bitplane.cu",
+     "entry_path": "engine/src/kernels/cuda/vhead/vhead_bitplane.cu",
+     "split_commit": "106030c30",
+     "parent_line_count": 1207,
+     "pure_move": true,
+     "monolith_lines_mapped": 1134,
+     "parts": [
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          385
+         ],
+         "mono_span": [
+          74,
+          454
+         ]
+        }
+       ],
+       "mapped_lines": 381,
+       "segment_lines": 381,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d2cf09cbd37527d0d45310d0a292243f84f8e577b5205da67395103919bb1257",
+       "file": "engine/src/kernels/cuda/vhead/vhead_bitplane_repack.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 74
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          345
+         ],
+         "mono_span": [
+          455,
+          795
+         ]
+        }
+       ],
+       "mapped_lines": 341,
+       "segment_lines": 341,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "7f56119b561cc1cd30ce89a1effde9f4faea42c58f5667e5d666f8c49edd6d63",
+       "file": "engine/src/kernels/cuda/vhead/vhead_bitplane_stage1.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 75
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          151
+         ],
+         "mono_span": [
+          796,
+          942
+         ]
+        }
+       ],
+       "mapped_lines": 147,
+       "segment_lines": 147,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "e6800c47ac4f38ac14fb0b1d873ff92886a6550da739348546959d791a24eb7f",
+       "file": "engine/src/kernels/cuda/vhead/vhead_bitplane_eval.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 76
+      },
+      {
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          269
+         ],
+         "mono_span": [
+          943,
+          1207
+         ]
+        }
+       ],
+       "mapped_lines": 265,
+       "segment_lines": 265,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ae4040a52db557987115090a3414064ebb3536f601e582098eb03af76a9cfad6",
+       "file": "engine/src/kernels/cuda/vhead/vhead_bitplane_host.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 77
       }
      ]
     }
