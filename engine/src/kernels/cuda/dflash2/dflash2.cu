@@ -9,7 +9,7 @@
 #include "strata/core/r9700_q4_draft.hpp"
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/nv8211.hpp"
-#include "common/s26_tsum.cuh"
+#include "../common/s26_tsum.cuh"
 
 #if !defined(__HIPCC__)
 #include <cuda_bf16.h>
