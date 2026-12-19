@@ -1,0 +1,23 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ SilentEngine.test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence _
+
+self = <serve.test_server.SilentEngine testMethod=test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence>
+
+    def test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence(self):
+        self._as_a_posix_pc()
+        # #9850: on POSIX, SIGABRT (-6) with no GPU/RAM/watchdog evidence in the log is an explicit abort, not an OOM kill
+        import tempfile
+        engine = self.bare(0.3)
+        with tempfile.TemporaryDirectory() as d:
+            engine.log_path = os.path.join(d, "e.log")
+            open(engine.log_path, "w").close()
+            engine.proc.poll.return_value = -6
+            note = engine.death_note()
+>       self.assertIn("aborted", note)
+E       AssertionError: 'aborted' not found in "The usual cause is running out of RAM: Linux then ends the biggest program (check: sudo dmesg | grep -i -E 'killed process|out of memory'); Windows slows down instead. Close other programs or use a smaller model (Q2_0 / IQ2_XS)."
+
+terminal\serve\test_server.py:6369: AssertionError
+=========================== short test summary info ===========================
+FAILED terminal\serve\test_server.py::SilentEngine::test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence
+1 failed in 1.79s

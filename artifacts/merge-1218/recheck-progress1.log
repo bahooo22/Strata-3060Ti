@@ -1,0 +1,11 @@
+Timeout (0:01:30)!
+Thread 0x000116ac (most recent call first):
+  File "C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal\tests\terminal\test_progress_words.py", line 178 in _qwen36_files
+  File "C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal\tests\terminal\test_progress_words.py", line 212 in test_the_picture_reader_counts_by_its_own_figure
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py", line 589 in _callTestMethod
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py", line 634 in run
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\case.py", line 690 in __call__
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\suite.py", line 122 in run
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\suite.py", line 84 in __call__
+  File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\unittest\runner.py", line 240 in run
+  File "<string>", line 8 in <module>

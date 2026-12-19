@@ -1,0 +1,72 @@
+tools/check: 2026-12-19 02:48:28, python 3.12.9, scratch E:\Temp\strata-check-5mipbaza
+... py-tools
+    py-tools failed
+
+step      status  passed  failed  skipped    time
+--------  ------  ------  ------  -------  ------
+py-tools  FAILED    2859      29      109  21m44s
+
+FAILED in py-tools (29):
+  terminal.tools.test_exit_with_parent.ExitWithParent::test_a_packer_ends_with_the_process_that_started_it
+  terminal.tools.test_exit_with_parent.ExitWithParent::test_the_control_cli_ends_with_the_host_that_started_it
+  terminal.tools.test_mtp_fetch.OneAtATime::test_a_download_ends_with_the_process_that_started_it
+  terminal.tools.test_mtp_fetch.OneAtATime::test_the_shell_style_flag_still_follows_a_direct_parent
+  terminal.tools.test_no_llama_download.NoLlamaDownload::test_no_script_dockerfile_or_workflow_fetches_or_requires_a_llama_cpp_tree
+  terminal.tools.test_qwen4_gsq_rco.Offering::test_mac_never_offers_them_and_intel_arc_offers_them_from_0_1_76
+  terminal.tools.test_qwen4_install_parts.TierParts::test_the_bar_does_not_reach_100_before_the_last_file
+  terminal.tools.test_qwen4_intake.TablesMatchTheSources::test_cuda_and_hip_lists
+  terminal.tools.test_qwen4_intake.TablesMatchTheSources::test_expert_pair_rule_matches_the_cuda_function
+  terminal.tools.test_qwen4_intake.TablesMatchTheSources::test_mmvq_lists
+  terminal.tools.test_qwen4_intel_tiers.Offer::test_the_tiers_are_offered_whatever_the_engine_declares_or_holds
+  terminal.tools.test_qwen4_offered_builds.OfferedBuilds::test_intel_arc_offers_the_gguf_builds_first_then_the_tiers_and_opens_on_ud_q4_k_xl
+  terminal.tools.test_qwen4_offered_builds.OfferedBuilds::test_the_catalog_rows_follow_the_backend_of_the_pc
+  terminal.tools.test_setup_feed_models.OwnPathModel::test_it_joins_the_own_path_families
+  terminal.tools.test_setup_menu.FamilyOrder::test_the_menu_order_on_nvidia
+  terminal.tools.test_setup_model_pins.EveryFileIsPinned::test_the_picture_reader_of_every_family
+  terminal.tools.test_setup_qwen36.Qwen36Entries::test_pinned_and_hashed
+  terminal.tools.test_setup_qwen4.Install::test_the_intel_card_reaches_the_main_route_through_the_install_whatever_its_memory
+  terminal.tools.test_strata_mcp.LocalFilesOnDiskTest::test_sqv2_20_recognized_without_run_config
+  tools.test_check_links.LinkCheck::test_current_pages_have_no_broken_local_links
+  tools.test_make_share_bundle.ShareBundle::test_cuda12_with_sm120_is_refused
+  tools.test_make_share_bundle.ShareBundle::test_cuda13_below_the_floor_is_refused
+  tools.test_make_share_bundle.ShareBundle::test_dry_run_prints_both_calls_and_writes_nothing
+  tools.test_make_share_bundle.ShareBundle::test_empty_archs_is_a_refusal_not_an_ok
+  tools.test_make_share_bundle.ShareBundle::test_missing_binary_is_refused_with_rc2
+  tools.test_make_share_bundle.ShareBundle::test_rules_come_from_setup
+  tools.test_q36_divergence_trace.ProcessTests::test_early_stop_kills_dummy_tree_without_orphan
+  tools.test_q36_divergence_trace.ProcessTests::test_self_test
+  tools.test_settings_register.SettingsRegister::test_every_entry_has_a_valid_status
+  log: E:\Temp\strata-check-5mipbaza\py-tools.log
+
+SKIPPED, with the reason:
+  py-tools          24  the container entry point runs in a Linux image (POSIX sh with GNU tools)
+  py-tools          18  no C++ compiler
+  py-tools          10  the stand-in demangler is a #!/bin/sh script; Windows cannot run it as a program (needs a POSIX shell and exec of a shebang file)
+  py-tools           9  the fixtures are POSIX sysfs trees with links
+  py-tools           7  no tokenizer (set STRATA_TOKENIZER or STRATA_GGUF_PY)
+  py-tools           4  needs Linux and gcc
+  py-tools           4  STRATA_QWEN4_HF_DIR is not set
+  py-tools           3  POSIX stand-in cmake
+  py-tools           3  POSIX sh
+  py-tools           3  the real tokenizer.json of the SQ-96 file is not on this machine (LING32_TOKENIZER_JSON)
+  py-tools           3  POSIX process states
+  py-tools           3  POSIX build.sh test requires a POSIX shell
+  py-tools           2  STRATA_Q4_BRIDGE_TEST_EXE not set to a built test_q4_cache_bridge
+  py-tools           2  os.kill(pid, 0) is a probe on macOS and Linux only
+  py-tools           1  Linux only
+  py-tools           1  the 0.1.40.2 HIP zip is not here
+  py-tools           1  sh, cmake and ninja
+  py-tools           1  set LING32_STRATA=<Ling-3.2-Air-SQ-96.strata> to check the embedded template and tokenizer
+  py-tools           1  needs bash (POSIX)
+  py-tools           1  set STRATA_LIVE_HF=1 to read real headers from Hugging Face
+  py-tools           1  the runner uses os.wait4
+  py-tools           1  POSIX paths
+  py-tools           1  POSIX process groups
+  py-tools           1  llama.cpp's ggml-vocab-qwen35.gguf test vectors are not here
+  py-tools           1  needs a POSIX bash
+  py-tools           1  squashfs-tools not installed
+  py-tools           1  no two ELF files here
+  py-tools           1  no 64-bit ELF here
+
+check: 0 passed, 1 failed, 0 not run (of 1 steps)
+scratch kept: E:\Temp\strata-check-5mipbaza

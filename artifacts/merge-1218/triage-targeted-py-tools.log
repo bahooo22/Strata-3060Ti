@@ -1,0 +1,28 @@
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_cuda12_with_sm120_is_refused
+
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_cuda13_below_the_floor_is_refused
+
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_dry_run_prints_both_calls_and_writes_nothing
+
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_empty_archs_is_a_refusal_not_an_ok
+
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_missing_binary_is_refused_with_rc2
+
+ERROR: found no collectors for C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py::ShareBundle::test_rules_come_from_setup
+
+
+=================================== ERRORS ====================================
+______________ ERROR collecting tools/test_make_share_bundle.py _______________
+ImportError while importing test module 'C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\test_make_share_bundle.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools\test_make_share_bundle.py:17: in <module>
+    import make_share_bundle as msb  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ModuleNotFoundError: No module named 'make_share_bundle'
+=========================== short test summary info ===========================
+ERROR tools/test_make_share_bundle.py
+1 error in 1.29s

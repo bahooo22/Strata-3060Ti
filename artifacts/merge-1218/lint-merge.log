@@ -1,0 +1,18 @@
+КАРТА: C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\nemotron (37 файлов)
+NOTE: `engine/src/nemotron/cli/main.cpp`: шапка `// src/nemotron/nemotron_main.cpp - entry for the Nemotron 3` не соответствует `// cli: <часть>`
+NOTE: `engine/src/nemotron/forward/forward.cpp`: шапка `// src/nemotron/nemotron_forward.cpp - CPU reference forward` не соответствует `// forward: <часть>`
+NOTE: `engine/src/nemotron/forward/forward.hpp`: шапка `// src/nemotron/nemotron_forward.hpp - CPU reference forward` не соответствует `// forward: <часть>`
+NOTE: `engine/src/nemotron/geometry/geometry.cpp`: шапка `// src/nemotron/nemotron_geometry.cpp - read the nemotron_h_` не соответствует `// geometry: <часть>`
+NOTE: `engine/src/nemotron/geometry/geometry.hpp`: шапка `// src/nemotron/nemotron_geometry.hpp - the geometry of a Ne` не соответствует `// geometry: <часть>`
+NOTE: `engine/src/nemotron/gpu/fa.cuh`: шапка `// src/nemotron/nemotron_fa.cuh - the TC flash-attention pre` не соответствует `// gpu: <часть>`
+NOTE: `engine/src/nemotron/gpu/gpu.hpp`: шапка `// src/nemotron/nemotron_gpu.hpp - the first CUDA decode pat` не соответствует `// gpu: <часть>`
+NOTE: `engine/src/nemotron/http/http.hpp`: шапка `// src/nemotron/nemotron_http.hpp - a minimal OpenAI-compati` не соответствует `// http: <часть>`
+NOTE: `engine/src/nemotron/serve/serve.cpp`: шапка `// src/nemotron/nemotron_serve.cpp - the Strata engine stdin` не соответствует `// serve: <часть>`
+NOTE: `engine/src/nemotron/serve/serve.hpp`: шапка `// src/nemotron/nemotron_serve.hpp - the Strata engine's std` не соответствует `// serve: <часть>`
+NOTE: `engine/src/nemotron/tensor/tensor.cpp`: шапка `// src/nemotron/nemotron_tensor.cpp - row-wise dequant (host` не соответствует `// tensor: <часть>`
+NOTE: `engine/src/nemotron/tensor/tensor.hpp`: шапка `// src/nemotron/nemotron_tensor.hpp - a GGUF matrix as the N` не соответствует `// tensor: <часть>`
+NOTE: `engine/src/nemotron/tokenizer/tokenizer.cpp`: шапка `// src/nemotron/nemotron_tokenizer.cpp - GPT-2 byte-level BP` не соответствует `// tokenizer: <часть>`
+NOTE: `engine/src/nemotron/tokenizer/tokenizer.hpp`: шапка `// src/nemotron/nemotron_tokenizer.hpp - GPT-2 byte-level BP` не соответствует `// tokenizer: <часть>`
+NOTE: `engine/src/nemotron/weights/weights.cpp`: шапка `// src/nemotron/nemotron_weights.cpp - bind the Nemotron 3.5` не соответствует `// weights: <часть>`
+NOTE: `engine/src/nemotron/weights/weights.hpp`: шапка `// src/nemotron/nemotron_weights.hpp - the trunk tensors of ` не соответствует `// weights: <часть>`
+LINT OK (0 нарушений, 16 заметок)

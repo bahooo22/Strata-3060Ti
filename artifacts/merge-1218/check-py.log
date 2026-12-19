@@ -1,0 +1,77 @@
+tools/check: 2026-12-19 00:36:18, python 3.12.9, scratch E:\Temp\strata-check-eqx6az3b
+... py-tests
+    py-tests failed
+... py-tools
+    py-tools failed
+... py-serve
+    py-serve failed
+... docs
+    docs failed
+
+step      status  passed  failed  skipped    time
+--------  ------  ------  ------  -------  ------
+py-tests  FAILED       0       0        0  60m00s  timed out after 3600 s
+py-tools  FAILED       0       0        0  20m00s  timed out after 1200 s
+py-serve  FAILED    2799      11      141  20m15s
+docs      FAILED       5       2        0   0m19s  HIT: engine/src/kernels/cuda/iq/iq_tq.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/iq/iq_ud.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/sampler/sampler_core.
+
+FAILED in py-tests (1):
+  timeout
+  log: E:\Temp\strata-check-eqx6az3b\py-tests.log
+
+FAILED in py-tools (1):
+  timeout
+  log: E:\Temp\strata-check-eqx6az3b\py-tools.log
+
+FAILED in py-serve (11):
+  serve.test_deterministic_flag.DeterministicFlag::test_greedy_probe_line_is_the_flag_alone
+  serve.test_deterministic_flag.DeterministicFlag::test_penalties_and_budget_still_carry_their_window
+  serve.test_deterministic_flag.DeterministicFlag::test_the_other_keys_survive
+  serve.test_deterministic_flag.DeterministicFlag::test_true_adds_the_key
+  serve.test_server.SilentEngine::test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence
+  serve.test_start_failure_hint.StartFailureHintTest::test_cuda_busy
+  serve.test_start_failure_hint.StartFailureHintTest::test_cuda_visibility
+  serve.test_start_failure_hint.StartFailureHintTest::test_ignored_budget_flag
+  serve.test_start_failure_hint.StartFailureHintTest::test_layout
+  serve.test_start_failure_hint.StartFailureHintTest::test_native_crash
+  serve.test_start_failure_hint.StartFailureHintTest::test_oom
+  log: E:\Temp\strata-check-eqx6az3b\py-serve.log
+
+FAILED in docs (2):
+  links (exit 1)
+  no new ggml / llama.cpp provenance without an allowlist entry (tools/no_ggml_allowlist.txt) (exit 1)
+  log: E:\Temp\strata-check-eqx6az3b\docs.log
+
+SKIPPED, with the reason:
+  py-serve          36  node is needed to run the page's own code
+  py-serve          31  node is not installed
+  py-serve          18  sysfs trees with symlinks: Linux
+  py-serve          10  Linux only
+  py-serve           5  no pack tokenizer here
+  py-serve           4  the anthropic package is not installed
+  py-serve           3  POSIX signal
+  py-serve           3  reads /proc and /sys
+  py-serve           3  signals
+  py-serve           3  jsonschema is not installed
+  py-serve           3  the Intel fallback is Linux only
+  py-serve           3  Windows does not let a folder go while a process runs in it, so the case cannot happen there
+  py-serve           2  the portable watcher is the POSIX path
+  py-serve           2  the .cmd wrapper keeps the pipe open after the kill (only the wrapper dies), so the close of its stdout waits for the sleeping child; a real
+  py-serve           2  Linux memfd
+  py-serve           2  set WEBTEST_MODULES (a folder with node_modules/puppeteer-core) to run the browser tests
+  py-serve           1  POSIX only
+  py-serve           1  SIGSEGV is the POSIX signal; the Windows path is tested by CPython itself
+  py-serve           1  strata-inkling binary not built yet
+  py-serve           1  PR_SET_PDEATHSIG is Linux
+  py-serve           1  the schema check needs jsonschema
+  py-serve           1  symlinks need privileges on Windows
+  py-serve           1  needs SIGSTOP to freeze the fake engine
+  py-serve           1  no AMD driver (atiadlxx.dll) or no AMD card here
+  py-serve           1  child reaping is checked through /proc
+  py-serve           1  node is not on PATH
+  py-serve           1  node is not on PATH here
+
+check: 0 passed, 4 failed, 0 not run (of 4 steps)
+scratch kept: E:\Temp\strata-check-eqx6az3b
+CHECK_RC=1
+CHECK-PY-DONE

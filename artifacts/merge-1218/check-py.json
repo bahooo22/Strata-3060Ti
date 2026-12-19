@@ -1,0 +1,97 @@
+[
+ {
+  "step": "py-tests",
+  "status": "failed",
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0,
+  "seconds": 3600.2,
+  "reason": "timed out after 3600 s",
+  "failures": [
+   "timeout"
+  ],
+  "skips": {},
+  "log": "E:\\Temp\\strata-check-eqx6az3b\\py-tests.log"
+ },
+ {
+  "step": "py-tools",
+  "status": "failed",
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0,
+  "seconds": 1200.2,
+  "reason": "timed out after 1200 s",
+  "failures": [
+   "timeout"
+  ],
+  "skips": {},
+  "log": "E:\\Temp\\strata-check-eqx6az3b\\py-tools.log"
+ },
+ {
+  "step": "py-serve",
+  "status": "failed",
+  "passed": 2799,
+  "failed": 11,
+  "skipped": 141,
+  "seconds": 1215.9,
+  "reason": "",
+  "failures": [
+   "serve.test_deterministic_flag.DeterministicFlag::test_greedy_probe_line_is_the_flag_alone",
+   "serve.test_deterministic_flag.DeterministicFlag::test_penalties_and_budget_still_carry_their_window",
+   "serve.test_deterministic_flag.DeterministicFlag::test_the_other_keys_survive",
+   "serve.test_deterministic_flag.DeterministicFlag::test_true_adds_the_key",
+   "serve.test_server.SilentEngine::test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_cuda_busy",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_cuda_visibility",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_ignored_budget_flag",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_layout",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_native_crash",
+   "serve.test_start_failure_hint.StartFailureHintTest::test_oom"
+  ],
+  "skips": {
+   "the anthropic package is not installed": 4,
+   "POSIX only": 1,
+   "no pack tokenizer here": 5,
+   "node is needed to run the page's own code": 36,
+   "POSIX signal": 3,
+   "SIGSEGV is the POSIX signal; the Windows path is tested by CPython itself": 1,
+   "strata-inkling binary not built yet": 1,
+   "Linux only": 10,
+   "PR_SET_PDEATHSIG is Linux": 1,
+   "the portable watcher is the POSIX path": 2,
+   "node is not installed": 31,
+   "the .cmd wrapper keeps the pipe open after the kill (only the wrapper dies), so the close of its stdout waits for the sleeping child; a real": 2,
+   "Linux memfd": 2,
+   "reads /proc and /sys": 3,
+   "the schema check needs jsonschema": 1,
+   "signals": 3,
+   "symlinks need privileges on Windows": 1,
+   "needs SIGSTOP to freeze the fake engine": 1,
+   "jsonschema is not installed": 3,
+   "no AMD driver (atiadlxx.dll) or no AMD card here": 1,
+   "sysfs trees with symlinks: Linux": 18,
+   "the Intel fallback is Linux only": 3,
+   "child reaping is checked through /proc": 1,
+   "Windows does not let a folder go while a process runs in it, so the case cannot happen there": 3,
+   "set WEBTEST_MODULES (a folder with node_modules/puppeteer-core) to run the browser tests": 2,
+   "node is not on PATH": 1,
+   "node is not on PATH here": 1
+  },
+  "log": "E:\\Temp\\strata-check-eqx6az3b\\py-serve.log"
+ },
+ {
+  "step": "docs",
+  "status": "failed",
+  "passed": 5,
+  "failed": 2,
+  "skipped": 0,
+  "seconds": 19.1,
+  "reason": "HIT: engine/src/kernels/cuda/iq/iq_tq.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/iq/iq_ud.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/sampler/sampler_core.",
+  "failures": [
+   "links (exit 1)",
+   "no new ggml / llama.cpp provenance without an allowlist entry (tools/no_ggml_allowlist.txt) (exit 1)"
+  ],
+  "skips": {},
+  "log": "E:\\Temp\\strata-check-eqx6az3b\\docs.log"
+ }
+]

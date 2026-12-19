@@ -1,0 +1,1873 @@
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe -m pytest -q -p no:cacheprovider -o junit_family=xunit2 --junitxml=E:\Temp\strata-check-5mipbaza\py-tools.xml --maxfail=1000000 --durations=25 --durations-min=2 C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_appimage_elf.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_bench_eviction.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_bench_host.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_build_cuda_windows.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_build_sycl_windows.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_build_windows_bats.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_bundle_system_notices.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_calibrate.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_calibration_engine_key.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_check_lookup_window_serve.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_disabled.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_growth.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_http_smoke.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_isolation.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_parity.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_cache_soak.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_conversation_restore_speed.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_cyrillic_paths.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_dflash2_pack.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_dflash2_vocab.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_dit_rope.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_dll_closure.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_docker_entrypoint.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_download_source.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_draft_vocab.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_early_close_import.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_effort_end_args.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_engine_targets.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_exit_with_parent.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_extract_qwen4_strp.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_feed_model_install_realfile.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_force_check_neutral.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_func_attr_scope.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gfx906_build_files.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gguf_paths.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gguf_reader_malformed.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gguf_tqp.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gitignore_engine_feed.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gpustat_vram_total.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_gsq_mtp_patch.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_hy4_tokenizer.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_inkling_tokenizer.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_iq2xs_host_tables.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_iq_pack.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_kfd_gpus.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_kqp_fix_marker.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_ling32_tokenizer.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_ling32_tokenizer_convert.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_linux_intel_arch_0178.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_logits_dump.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mac_build_engine_shape.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_make_profile.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_make_profile_mix.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_metal_g13_index_pattern.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mgpu_identity.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mtp_fetch.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mtp_fetch_repo.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mtp_fetch_slow.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mtp_qwen4_rt.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_mtp_rt_shapes.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_neutral_profile.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_no_llama_download.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_no_memory_plan_text.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_nvfp4_convert_argv.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_nvfp4_local_pack.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_nvfp4_verify_gguf_ple.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_package_engine_main_route.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_par_load.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_picture_defaults.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_png_write.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_pool_plan.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_q4_bridge_train.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_q4_lite_packages_keep_strata.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qi21_glue.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qi21_noise.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qi21_pixels.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qi21_sampler.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qimage.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_quant_formats_hf.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_quant_header.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_quant_header_names.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_quant_quality_args.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_delete_version.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_download_label.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_engine_gate.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_expected_files_backend.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_gsq_rco.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_hosts.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_install_parts.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_intake.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_intel_auto.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_intel_tier_cards.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_intel_tiers.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_kquants.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_main_drafter_repair.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_missing_files.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_models_folder_agree.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_mtp_key_repair.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_mtp_repair_0231_config.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_mtp_repair_load.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_mtp_rt.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_mtp_strata_rt.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_off_stale.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_offered_builds.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_optional_checked.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_prepared_paths_follow_the_folder.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_split_gguf.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_tok_intake.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_vision_gate.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_qwen4_vram_unknown_mtp.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_research_run.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_run_strata_image.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_sdcpp_dit.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_sdcpp_noise.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_sdcpp_vae.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_amd.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_auto_drafter.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_bench_tips.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_build_archs.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_build_dir.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_cards_029.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_choices.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_cmake_paths.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_coder_pin.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_component_start.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_compute_mode.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_config.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_configs.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_container_ram.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_control_argv.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_cuda_repo.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_disk_room.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_dl_fix.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_download.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_download_length.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_download_tail.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_draft_vocab.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_drafter_refresh.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_engine_hash.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_engine_keep.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_feed_engine.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_feed_models.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_find_tool.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_gbk_adapters.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_gguf_dir_choice.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_golden.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_gpu_fit.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_gyro.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_hotfix_tag.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_hy4.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_hybrid.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_intel_igpu.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_jsonl.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_layout_move_over.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_ling32.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_low_ram_units.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_lowram.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_mac.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_menu.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_menu_colour.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_model_pins.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_modelscope.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_next_source_line.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_nvfp4.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_oldcpu.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_older_gpus.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_own_files.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_own_qwen4_shards.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_ownfiles.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_page_file.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_parallel.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_pcie.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_peer_asymmetric.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_pins.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_probe_retry.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_prompts.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_qwen36.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_qwen4.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_qwen4_mac.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_rammode.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_remote_opt.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_rerun_size.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_risk.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_rocm_pins.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_rope.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_run_script_newlines.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_shape.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_shape_build.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_shard_check.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_sidecar_refresh.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_small_card.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_stale_stamp.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_stall_note.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_start_gpus_amd.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_strix_halo.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_switch_rules.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_sycl.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_tune_question.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_uma_pool.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_unsloth.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_unsloth_v31.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_update.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_update_gpu.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_update_pull.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_setup_update_sycl_version.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_shards.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_source_nul_bytes.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_bench.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_gguf.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_gguf_core.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_header_layouts.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_inspect.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_mcp.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_mcp_track5a.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_mcp_zombie.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_strata_tokenizer.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_sycl_build_guard.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_te_tokenizer.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_tokenizer_plain_spans.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_uma_drop_guard.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_user_args.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_vision_reader.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_vit_ctx_retry_guard.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_windows_amd_gpu.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_windows_intel_arch_0178.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal/tools\test_xe_telemetry.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_app_mode_install_gate.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_appimage_build.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_bench_results_index.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_capability_table.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_cuda_spills.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_harness_bundle.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_isa_guard.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_links.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_no_ggml.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_check_no_mmq.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_hc_soa128_contract.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_keep_symbols.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_make_share_bundle.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_prefetch_gate.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_q36_divergence_trace.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_release_grid.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_release_manifest.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_settings_register.py C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\tools\test_shared_kv_pool_contract.py
+............ssss........................s....sss............. [  2%]
+..................................................... [  3%]
+...........................................................ss....s..ssssssssssssssssssssssss....................... [  7%]
+.................ssss...F..F..................................... [  9%]
+...................................................s................ [ 12%]
+.................................................s... [ 13%]
+sss..................s.............................................. [ 16%]
+..............F.F....................................F.... [ 18%]
+.................................................sss............ [ 20%]
+ss...............sssssss................................s.......s.. [ 22%]
+................................ [ 23%]
+....F..................................................................F..............................s.FF........... [ 27%]
+............................F....................................... [ 29%]
+............................................................... [ 31%]
+..........F..................ssss....... [ 33%]
+....s......s.......................................................... [ 35%]
+...................................................................... [ 37%]
+...................................................................... [ 40%]
+............................................................... [ 42%]
+................................................................... [ 44%]
+................................................................... [ 46%]
+..F............................................................................................. [ 49%]
+...................sssssssss............................................ [ 52%]
+...........................................................s...s.... [ 54%]
+...................F........................................................... [ 57%]
+................................................................... [ 59%]
+.............................. [ 60%]
+...............................F............................ [ 62%]
+..................F................................. [ 64%]
+............................................................. [ 66%]
+................................................................................................................................ [ 70%]
+...................................................... [ 72%]
+........................................................................ [ 74%]
+...................................................................... [ 77%]
+............................................................................................... [ 80%]
+........................................................................ [ 82%]
+.................................................... [ 84%]
+..........................s............s.... [ 85%]
+............................................F......sssssssss [ 87%]
+ss................sssss..................................... [ 89%]
+........................................................................ [ 92%]
+....s.........................................ssssssssss...s..... [ 94%]
+...............F....................................ss..FFFFFF.......... [ 96%]
+.....F..F............................................................... [ 99%]
+..F......................                 [100%]
+================================== FAILURES ===================================
+_____ ExitWithParent.test_a_packer_ends_with_the_process_that_started_it ______
+
+self = <test_exit_with_parent.ExitWithParent testMethod=test_a_packer_ends_with_the_process_that_started_it>
+
+    def test_a_packer_ends_with_the_process_that_started_it(self):
+        """setup.py killed: iq_pack, its child, must not go on writing (a grandchild whose parent is gone)."""
+        child_code = ("import sys,time; sys.path.insert(0, %r); import exit_with_parent as E; E.exit_with_parent(poll=0.2); "
+                      "print('up', flush=True); time.sleep(60)" % str(HERE))
+        parent_code = ("import subprocess,sys,os; env=dict(os.environ, STRATA_EXIT_WITH_PARENT='1'); "
+                       "p=subprocess.Popen([sys.executable,'-c',%r], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); "
+                       "print(p.pid, flush=True); p.stdout.readline(); print('ready', flush=True); sys.stdout.flush(); os._exit(0)" % child_code)
+        r = subprocess.Popen([sys.executable, "-c", parent_code], stdout=subprocess.PIPE, text=True)
+        pid = int(r.stdout.readline())
+        r.stdout.readline()
+        r.wait(30)
+        end = time.time() + 15
+        alive = True
+        while time.time() < end and alive:
+            time.sleep(0.3)
+>           alive = _alive(pid)
+                    ^^^^^^^^^^^
+
+tools\test_exit_with_parent.py:75: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+pid = 69984
+
+    def _alive(pid: int) -> bool:
+        if os.name == "nt":
+>           return str(pid) in subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True).stdout
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: argument of type 'NoneType' is not iterable
+
+tools\test_exit_with_parent.py:17: TypeError
+___ ExitWithParent.test_the_control_cli_ends_with_the_host_that_started_it ____
+
+self = <test_exit_with_parent.ExitWithParent testMethod=test_the_control_cli_ends_with_the_host_that_started_it>
+
+    def test_the_control_cli_ends_with_the_host_that_started_it(self):
+        """strata_control/parentwatch.py (strata.py calls it first): a `strata drafting fetch` the host asked for ends when the host is gone."""
+        root = HERE.parent
+        child_code = ("import sys,time; sys.path.insert(0, %r); from strata_control.parentwatch import exit_with_parent as w; w(poll=0.2); "
+                      "print('up', flush=True); time.sleep(60)" % str(root))
+        parent_code = ("import subprocess,sys,os; env=dict(os.environ, STRATA_EXIT_WITH_PARENT='1'); "
+                       "p=subprocess.Popen([sys.executable,'-c',%r], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True); "
+                       "print(p.pid, flush=True); p.stdout.readline(); print('ready', flush=True); sys.stdout.flush(); os._exit(0)" % child_code)
+        r = subprocess.Popen([sys.executable, "-c", parent_code], stdout=subprocess.PIPE, text=True)
+        pid = int(r.stdout.readline())
+        r.stdout.readline()
+        r.wait(30)
+        end = time.time() + 15
+        alive = True
+        while time.time() < end and alive:
+            time.sleep(0.3)
+>           alive = _alive(pid)
+                    ^^^^^^^^^^^
+
+tools\test_exit_with_parent.py:99: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+pid = 71780
+
+    def _alive(pid: int) -> bool:
+        if os.name == "nt":
+>           return str(pid) in subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True).stdout
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: argument of type 'NoneType' is not iterable
+
+tools\test_exit_with_parent.py:17: TypeError
+______ OneAtATime.test_a_download_ends_with_the_process_that_started_it _______
+
+self = <test_mtp_fetch.OneAtATime testMethod=test_a_download_ends_with_the_process_that_started_it>
+
+    def test_a_download_ends_with_the_process_that_started_it(self):
+        """#3257: setup killed, its child must not go on.  setup.py passes its own id, which is the one the
+        watcher has to follow: a venv launcher would otherwise be watched in its place."""
+        child_pid, stub = self._spawn_parent_that_exits("os.getpid()")
+>       self.assertFalse(self._wait_for_exit(child_pid),
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         "the download kept running after the process that started it ended")
+
+tools\test_mtp_fetch.py:482: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_mtp_fetch.py:468: in _wait_for_exit
+    while time.time() < end and self._alive(pid):
+                                ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+pid = 72296
+
+    @staticmethod
+    def _alive(pid):
+        import subprocess
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True).stdout
+>           return str(pid) in out
+                   ^^^^^^^^^^^^^^^
+E           TypeError: argument of type 'NoneType' is not iterable
+
+tools\test_mtp_fetch.py:458: TypeError
+_____ OneAtATime.test_the_shell_style_flag_still_follows_a_direct_parent ______
+
+self = <test_mtp_fetch.OneAtATime testMethod=test_the_shell_style_flag_still_follows_a_direct_parent>
+
+    def test_the_shell_style_flag_still_follows_a_direct_parent(self):
+        """STRATA_EXIT_WITH_PARENT=1 means "whoever started me" and is what the desktop app hands down; it has to
+        keep arming a watch.  The child is started with the base interpreter so nothing sits between the two
+        processes here, which is the case where "1" is the correct thing to pass.  Guards the order of the checks
+        in exit_with_parent: "1".isdigit() is true, so reading digits first turns "1" into pid 1 and arms nothing."""
+        child_pid, stub = self._spawn_parent_that_exits("1")
+        self.assertFalse(stub, "the base interpreter was expected to start with no launcher in between")
+>       self.assertFalse(self._wait_for_exit(child_pid),
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         "the download kept running after its direct parent ended")
+
+tools\test_mtp_fetch.py:492: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_mtp_fetch.py:468: in _wait_for_exit
+    while time.time() < end and self._alive(pid):
+                                ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+pid = 72308
+
+    @staticmethod
+    def _alive(pid):
+        import subprocess
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid], capture_output=True, text=True).stdout
+>           return str(pid) in out
+                   ^^^^^^^^^^^^^^^
+E           TypeError: argument of type 'NoneType' is not iterable
+
+tools\test_mtp_fetch.py:458: TypeError
+---------------------------- Captured stderr call -----------------------------
+the process that started this download has ended: stopping
+_ NoLlamaDownload.test_no_script_dockerfile_or_workflow_fetches_or_requires_a_llama_cpp_tree _
+
+self = <test_no_llama_download.NoLlamaDownload testMethod=test_no_script_dockerfile_or_workflow_fetches_or_requires_a_llama_cpp_tree>
+
+    def test_no_script_dockerfile_or_workflow_fetches_or_requires_a_llama_cpp_tree(self):
+        for rel in SCRIPTS:
+>           text = (ROOT.parent / rel).read_text(encoding="utf-8", errors="replace")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tools\test_no_llama_download.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/.github/workflows/backends.yml')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\.github\\workflows\\backends.yml'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+__ Offering.test_mac_never_offers_them_and_intel_arc_offers_them_from_0_1_76 __
+
+self = <test_qwen4_gsq_rco.Offering testMethod=test_mac_never_offers_them_and_intel_arc_offers_them_from_0_1_76>
+
+    def test_mac_never_offers_them_and_intel_arc_offers_them_from_0_1_76(self):
+        # one engine (owner 2026-12-14, 0.2.32): Intel Arc also lists the .strata tiers (they run on `strata`), after the GGUF builds
+        with engine("0.1.74"):
+>           self.assertEqual(F.offered_builds("sycl"), UD + F.BUILDS)
+E           AssertionError: Tuples differ: ('UD-[60 chars]XL', 'UD-Q8_K_XL', 'UD-Q4_K_M') != ('UD-[60 chars]XL', 'UD-Q8_K_XL', 'UD-Q4_K_M', 'Compact', 'Balanced', 'Ultra')
+E           
+E           Second tuple contains 3 additional elements.
+E           First extra element 7:
+E           'Compact'
+E           
+E             ('UD-Q4_K_XL',
+E              'UD-IQ4_XS',
+E              'UD-IQ3_XXS',
+E              'UD-Q5_K_XL',
+E              'UD-Q6_K_XL',
+E              'UD-Q8_K_XL',
+E           -  'UD-Q4_K_M')
+E           ?             ^
+E           
+E           +  'UD-Q4_K_M',
+E           ?             ^
+E           
+E           +  'Compact',
+E           +  'Balanced',
+E           +  'Ultra')
+
+tools\test_qwen4_gsq_rco.py:180: AssertionError
+_______ TierParts.test_the_bar_does_not_reach_100_before_the_last_file ________
+
+self = <test_qwen4_install_parts.TierParts testMethod=test_the_bar_does_not_reach_100_before_the_last_file>
+
+    def test_the_bar_does_not_reach_100_before_the_last_file(self):
+        names = tier_names()
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / F.FAMILY
+            folder.mkdir()
+            files = M.expected_files(setup, FAMILY, "Compact", Path(d), True, names=names)
+            job = {"files": files, "total_gb": sum(F.size_of(n) for n in names) / 1e9, "folder": str(folder)}
+            prog = M.files_progress({"download": {"file": names[1], "done_gb": 1.0, "total_gb": 21.8}}, dict(job), files)
+            self.assertGreater(prog["download"]["total_gb"], 30)
+            self.assertEqual(prog["download"]["done_gb"], 0.0)
+            # a whole first file, the rest waiting: the figure is the share of the TOTAL and never 100
+            first = files[0]
+            with open(first["path"], "wb") as fh:
+>               fh.truncate(first["bytes"])
+E               OSError: [Errno 28] No space left on device
+
+tools\test_qwen4_install_parts.py:48: OSError
+________________ TablesMatchTheSources.test_cuda_and_hip_lists ________________
+
+self = <test_qwen4_intake.TablesMatchTheSources testMethod=test_cuda_and_hip_lists>
+
+    def test_cuda_and_hip_lists(self):
+>       iq = _read("src/kernels/cuda/iq_kernels.cu")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tools\test_qwen4_intake.py:690: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_qwen4_intake.py:612: in _read
+    return (ROOT.parent / "engine" / rel).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/engine/src/kernels/cuda/iq_kernels.cu')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\engine\\src\\kernels\\cuda\\iq_kernels.cu'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+____ TablesMatchTheSources.test_expert_pair_rule_matches_the_cuda_function ____
+
+self = <test_qwen4_intake.TablesMatchTheSources testMethod=test_expert_pair_rule_matches_the_cuda_function>
+
+    def test_expert_pair_rule_matches_the_cuda_function(self):
+>       iq = _read("src/kernels/cuda/iq_kernels.cu")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tools\test_qwen4_intake.py:743: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_qwen4_intake.py:612: in _read
+    return (ROOT.parent / "engine" / rel).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/engine/src/kernels/cuda/iq_kernels.cu')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\engine\\src\\kernels\\cuda\\iq_kernels.cu'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+___ TablesMatchTheSources.test_mmvq_lists [src/kernels/cuda/native_mmvq.cu] ___
+
+self = <test_qwen4_intake.TablesMatchTheSources testMethod=test_mmvq_lists>
+
+    def test_mmvq_lists(self):
+        for be, rel in (("cuda", "src/kernels/cuda/native_mmvq.cu"),
+                        ("sycl", "sycl/src/kernels/cuda/native_mmvq.dp.cpp"),
+                        ("metal", "metal/src/engine/mmvq_host.cpp")):
+            with self.subTest(rel):
+>               self.assertEqual(_ints(_func(_read(rel), "bool native_mmvq_supported"), r"ggml_type == (\d+)"),
+                                             ^^^^^^^^^^
+                                 Q.BACKEND_LISTS[be]["mmvq"])
+
+tools\test_qwen4_intake.py:707: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_qwen4_intake.py:612: in _read
+    return (ROOT.parent / "engine" / rel).read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/engine/src/kernels/cuda/native_mmvq.cu')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\engine\\src\\kernels\\cuda\\native_mmvq.cu'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+___ Offer.test_the_tiers_are_offered_whatever_the_engine_declares_or_holds ____
+
+self = <test_qwen4_intel_tiers.Offer testMethod=test_the_tiers_are_offered_whatever_the_engine_declares_or_holds>
+
+    def test_the_tiers_are_offered_whatever_the_engine_declares_or_holds(self):
+        for version in ("0.1.73", "0.1.74", "0.1.75", "0.1.75.1", "0.1.76", "0.2.0", None):
+            for kw in ({"declares": False}, {"declares": True}, {"declares": False, "holds_program": False}, {"windows": False}):
+                offered, default = self.offered(version=version, **kw)
+>               self.assertEqual(offered, ggufs_for(version) + TIERS, (version, kw))          # UD first, the tiers as options: they run on `strata`, which every package holds
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: Tuples differ: ('UD-[60 chars]XL', 'UD-Q8_K_XL', 'UD-Q4_K_M') != ('UD-[60 chars]XL', 'UD-Q8_K_XL', 'UD-Q4_K_M', 'Compact', 'Balanced', 'Ultra')
+E               
+E               Second tuple contains 3 additional elements.
+E               First extra element 7:
+E               'Compact'
+E               
+E                 ('UD-Q4_K_XL',
+E                  'UD-IQ4_XS',
+E                  'UD-IQ3_XXS',
+E                  'UD-Q5_K_XL',
+E                  'UD-Q6_K_XL',
+E                  'UD-Q8_K_XL',
+E               -  'UD-Q4_K_M')
+E               ?             ^
+E               
+E               +  'UD-Q4_K_M',
+E               ?             ^
+E               
+E               +  'Compact',
+E               +  'Balanced',
+E               +  'Ultra') : ('0.1.73', {'declares': False})
+
+tools\test_qwen4_intel_tiers.py:66: AssertionError
+_ OfferedBuilds.test_intel_arc_offers_the_gguf_builds_first_then_the_tiers_and_opens_on_ud_q4_k_xl _
+
+self = <test_qwen4_offered_builds.OfferedBuilds testMethod=test_intel_arc_offers_the_gguf_builds_first_then_the_tiers_and_opens_on_ud_q4_k_xl>
+
+    def test_intel_arc_offers_the_gguf_builds_first_then_the_tiers_and_opens_on_ud_q4_k_xl(self):
+        # Owner decision 2026-12-14 (one engine): the tiers run on `strata` on Intel Arc too, so the lists carry them (after the UD builds, which stay the recommendation); no SYCL strata-q4-lite decides it any more.
+        UD = tuple(g for g in OFFERED_GGUF if g not in F.GSQ_BUILDS)
+        with mock.patch.object(F, "installed_engine_version", lambda components=None: None):
+>           self.assertEqual(F.offered_builds("sycl"), OFFERED_GGUF + tuple(F.BUILDS))
+E           AssertionError: Tuples differ: ('UD-[365 chars]RCO-Q3_K_XL', 'GSQ-RCO-Q4_K_S') != ('UD-[365 chars]RCO-Q3_K_XL', 'GSQ-RCO-Q4_K_S', 'Compact', 'Balanced', 'Ultra')
+E           
+E           Second tuple contains 3 additional elements.
+E           First extra element 21:
+E           'Compact'
+E           
+E             ('UD-Q4_K_XL',
+E              'UD-IQ4_XS',
+E              'UD-IQ3_XXS',
+E              'UD-Q5_K_XL',
+E              'UD-Q6_K_XL',
+E              'UD-Q8_K_XL',
+E              'UD-Q4_K_M',
+E              'GSQ-RCO-IQ2_S',
+E              'GSQ-RCO-Q2_K_XL',
+E              'GSQ-RCO-IQ3_XXS',
+E              'GSQ-RCO-IQ3_S',
+E              'GSQ-RCO-IQ3_XXS-abliterated',
+E              'GSQ-RCO-IQ2_S-abliterated',
+E              'UkisAI-GSQ-RCO-IQ2_S',
+E              'UkisAI-GSQ-RCO-Q2_K_XL',
+E              'UkisAI-GSQ-RCO-IQ3_XXS',
+E              'UkisAI-GSQ-RCO-IQ3_S',
+E              'GSQ-RCO-Q3_K_XXS',
+E              'GSQ-RCO-Q3_K',
+E              'GSQ-RCO-Q3_K_XL',
+E           -  'GSQ-RCO-Q4_K_S')
+E           ?                  ^
+E           
+E           +  'GSQ-RCO-Q4_K_S',
+E           ?                  ^
+E           
+E           +  'Compact',
+E           +  'Balanced',
+E           +  'Ultra')
+
+tools\test_qwen4_offered_builds.py:75: AssertionError
+_ OfferedBuilds.test_the_catalog_rows_follow_the_backend_of_the_pc (pc='intel') _
+
+self = <test_qwen4_offered_builds.OfferedBuilds testMethod=test_the_catalog_rows_follow_the_backend_of_the_pc>
+
+    def test_the_catalog_rows_follow_the_backend_of_the_pc(self):
+        profiles = {"nvidia": hw("nvidia", "RTX 4090", 24.0), "amd": hw("amd", "RX 7900 XTX", 24.0), "mac": hw("apple", "Apple M4 Max", ram=64.0, mac=True), "intel": hw("intel", "Arc B580", 12.0)}
+        for name, h in profiles.items():
+            with self.subTest(pc=name), tempfile.TemporaryDirectory() as d, mock.patch.object(F, "installed_engine_version", lambda components=None: None):
+                s = M.Strata(Path(d), HERE.parent)
+                with mock.patch.object(s, "hardware", return_value=h), mock.patch.object(s, "disk_free", return_value=500.0):
+                    rows = [f for f in s.model_table(h) if f["family"] == F.FAMILY]
+                models = [size["model"] for f in rows for size in f["sizes"]]
+                if name == "intel":
+>                   self.assertEqual(models, list(OFFERED_GGUF) + list(F.BUILDS), "the GGUF builds, UD-Q4_K_XL first, then the tiers (they run on `strata` here too: one engine, owner 2026-12-14)")
+E                   AssertionError: Lists differ: ['UD-[365 chars]RCO-Q3_K_XL', 'GSQ-RCO-Q4_K_S'] != ['UD-[365 chars]RCO-Q3_K_XL', 'GSQ-RCO-Q4_K_S', 'Compact', 'Balanced', 'Ultra']
+E                   
+E                   Second list contains 3 additional elements.
+E                   First extra element 21:
+E                   'Compact'
+E                   
+E                     ['UD-Q4_K_XL',
+E                      'UD-IQ4_XS',
+E                      'UD-IQ3_XXS',
+E                      'UD-Q5_K_XL',
+E                      'UD-Q6_K_XL',
+E                      'UD-Q8_K_XL',
+E                      'UD-Q4_K_M',
+E                      'GSQ-RCO-IQ2_S',
+E                      'GSQ-RCO-Q2_K_XL',
+E                      'GSQ-RCO-IQ3_XXS',
+E                      'GSQ-RCO-IQ3_S',
+E                      'GSQ-RCO-IQ3_XXS-abliterated',
+E                      'GSQ-RCO-IQ2_S-abliterated',
+E                      'UkisAI-GSQ-RCO-IQ2_S',
+E                      'UkisAI-GSQ-RCO-Q2_K_XL',
+E                      'UkisAI-GSQ-RCO-IQ3_XXS',
+E                      'UkisAI-GSQ-RCO-IQ3_S',
+E                      'GSQ-RCO-Q3_K_XXS',
+E                      'GSQ-RCO-Q3_K',
+E                      'GSQ-RCO-Q3_K_XL',
+E                   -  'GSQ-RCO-Q4_K_S']
+E                   ?                  ^
+E                   
+E                   +  'GSQ-RCO-Q4_K_S',
+E                   ?                  ^
+E                   
+E                   +  'Compact',
+E                   +  'Balanced',
+E                   +  'Ultra'] : the GGUF builds, UD-Q4_K_XL first, then the tiers (they run on `strata` here too: one engine, owner 2026-12-14)
+
+tools\test_qwen4_offered_builds.py:129: AssertionError
+______________ OwnPathModel.test_it_joins_the_own_path_families _______________
+
+self = <test_setup_feed_models.OwnPathModel testMethod=test_it_joins_the_own_path_families>
+
+    def test_it_joins_the_own_path_families(self):
+        self.assertEqual(self.result.registered, ["qwen35-test"])
+        self.assertIs(self.setup.PREVIEW_FAMILIES, self.setup.OWN_PATH_FAMILIES)
+>       self.assertEqual(list(self.setup.OWN_PATH_FAMILIES), ["qwen36", "ornith", "qwen35-test"])
+E       AssertionError: Lists differ: ['qwen36', 'ornith', 'nemotron', 'qwen35-test'] != ['qwen36', 'ornith', 'qwen35-test']
+E       
+E       First differing element 2:
+E       'nemotron'
+E       'qwen35-test'
+E       
+E       First list contains 1 additional elements.
+E       First extra element 3:
+E       'qwen35-test'
+E       
+E       - ['qwen36', 'ornith', 'nemotron', 'qwen35-test']
+E       ?                     ------------
+E       
+E       + ['qwen36', 'ornith', 'qwen35-test']
+
+tools\test_setup_feed_models.py:253: AssertionError
+__________________ FamilyOrder.test_the_menu_order_on_nvidia __________________
+
+self = <test_setup_menu.FamilyOrder testMethod=test_the_menu_order_on_nvidia>
+
+    def test_the_menu_order_on_nvidia(self):
+        fams = setup.menu_families(False) + list(setup.OWN_PATH_FAMILIES)
+>       self.assertEqual(fams, ["qwen", "swift", "coder", "unsloth", "gyro", "nvfp4", "qwen36", "ornith"])
+E       AssertionError: Lists differ: ['qwe[18 chars]r', 'unsloth', 'gyro', 'nvfp4', 'qwen36', 'ornith', 'nemotron'] != ['qwe[18 chars]r', 'unsloth', 'gyro', 'nvfp4', 'qwen36', 'ornith']
+E       
+E       First list contains 1 additional elements.
+E       First extra element 8:
+E       'nemotron'
+E       
+E       + ['qwen', 'swift', 'coder', 'unsloth', 'gyro', 'nvfp4', 'qwen36', 'ornith']
+E       - ['qwen',
+E       -  'swift',
+E       -  'coder',
+E       -  'unsloth',
+E       -  'gyro',
+E       -  'nvfp4',
+E       -  'qwen36',
+E       -  'ornith',
+E       -  'nemotron']
+
+tools\test_setup_menu.py:25: AssertionError
+_ EveryFileIsPinned.test_the_picture_reader_of_every_family (family='nemotron') _
+
+self = <test_setup_model_pins.EveryFileIsPinned testMethod=test_the_picture_reader_of_every_family>
+
+    def test_the_picture_reader_of_every_family(self):
+        for name, fam in {**setup.FAMILIES, **setup.OWN_PATH_FAMILIES}.items():
+            with self.subTest(family=name):
+>               self.pinned(fam["mmproj_hf"] + fam["mmproj"])
+                            ^^^^^^^^^^^^^^^^
+E               KeyError: 'mmproj_hf'
+
+tools\test_setup_model_pins.py:88: KeyError
+____________________ Qwen36Entries.test_pinned_and_hashed _____________________
+
+self = <test_setup_qwen36.Qwen36Entries testMethod=test_pinned_and_hashed>
+
+    def test_pinned_and_hashed(self):
+        fam = setup.OWN_PATH_FAMILIES["qwen36"]
+        self.assertIs(setup.PREVIEW_FAMILIES, setup.OWN_PATH_FAMILIES)   # the earlier name still works
+        self.assertEqual(setup.HF_REVISIONS[REPO], "5bc3e238d916f48a861bac2f8a1990a0e9b7e98d")
+        for key in ("hf", "mmproj_hf"):
+            self.assertRegex(fam[key], SHA)
+            self.assertIn(REPO, fam[key])
+        self.assertEqual(fam["arch"], "qwen35moe")
+>       self.assertEqual(list(fam["models"]), ["UD-Q4_K_XL", "UD-Q6_K_XL", "Q8_0"])
+E       AssertionError: Lists differ: ['UD-Q4_K_XL', 'IQ4_XS-KAT', 'IQ4_XS-Huihui', 'UD-Q6_K_XL', 'Q8_0'] != ['UD-Q4_K_XL', 'UD-Q6_K_XL', 'Q8_0']
+E       
+E       First differing element 1:
+E       'IQ4_XS-KAT'
+E       'UD-Q6_K_XL'
+E       
+E       First list contains 2 additional elements.
+E       First extra element 3:
+E       'UD-Q6_K_XL'
+E       
+E       - ['UD-Q4_K_XL', 'IQ4_XS-KAT', 'IQ4_XS-Huihui', 'UD-Q6_K_XL', 'Q8_0']
+E       + ['UD-Q4_K_XL', 'UD-Q6_K_XL', 'Q8_0']
+
+tools\test_setup_qwen36.py:56: AssertionError
+_ Install.test_the_intel_card_reaches_the_main_route_through_the_install_whatever_its_memory _
+
+self = <test_setup_qwen4.Install testMethod=test_the_intel_card_reaches_the_main_route_through_the_install_whatever_its_memory>
+
+    def test_the_intel_card_reaches_the_main_route_through_the_install_whatever_its_memory(self):
+        """One engine (owner 2026-12-14): a tier on an Intel Arc PC (12 GB B580, 16 GB A770, 32 GB B70) installs on the main route on every card, with Read pictures on or off (no reader in the package yet: pictures end up off)."""
+        from types import SimpleNamespace
+        for gib in (12.0, 16.0, 32.0):
+            for kw in ({"vision": "no"}, {}):
+                calls = []
+    
+                def engine(eng, gpu, calls=calls):
+                    return {"install_qwen4_main": lambda *x, **y: (calls.append("main"), 0)[1]}
+    
+                def around():
+                    stack = contextlib.ExitStack()
+                    stack.enter_context(mock.patch("strata_control.shape_engine.installed", return_value=[SimpleNamespace(version="0.1.79", exe=Path("/eng/strata"), raw={"features": ["strata_on_main"]})]))
+                    stack.enter_context(mock.patch.dict(os.environ, {}))
+                    os.environ.pop("STRATA_QWEN4_ON_MAIN", None)
+                    return stack
+>               rc, w, says, fetched, root = self.run_install(model="Compact", ple="q4", backend="sycl", arch="", vram_gb=gib, ram=64, extra_patches=engine, around=around, **kw)
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tools\test_setup_qwen4.py:378: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tools\test_setup_qwen4.py:327: in run_install
+    rc = setup.install_qwen4(a, "qwen4-35b-a3b", gpu, backend == "hip", [], None, False, 8080, ram, None)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+setup.py:14280: in install_qwen4
+    fail(qwen4_family.intel_tier_hidden(backend), "choose UD-Q4_K_XL")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+msg = "The Compact, Balanced and Ultra builds need an Intel Arc B-series card; this PC's Intel graphics runs the UD builds (UD-Q4_K_XL is the one to choose)."
+hint = 'choose UD-Q4_K_XL', detail = {}
+
+    def fail(msg, hint=None, **detail):
+        """Stop setup with exit code 1. ``detail``: machine fields of the --output jsonl error event (kind="no_space" with free_bytes / needed_bytes).
+        Inside next_source_follows(True) only that source ends: the [X] line is printed, the event is a warning, and the caller tries the next source."""
+        say(f"\n  [X]  {msg}")
+        if hint:
+            say(f"       {hint}")
+        if _NEXT_SOURCE[0]:
+            event("warning", message=str(msg), hint=hint, **detail)
+            sys.exit(1)
+        say("\nSetup stopped. Fix the item above and run it again - everything already done is kept and skipped.")
+        event("error", message=str(msg), hint=hint, exit_code=1, **detail)
+>       sys.exit(1)
+E       SystemExit: 1
+
+setup.py:1212: SystemExit
+_______ LocalFilesOnDiskTest.test_sqv2_20_recognized_without_run_config _______
+
+self = <test_strata_mcp.LocalFilesOnDiskTest testMethod=test_sqv2_20_recognized_without_run_config>
+
+    def test_sqv2_20_recognized_without_run_config(self):
+        from strata_control import inkling_family
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            install = d / "install"
+            data = d / "data"
+            ink_dir = data / "Models" / "inkling-2-mini"
+            install.mkdir(parents=True)
+            ink_dir.mkdir(parents=True)
+            (d / "settings.json").write_text(json.dumps({"data_dir": str(data)}), encoding="utf-8")
+>           self._sparse_file(ink_dir / inkling_family.SQ20_FILE, inkling_family.FILES[inkling_family.SQ20_FILE][0])
+
+tools\test_strata_mcp.py:1467: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('E:/Temp/strata-check-5mipbaza/tmp/tmpduqfalgz/data/Models/inkling-2-mini/Inkling-2-Mini-SQv2-20.strata')
+size = 19374768128
+
+    @staticmethod
+    def _sparse_file(path: Path, size: int) -> None:
+        path.write_bytes(b"")
+        if M.WIN:
+            subprocess.run(["fsutil", "sparse", "setflag", str(path)], capture_output=True)
+        with open(path, "r+b") as f:
+>           f.truncate(size)
+E           OSError: [Errno 28] No space left on device
+
+tools\test_strata_mcp.py:1455: OSError
+___________ LinkCheck.test_current_pages_have_no_broken_local_links ___________
+
+self = <test_check_links.LinkCheck testMethod=test_current_pages_have_no_broken_local_links>
+
+    def test_current_pages_have_no_broken_local_links(self):
+        problems = []
+        for page in doc_pages.current_pages():
+            problems += cl.check_page(page, want_anchors=True)
+>       self.assertEqual(problems, [], "\n".join("%s:%d %s (%s)" % (p, n, t, w) for p, n, t, w in problems))
+E       AssertionError: Lists differ: [('README.md', 321, 'packaging/kit/README.[191 chars]le')] != []
+E       
+E       First list contains 3 additional elements.
+E       First extra element 0:
+E       ('README.md', 321, 'packaging/kit/README.en.md', 'missing file')
+E       
+E       + []
+E       - [('README.md', 321, 'packaging/kit/README.en.md', 'missing file'),
+E       -  ('docs/DOCKER.md',
+E       -   410,
+E       -   '../.github/workflows/docker-images.yml',
+E       -   'missing file'),
+E       -  ('docs/OLDER_GPUS.md',
+E       -   298,
+E       -   '../engine/src/kernels/cuda/qsa_select.cu',
+E       -   'missing file')] : README.md:321 packaging/kit/README.en.md (missing file)
+E       docs/DOCKER.md:410 ../.github/workflows/docker-images.yml (missing file)
+E       docs/OLDER_GPUS.md:298 ../engine/src/kernels/cuda/qsa_select.cu (missing file)
+
+..\tools\test_check_links.py:16: AssertionError
+________________ ShareBundle.test_cuda12_with_sm120_is_refused ________________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_cuda12_with_sm120_is_refused>
+
+    def test_cuda12_with_sm120_is_refused(self):
+>       rc, _, err = self.run_main(self.cmd + ["--archs", "120", "--cuda", "12", "--dry-run"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\test_make_share_bundle.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\test_make_share_bundle.py:35: in run_main
+    rc = msb.main(list(argv))
+         ^^^^^^^^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:154: in main
+    rules = setup_rules()
+            ^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+_____________ ShareBundle.test_cuda13_below_the_floor_is_refused ______________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_cuda13_below_the_floor_is_refused>
+
+    def test_cuda13_below_the_floor_is_refused(self):
+>       rc, _, err = self.run_main(self.cmd + ["--archs", "61", "--cuda", "13", "--dry-run"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\test_make_share_bundle.py:56: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\test_make_share_bundle.py:35: in run_main
+    rc = msb.main(list(argv))
+         ^^^^^^^^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:154: in main
+    rules = setup_rules()
+            ^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+________ ShareBundle.test_dry_run_prints_both_calls_and_writes_nothing ________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_dry_run_prints_both_calls_and_writes_nothing>
+
+    def test_dry_run_prints_both_calls_and_writes_nothing(self):
+>       rc, out, _ = self.run_main(self.cmd + ["--archs", "120", "--cuda", "13", "--dry-run"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\test_make_share_bundle.py:39: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\test_make_share_bundle.py:35: in run_main
+    rc = msb.main(list(argv))
+         ^^^^^^^^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:154: in main
+    rules = setup_rules()
+            ^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+_____________ ShareBundle.test_empty_archs_is_a_refusal_not_an_ok _____________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_empty_archs_is_a_refusal_not_an_ok>
+
+    def test_empty_archs_is_a_refusal_not_an_ok(self):
+>       rc, _, err = self.run_main(self.cmd + ["--dry-run"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\test_make_share_bundle.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\test_make_share_bundle.py:35: in run_main
+    rc = msb.main(list(argv))
+         ^^^^^^^^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:154: in main
+    rules = setup_rules()
+            ^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+_____________ ShareBundle.test_missing_binary_is_refused_with_rc2 _____________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_missing_binary_is_refused_with_rc2>
+
+    def test_missing_binary_is_refused_with_rc2(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+>       rc, _, err = self.run_main(["--build", str(empty), "--version", "0.1.45",
+                                    "--out", str(self.out), "--keys", str(self.root / "k"),
+                                    "--archs", "120", "--dry-run"])
+
+..\tools\test_make_share_bundle.py:64: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\test_make_share_bundle.py:35: in run_main
+    rc = msb.main(list(argv))
+         ^^^^^^^^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:154: in main
+    rules = setup_rules()
+            ^^^^^^^^^^^^^
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+___________________ ShareBundle.test_rules_come_from_setup ____________________
+
+self = <test_make_share_bundle.ShareBundle testMethod=test_rules_come_from_setup>
+
+    def test_rules_come_from_setup(self):
+>       rules = msb.setup_rules()
+                ^^^^^^^^^^^^^^^^^
+
+..\tools\test_make_share_bundle.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\packaging\make_share_bundle.py:44: in setup_rules
+    text = path.read_text(encoding="utf-8", errors="replace")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1027: in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/tools/setup.py')
+mode = 'r', buffering = -1, encoding = 'utf-8', errors = 'replace'
+newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-1218\\tools\\setup.py'
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\pathlib.py:1013: FileNotFoundError
+________ ProcessTests.test_early_stop_kills_dummy_tree_without_orphan _________
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+>           result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\q36_divergence_trace.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:550: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1028: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Popen: returncode: None args: ['powershell', '-NoProfile', '-Command', "Get...>
+args = 'powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { \'{0} {1}\' -f $_.ProcessId,$_.ParentProcessId }"'
+executable = None, preexec_fn = None, close_fds = False, pass_fds = ()
+cwd = None, env = None
+startupinfo = <subprocess.STARTUPINFO object at 0x000000002CD9C470>
+creationflags = 0, shell = False, p2cread = Handle(2188), p2cwrite = -1
+c2pread = 11, c2pwrite = Handle(1760), errread = 12, errwrite = Handle(2536)
+unused_restore_signals = True, unused_gid = None, unused_gids = None
+unused_uid = None, unused_umask = -1, unused_start_new_session = False
+unused_process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       unused_restore_signals,
+                       unused_gid, unused_gids, unused_uid,
+                       unused_umask,
+                       unused_start_new_session, unused_process_group):
+        """Execute program (MS Windows version)"""
+    
+        assert not pass_fds, "pass_fds not supported on Windows."
+    
+        if isinstance(args, str):
+            pass
+        elif isinstance(args, bytes):
+            if shell:
+                raise TypeError('bytes args is not allowed on Windows')
+            args = list2cmdline([args])
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = list2cmdline([args])
+        else:
+            args = list2cmdline(args)
+    
+        if executable is not None:
+            executable = os.fsdecode(executable)
+    
+        # Process startup details
+        if startupinfo is None:
+            startupinfo = STARTUPINFO()
+        else:
+            # bpo-34044: Copy STARTUPINFO since it is modified above,
+            # so the caller can reuse it multiple times.
+            startupinfo = startupinfo.copy()
+    
+        use_std_handles = -1 not in (p2cread, c2pwrite, errwrite)
+        if use_std_handles:
+            startupinfo.dwFlags |= _winapi.STARTF_USESTDHANDLES
+            startupinfo.hStdInput = p2cread
+            startupinfo.hStdOutput = c2pwrite
+            startupinfo.hStdError = errwrite
+    
+        attribute_list = startupinfo.lpAttributeList
+        have_handle_list = bool(attribute_list and
+                                "handle_list" in attribute_list and
+                                attribute_list["handle_list"])
+    
+        # If we were given an handle_list or need to create one
+        if have_handle_list or (use_std_handles and close_fds):
+            if attribute_list is None:
+                attribute_list = startupinfo.lpAttributeList = {}
+            handle_list = attribute_list["handle_list"] = \
+                list(attribute_list.get("handle_list", []))
+    
+            if use_std_handles:
+                handle_list += [int(p2cread), int(c2pwrite), int(errwrite)]
+    
+            handle_list[:] = self._filter_handle_list(handle_list)
+    
+            if handle_list:
+                if not close_fds:
+                    warnings.warn("startupinfo.lpAttributeList['handle_list'] "
+                                  "overriding close_fds", RuntimeWarning)
+    
+                # When using the handle_list we always request to inherit
+                # handles but the only handles that will be inherited are
+                # the ones in the handle_list
+                close_fds = False
+    
+        if shell:
+            startupinfo.dwFlags |= _winapi.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = _winapi.SW_HIDE
+            if not executable:
+                # gh-101283: without a fully-qualified path, before Windows
+                # checks the system directories, it first looks in the
+                # application directory, and also the current directory if
+                # NeedCurrentDirectoryForExePathW(ExeName) is true, so try
+                # to avoid executing unqualified "cmd.exe".
+                comspec = os.environ.get('ComSpec')
+                if not comspec:
+                    system_root = os.environ.get('SystemRoot', '')
+                    comspec = os.path.join(system_root, 'System32', 'cmd.exe')
+                    if not os.path.isabs(comspec):
+                        raise FileNotFoundError('shell not found: neither %ComSpec% nor %SystemRoot% is set')
+                if os.path.isabs(comspec):
+                    executable = comspec
+            else:
+                comspec = executable
+    
+            args = '{} /c "{}"'.format (comspec, args)
+    
+        if cwd is not None:
+            cwd = os.fsdecode(cwd)
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        # Start the process
+        try:
+>           hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                                     # no special security
+                                     None, None,
+                                     int(not close_fds),
+                                     creationflags,
+                                     env,
+                                     cwd,
+                                     startupinfo)
+E                                    FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1540: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+self = <test_q36_divergence_trace.ProcessTests testMethod=test_early_stop_kills_dummy_tree_without_orphan>
+
+    def test_early_stop_kills_dummy_tree_without_orphan(self):
+        child_file = ROOT / "tools" / ".q36-divergence-test-child.pid"
+        child_file.unlink(missing_ok=True)
+        code = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); "
+                "open(sys.argv[1],'w').write(str(p.pid)); time.sleep(60)")
+        process = subprocess.Popen([sys.executable, "-c", code, str(child_file)],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   **trace.dummy_process_kwargs())
+        try:
+            deadline = time.monotonic() + 5
+            child_pid = 0
+            while time.monotonic() < deadline:
+                if child_file.exists():
+                    child_pid = int(child_file.read_text(encoding="ascii").strip() or "0")
+                    break
+                time.sleep(0.05)
+            self.assertGreater(child_pid, 0)
+>           self.assertEqual(trace.stop_process_tree(process), [])
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\test_q36_divergence_trace.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\q36_divergence_trace.py:246: in stop_process_tree
+    descendants = descendant_pids(process.pid)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\tools\q36_divergence_trace.py:211: in descendant_pids
+    output = run_process_inventory(command, 10.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+>           raise RuntimeError(f"process inventory failed: {type(exc).__name__}: {exc}") from exc
+E           RuntimeError: process inventory failed: FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+..\tools\q36_divergence_trace.py:169: RuntimeError
+
+During handling of the above exception, another exception occurred:
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+>           result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\q36_divergence_trace.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:550: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1028: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Popen: returncode: None args: ['powershell', '-NoProfile', '-Command', "Get...>
+args = 'powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { \'{0} {1}\' -f $_.ProcessId,$_.ParentProcessId }"'
+executable = None, preexec_fn = None, close_fds = False, pass_fds = ()
+cwd = None, env = None
+startupinfo = <subprocess.STARTUPINFO object at 0x000000002CD9DF70>
+creationflags = 0, shell = False, p2cread = Handle(1316), p2cwrite = -1
+c2pread = 11, c2pwrite = Handle(2536), errread = 12, errwrite = Handle(2072)
+unused_restore_signals = True, unused_gid = None, unused_gids = None
+unused_uid = None, unused_umask = -1, unused_start_new_session = False
+unused_process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       unused_restore_signals,
+                       unused_gid, unused_gids, unused_uid,
+                       unused_umask,
+                       unused_start_new_session, unused_process_group):
+        """Execute program (MS Windows version)"""
+    
+        assert not pass_fds, "pass_fds not supported on Windows."
+    
+        if isinstance(args, str):
+            pass
+        elif isinstance(args, bytes):
+            if shell:
+                raise TypeError('bytes args is not allowed on Windows')
+            args = list2cmdline([args])
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = list2cmdline([args])
+        else:
+            args = list2cmdline(args)
+    
+        if executable is not None:
+            executable = os.fsdecode(executable)
+    
+        # Process startup details
+        if startupinfo is None:
+            startupinfo = STARTUPINFO()
+        else:
+            # bpo-34044: Copy STARTUPINFO since it is modified above,
+            # so the caller can reuse it multiple times.
+            startupinfo = startupinfo.copy()
+    
+        use_std_handles = -1 not in (p2cread, c2pwrite, errwrite)
+        if use_std_handles:
+            startupinfo.dwFlags |= _winapi.STARTF_USESTDHANDLES
+            startupinfo.hStdInput = p2cread
+            startupinfo.hStdOutput = c2pwrite
+            startupinfo.hStdError = errwrite
+    
+        attribute_list = startupinfo.lpAttributeList
+        have_handle_list = bool(attribute_list and
+                                "handle_list" in attribute_list and
+                                attribute_list["handle_list"])
+    
+        # If we were given an handle_list or need to create one
+        if have_handle_list or (use_std_handles and close_fds):
+            if attribute_list is None:
+                attribute_list = startupinfo.lpAttributeList = {}
+            handle_list = attribute_list["handle_list"] = \
+                list(attribute_list.get("handle_list", []))
+    
+            if use_std_handles:
+                handle_list += [int(p2cread), int(c2pwrite), int(errwrite)]
+    
+            handle_list[:] = self._filter_handle_list(handle_list)
+    
+            if handle_list:
+                if not close_fds:
+                    warnings.warn("startupinfo.lpAttributeList['handle_list'] "
+                                  "overriding close_fds", RuntimeWarning)
+    
+                # When using the handle_list we always request to inherit
+                # handles but the only handles that will be inherited are
+                # the ones in the handle_list
+                close_fds = False
+    
+        if shell:
+            startupinfo.dwFlags |= _winapi.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = _winapi.SW_HIDE
+            if not executable:
+                # gh-101283: without a fully-qualified path, before Windows
+                # checks the system directories, it first looks in the
+                # application directory, and also the current directory if
+                # NeedCurrentDirectoryForExePathW(ExeName) is true, so try
+                # to avoid executing unqualified "cmd.exe".
+                comspec = os.environ.get('ComSpec')
+                if not comspec:
+                    system_root = os.environ.get('SystemRoot', '')
+                    comspec = os.path.join(system_root, 'System32', 'cmd.exe')
+                    if not os.path.isabs(comspec):
+                        raise FileNotFoundError('shell not found: neither %ComSpec% nor %SystemRoot% is set')
+                if os.path.isabs(comspec):
+                    executable = comspec
+            else:
+                comspec = executable
+    
+            args = '{} /c "{}"'.format (comspec, args)
+    
+        if cwd is not None:
+            cwd = os.fsdecode(cwd)
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        # Start the process
+        try:
+>           hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                                     # no special security
+                                     None, None,
+                                     int(not close_fds),
+                                     creationflags,
+                                     env,
+                                     cwd,
+                                     startupinfo)
+E                                    FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1540: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+self = <test_q36_divergence_trace.ProcessTests testMethod=test_early_stop_kills_dummy_tree_without_orphan>
+
+    def test_early_stop_kills_dummy_tree_without_orphan(self):
+        child_file = ROOT / "tools" / ".q36-divergence-test-child.pid"
+        child_file.unlink(missing_ok=True)
+        code = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); "
+                "open(sys.argv[1],'w').write(str(p.pid)); time.sleep(60)")
+        process = subprocess.Popen([sys.executable, "-c", code, str(child_file)],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   **trace.dummy_process_kwargs())
+        try:
+            deadline = time.monotonic() + 5
+            child_pid = 0
+            while time.monotonic() < deadline:
+                if child_file.exists():
+                    child_pid = int(child_file.read_text(encoding="ascii").strip() or "0")
+                    break
+                time.sleep(0.05)
+            self.assertGreater(child_pid, 0)
+            self.assertEqual(trace.stop_process_tree(process), [])
+            self.assertFalse(trace.pid_alive(child_pid))
+        finally:
+            try:
+                if process.poll() is None:
+>                   trace.stop_process_tree(process)
+
+..\tools\test_q36_divergence_trace.py:133: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\q36_divergence_trace.py:246: in stop_process_tree
+    descendants = descendant_pids(process.pid)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\tools\q36_divergence_trace.py:211: in descendant_pids
+    output = run_process_inventory(command, 10.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+>           raise RuntimeError(f"process inventory failed: {type(exc).__name__}: {exc}") from exc
+E           RuntimeError: process inventory failed: FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+..\tools\q36_divergence_trace.py:169: RuntimeError
+_________________________ ProcessTests.test_self_test _________________________
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+>           result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\q36_divergence_trace.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:550: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1028: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Popen: returncode: None args: ['powershell', '-NoProfile', '-Command', "Get...>
+args = 'powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { \'{0} {1}\' -f $_.ProcessId,$_.ParentProcessId }"'
+executable = None, preexec_fn = None, close_fds = False, pass_fds = ()
+cwd = None, env = None
+startupinfo = <subprocess.STARTUPINFO object at 0x0000000027654B60>
+creationflags = 0, shell = False, p2cread = Handle(1956), p2cwrite = -1
+c2pread = 11, c2pwrite = Handle(1316), errread = 12, errwrite = Handle(2280)
+unused_restore_signals = True, unused_gid = None, unused_gids = None
+unused_uid = None, unused_umask = -1, unused_start_new_session = False
+unused_process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       unused_restore_signals,
+                       unused_gid, unused_gids, unused_uid,
+                       unused_umask,
+                       unused_start_new_session, unused_process_group):
+        """Execute program (MS Windows version)"""
+    
+        assert not pass_fds, "pass_fds not supported on Windows."
+    
+        if isinstance(args, str):
+            pass
+        elif isinstance(args, bytes):
+            if shell:
+                raise TypeError('bytes args is not allowed on Windows')
+            args = list2cmdline([args])
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = list2cmdline([args])
+        else:
+            args = list2cmdline(args)
+    
+        if executable is not None:
+            executable = os.fsdecode(executable)
+    
+        # Process startup details
+        if startupinfo is None:
+            startupinfo = STARTUPINFO()
+        else:
+            # bpo-34044: Copy STARTUPINFO since it is modified above,
+            # so the caller can reuse it multiple times.
+            startupinfo = startupinfo.copy()
+    
+        use_std_handles = -1 not in (p2cread, c2pwrite, errwrite)
+        if use_std_handles:
+            startupinfo.dwFlags |= _winapi.STARTF_USESTDHANDLES
+            startupinfo.hStdInput = p2cread
+            startupinfo.hStdOutput = c2pwrite
+            startupinfo.hStdError = errwrite
+    
+        attribute_list = startupinfo.lpAttributeList
+        have_handle_list = bool(attribute_list and
+                                "handle_list" in attribute_list and
+                                attribute_list["handle_list"])
+    
+        # If we were given an handle_list or need to create one
+        if have_handle_list or (use_std_handles and close_fds):
+            if attribute_list is None:
+                attribute_list = startupinfo.lpAttributeList = {}
+            handle_list = attribute_list["handle_list"] = \
+                list(attribute_list.get("handle_list", []))
+    
+            if use_std_handles:
+                handle_list += [int(p2cread), int(c2pwrite), int(errwrite)]
+    
+            handle_list[:] = self._filter_handle_list(handle_list)
+    
+            if handle_list:
+                if not close_fds:
+                    warnings.warn("startupinfo.lpAttributeList['handle_list'] "
+                                  "overriding close_fds", RuntimeWarning)
+    
+                # When using the handle_list we always request to inherit
+                # handles but the only handles that will be inherited are
+                # the ones in the handle_list
+                close_fds = False
+    
+        if shell:
+            startupinfo.dwFlags |= _winapi.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = _winapi.SW_HIDE
+            if not executable:
+                # gh-101283: without a fully-qualified path, before Windows
+                # checks the system directories, it first looks in the
+                # application directory, and also the current directory if
+                # NeedCurrentDirectoryForExePathW(ExeName) is true, so try
+                # to avoid executing unqualified "cmd.exe".
+                comspec = os.environ.get('ComSpec')
+                if not comspec:
+                    system_root = os.environ.get('SystemRoot', '')
+                    comspec = os.path.join(system_root, 'System32', 'cmd.exe')
+                    if not os.path.isabs(comspec):
+                        raise FileNotFoundError('shell not found: neither %ComSpec% nor %SystemRoot% is set')
+                if os.path.isabs(comspec):
+                    executable = comspec
+            else:
+                comspec = executable
+    
+            args = '{} /c "{}"'.format (comspec, args)
+    
+        if cwd is not None:
+            cwd = os.fsdecode(cwd)
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        # Start the process
+        try:
+>           hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                                     # no special security
+                                     None, None,
+                                     int(not close_fds),
+                                     creationflags,
+                                     env,
+                                     cwd,
+                                     startupinfo)
+E                                    FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1540: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+    def self_test() -> int:
+        base = {"schema": 1, "sequence": 0, "layer": 0, "stage": "input", "status": "ok", "reason": "",
+                "p0": 0, "T": 8, "route": 2, "hash": "0000000000000001", "row": 7, "sample_scope": "last64"}
+        candidate = dict(base, route=0)
+        if compare_record(base, candidate) is not None:
+            return 1
+        if compare_record(base, dict(base, hash="0000000000000002"))["kind"] != "numerical_mismatch":
+            return 1
+        if compare_record(base, dict(base, floats=[1.0]))["kind"] != "numerical_mismatch":
+            return 1
+        unavailable = dict(base, status="unavailable", reason="route_not_fused_or_i8", hash=None)
+        unavailable.pop("row", None)
+        unavailable.pop("sample_scope", None)
+        if compare_record(unavailable, dict(unavailable)) is not None:
+            return 1
+        if compare_record(unavailable, base)["kind"] != "availability_difference":
+            return 1
+        sequence = [dict(base, sequence=index, stage=stage) for index, stage in enumerate(CANONICAL_STAGES)]
+        if compare_records(sequence, [])["verdict"] != "incomplete":
+            return 1
+        if compare_records(sequence, sequence + [sequence[-1]])["verdict"] != "schema_order_mismatch":
+            return 1
+        if compare_records(sequence, [sequence[0], sequence[2], sequence[1], *sequence[3:]])["verdict"] != "schema_order_mismatch":
+            return 1
+        data, tail = split_complete_lines(b'{"ok":1}\n{"partial":')
+        if len(data) != 1 or tail != b'{"partial":':
+            return 1
+        sabotaged_candidate = [dict(item, route=0) for item in sequence]
+        sabotaged_candidate[2]["hash"] = "0000000000000002"
+        normal = compare_records(sequence, sabotaged_candidate)
+        sabotaged = compare_records(sequence, sabotaged_candidate, ignore_hash=True)
+        if normal["verdict"] == sabotaged["verdict"]:
+            return 1
+        child_file = Path(__file__).resolve().parent / ".q36-divergence-child-pid"
+        child_file.unlink(missing_ok=True)
+        code = ("import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); "
+                "open(sys.argv[1],'w').write(str(p.pid)); time.sleep(60)")
+        process = subprocess.Popen([sys.executable, "-c", code, str(child_file)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   **dummy_process_kwargs())
+        try:
+            deadline = time.monotonic() + 5
+            child_pid = 0
+            while time.monotonic() < deadline:
+                if child_file.exists():
+                    child_pid = int(child_file.read_text(encoding="ascii").strip() or "0")
+                    break
+                time.sleep(0.05)
+            if not child_pid:
+                return 1
+>           if stop_process_tree(process):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\q36_divergence_trace.py:558: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\q36_divergence_trace.py:246: in stop_process_tree
+    descendants = descendant_pids(process.pid)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\tools\q36_divergence_trace.py:211: in descendant_pids
+    output = run_process_inventory(command, 10.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+>           raise RuntimeError(f"process inventory failed: {type(exc).__name__}: {exc}") from exc
+E           RuntimeError: process inventory failed: FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+..\tools\q36_divergence_trace.py:169: RuntimeError
+
+During handling of the above exception, another exception occurred:
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+>           result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\tools\q36_divergence_trace.py:167: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:550: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1028: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Popen: returncode: None args: ['powershell', '-NoProfile', '-Command', "Get...>
+args = 'powershell -NoProfile -Command "Get-CimInstance Win32_Process | ForEach-Object { \'{0} {1}\' -f $_.ProcessId,$_.ParentProcessId }"'
+executable = None, preexec_fn = None, close_fds = False, pass_fds = ()
+cwd = None, env = None
+startupinfo = <subprocess.STARTUPINFO object at 0x000000002CD26F00>
+creationflags = 0, shell = False, p2cread = Handle(2536), p2cwrite = -1
+c2pread = 11, c2pwrite = Handle(2280), errread = 12, errwrite = Handle(2408)
+unused_restore_signals = True, unused_gid = None, unused_gids = None
+unused_uid = None, unused_umask = -1, unused_start_new_session = False
+unused_process_group = -1
+
+    def _execute_child(self, args, executable, preexec_fn, close_fds,
+                       pass_fds, cwd, env,
+                       startupinfo, creationflags, shell,
+                       p2cread, p2cwrite,
+                       c2pread, c2pwrite,
+                       errread, errwrite,
+                       unused_restore_signals,
+                       unused_gid, unused_gids, unused_uid,
+                       unused_umask,
+                       unused_start_new_session, unused_process_group):
+        """Execute program (MS Windows version)"""
+    
+        assert not pass_fds, "pass_fds not supported on Windows."
+    
+        if isinstance(args, str):
+            pass
+        elif isinstance(args, bytes):
+            if shell:
+                raise TypeError('bytes args is not allowed on Windows')
+            args = list2cmdline([args])
+        elif isinstance(args, os.PathLike):
+            if shell:
+                raise TypeError('path-like args is not allowed when '
+                                'shell is true')
+            args = list2cmdline([args])
+        else:
+            args = list2cmdline(args)
+    
+        if executable is not None:
+            executable = os.fsdecode(executable)
+    
+        # Process startup details
+        if startupinfo is None:
+            startupinfo = STARTUPINFO()
+        else:
+            # bpo-34044: Copy STARTUPINFO since it is modified above,
+            # so the caller can reuse it multiple times.
+            startupinfo = startupinfo.copy()
+    
+        use_std_handles = -1 not in (p2cread, c2pwrite, errwrite)
+        if use_std_handles:
+            startupinfo.dwFlags |= _winapi.STARTF_USESTDHANDLES
+            startupinfo.hStdInput = p2cread
+            startupinfo.hStdOutput = c2pwrite
+            startupinfo.hStdError = errwrite
+    
+        attribute_list = startupinfo.lpAttributeList
+        have_handle_list = bool(attribute_list and
+                                "handle_list" in attribute_list and
+                                attribute_list["handle_list"])
+    
+        # If we were given an handle_list or need to create one
+        if have_handle_list or (use_std_handles and close_fds):
+            if attribute_list is None:
+                attribute_list = startupinfo.lpAttributeList = {}
+            handle_list = attribute_list["handle_list"] = \
+                list(attribute_list.get("handle_list", []))
+    
+            if use_std_handles:
+                handle_list += [int(p2cread), int(c2pwrite), int(errwrite)]
+    
+            handle_list[:] = self._filter_handle_list(handle_list)
+    
+            if handle_list:
+                if not close_fds:
+                    warnings.warn("startupinfo.lpAttributeList['handle_list'] "
+                                  "overriding close_fds", RuntimeWarning)
+    
+                # When using the handle_list we always request to inherit
+                # handles but the only handles that will be inherited are
+                # the ones in the handle_list
+                close_fds = False
+    
+        if shell:
+            startupinfo.dwFlags |= _winapi.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = _winapi.SW_HIDE
+            if not executable:
+                # gh-101283: without a fully-qualified path, before Windows
+                # checks the system directories, it first looks in the
+                # application directory, and also the current directory if
+                # NeedCurrentDirectoryForExePathW(ExeName) is true, so try
+                # to avoid executing unqualified "cmd.exe".
+                comspec = os.environ.get('ComSpec')
+                if not comspec:
+                    system_root = os.environ.get('SystemRoot', '')
+                    comspec = os.path.join(system_root, 'System32', 'cmd.exe')
+                    if not os.path.isabs(comspec):
+                        raise FileNotFoundError('shell not found: neither %ComSpec% nor %SystemRoot% is set')
+                if os.path.isabs(comspec):
+                    executable = comspec
+            else:
+                comspec = executable
+    
+            args = '{} /c "{}"'.format (comspec, args)
+    
+        if cwd is not None:
+            cwd = os.fsdecode(cwd)
+    
+        sys.audit("subprocess.Popen", executable, args, cwd, env)
+    
+        # Start the process
+        try:
+>           hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                                     # no special security
+                                     None, None,
+                                     int(not close_fds),
+                                     creationflags,
+                                     env,
+                                     cwd,
+                                     startupinfo)
+E                                    FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1540: FileNotFoundError
+
+The above exception was the direct cause of the following exception:
+
+self = <test_q36_divergence_trace.ProcessTests testMethod=test_self_test>
+
+    def test_self_test(self):
+>       self.assertEqual(trace.self_test(), 0)
+                         ^^^^^^^^^^^^^^^^^
+
+..\tools\test_q36_divergence_trace.py:141: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\tools\q36_divergence_trace.py:565: in self_test
+    stop_process_tree(process)
+..\tools\q36_divergence_trace.py:246: in stop_process_tree
+    descendants = descendant_pids(process.pid)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\tools\q36_divergence_trace.py:211: in descendant_pids
+    output = run_process_inventory(command, 10.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+command = ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1}' -f $_.ProcessId,$_.ParentProcessId }"]
+timeout = 10.0
+
+    def run_process_inventory(command: list[str], timeout: float) -> str:
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+>           raise RuntimeError(f"process inventory failed: {type(exc).__name__}: {exc}") from exc
+E           RuntimeError: process inventory failed: FileNotFoundError: [WinError 2] Не удается найти указанный файл
+
+..\tools\q36_divergence_trace.py:169: RuntimeError
+____________ SettingsRegister.test_every_entry_has_a_valid_status _____________
+
+self = <test_settings_register.SettingsRegister testMethod=test_every_entry_has_a_valid_status>
+
+    def test_every_entry_has_a_valid_status(self):
+        bad = [e["name"] for e in self.entries if e.get("status") not in sr.STATUSES]
+>       self.assertEqual(bad, [], "entries without a valid status: " + ", ".join(bad[:20]))
+E       AssertionError: Lists differ: ['STRATA_DENSE_IQ4NL_BN128', 'STRATA_DENSE[1759 chars]APS'] != []
+E       
+E       First list contains 65 additional elements.
+E       First extra element 0:
+E       'STRATA_DENSE_IQ4NL_BN128'
+E       
+E       Diff is 2006 characters long. Set self.maxDiff to None to see it. : entries without a valid status: STRATA_DENSE_IQ4NL_BN128, STRATA_DENSE_IQ4NL_BN128_MIN_CTAS, STRATA_DIT_AHEAD, STRATA_DIT_RESIDENT_BLOCKS, STRATA_DIT_SLOTS, STRATA_IMAGE_COND_CACHE, STRATA_NEMOTRON_ATTN_FORCE_LAYER, STRATA_NEMOTRON_ATTN_FORCE_X, STRATA_NEMOTRON_BAND, STRATA_NEMOTRON_BENCH_POOL, STRATA_NEMOTRON_BENCH_T, STRATA_NEMOTRON_DEC_SPLIT, STRATA_NEMOTRON_FA_PROF, STRATA_NEMOTRON_FA_TILE, STRATA_NEMOTRON_GATE_FORCE_X, STRATA_NEMOTRON_HTTP_BATCH, STRATA_NEMOTRON_LAYERDUMP, STRATA_NEMOTRON_LOGITS_MID, STRATA_NEMOTRON_LOGITS_STEP1, STRATA_NEMOTRON_MOE_DUMP
+
+..\tools\test_settings_register.py:51: AssertionError
+============================== warnings summary ===============================
+terminal/tools/test_exit_with_parent.py::ExitWithParent::test_a_packer_ends_with_the_process_that_started_it
+  C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-430 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+      self._target(*self._args, **self._kwargs)
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1601, in _readerthread
+      buffer.append(fh.read())
+                    ^^^^^^^^^
+    File "<frozen codecs>", line 322, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0x88 in position 0: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+terminal/tools/test_exit_with_parent.py::ExitWithParent::test_the_control_cli_ends_with_the_host_that_started_it
+  C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-432 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+      self._target(*self._args, **self._kwargs)
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1601, in _readerthread
+      buffer.append(fh.read())
+                    ^^^^^^^^^
+    File "<frozen codecs>", line 322, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0x88 in position 0: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+terminal/tools/test_mtp_fetch.py::OneAtATime::test_a_download_ends_with_the_process_that_started_it
+  C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-470 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+      self._target(*self._args, **self._kwargs)
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1601, in _readerthread
+      buffer.append(fh.read())
+                    ^^^^^^^^^
+    File "<frozen codecs>", line 322, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0x88 in position 2: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+terminal/tools/test_mtp_fetch.py::OneAtATime::test_the_shell_style_flag_still_follows_a_direct_parent
+  C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-472 (_readerthread)
+  
+  Traceback (most recent call last):
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+      self.run()
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+      self._target(*self._args, **self._kwargs)
+    File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\subprocess.py", line 1601, in _readerthread
+      buffer.append(fh.read())
+                    ^^^^^^^^^
+    File "<frozen codecs>", line 322, in decode
+  UnicodeDecodeError: 'utf-8' codec can't decode byte 0x88 in position 2: invalid start byte
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================ slowest 25 durations =============================
+320.30s call     terminal/tools/test_qwen4_install_parts.py::TierParts::test_the_bar_does_not_reach_100_before_the_last_file
+273.27s call     terminal/tools/test_strata_mcp.py::LocalFilesOnDiskTest::test_sqv2_20_recognized_without_run_config
+96.05s call     terminal/tools/test_q4_bridge_train.py::test_bilinear_ridge_recovers_planted_ab
+37.88s call     terminal/tools/test_feed_model_install_realfile.py::FeedModelInstallFromRealFile::test_a_small_synthetic_model_installs_through_setup
+23.90s call     terminal/tools/test_qwen4_download_label.py::UnslothQuants::test_the_label_and_the_plan_count_the_shards_the_reader_and_the_drafters_tensors
+13.12s call     terminal/tools/test_qwen4_intake.py::RealSets::test_every_flash_next_set_is_case_a_on_qwen4exp
+9.98s call     terminal/tools/test_build_sycl_windows.py::SymbolsCmake::test_the_other_toolchains_keep_their_flags
+9.84s call     terminal/tools/test_setup_ownfiles.py::CheckingShowsItsProgress::test_a_big_file_is_hashed_with_a_progress_line_of_its_own
+9.62s call     terminal/tools/test_setup_update_pull.py::UpdatePull::test_a_failed_pull_stops_the_update
+9.45s call     terminal/tools/test_qwen4_hosts.py::Downloads::test_each_setting_fetches_from_its_first_host_only_and_checks_the_pin
+8.98s call     terminal/tools/test_qwen4_hosts.py::Downloads::test_a_part_one_host_left_is_continued_by_another
+8.34s call     terminal/tools/test_setup_risk.py::RulesAgreeWithTheWrittenConfig::test_the_streaming_rule_is_the_flag_setup_writes
+7.05s call     terminal/tools/test_setup_update_pull.py::UpdatePull::test_u1_the_pull_is_one_summary_line_not_gits_change_list
+7.05s call     terminal/tools/test_setup_update_pull.py::UpdatePull::test_in_the_0216_layout_the_clone_is_the_folder_above_terminal
+6.28s call     terminal/tools/test_qwen4_download_label.py::StrataTiers::test_the_label_the_fit_row_and_the_plan_say_what_the_real_install_fetches
+6.26s call     terminal/tools/test_qwen4_hosts.py::Downloads::test_a_host_that_answers_with_errors_hands_over_to_the_next
+5.68s call     terminal/tools/test_setup_update_pull.py::UpdatePull::test_an_update_started_by_a_pull_or_by_the_app_does_not_pull
+5.25s call     tools/test_app_mode_install_gate.py::RunSites::test_the_gate_sees_the_real_setup_py
+5.23s call     terminal/tools/test_download_source.py::PinOnBothSources::test_without_mirrors_a_part_from_another_address_is_not_continued
+5.19s call     terminal/tools/test_qwen4_hosts.py::Downloads::test_a_crawling_host_is_left_for_a_faster_one_and_the_part_goes_on
+5.16s call     tools/test_check_no_mmq.py::CheckNoMmq::test_a_cuobjdump_that_runs_out_of_time_or_reads_nothing_is_named
+5.10s call     terminal/tools/test_setup_download_tail.py::EndGame::test_one_throttled_connection_does_not_hold_the_end
+4.88s call     terminal/tools/test_build_sycl_windows.py::SymbolsCmake::test_icx_on_windows_adds_host_pass_line_tables_and_linker_options_only
+4.59s call     tools/test_shared_kv_pool_contract.py::TestSharedKvPoolContract::test_mutations_on_repo_sources_are_detected
+4.53s call     terminal/tools/test_qwen4_hosts.py::Downloads::test_every_host_wrong_is_the_error_it_always_was
+=========================== short test summary info ===========================
+FAILED tools\test_exit_with_parent.py::ExitWithParent::test_a_packer_ends_with_the_process_that_started_it
+FAILED tools\test_exit_with_parent.py::ExitWithParent::test_the_control_cli_ends_with_the_host_that_started_it
+FAILED tools\test_mtp_fetch.py::OneAtATime::test_a_download_ends_with_the_process_that_started_it
+FAILED tools\test_mtp_fetch.py::OneAtATime::test_the_shell_style_flag_still_follows_a_direct_parent
+FAILED tools\test_no_llama_download.py::NoLlamaDownload::test_no_script_dockerfile_or_workflow_fetches_or_requires_a_llama_cpp_tree
+FAILED tools\test_qwen4_gsq_rco.py::Offering::test_mac_never_offers_them_and_intel_arc_offers_them_from_0_1_76
+FAILED tools\test_qwen4_install_parts.py::TierParts::test_the_bar_does_not_reach_100_before_the_last_file
+FAILED tools\test_qwen4_intake.py::TablesMatchTheSources::test_cuda_and_hip_lists
+FAILED tools\test_qwen4_intake.py::TablesMatchTheSources::test_expert_pair_rule_matches_the_cuda_function
+SUBFAILED[src/kernels/cuda/native_mmvq.cu] tools\test_qwen4_intake.py::TablesMatchTheSources::test_mmvq_lists
+FAILED tools\test_qwen4_intel_tiers.py::Offer::test_the_tiers_are_offered_whatever_the_engine_declares_or_holds
+FAILED tools\test_qwen4_offered_builds.py::OfferedBuilds::test_intel_arc_offers_the_gguf_builds_first_then_the_tiers_and_opens_on_ud_q4_k_xl
+SUBFAILED(pc='intel') tools\test_qwen4_offered_builds.py::OfferedBuilds::test_the_catalog_rows_follow_the_backend_of_the_pc
+FAILED tools\test_setup_feed_models.py::OwnPathModel::test_it_joins_the_own_path_families
+FAILED tools\test_setup_menu.py::FamilyOrder::test_the_menu_order_on_nvidia
+SUBFAILED(family='nemotron') tools\test_setup_model_pins.py::EveryFileIsPinned::test_the_picture_reader_of_every_family
+FAILED tools\test_setup_qwen36.py::Qwen36Entries::test_pinned_and_hashed - As...
+FAILED tools\test_setup_qwen4.py::Install::test_the_intel_card_reaches_the_main_route_through_the_install_whatever_its_memory
+FAILED tools\test_strata_mcp.py::LocalFilesOnDiskTest::test_sqv2_20_recognized_without_run_config
+FAILED ..\tools\test_check_links.py::LinkCheck::test_current_pages_have_no_broken_local_links
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_cuda12_with_sm120_is_refused
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_cuda13_below_the_floor_is_refused
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_dry_run_prints_both_calls_and_writes_nothing
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_empty_archs_is_a_refusal_not_an_ok
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_missing_binary_is_refused_with_rc2
+FAILED ..\tools\test_make_share_bundle.py::ShareBundle::test_rules_come_from_setup
+FAILED ..\tools\test_q36_divergence_trace.py::ProcessTests::test_early_stop_kills_dummy_tree_without_orphan
+FAILED ..\tools\test_q36_divergence_trace.py::ProcessTests::test_self_test - ...
+FAILED ..\tools\test_settings_register.py::SettingsRegister::test_every_entry_has_a_valid_status
+29 failed, 2862 passed, 109 skipped, 4 warnings, 1304 subtests passed in 1302.55s (0:21:42)

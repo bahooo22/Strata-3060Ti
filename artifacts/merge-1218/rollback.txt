@@ -1,0 +1,58 @@
+ROLLBACK SCHEME — merge-1218 (read-only проверка)
+Дата: 2026-12-19
+
+Топология: E (artifacts-only, future) -> F1 (a171c42a, /Zc:preprocessor) -> M (5c84c547, merge) -> OURS (e47b9dec).
+
+1. Отбросить artifacts-коммит E без потери кода: git reset --hard a171c42ad7ef6cfdae175f103a16c51664d58959
+   (E содержит только artifacts/merge-1218/* — код не затрагивает).
+2. Полный откат мержа к форку: git revert -m 1 5c84c547e2e8320e6df684c1f7071f40b38d9e34
+   (M — merge-коммит, parent 1 = OURS e47b9dec) либо git reset --hard e47b9dec251f2952ef6802424e9f23468e17efef
+   на ветке sync/upstream-v0234 (ветка не пушнулась — reset безопасен до приёмки).
+3. Откат тулчейн-фикса отдельно: git revert a171c42ad7ef6cfdae175f103a16c51664d58959 (один файл).
+4. main не тронут: слияние через --ff-only возможно только после зелёного гейта (команда хозяина).
+
+Воспроизводимость слияния (git merge-tree --write-tree OURS UPSTREAM, rc=1):
+e7d6ea7b1eb6b1e8bf3c244ea322574294cf4c88
+100644 9a41f931e98fa9d4da042c0eb9d830ba23d97b36 1	engine/src/kernels/cuda/dense_i8_tc.cu
+100644 082ef5ec4b64352d2bb66ae98f03750e5cddd39a 3	engine/src/kernels/cuda/dense_i8_tc.cu
+100644 d5437469afc3950e5ab3d0e848d7664e3e6b493c 1	engine/src/kernels/cuda/dflash2.cu
+100644 54cb219b85eacafbe06eeb482eccde85ed716c1b 3	engine/src/kernels/cuda/dflash2.cu
+100644 b1297b85aec8394cfee50aeba705986f43d2e9d3 1	engine/src/kernels/cuda/fused_gr.cu
+100644 2e21492c39bfd4f53d5d6e4ac6a66e038d2c021a 3	engine/src/kernels/cuda/fused_gr.cu
+100644 6ecade21256f1cb5fa06815ed6a9d4cdeb8a0fbf 1	engine/src/kernels/cuda/iq_kernels.cu
+100644 ffca5c00caddad4ce28e809b8f80edf5c79e031a 3	engine/src/kernels/cuda/iq_kernels.cu
+100644 e935ed0089075dcdc9da752c972994cb7b7ac2f2 1	engine/src/kernels/cuda/native_bf16.cu
+100644 24cb6687b18d7acf62b14bb40c5fec84f475f104 3	engine/src/kernels/cuda/native_bf16.cu
+100644 e79f01802e695e0b0b9067198c00311c6b5e00f8 1	engine/src/kernels/cuda/native_mmvq.cu
+100644 a072a4a751e1a60badae2821967a849b75f85202 3	engine/src/kernels/cuda/native_mmvq.cu
+100644 d9a8ef19d12d8506c56f242e89c62f469eecea8b 1	engine/src/kernels/cuda/qsa_decode_attn.cu
+100644 0ed741b2280eaa3b7f06388f149c421f8351ab90 3	engine/src/kernels/cuda/qsa_decode_attn.cu
+100644 97d5441c5061fb8324423ea6f026ce3afcb67777 1	engine/src/kernels/cuda/qsa_prompt_attn.cu
+100644 4611bfcd5dcb9065b5dcd9b67ea8a7b396e0e216 3	engine/src/kernels/cuda/qsa_prompt_attn.cu
+100644 896038553bcf48b4b1626afb109cfa28c696cb82 1	engine/src/kernels/cuda/qsa_select.cu
+100644 aedf5ee1dbfbe6b760c3ebbd5ebb32d2c21dbb10 3	engine/src/kernels/cuda/qsa_select.cu
+100644 c9d7137f7d47c6a9774b76c9b253bd3f9ae044ac 1	engine/src/kernels/cuda/s2_expert_grouped.cu
+100644 81fe5a07d275a7c74a3ec0c4d4c2e38089b74235 3	engine/src/kernels/cuda/s2_expert_grouped.cu
+100644 a6e8a69def1a95bba8d1299c778fc78ceac1b95c 1	engine/src/kernels/cuda/sampler.cu
+100644 172029c42ed9bd3f10489adea33adc96ad8acf06 3	engine/src/kernels/cuda/sampler.cu
+100644 6af407c088ed1c9c743fc835f51824320cdd5876 1	engine/src/kernels/cuda/shared_expert.cu
+100644 aa84f3fda11ab7c0771fe8d664ada57178ccffed 3	engine/src/kernels/cuda/shared_expert.cu
+100644 e4cf7882897d5488e9d8aa1d05981ab74be95bc9 1	engine/src/kernels/cuda/verify_kernels.cu
+100644 25267c3cb1b2424c7546d0410c40c44436f3ac06 3	engine/src/kernels/cuda/verify_kernels.cu
+100644 0a7a730dc72f6be930526c5fa2279b263703520d 1	engine/src/kernels/cuda/vhead_bitplane.cu
+100644 0f3da0e4c7bd7c2f52ae3c74ce080f621427e05a 3	engine/src/kernels/cuda/vhead_bitplane.cu
+100644 2b4df926e74d4633c37ed17061a4cf8fafa9ea8a 1	terminal/data/settings-register.json
+100644 f54d5de3ec391965def256680c244b5859b5eee3 2	terminal/data/settings-register.json
+100644 a0916f04b1ca104b9c2d449d14c4bc80468ca17e 3	terminal/data/settings-register.json
+
+Auto-merging AGENTS.md
+Auto-merging README.md
+Auto-merging engine/CMakeLists.txt
+Auto-merging engine/src/core/verify.cpp
+CONFLICT (modify/delete): engine/src/kernels/cuda/dense_i8_tc.cu deleted in e47b9dec251f2952ef6802424e9f23468e17efef and modified in eb6613fa60b2cf8ce565bd240950988ff67baf22.  Version eb6613fa60b2cf8ce565bd240950988ff67baf22 of engine/src/kernels/cuda/dense_i8_tc.cu left in tree.
+CONFLICT (modify/delete): engine/src/kernels/cuda/dflash2.cu deleted in e47b9dec251f2952ef6802424e9f23468e17efef and modified in eb6613fa60b2cf8ce565bd240950988ff67baf22.  Version eb6613fa60b2cf8ce565bd240950988ff67baf22 of engine/src/kernels/cuda/dflash2.cu left in tree.
+CONFLICT (modify/delete): engine/src/kernels/cuda/fused_gr.cu deleted in e47b9dec251f2952ef6802424e9f23468e17efef and modified in eb6613fa60b2cf8ce565bd240950988ff67baf22.  Version eb6613fa60b2cf8ce565bd240950988ff67baf22 of engine/src/kernels/cuda/fused_gr.cu left in tree.
+
+
+Конфликты, зафиксированные merge-tree, были разрешены в M пофайлово (тело merge-коммита M,
+git log -1 --format=%B 5c84c547) — откат к OURS возвращает проверенное состояние форка.

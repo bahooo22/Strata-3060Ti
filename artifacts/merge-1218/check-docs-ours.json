@@ -1,0 +1,18 @@
+[
+ {
+  "step": "docs",
+  "status": "failed",
+  "passed": 4,
+  "failed": 3,
+  "skipped": 0,
+  "seconds": 36.0,
+  "reason": "HIT: engine/src/kernels/cuda/iq/iq_tq.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/iq/iq_ud.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/sampler/sampler_core.",
+  "failures": [
+   "links (exit 1)",
+   "settings register (exit 1)",
+   "no new ggml / llama.cpp provenance without an allowlist entry (tools/no_ggml_allowlist.txt) (exit 1)"
+  ],
+  "skips": {},
+  "log": "F:\\tmp\\triage-docs-ours\\docs.log"
+ }
+]

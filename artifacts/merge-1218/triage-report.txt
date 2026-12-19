@@ -1,0 +1,64 @@
+ТРИАЖ ПАДЕНИЙ ТЕСТОВ — СЛИЯНИЕ АПСТРИМА Niko1221/Strata v0.2.34 В ФОРК bahooo22/Strata-3060Ti
+Даты прогонов: 2026-12-18 — 2026-12-19.
+Кандидат: M=5c84c547e2e8320e6df684c1f7071f40b38d9e34 (merge-коммит, родители e47b9dec251f + eb6613fa60b2)
+          + F1=a171c42ad7ef6cfdae175f103a16c51664d58959 (/Zc:preprocessor, MSVC-фикс engine/cmake/backends/cuda.cmake).
+Стороны сравнения:
+  MERGE    = HEAD ветки sync/upstream-v0234 (worktree wt-merge-1218);
+  OURS     = e47b9dec251f2952ef6802424e9f23468e17efef (task/NEMOTRON-2026-12-17, worktree wt-triage-head);
+  UPSTREAM = eb6613fa60b2cf8ce565bd240950988ff67baf22 (v0.2.34, временный worktree wt-upstream-1219, удалён после прогона).
+Хост: Windows 10 (22631), i7-4790K, 32GB RAM, RTX 3060 Ti (sm_86), Python 3.12.9, MSVC 19.51.36260, CUDA 13.3.33.33.
+Диски в ходе триажа: E: и F: заполнены на ~98% (свободно ~11G и ~40G на момент части прогонов) — источник environmental-падений ENOSPC.
+
+0. Машинные гейты (вне pytest-шагов)
+   CUDA check — PASSED: check-cuda2.json (1 passed / 0 failed / 0 skipped, 1796.5 s); логи cuda-compile.log, cuda2-run.log, gates.log, gates2.log, build.log.
+   Бит-в-бит parity логитов — PASSED: parity2.log (ctx 4096: PP=914.0 tok/s, wall 9.3 s; ctx 32768: PP=1291.8 tok/s, wall 30.1 s); parity-cmp.txt (maxabs=0.000e+00; argmax 1046→1046 для 4096 и 1044→1044 для 32768).
+   Маркеры конфликтов — чисто (grep по всему кандидату: <<<<<<<, =======, >>>>>>>, ||||||| — пусто).
+   Форковые якоря сохранены: route.txt, fallback.txt, port_report.txt, accept-port.txt, rollback.txt; staged-namestatus.txt / staged-numstat.txt — состав слияния (413 файлов: 76 A, 16 D, 321 M, +45771/-15798).
+
+1. py-tests (terminal/tests)
+   1.1 Первый прогон tools/check (check-py.json, check-py.log): шаг py-tests упал по timeout 3600 s (0/0/0) — таймаут недостаточен для 2-часового набора; шаг повторён отдельным полным serial-прогоном.
+   1.2 Полный serial-прогон на MERGE (pytests-serial.log, pytests-serial-failures.txt): 20 failed, 6611 passed, 169 skipped, 6 errors, 1901 subtests passed, 7423.11 s (2:03:43). Проблемных id: 18 FAILED + 2 SUBFAILED (входят в «20 failed») + 6 ERROR = 26.
+   1.3 Таргет-прогон 24 id (18 FAILED + 6 ERROR) на OURS (triage-targeted-py-tests.log, triage-targeted-runner.log, triage-targeted.json): 14 failed / 10 passed / 1 warning, 1199.75 s.
+   1.4 PRE-EXISTING — 14 (triage-pytests-failed-on-ours.txt = triage-pytests-preexisting.txt): идентичные падения на обеих сторонах — test_docker_files (1), test_launch_tui (1), test_no_debugger_children (1), test_own_path_fit (1), test_q36_types (1), test_qwen4_fresh_install (8), test_update_bat_stub (1). Форковый тестовый долг, к мержу отношения не имеет.
+   1.5 ENVIRONMENTAL / flaky — 10 (suspects в triage-pytests-merge-induced.txt): в serial-контексте на MERGE упали, на OURS прошли; ре-чек на MERGE — все прошли: recheck-merge-induced.log (8 точек, без единого F: test_bundle_imports ×6 ERROR, test_calibration, test_net_refused_note), recheck-progress1.log (timeout с faulthandler 90 s на test_progress_words), recheck-progress2.log (test_progress_words ×2: 2 passed, 896.59 s). Медленный I/O и состояние окружения 2-часового прогона (TMP на E:).
+   1.6 SUBFAILED (pytest-subtests) — 2, пропущенные extraction'ом по «^FAILED» (дотриажены отдельно 2026-12-19):
+       a) test_shape_engine.py::EveryEngineProgramAnswersTheShapeFlags::test_both_flags_are_in_the_early_loop_of_every_program(program='src/program/generate.cpp') — PRE-EXISTING: идентичное падение на OURS (triage-subfailed-ours.log: 1 failed, 2 passed, 3 subtests passed, 1.16 s) и на MERGE (pytests-serial.log, блок 1170-1182) — один и тот же AssertionError: 'std::printf("qwen4exp\n");' not found. Причина: форк изменил --families в engine/src/program/generate.cpp на многоfamilyный вид (printf("qwen4exp") + условные qwen35moe / hy_v4_flash / nemotron_h_moe + отдельный "\n"), а тест ожидает однострочный вид BASE. Дифф теста OURS→HEAD (3 строки) затрагивает только setup класса Base (mock.patch.dict(shape_engine.PROGRAM_TITLES, clear=True)) и не трогает эту ассерцию; тест идентичен на обеих сторонах. Мерж сохранил форковый вид generate.cpp правильно (многоfamilyный --families нужен NEMOTRON-патчу); долг — не обновлённый форковый тест, не мерж.
+       b) test_drafting_tier_layout.py::TierLayoutTests::test_named_dflash2_on_a_tier_finds_the_drafter_on_both_layouts[metal] — ENVIRONMENTAL (ENOSPC): в serial-логе — OSError [Errno 28] No space left on device на fh.truncate(QWEN4_CONVERTED_BYTES=222655488) (test_drafting_tier_layout.py:30, _seed_pack), TMP=E:/Temp — диск E: заполнился в ходе 2-часового прогона. На HEAD с TMP=F:/tmp тест проходит: одиночный прогон (triage-subfailed-merge.log: 1 passed, 2 subtests passed, 1.01 s) и весь файл (triage-drafting-file-merge.log: 2 passed, 2 subtests passed, 0.94 s); на OURS — проходит (triage-subfailed-ours.log). Файл теста идентичен на всех ref (git diff UPSTREAM→HEAD пуст; в staged-namestatus отсутствует).
+   1.7 Вердикт: merge-induced py-tests = 0. Итого 26 проблемных id: 15 pre-existing (14 + shape_engine) + 11 environmental/flaky (10 + drafting[metal] ENOSPC).
+
+2. py-tools (tools/ + terminal/tools)
+   2.1 Первый прогон tools/check (check-py.json): шаг py-tools упал по timeout 1200 s (0/0/0); повторён полным прогоном с --timeout-scale 2.
+   2.2 Полный прогон на MERGE (check-pytools.json, pytools-merge-full.log): 2859 passed / 29 failed / 109 skipped, 1304.8 s.
+   2.3 Полный прогон на OURS (pytools-ours-full2.json, pytools-ours-full2-run.log): 2838 passed / 29 failed / 111 skipped, 1345.9 s.
+   2.4 Сравнение множеств падений (failures в JSON): 28 идентичных + 1 только MERGE + 1 только OURS.
+   2.5 MERGE-only: terminal.tools.test_strata_mcp.LocalFilesOnDiskTest::test_sqv2_20_recognized_without_run_config — ENVIRONMENTAL (ENOSPC): тест создаёт файл 19.4 GB (size=19374768128; _sparse_file в test_strata_mcp.py: fsutil sparse setflag с capture_output — на этом хосте truncate не sparse, фактическая запись), scratch прогона на E: (11G free) → OSError [Errno 28] No space left on device после 273.27 s записи (pytools-merge-full.log). На OURS scratch на F: (~40G free) — тот же тест PASSED за 321.07 s (pytools-ours-full2-run.log). Форковая дельта strata_mcp.py — одна строка (setup_module().own_size вместо sha256-таблицы; strata_mcp-diff.txt); дифф OURS→HEAD идентичен BASE→UPSTREAM; тест существует с BASE; «sqv2_20» в strata_mcp.py отсутствует на всех ref (тест читает с диска).
+   2.6 OURS-only: tools.test_settings_register.SettingsRegister::test_engine_reads_nothing_unregistered — STALE, ИСПРАВЛЕН МЕРДЖЕМ: на OURS bad=27 (docs-шаг OURS: «settings register (exit 1)», check-docs-ours.json, docs-ours.log), на MERGE тест проходит (docs-шаг MERGE без settings register — check-py.json; реестр в дереве мержа: terminal/data/settings-register.json, регенерация в M; таргет-прогон теста статусов — check register-status-test в merge-plan).
+   2.7 Методика подсчёта: runner-JSON даёт 29 failed; grep «^FAILED » по pytools-merge-full.log — 26 строк (3 строки в ERROR-формате). Расхождение симметрично обеим сторонам, к мержу отношения не имеет.
+   2.8 Вердикт: merge-induced py-tools = 0 (28 падений на обеих сторонах — pre-existing/environmental; 1 починен мержем; 1 ENOSPC).
+
+3. docs
+   3.1 MERGE (check-py.json, check-py.log): 5 passed / 2 failed, 19.1 s — links, no_ggml.
+   3.2 OURS (check-docs-ours.json, check-docs-ours-run.log, docs-ours.log): 4 passed / 3 failed, 36.0 s — links, settings register, no_ggml.
+   3.3 links — pre-existing на обеих сторонах (3 битых локальных ссылки; форензика закрыта ранее, вне области мержа).
+   3.4 no_ggml — pre-existing на обеих сторонах: форковые split-части с ggml-формулировками вне allowlist (HIT: engine/src/kernels/cuda/iq/iq_tq.cuh, iq/iq_ud.cuh, sampler/sampler_core...); триггерные файлы НЕ тронуты мержем (grep по staged-namestatus.txt — rc=1), tools/no_ggml_allowlist.txt не тронут (в нём только монолитный путь sampler/sampler.cu).
+   3.5 settings register — падает ТОЛЬКО на OURS (bad=27), на MERGE проходит: мерж УЛУЧШИЛ docs-шаг (3 падения → 2).
+   3.6 Вердикт: merge-induced docs = 0; улучшение.
+
+4. py-serve (terminal/serve)
+   4.1 MERGE (check-py.json): 2799 passed / 11 failed / 141 skipped, 1215.9 s.
+   4.2 PRE-EXISTING — 10: test_deterministic_flag ×4 (test_greedy_probe_line_is_the_flag_alone, test_penalties_and_budget_still_carry_their_window, test_the_other_keys_survive, test_true_adds_the_key) + test_start_failure_hint ×6 (test_cuda_busy, test_cuda_visibility, test_ignored_budget_flag, test_layout, test_native_crash, test_oom) — идентичные падения на OURS (таргет-прогон 10 node-id: 10 failed за 0.58 s, мгновенные ассерты). Форковый тестовый долг.
+   4.3 test_server.py::SilentEngine::test_death_note_reports_abort_on_posix_sigabrt_without_memory_evidence — добавлен апстримом (#9850; присутствие в test_server.py: BASE=0, OURS=0, UPSTREAM=1, HEAD=1). На MERGE FAILED: AssertionError 'aborted' not found в RAM-сообщении («The usual cause is running out of RAM: Linux then ends the biggest program (check: sudo dmesg...); Windows slows down instead...»).
+       Квалификация — PLATFORM/ENVIRONMENTAL, не merge-induced:
+       Механизм: на Windows (Python 3.12.9) signal.SIGABRT == 22, а не 6 (Linux); тест мокает sys.platform="linux" и engines.os=PosixOs() (_as_a_posix_pc, test_server.py:6432+), но НЕ мокает signal.SIGABRT; в server.py:1307 сравнение rc(-6) == -int(signal.SIGABRT) → -6 == -22 → False → abort-ветка не срабатывает → fallback :1316 (RAM-сообщение). Ветки :1302 (engine_crashed) и :1311 (windows) не сработали, что подтверждает windows=False (sys.platform пропатчен) и ram_in_log=None (пустой лог).
+       Контроль на чистом апстриме: тот же тест на eb6613fa на этом же хосте (временный worktree wt-upstream-1219) — ИДЕНТИЧНОЕ падение: death-note-upstream-fail.log (rc=1, тот же AssertionError, 1.79 s).
+       Мерж не трогал область: git diff eb6613fa..HEAD -- terminal/serve/server.py по death_note|SIGABRT|exit_code|engine_crashed — пусто; SIGABRT-логика #9850 присутствует (server.py:1307-1310, побайтово как у апстрима); тест идентичен апстримскому (diff count 0); форковый патч server.py (image/gif Content-Type, /v1/images/animations, _images_animations) не related. Апстримский CI — Linux: там SIGABRT=6 и тест проходит.
+   4.4 Вердикт: merge-induced py-serve = 0 (10 pre-existing + 1 platform-зависимый апстримский тест).
+
+5. Итог
+   merge-induced падений = 0 по всем четырём шагам (py-tests, py-tools, docs, py-serve).
+   Улучшения от мержа: docs-шаг 3 падения → 2; STALE-падение settings register (bad=27) устранено.
+   Pre-existing (15 py-tests + 28 py-tools + 10 py-serve + 2 docs) — форковый/апстримовский тестовый долг на этом хосте, вне области мержа; в матрицу решений не входят.
+   Environmental: ENOSPC на E:-scratch (test_sqv2_20, test_drafting_tier_layout[metal]) — ёмкость диска, не код; platform: signal.SIGABRT на Windows (test_death_note) — апстримский тест, зависящий от номера сигнала хоста.
+   Методика: падение считается merge-induced, только если идентично воспроизводится на MERGE и проходит на OURS при одинаковых условиях (TMP, scratch); все кандидаты перепроверены прямыми прогонами (ре-чек логи: recheck-*.log, triage-subfailed-*.log, triage-drafting-file-merge.log, death-note-upstream-fail.log).
+
+Артефакты (этот каталог): check-py.json, check-py.log, check-pytools.json, check-docs-ours.json, check-docs-ours-run.log, docs-ours.log, pytests-serial.log, pytests-serial-failures.txt, pytools-merge-full.log, pytools-failures.txt, pytools-ours-full2.json, pytools-ours-full2-run.log, pytools-ours.json, pytools-ours-run.log, pytools-serial.log, pytools-par.log, pytools-toolscheck.log, triage-pytests.txt, triage-pytests-failed-on-ours.txt, triage-pytests-preexisting.txt, triage-pytests-merge-induced.txt, triage-pytools.json, triage-pytools.log, triage-pytools-merge-targeted.log, triage-pytools-ours-targeted.log, triage-targeted.json, triage-targeted-py-tests.log, triage-targeted-py-tools.log, triage-targeted-runner.log, triage-subfailed-ours.log, triage-subfailed-merge.log, triage-drafting-file-merge.log, recheck-merge-induced.log, recheck-progress1.log, recheck-progress2.log, death-note-upstream-fail.log, staged-namestatus.txt, staged-numstat.txt, strata_mcp-diff.txt, cuda2-run.log, check-cuda2.json, cuda-compile.log, build.log, gates.log, gates2.log, parity2.log, parity-cmp.txt, route.txt, fallback.txt, port_report.txt, accept-port.txt, rollback.txt, lint-merge.log, architecture-review.md.

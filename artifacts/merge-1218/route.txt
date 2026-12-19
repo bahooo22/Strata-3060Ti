@@ -1,0 +1,34 @@
+ROUTE VERIFICATION — merge-1218
+Дата: 2026-12-19
+Метод: git grep -c -F маркеров, ограниченный pathspec crossing-исходников, HEAD=F1 на момент замера.
+Кандидат E — artifacts-only (добавляет artifacts/merge-1218/*): перечисленные файлы E не трогает,
+результат grep для них идентичен в E.
+
+1. Форк-маркеры маршрутов в кандидате (git grep -c, формат файл:число-строк):
+   - Workflow v3 [AGENTS.md, workflow-секция форка]: rc=0 — AGENTS.md:1
+   - Fork measurement charts [README.md]: rc=0 — README.md:1
+   - STRATA_BUILD_NEMOTRON [CMake/setup]: rc=0 — engine/CMakeLists.txt:3; engine/cmake/nemotron_gguf.cmake:1; engine/include/strata/artifact/model_family.hpp:1; engine/src/program/generate.cpp:1
+   - STRATA_ROUTE_PRIOR [verify.cpp, residency prior]: rc=0 — engine/cmake/strata_gpu_engine.cmake:1; engine/include/strata/core/defaults_026.hpp:2; engine/include/strata/core/sm120_series.hpp:6; engine/src/core/verify.cpp:7; engine/src/kernels/cuda/route_prior.cu:1; engine/src/kernels/route_prior_parity.cu:1; terminal/strata_control/speed_switches.py:2
+   - Huihui [prefill bench/setup]: rc=0 — engine/tests/cuda/prefill_expert_paths_bench.cpp:1; terminal/setup.py:6; terminal/strata_control/own_path_fit.py:1; terminal/strata_control/q36_types.py:1
+   - _images_animations [server.py]: rc=0 — terminal/serve/server.py:2
+   - img-anim [app.js/index.html]: rc=0 — terminal/serve/web/app.js:4; terminal/serve/web/index.html:2
+   - IQ4_XS-KAT [setup.py/own_path_fit]: rc=0 — terminal/setup.py:1; terminal/strata_control/own_path_fit.py:1
+   - setup_module().own_size [strata_mcp.py]: rc=0 — terminal/tools/strata_mcp.py:1
+   - kit-build.yml [packaging README/workflows]: rc=0 — .github/workflows/kit-release.yml:1; tools/packaging/README.md:1; tools/packaging/kit/README.en.md:7; tools/packaging/kit/README.ru.md:7
+   - KN_RE [settings_register.py]: rc=0 — tools/settings_register.py:2
+   - NEMOTRON_FILES [setup.py]: rc=0 — terminal/setup.py:2
+
+   Примечание: копии маркеров есть также в docs/workflow/*, docs/upstream-merges/*, docs/reports/*,
+   docs/plans/*, docs/research/* (исторические рабочие материалы workflow-системы форка) —
+   они не предмет route-проверки и в pathspec не входили. Workflow-система в этот мерж не включалась.
+
+2. Kernel-маршрут: dispatch не менялся (port_report.txt: exp_net=act_net=2409, mismatches=0, ok=127);
+   дефолты STRATA_* env-флагов не менялись (реестр: default-статусы сохранены, невалидных в кандидате 0).
+3. Runtime-маршрут: end-to-end logits bit-exact ctx 4096 (PP 914.0 tok/s, wall 9.3s, rc=0)
+   и ctx 32768 (PP 1291.8 tok/s, wall 30.1s, rc=0) — parity2.log;
+   argmax 1046->1046 (4096), 1044->1044 (32768), maxabs=0.000e+00 — parity-cmp.txt.
+4. НЕ проверено (осознанно, отдельная speed-фаза): HIP/SYCL/Metal backend'ы не гонялись;
+   needle 32k, гейт ctx 8k, TG-медиана 200k — задачи фазы скорости.
+
+Вывод: все 12 форк-маркеров маршрутов выжили в исходниках кандидата; kernel dispatch не менялся;
+runtime-маршрут модели bit-exact. ROUTE: passed (с оговорками п.4).

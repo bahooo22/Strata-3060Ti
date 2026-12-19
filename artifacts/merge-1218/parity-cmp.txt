@@ -1,0 +1,4 @@
+len=4096   бит-в-бит=True  токены=True  конечные=True  maxabs=0.000e+00  cos=1.00000008  argmax 1046 -> 1046  n=131072
+PARITY OK (bit-exact)
+len=32768  бит-в-бит=True  токены=True  конечные=True  maxabs=0.000e+00  cos=0.99999998  argmax 1044 -> 1044  n=131072
+PARITY OK (bit-exact)

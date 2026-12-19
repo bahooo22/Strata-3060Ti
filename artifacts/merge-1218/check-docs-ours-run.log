@@ -1,0 +1,16 @@
+tools/check: 2026-12-19 06:17:14, python 3.12.9, scratch F:\tmp\triage-docs-ours
+... docs
+    docs failed
+
+step  status  passed  failed  skipped   time
+----  ------  ------  ------  -------  -----
+docs  FAILED       4       3        0  0m35s  HIT: engine/src/kernels/cuda/iq/iq_tq.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/iq/iq_ud.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt | HIT: engine/src/kernels/cuda/sampler/sampler_core.
+
+FAILED in docs (3):
+  links (exit 1)
+  settings register (exit 1)
+  no new ggml / llama.cpp provenance without an allowlist entry (tools/no_ggml_allowlist.txt) (exit 1)
+  log: F:\tmp\triage-docs-ours\docs.log
+
+check: 0 passed, 1 failed, 0 not run (of 1 steps)
+scratch kept: F:\tmp\triage-docs-ours

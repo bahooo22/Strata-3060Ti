@@ -1,0 +1,187 @@
+mainloop: caught unexpected SystemExit!
+mainloop: caught unexpected SystemExit!
+mainloop: caught unexpected SystemExit!
+mainloop: caught unexpected SystemExit!
+bringing up nodes...
+INTERNALERROR> def worker_internal_error(
+INTERNALERROR>         self, node: WorkerController, formatted_error: str
+INTERNALERROR>     ) -> None:
+INTERNALERROR>         """
+INTERNALERROR>         pytest_internalerror() was called on the worker.
+INTERNALERROR>     
+INTERNALERROR>         pytest_internalerror() arguments are an excinfo and an excrepr, which can't
+INTERNALERROR>         be serialized, so we go with a poor man's solution of raising an exception
+INTERNALERROR>         here ourselves using the formatted message.
+INTERNALERROR>         """
+INTERNALERROR>         self._active_nodes.remove(node)
+INTERNALERROR>         try:
+INTERNALERROR> >           assert False, formatted_error
+INTERNALERROR> E           AssertionError: Traceback (most recent call last):
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1943, in _parse_known_args2
+INTERNALERROR> E                 namespace, args = self._parse_known_args(args, namespace, intermixed)
+INTERNALERROR> E                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2230, in _parse_known_args
+INTERNALERROR> E                 raise ArgumentError(None, _('the following arguments are required: %s') %
+INTERNALERROR> E             argparse.ArgumentError: the following arguments are required: --cfg, --exe, --tok, --dump, --log
+INTERNALERROR> E             
+INTERNALERROR> E             During handling of the above exception, another exception occurred:
+INTERNALERROR> E             
+INTERNALERROR> E             Traceback (most recent call last):
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 333, in wrap_session
+INTERNALERROR> E                 session.exitstatus = doit(config, session) or 0
+INTERNALERROR> E                                      ^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 386, in _main
+INTERNALERROR> E                 config.hook.pytest_collection(session=session)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+INTERNALERROR> E                 return self._hookexec(
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+INTERNALERROR> E                 return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+INTERNALERROR> E                 raise exception
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR> E                 teardown.throw(exception)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\logging.py", line 816, in pytest_collection
+INTERNALERROR> E                 return (yield)
+INTERNALERROR> E                         ^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR> E                 teardown.throw(exception)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\warnings.py", line 84, in pytest_collection
+INTERNALERROR> E                 return (yield)
+INTERNALERROR> E                         ^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR> E                 teardown.throw(exception)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\config\__init__.py", line 1617, in pytest_collection
+INTERNALERROR> E                 return (yield)
+INTERNALERROR> E                         ^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+INTERNALERROR> E                 res = hook_impl.function(*args)
+INTERNALERROR> E                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 397, in pytest_collection
+INTERNALERROR> E                 session.perform_collect()
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 872, in perform_collect
+INTERNALERROR> E                 self.items.extend(self.genitems(node))
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 1062, in genitems
+INTERNALERROR> E                 yield from self.genitems(subnode)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 1059, in genitems
+INTERNALERROR> E                 rep, duplicate = self._collect_one_node(node, handle_dupes)
+INTERNALERROR> E                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 898, in _collect_one_node
+INTERNALERROR> E                 rep = collect_one_node(node)
+INTERNALERROR> E                       ^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\runner.py", line 589, in collect_one_node
+INTERNALERROR> E                 rep: CollectReport = ihook.pytest_make_collect_report(collector=collector)
+INTERNALERROR> E                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+INTERNALERROR> E                 return self._hookexec(
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+INTERNALERROR> E                 return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+INTERNALERROR> E                 raise exception
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR> E                 teardown.throw(exception)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\fixtures.py", line 1890, in pytest_make_collect_report
+INTERNALERROR> E                 result = yield
+INTERNALERROR> E                          ^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR> E                 teardown.throw(exception)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\capture.py", line 886, in pytest_make_collect_report
+INTERNALERROR> E                 rep = yield
+INTERNALERROR> E                       ^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+INTERNALERROR> E                 res = hook_impl.function(*args)
+INTERNALERROR> E                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\runner.py", line 408, in pytest_make_collect_report
+INTERNALERROR> E                 call = CallInfo.from_call(
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\runner.py", line 361, in from_call
+INTERNALERROR> E                 result: TResult | None = func()
+INTERNALERROR> E                                          ^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\runner.py", line 406, in collect
+INTERNALERROR> E                 return list(collector.collect())
+INTERNALERROR> E                             ^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\python.py", line 584, in collect
+INTERNALERROR> E                 self._register_setup_module_fixture()
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\python.py", line 597, in _register_setup_module_fixture
+INTERNALERROR> E                 self.obj, ("setUpModule", "setup_module")
+INTERNALERROR> E                 ^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\python.py", line 310, in obj
+INTERNALERROR> E                 self._obj = obj = self._getobj()
+INTERNALERROR> E                                   ^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\python.py", line 581, in _getobj
+INTERNALERROR> E                 return importtestmodule(self.path, self.config)
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\python.py", line 528, in importtestmodule
+INTERNALERROR> E                 mod = import_path(
+INTERNALERROR> E                       ^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\pathlib.py", line 640, in import_path
+INTERNALERROR> E                 importlib.import_module(module_name)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py", line 90, in import_module
+INTERNALERROR> E                 return _bootstrap._gcd_import(name[level:], package, level)
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+INTERNALERROR> E               File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+INTERNALERROR> E               File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+INTERNALERROR> E               File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\assertion\rewrite.py", line 185, in exec_module
+INTERNALERROR> E                 exec(co, module.__dict__)
+INTERNALERROR> E               File "C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\terminal\tools\park_skip_test.py", line 40, in <module>
+INTERNALERROR> E                 a = ap.parse_args()
+INTERNALERROR> E                     ^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1904, in parse_args
+INTERNALERROR> E                 args, argv = self.parse_known_args(args, namespace)
+INTERNALERROR> E                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1914, in parse_known_args
+INTERNALERROR> E                 return self._parse_known_args2(args, namespace, intermixed=False)
+INTERNALERROR> E                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 1945, in _parse_known_args2
+INTERNALERROR> E                 self.error(str(err))
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2650, in error
+INTERNALERROR> E                 self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+INTERNALERROR> E               File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\argparse.py", line 2637, in exit
+INTERNALERROR> E                 _sys.exit(status)
+INTERNALERROR> E             SystemExit: 2
+INTERNALERROR> E           assert False
+INTERNALERROR> 
+INTERNALERROR> C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\xdist\dsession.py:246: AssertionError
+INTERNALERROR> Traceback (most recent call last):
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 333, in wrap_session
+INTERNALERROR>     session.exitstatus = doit(config, session) or 0
+INTERNALERROR>                          ^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\main.py", line 387, in _main
+INTERNALERROR>     config.hook.pytest_runtestloop(session=session)
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+INTERNALERROR>     return self._hookexec(
+INTERNALERROR>            ^^^^^^^^^^^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+INTERNALERROR>     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+INTERNALERROR>            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 195, in _multicall
+INTERNALERROR>     raise exception
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR>     teardown.throw(exception)
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\logging.py", line 829, in pytest_runtestloop
+INTERNALERROR>     return (yield)  # Run all the tests.
+INTERNALERROR>             ^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 167, in _multicall
+INTERNALERROR>     teardown.throw(exception)
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\_pytest\terminal.py", line 723, in pytest_runtestloop
+INTERNALERROR>     result = yield
+INTERNALERROR>              ^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+INTERNALERROR>     res = hook_impl.function(*args)
+INTERNALERROR>           ^^^^^^^^^^^^^^^^^^^^^^^^^
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\xdist\dsession.py", line 145, in pytest_runtestloop
+INTERNALERROR>     self.loop_once()
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\xdist\dsession.py", line 170, in loop_oncemainloop: caught unexpected SystemExit!
+mainloop: caught unexpected SystemExit!
+
+INTERNALERROR>     call(**kwargs)
+INTERNALERROR>   File "C:\Users\eXample\AppData\Local\Programs\Python\Python312\Lib\site-packages\xdist\dsession.py", line 232, in worker_workerfinished
+INTERNALERROR>     self._active_nodes.remove(node)
+INTERNALERROR> KeyError: <WorkerController gw0>
+
+1 skipped in 2.53s

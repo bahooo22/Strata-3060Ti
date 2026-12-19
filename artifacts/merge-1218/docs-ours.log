@@ -1,0 +1,67 @@
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\check_links.py
+FAIL README.md:321  (packaging/kit/README.en.md)  missing file
+FAIL docs/DOCKER.md:410  (../.github/workflows/docker-images.yml)  missing file
+FAIL docs/OLDER_GPUS.md:298  (../engine/src/kernels/cuda/qsa_select.cu)  missing file
+link check: 774 current pages, 3 broken local link(s)
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\release_manifest.py --check
+release manifest: ok (0.2.33, engine 0.1.83)
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\capability_table.py --check
+capability table: ok
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\bench_results_index.py --check
+bench results index: ok
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\settings_register.py --check
+not in the register: STRATA_DENSE_IQ4NL_BN128
+not in the register: STRATA_DENSE_IQ4NL_BN128_MIN_CTAS
+not in the register: STRATA_NEMOTRON_ATTN_FORCE_LAYER
+not in the register: STRATA_NEMOTRON_ATTN_FORCE_X
+not in the register: STRATA_NEMOTRON_BAND
+not in the register: STRATA_NEMOTRON_BENCH_POOL
+not in the register: STRATA_NEMOTRON_BENCH_T
+not in the register: STRATA_NEMOTRON_DEC_SPLIT
+not in the register: STRATA_NEMOTRON_FA_PROF
+not in the register: STRATA_NEMOTRON_FA_TILE
+not in the register: STRATA_NEMOTRON_GATE_FORCE_X
+not in the register: STRATA_NEMOTRON_HTTP_BATCH
+not in the register: STRATA_NEMOTRON_LAYERDUMP
+not in the register: STRATA_NEMOTRON_LOGITS_MID
+not in the register: STRATA_NEMOTRON_LOGITS_STEP1
+not in the register: STRATA_NEMOTRON_MOE_DUMP
+not in the register: STRATA_NEMOTRON_MOE_DUMP_LAYERS
+not in the register: STRATA_NEMOTRON_MOE_FORCE_DIR
+not in the register: STRATA_NEMOTRON_MOE_FORCE_LAYERS
+not in the register: STRATA_NEMOTRON_MOE_MODE
+not in the register: STRATA_NEMOTRON_NOSYNC_ROUTING
+not in the register: STRATA_NEMOTRON_NO_FA
+not in the register: STRATA_NEMOTRON_NO_FA_DEC
+not in the register: STRATA_NEMOTRON_NO_REUSE
+not in the register: STRATA_NEMOTRON_NO_TC
+not in the register: STRATA_NEMOTRON_OLD_DEC
+not in the register: STRATA_NEMOTRON_PBATCH
+not in the register: STRATA_NEMOTRON_PIN_MMAP
+not in the register: STRATA_NEMOTRON_PREFETCH
+not in the register: STRATA_NEMOTRON_PROFILE
+not in the register: STRATA_NEMOTRON_PROFILE_ALL
+not in the register: STRATA_NEMOTRON_PROF_MAMBA
+not in the register: STRATA_NEMOTRON_PROF_MOE
+not in the register: STRATA_NEMOTRON_PROF_NOSYNC
+not in the register: STRATA_NEMOTRON_SPLIT_AT
+not in the register: STRATA_NEMOTRON_SPLIT_NOSNAP
+not in the register: STRATA_NEMOTRON_STEP_PROF
+not in the register: STRATA_NEMOTRON_TRACE
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\check_vendored.py
+check_vendored: ok - engine/third_party/strata-ggml: 62 files (60 upstream, 2 edited, 0 added, 0 copy, 0 patched), pin 3cf03257f; engine/third_party/strata-gguf-py: 116 files (116 upstream, 0 edited, 0 added, 0 copy, 0 patched), pin 3cf03257f; engine/third_party/stb: 2 files (1 upstream, 0 edited, 1 added, 0 copy, 0 patched), pin 3cf03257f
+
+$ C:\Users\eXample\AppData\Local\Programs\Python\Python312\python.exe C:\Projects\Strata-3060Ti\tmp\wt-triage-head\tools\check_no_ggml.py --sources
+note: engine/src/kernels/cuda/bf16/native_bf16.cu: listed but gone, or no longer carries the wording (delete the entry)
+note: engine/src/kernels/cuda/sampler/sampler.cu: listed but gone, or no longer carries the wording (delete the entry)
+HIT: engine/src/kernels/cuda/bf16/native_bf16_mmvf.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt
+HIT: engine/src/kernels/cuda/iq/iq_tq.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt
+HIT: engine/src/kernels/cuda/iq/iq_ud.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt
+HIT: engine/src/kernels/cuda/sampler/sampler_core.cuh: carries ggml / llama.cpp provenance wording and is not in no_ggml_allowlist.txt
+check_no_ggml sources: 76 files carry provenance wording, 4 problem(s)

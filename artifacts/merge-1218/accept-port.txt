@@ -1,0 +1,73 @@
+DIFF dense_i8_tc.cu           rc=1  EQUIV FAIL (47 diffs)
+     SOURCE E:\eXample\Documents\Source\Github\_work_with_llm\glm\2026-12-18_session\merge-1218\accept_src\upstream_dense_i8_tc.cu: 7153 строк всего, 6665 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc.cu: 2160 строк всего, 1990 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_quant.cuh: 44 строк всего, 37 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_core.cuh: 787 строк всего, 729 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_decode.cuh: 1372 строк всего, 1278 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_prefill.cuh: 349 строк всего, 317 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_l2act.cuh: 132 строк всего, 126 после нормализации
+     FRAGMENT C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\cuda\dense_tc\dense_i8_tc_r97.cuh: 2377 строк всего, 2224 после нормализации
+     DIFF #1 [missing in <concat>] x1:         case kTypeIQ4_NL: dense_i8_tc_prefill_kernel<kTypeIQ4_NL><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta); break;
+     DIFF #2 [missing in <concat>] x1:     const int tok_base = wn * 32;
+     DIFF #3 [missing in <concat>] x1:     constexpr int BN = 64;
+     DIFF #4 [missing in <concat>] x1:     constexpr int NTILES_W = 4;  // 32 tokens per warp
+     DIFF #5 [missing in <concat>] x1: // ---- Prompt Prefill Kernel: 8 warps (256 threads) = 64 output rows x 64 tokens per CTA ----
+     DIFF #6 [missing in <concat>] x1: // Grid: (ceil(T / 64), min(65535, ceil(N / 64))). Token axis T sits on gridDim.x (2^31 - 1 limit).
+     DIFF #7 [missing in <concat>] x1: template <int GTYPE>
+     DIFF #8 [extra in <concat>] x1:                     <<<dim3((unsigned) ((T + 127) / 128), gy), 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta);
+     DIFF #9 [extra in <concat>] x1:                 dense_i8_tc_prefill_kernel<kTypeIQ4_NL, 128>
+     DIFF #10 [extra in <concat>] x1:                 dense_i8_tc_prefill_kernel<kTypeIQ4_NL><<<grid, 256, 0, s>>>(w, xq, Y, T, N, K, ldy, beta);
+     DIFF #11 [extra in <concat>] x1:             break;
+     DIFF #12 [extra in <concat>] x1:             if (dense_iq4nl_bn128(T, N)) {
+     DIFF #13 [extra in <concat>] x1:             } else {
+     DIFF #14 [extra in <concat>] x1:         case kTypeIQ4_NL: {
+     DIFF #15 [extra in <concat>] x1:         const char* e = std::getenv("STRATA_DENSE_IQ4NL_BN128");
+     DIFF #16 [extra in <concat>] x1:         const char* e = std::getenv("STRATA_DENSE_IQ4NL_BN128_MIN_CTAS");
+     DIFF #17 [extra in <concat>] x1:         if (e && e[0] == '0') return 0;
+     DIFF #18 [extra in <concat>] x1:         if (e && e[0] == '1') return 2;
+     DIFF #19 [extra in <concat>] x1:         return current_cc() >= 80 ? 1 : 0;
+     DIFF #20 [extra in <concat>] x1:         return e ? (int64_t) std::atoll(e) : 152LL;
+     DIFF #21 [extra in <concat>] x1:     const int tok_base = wn * (BN / 2);
+     DIFF #22 [extra in <concat>] x1:     constexpr int BN = BNW;
+     DIFF #23 [extra in <concat>] x1:     constexpr int NTILES_W = BN / 16;  // BN/2 tokens per warp -> (BN/2)/8 m-n tiles
+     DIFF #24 [extra in <concat>] x1:     if (mode != 1) return mode == 2;
+     DIFF #25 [extra in <concat>] x1:     return ((T + 127) / 128) * ((N + 63) / 64) >= min_ctas;
+     DIFF #26 [extra in <concat>] x1:     static const int mode = [] {
+     DIFF #27 [extra in <concat>] x1:     static const int64_t min_ctas = [] {
+     DIFF #28 [extra in <concat>] x2:     }();
+     DIFF #29 [extra in <concat>] x1: // ---- Prompt Prefill Kernel: 8 warps (256 threads) = 64 output rows x BN tokens per CTA ----
+     DIFF #30 [extra in <concat>] x1: // 102 400 B carveout, so below sm_80 - where one CTA is all an SM holds - the narrow tile stays.
+     DIFF #31 [extra in <concat>] x1: // 152-CTA floor below is conservative by one tile row. On the wide expert shapes the tile wins at every prompt
+     DIFF #32 [extra in <concat>] x1: // 200k one (PP medians of three and two rounds).
+     DIFF #33 [extra in <concat>] x1: // Grid: (ceil(T / BN), min(65535, ceil(N / 64))). Token axis T sits on gridDim.x (2^31 - 1 limit).
+     DIFF #34 [extra in <concat>] x1: // IQ4_NL prefill token tile: 128 tokens per CTA instead of 64, so the expert weight rows of a k-chunk cross an SM
+     DIFF #35 [extra in <concat>] x1: // STRATA_DENSE_IQ4NL_BN128=0 keeps the 64-token tile everywhere, =1 drops the CTA floor, and
+     DIFF #36 [extra in <concat>] x1: // STRATA_DENSE_IQ4NL_BN128_MIN_CTAS replaces 152. The choice is bitwise invisible: the k-chunk accumulation order
+     DIFF #37 [extra in <concat>] x1: // The tile needs 40 976 B of shared (s_xq 32 768 + s_dx/s_xs 4 096 each), which still fits two CTAs in the
+     DIFF #38 [extra in <concat>] x1: // against 1119.7 at T=2048). T=640 measured 328.4 against 363.9, so with 145 wide CTAs it already pays and the
+     DIFF #39 [extra in <concat>] x1: // against 319.0 us, 280.4 against 236.8 at T=384) and 4.5-10 % faster from T=768 (430.3 against 450.4 us, 1061.5
+     DIFF #40 [extra in <concat>] x1: // bench shape (N=1856, 29 row tiles), two rounds per point: the wide tile is 2-13 % slower up to T=576 (326.5
+     DIFF #41 [extra in <concat>] x1: // does not depend on BN.
+     DIFF #42 [extra in <concat>] x1: // half as often. The win is not free: the tile halves gridDim.x, and where the wide grid no longer covers the
+     DIFF #43 [extra in <concat>] x1: // length: end to end this gate gave 971.7 against 946.1 tok/s on the 4k prompt and 915.3 against 893.6 on the
+     DIFF #44 [extra in <concat>] x1: // machine the lost parallelism costs more than the saved weight traffic. Measured with --bench-gpu on the narrow
+     DIFF #45 [extra in <concat>] x1: static bool dense_iq4nl_bn128(int64_t T, int64_t N) {
+     DIFF #46 [extra in <concat>] x1: template <int GTYPE, int BNW = 64>
+     DIFF #47 [extra in <concat>] x3: }
+     CONCAT: 6701 строк, расхождений 47
+OK   dflash2.cu               rc=0  EQUIV OK (0 diffs)
+OK   fused_gr.cu              rc=0  EQUIV OK (0 diffs)
+OK   iq_kernels.cu            rc=0  EQUIV OK (0 diffs)
+OK   native_bf16.cu           rc=0  EQUIV OK (0 diffs)
+OK   native_mmvq.cu           rc=0  EQUIV OK (0 diffs)
+OK   qsa_decode_attn.cu       rc=0  EQUIV OK (0 diffs)
+OK   qsa_prompt_attn.cu       rc=0  EQUIV OK (0 diffs)
+OK   qsa_select.cu            rc=0  EQUIV OK (0 diffs)
+OK   s2_expert_grouped.cu     rc=0  EQUIV OK (0 diffs)
+OK   sampler.cu               rc=0  EQUIV OK (0 diffs)
+OK   shared_expert.cu         rc=0  EQUIV OK (0 diffs)
+OK   verify_kernels.cu        rc=0  EQUIV OK (0 diffs)
+OK   vhead_bitplane.cu        rc=0  EQUIV OK (0 diffs)
+============================================================
+new upstream headers: ALL PRESENT
+ACCEPT FAIL (fails=1)

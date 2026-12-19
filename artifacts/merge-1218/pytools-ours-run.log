@@ -1,0 +1,14 @@
+tools/check: 2026-12-19 05:20:19, python 3.12.9, scratch F:\tmp\triage-pytools-ours
+... py-tools
+    py-tools failed
+
+step      status  passed  failed  skipped    time
+--------  ------  ------  ------  -------  ------
+py-tools  FAILED       0       0        0  20m01s  timed out after 1201 s
+
+FAILED in py-tools (1):
+  timeout
+  log: F:\tmp\triage-pytools-ours\py-tools.log
+
+check: 0 passed, 1 failed, 0 not run (of 1 steps)
+scratch kept: F:\tmp\triage-pytools-ours

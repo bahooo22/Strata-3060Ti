@@ -1,0 +1,2 @@
+run merge1219/4096 rc=0 wall=9.3s PP=914.0 TG=? logits=524288
+run merge1219/32768 rc=0 wall=30.1s PP=1291.8 TG=? logits=524288

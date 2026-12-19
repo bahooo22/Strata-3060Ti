@@ -1,0 +1,10 @@
+tools/check: 2026-12-19 05:17:02, python 3.12.9, scratch F:\tmp\strata-cuda-1219
+... cuda-compile
+    cuda-compile passed
+
+step          status  passed  failed  skipped    time
+------------  ------  ------  ------  -------  ------
+cuda-compile  passed       1       0        0  29m56s
+
+check: 1 passed, 0 failed, 0 not run (of 1 steps)
+scratch kept: F:\tmp\strata-cuda-1219

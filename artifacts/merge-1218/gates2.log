@@ -1,0 +1,63 @@
+[1/2] Building CXX object CMakeFiles\qsa_rows_bench.dir\src\kernels\qsa_rows_bench.cpp.obj
+C:\Projects\Strata-3060Ti\tmp\wt-merge-1218\engine\src\kernels\qsa_rows_bench.cpp(143): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+[2/2] Linking CXX executable qsa_rows_bench.exe
+QSA_BENCH_RC=0
+qsa_rows_bench on device 0 (NVIDIA GeForce RTX 3060 Ti, 8.6), 100 iterations: context 131072, capacity 262144 cells (max_blocks 65538), selection cap 2051, int8 pools over 131140 cells
+  selections: width 2051 a row; union of 2 rows 2474 cells (1.21x one row) union of 3 rows 2759 cells (1.35x one row) union of 4 rows 2903 cells (1.42x one row)
+-- a QSA layer's decode kernels at the verification window's shape (us a call, median of 3 runs)
+  scores  qsa_block_scores (multi)             T=1     47.8 T=2     64.3 T=3     92.3 T=4    120.1  | +24.1 us a row
+  topk    qsa_block_topk                       T=1     87.6 T=2     79.1 T=3     79.1 T=4     79.2  | +-2.8 us a row
+  attn    qsa_decode_attn_batch cap 2051       T=1     51.3 T=2     71.6 T=3    100.7 T=4    128.7  | +25.8 us a row
+  append  native_qsa_indexer_append_steps      T=1      2.8 T=2      3.4 T=3      3.9 T=4      4.3  | +0.5 us a row
+  layer   append + scores + topk + attn        T=1    200.1 T=2    229.2 T=3    285.8 T=4    340.1  | +46.7 us a row
+-- the drafter's dense window (32768 cells a row): the shape the hypothesis's ~240 us a query comes from
+  dense   qsa_decode_attn_batch cap 32768      T=1    585.2 T=2    868.6 T=3   1213.0 T=4   1544.0  | +319.6 us a row
+-- per row: 46.7 us a QSA layer -> x4 layers (stage 0) 0.19 ms, x8 layers (stage 1) 0.37 ms
+-- STRATA_QSA_ROWS: qsa_block_scores_rows against qsa_block_scores (multi), scores and ids bit for bit
+  parity: 8 cases, 0 differ -> bit-identical
+  scores  qsa_block_scores (multi, reference)  T=1     47.8 T=2     64.3 T=3     92.3 T=4    120.1  | +24.1 us a row
+  scores  qsa_block_scores_rows                T=1     40.9 T=2     43.9 T=3     61.8 T=4     90.4  | +16.5 us a row
+qsa_rows_bench: done
+QSA_RC=0
+[1/2] Building CXX object CMakeFiles\dflash2_attn_bench.dir\src\core\dflash2_attn_bench.cpp.obj
+[2/2] Linking CXX executable dflash2_attn_bench.exe
+BENCH_RC=0
+variant 0: 99.7 us per call, K/V 168.8 GB/s   (checksum 11.507711) reference
+variant 1: 96.5 us per call, K/V 174.4 GB/s   (checksum 6.464834) (part skipped)
+variant 2: 97.5 us per call, K/V 172.6 GB/s   (checksum 0.000000) (part skipped)
+variant 3: 95.0 us per call, K/V 177.2 GB/s   (checksum 0.000000) (part skipped)
+ATTN_RC=0
+-- The C compiler identification is MSVC 19.51.36260.0
+-- The CXX compiler identification is MSVC 19.51.36260.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: F:/Program Files/Microsoft Visual Studio/18/Professional/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: F:/Program Files/Microsoft Visual Studio/18/Professional/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- strata: looped-core adapter compiled in (STRATA_WITH_LOOP)
+-- strata: compiled geometry q4_lite (C:/Projects/Strata-3060Ti/tmp/wt-merge-1218/engine/include/strata/core/geometries/q4_lite.hpp)
+-- strata-q4-lite version 0.1.84
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- The CUDA compiler identification is NVIDIA 13.3.33 with host compiler MSVC 19.51.36260.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: F:/CUDA/cuda-13.3/bin/nvcc.exe - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: F:/CUDA/cuda-13.3/include;F:/CUDA/cuda-13.3/include/cccl (found version "13.3.33")
+-- Configuring done (10.9s)
+-- Generating done (0.1s)
+-- Build files have been written to: F:/tmp/q4lite-cfg-merge-1219
+CFG_RC=0
+GATES2-MERGE-DONE

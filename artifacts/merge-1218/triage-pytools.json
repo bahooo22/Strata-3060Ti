@@ -1,0 +1,16 @@
+[
+ {
+  "step": "py-tools",
+  "status": "failed",
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0,
+  "seconds": 2400.8,
+  "reason": "timed out after 2401 s",
+  "failures": [
+   "timeout"
+  ],
+  "skips": {},
+  "log": "F:\\tmp\\strata-triage-pytools\\py-tools.log"
+ }
+]

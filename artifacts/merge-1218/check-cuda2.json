@@ -1,0 +1,14 @@
+[
+ {
+  "step": "cuda-compile",
+  "status": "passed",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "seconds": 1796.5,
+  "reason": "",
+  "failures": [],
+  "skips": {},
+  "log": "F:\\tmp\\strata-cuda-1219\\cuda-compile.log"
+ }
+]

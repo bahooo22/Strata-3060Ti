@@ -1,0 +1,20 @@
+{
+ "py-tests": {
+  "rc": 1,
+  "ids": 24,
+  "tail": [
+   "FAILED terminal\\tests\\terminal\\test_qwen4_fresh_install.py::PlannedEngine::test_the_tier_list_does_not_depend_on_the_feed_package_of_the_card",
+   "FAILED terminal\\tests\\terminal\\test_update_bat_stub.py::Run::test_without_the_stub_the_old_file_ends_with_the_error_and_exit_1",
+   "14 failed, 10 passed, 1 warning in 1199.75s (0:19:59)"
+  ]
+ },
+ "py-tools": {
+  "rc": 4,
+  "ids": 28,
+  "tail": [
+   "=========================== short test summary info ===========================",
+   "ERROR tools/test_make_share_bundle.py",
+   "1 error in 1.29s"
+  ]
+ }
+}
