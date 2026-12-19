@@ -72,6 +72,18 @@ target_link_libraries(ling32_core PUBLIC ${_zstd_link} Threads::Threads)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT MSVC)
   set_source_files_properties(${engine_root}/src/quant/sk_codecs.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c")
   set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND MSVC)
+  # cl.exe / clang-cl / icx: no target attribute, so the AVX2 kernels of ling32_cpu_expert.cpp are their own file (/arch:AVX2) and the CPU
+  # check stays on the baseline ISA (the #795 pattern of src/q4lite). Contraction off on all of them, so the AVX2 tier is the scalar expert
+  # bit for bit.
+  if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+    set(_l32_fp "/fp:precise;/clang:-ffp-contract=off")
+  else()
+    set(_l32_fp "/fp:precise")
+  endif()
+  target_sources(ling32_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp)
+  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;${_l32_fp}")
+  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "${_l32_fp}" COMPILE_DEFINITIONS "LING32_CPU_HAVE_AVX2_TU=1")
 endif()
 
 add_executable(strata-ling32 ling32_main.cpp)

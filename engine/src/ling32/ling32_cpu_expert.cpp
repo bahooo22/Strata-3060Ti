@@ -10,6 +10,11 @@
 #define LING32_CPU_AVX2 1
 #endif
 
+#if defined(LING32_CPU_HAVE_AVX2_TU)
+#include "ling32_cpu_expert_avx2.hpp"
+#include <intrin.h>
+#endif
+
 namespace strata::ling32 {
 
 namespace {
@@ -153,6 +158,26 @@ void rows_fast(const uint8_t* W, int nsb, int r0, int r1, const float* xT, float
 
 }  // namespace
 
+#if defined(LING32_CPU_HAVE_AVX2_TU)
+namespace {
+// cpuid on the baseline ISA: AVX2, FMA, F16C and the OS saving the YMM state (the #795 check of src/q4lite/q4_moe_cpu.cpp)
+bool cpu_avx2_fma_supported() {
+    static const bool ok = []() -> bool {
+        int r[4];
+        __cpuidex(r, 0, 0);
+        if (r[0] < 7) return false;
+        __cpuidex(r, 1, 0);
+        const unsigned ecx1 = static_cast<unsigned>(r[2]);
+        if (!((ecx1 >> 27) & 1u) || !((ecx1 >> 12) & 1u) || !((ecx1 >> 29) & 1u)) return false;   // OSXSAVE, FMA, F16C
+        if ((_xgetbv(0) & 0x6) != 0x6) return false;
+        __cpuidex(r, 7, 0);
+        return ((static_cast<unsigned>(r[1]) >> 5) & 1u) != 0;   // AVX2
+    }();
+    return ok;
+}
+}  // namespace
+#endif
+
 void sk_transpose_x(const float* x, int K, float* xT) {
     for (int sb = 0; sb < K / 256; ++sb)
         for (int lane = 0; lane < 32; ++lane)
@@ -167,6 +192,17 @@ void sk_rows_exact(const uint8_t* W, int code, int nsb, int r0, int r1, const fl
         case 4: rows_fast<4>(W, nsb, r0, r1, xT, out); return;
         case 5: rows_fast<5>(W, nsb, r0, r1, xT, out); return;
         case 6: rows_fast<6>(W, nsb, r0, r1, xT, out); return;
+        default: break;
+        }
+    }
+#elif defined(LING32_CPU_HAVE_AVX2_TU)
+    // MSVC-style compilers: no -mavx2 for this file, so the AVX2 kernels live in ling32_cpu_expert_avx2.cpp (/arch:AVX2) and run only
+    // after the baseline-ISA CPU check; =ref still forces the scalar kernel for A/B runs.
+    static const bool ref_kernel = [] { const char* e = std::getenv("STRATA_L32_CPU_KERNEL"); return e && std::strcmp(e, "ref") == 0; }();
+    if (!ref_kernel && cpu_avx2_fma_supported()) {
+        switch (code) {
+        case 4: case 5: case 6: sk_rows_fast_avx2(code, W, nsb, r0, r1, xT, out); return;
+        case 8: sk_rows_exact_avx2(8, W, nsb, r0, r1, xT, out); return;
         default: break;
         }
     }
