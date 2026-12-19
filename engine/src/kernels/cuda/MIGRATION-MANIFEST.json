@@ -210,7 +210,7 @@
        "segment_sha256": "f3d2a4e871693bb8469f89d2e420f55beb58b2862c786e6f040ba2d8ebb80dfc",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_quant.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 197
+       "include_line_in_entry": 200
       },
       {
        "runs": [
@@ -232,7 +232,7 @@
        "segment_sha256": "945792cbf8e7bc3b5504c0585bac5718fbb33949d938f6e4836407f48a3a5140",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_core.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 198
+       "include_line_in_entry": 201
       },
       {
        "runs": [
@@ -274,7 +274,7 @@
        "segment_sha256": "00cb6675d57a0e731174ca024f162983ab125ea503674268ebc0dd1421d28cdf",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 216
+       "include_line_in_entry": 219
       },
       {
        "runs": [
@@ -296,7 +296,7 @@
        "segment_sha256": "e28612602deaaaa221664b04a41c65a57304fa0777f5df21e2a0c3d095e13d1a",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_prefill.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 217
+       "include_line_in_entry": 220
       },
       {
        "runs": [
@@ -318,29 +318,86 @@
        "segment_sha256": "d98dfd96847e5f11cf22965a94bcb4588455472917d9b5d9c77d78bac682e7d8",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_l2act.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 218
+       "include_line_in_entry": 221
       },
       {
        "runs": [
         {
          "part_lines": [
           5,
-          2375
+          1461
          ],
          "mono_span": [
           2205,
+          3661
+         ]
+        },
+        {
+         "part_lines": [
+          1463,
+          1465
+         ],
+         "mono_span": [
+          4573,
           4575
          ]
         }
        ],
-       "mapped_lines": 2371,
-       "segment_lines": 2371,
+       "mapped_lines": 1460,
+       "segment_lines": 1461,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "c8c27893f20a78e75b83f007bb49e8c80677f57008a85deb80098006cf1599f1",
+       "segment_sha256": "e8f0bfcb6e759b7246493e58c33c88336f873448f9a580da284075de727981b2",
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
        "header_lines": 4,
-       "include_line_in_entry": 222
+       "include_line_in_entry": 225,
+       "reanchored": "2026-12-19 layout normalization after upstream v0.2.34 merge"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_kqp_exact.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 585,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 864,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "70759031c1c8aa55a9ffa8bc244a3a79e56ce041d4922d7f51a3e55482ae8453",
+       "origin": "upstream v0.2.34 (eb6613fa): KQP-exact Q6_K/Q8_0 LM-head family added to the entry dense_i8_tc.cu monolith; not part of the fork-point monolith, no mono_span"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97_exact.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 1462,
+       "included_from": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
+       "runs": [
+        {
+         "part_lines": [
+          5,
+          902
+         ],
+         "mono_span": [
+          3662,
+          4559
+         ]
+        },
+        {
+         "part_lines": [
+          905,
+          917
+         ],
+         "mono_span": [
+          4560,
+          4572
+         ]
+        }
+       ],
+       "mapped_lines": 911,
+       "segment_lines": 913,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "da7411ae42dec02a3160b3227a48c494ca5d0a47f7f0e0228da8df918c917e1d",
+       "reanchored": "2026-12-19 carve-out of dense_i8_tc_r97.cuh 1462..2374"
       }
      ]
     }
@@ -5642,5 +5699,10 @@
     }
    ]
   }
- ]
+ ],
+ "normalization_2026_12_19": {
+  "date_utc": "2026-12-19",
+  "base_commit": "61fa3eb3c6441b94a34b7d57fe4c4d71e415ddce",
+  "note": "dense_tc renormalization after the v0.2.34 merge: upstream KQP-exact region moved from the entry dense_i8_tc.cu into dense_i8_tc_kqp_exact.cuh (origin=upstream, no monolith span); dense_i8_tc_r97.cuh exact-tree block carved into dense_i8_tc_r97_exact.cuh with re-anchored mono_spans. Both were pure moves (reconstruct-and-compare gate)."
+ }
 }
