@@ -22,6 +22,7 @@
 //     (lowest row index wins ties). Zero false negatives, 100.000% exact greedy argmax in EXACT=1 & FAST.
 #include "strata/kernels/vhead_bitplane.hpp"
 #include "strata/core/bw_q4.hpp"
+#include "strata/core/kqp_amd.hpp"
 #include "strata/core/r9700_q4.hpp"
 #ifdef STRATA_RTX30_CUDA
 #include "strata/core/rtx30_q4.hpp"
@@ -51,11 +52,12 @@ struct BitplaneHeadHandle {
     int n_tiles = 0;         // (n_out + 15) / 16
     int nb32 = 0;            // n_in / 32
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
-    static constexpr int kMaxT = 32;
+    static constexpr int kMaxT = 64;
 #else
     static constexpr int kMaxT = 16;
 #endif
     static constexpr int kRhoGroups = 8;
+    int rows_cap = kMaxT;    // rows of one pass and of the scratch (vhead_rows_cap at create: 32 on HIP unless the KQP AMD switch is on)
     const void* raw_w = nullptr;
     uint2* hi_tiled = nullptr;      // ALL types: uint2[n_tiles * nb32 * 32] (4-bit nibbles, m16n8k32, 254 MiB @ 248K x 2048)
     uint16_t* d_tiled = nullptr;    // ALL types: uint16_t[n_tiles * nb32 * 16] (31.8 MiB @ 248K x 2048)

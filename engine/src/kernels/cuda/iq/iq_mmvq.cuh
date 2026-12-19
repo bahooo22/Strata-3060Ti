@@ -726,6 +726,20 @@ template<> struct Split<10> {   // Q2_K: exact same operations & order as vec_do
         const float d8 = __low2float(bq8_1[iqs].ds);
         return d8 * (dm.x * (float) sumi - dm.y * (float) sumu);
     }
+    __device__ static float apply_q2u(const W& r, const block_q8_1* __restrict__ bq8_1, int iqs, short2 su) {
+        const int* u = (const int*) bq8_1[iqs].qs;
+        int sumi0 = 0, sumi1 = 0;
+#pragma unroll
+        for (int k = 0; k < 4; ++k) {
+            sumi0 = ggml_cuda_dp4a(r.q[k], u[k], sumi0);
+            sumi1 = ggml_cuda_dp4a(r.q[k + 4], u[k + 4], sumi1);
+        }
+        const int sumi = sumi0 * r.s0 + sumi1 * r.s1;
+        const int sumu = (int) su.x * r.m0 + (int) su.y * r.m1;
+        const float2 dm = __half22float2(r.dm);
+        const float d8 = __low2float(bq8_1[iqs].ds);
+        return d8 * (dm.x * (float) sumi - dm.y * (float) sumu);
+    }
 };
 template<> inline constexpr bool kSplit<11> = true;
 template<> struct Split<11> {   // Q3_K: exact same operations & order as vec_dot_q3_K_q8_1
@@ -940,9 +954,16 @@ __device__ __forceinline__ void row_dot_40_sub8(const uint8_t* row, const block_
 // +0) then i + 8, then 4, 2, 1 - so lane t here takes k = t (+ k = t + 16 for t < 4, else + 0) and k = t + 8 (+ 0).
 template<int TY, int NC, bool EXACT_N = false, int NITEMS = 20>
 __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_q8_1* x, const int (&off)[NC], int n,
-                                                int t, float (&s)[NC]) {
+                                                int t, float (&s)[NC], const short2* __restrict__ q2u = nullptr) {
     using F = Fmt<TY>;
     using S = Split<TY>;
+    auto app = [&](const typename S::W& w, int c, int kbx, int iqs) -> float {
+        if constexpr (TY == 10) {
+            if (q2u != nullptr)
+                return S::apply_q2u(w, x + off[c] + kbx * (F::qk / 32), iqs, q2u[off[c] + kbx * (F::qk / 32) + iqs]);
+        }
+        return S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
+    };
 #pragma unroll
     for (int c = 0; c < NC; ++c) s[c] = 0.0f;
     {
@@ -950,7 +971,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
         const typename S::W w = S::load(row, kbx, iqs);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
-            if (EXACT_N || c < n) s[c] += S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
+            if (EXACT_N || c < n) s[c] += app(w, c, kbx, iqs);
     }
     float s16[NC];
 #pragma unroll
@@ -961,7 +982,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
             const typename S::W w = S::load(row, kbx, iqs);
 #pragma unroll
             for (int c = 0; c < NC; ++c)
-                if (EXACT_N || c < n) s16[c] += S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
+                if (EXACT_N || c < n) s16[c] += app(w, c, kbx, iqs);
         }
     }
     float s8[NC];
@@ -972,7 +993,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
         const typename S::W w = S::load(row, kbx, iqs);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
-            if (EXACT_N || c < n) s8[c] += S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
+            if (EXACT_N || c < n) s8[c] += app(w, c, kbx, iqs);
     }
 #pragma unroll
     for (int c = 0; c < NC; ++c) {
@@ -1134,9 +1155,17 @@ __device__ __forceinline__ void row_dot2_80_sub16(const uint8_t* ra, const uint8
 template<int TY, int NC, int KITEMS, bool EXACT_N = false, bool STAGE_GRID = false>
 __device__ __forceinline__ void row_dot2_sub16(const uint8_t* ra, const uint8_t* rb, const block_q8_1* x, const int (&off)[NC],
                                                int n, int t, float (&sa)[NC], float (&sb)[NC],
-                                               const uint32_t* __restrict__ s_grid = nullptr) {
+                                               const uint32_t* __restrict__ s_grid = nullptr,
+                                               const short2* __restrict__ q2u = nullptr) {
     using F = Fmt<TY>;
     using S = Split<TY>;
+    auto app = [&](const typename S::W& w, int c, int kbx, int iqs) -> float {
+        if constexpr (TY == 10) {
+            if (q2u != nullptr)
+                return S::apply_q2u(w, x + off[c] + kbx * (F::qk / 32), iqs, q2u[off[c] + kbx * (F::qk / 32) + iqs]);
+        }
+        return S::apply(w, x + off[c] + kbx * (F::qk / 32), iqs);
+    };
 #pragma unroll
     for (int c = 0; c < NC; ++c) { sa[c] = 0.0f; sb[c] = 0.0f; }
     for (int k = t; k < KITEMS; k += 32) {
@@ -1146,8 +1175,8 @@ __device__ __forceinline__ void row_dot2_sub16(const uint8_t* ra, const uint8_t*
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) {
-                sa[c] += S::apply(wa, x + off[c] + kbx * (F::qk / 32), iqs);
-                sb[c] += S::apply(wb, x + off[c] + kbx * (F::qk / 32), iqs);
+                sa[c] += app(wa, c, kbx, iqs);
+                sb[c] += app(wb, c, kbx, iqs);
             }
     }
     float a16[NC], b16[NC];
@@ -1160,8 +1189,8 @@ __device__ __forceinline__ void row_dot2_sub16(const uint8_t* ra, const uint8_t*
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) {
-                a16[c] += S::apply(wa, x + off[c] + kbx * (F::qk / 32), iqs);
-                b16[c] += S::apply(wb, x + off[c] + kbx * (F::qk / 32), iqs);
+                a16[c] += app(wa, c, kbx, iqs);
+                b16[c] += app(wb, c, kbx, iqs);
             }
     }
 #pragma unroll
@@ -1176,8 +1205,9 @@ __device__ __forceinline__ void row_dot2_sub16(const uint8_t* ra, const uint8_t*
 template<int TY, int NC, bool EXACT_N = false, bool STAGE_GRID = false>
 __device__ __forceinline__ void row_dot2_64_sub16(const uint8_t* ra, const uint8_t* rb, const block_q8_1* x, const int (&off)[NC],
                                                   int n, int t, float (&sa)[NC], float (&sb)[NC],
-                                                  const uint32_t* __restrict__ s_grid = nullptr) {
-    row_dot2_sub16<TY, NC, 64, EXACT_N, STAGE_GRID>(ra, rb, x, off, n, t, sa, sb, s_grid);
+                                                  const uint32_t* __restrict__ s_grid = nullptr,
+                                                  const short2* __restrict__ q2u = nullptr) {
+    row_dot2_sub16<TY, NC, 64, EXACT_N, STAGE_GRID>(ra, rb, x, off, n, t, sa, sb, s_grid, q2u);
 }
 
 // The sign-mask tables that follow the codebook words in a staged IQ3_XXS / IQ3_S table (see stage_iq_grid): the byte

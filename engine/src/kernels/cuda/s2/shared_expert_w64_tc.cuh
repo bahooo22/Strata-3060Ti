@@ -384,6 +384,9 @@ static int mode() {
     if (e != nullptr && e[0] != '\0') {
         want = std::atoi(e);
         if (want <= 0) return 0;
+    } else if (strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact()) {
+        // In 0-ULP EXACT mode, skip non-0-ULP sh_w64_tc so T>=24 falls through to 0-ULP exact Q8_0 TC in native_mmvq.
+        return 0;
     }
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { (void) cudaGetLastError(); return 0; }

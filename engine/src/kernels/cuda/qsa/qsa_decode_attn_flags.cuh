@@ -123,7 +123,8 @@ bool pre75_slots_on() {
         const char* b = std::getenv("STRATA_BATCH_QSA_STREAM_OPT");
         if (b != nullptr && std::atoi(b) != 0) return true;
         const char* w = std::getenv("STRATA_QSA_ATTN_BATCH64");
-        return w != nullptr && w[0] == '1' && w[1] == '\0';
+        if (w != nullptr && w[0] != '\0') return w[0] == '1' && w[1] == '\0';
+        return strata::core::kqp_parallel_active() || strata::core::kqp_amd_batch();
     }();
     return on;
 }

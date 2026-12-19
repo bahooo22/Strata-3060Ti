@@ -45,6 +45,28 @@ void window_ids_floor(int32_t* steps, int n, int window, int32_t* ids, int64_t i
     check("window_ids_floor");
 }
 
+namespace {
+__global__ void window_ids_floors_kernel(int32_t* steps, int window, int32_t* ids, long long stride,
+                                         const int32_t* floor_cells) {
+    const int q = blockIdx.y;
+    int32_t* st = steps + q * 4;
+    const int n_kv = st[1];
+    const int start = strata::kernels::window_start(n_kv, window, floor_cells[q]);
+    const int width = n_kv - start;
+    for (int j = blockIdx.x * blockDim.x + threadIdx.x; j < width; j += gridDim.x * blockDim.x)
+        ids[q * stride + j] = start + j;
+    __syncthreads();
+    if (blockIdx.x == 0 && threadIdx.x == 0) st[3] = width;
+}
+}  // namespace
+
+void window_ids_floors(int32_t* steps, int n, int window, int32_t* ids, int64_t ids_stride, const int32_t* floor_cells,
+                       void* stream) {
+    window_ids_floors_kernel<<<dim3(8, (unsigned) n), 256, 0, (cudaStream_t) stream>>>(steps, window, ids, (long long) ids_stride,
+                                                                                     floor_cells);
+    check("window_ids_floors");
+}
+
 void dense_steps(const int32_t* cells, int n, int32_t* steps, void* stream) {
     dense_steps_kernel<<<1, 64, 0, (cudaStream_t) stream>>>(cells, n, steps);
     check("dense_steps");

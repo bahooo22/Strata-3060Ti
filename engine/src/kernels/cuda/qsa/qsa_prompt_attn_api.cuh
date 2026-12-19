@@ -9,7 +9,7 @@ bool qsa_prompt_attn_matrix_cores_requested() {
     if (hipGetDevice(&dev) != hipSuccess) { (void) hipGetLastError(); return false; }
     const int mode = hip_wmma_mode_env(), arch = hip_wmma_arch(dev);
     return mode != 0 && arch != 3 && !g_wmma_failed.load(std::memory_order_relaxed) &&
-           (mode >= 1 || (arch == 2 && strata::core::kGfx12PromptDefaultsOn) || (arch == 1 && pa_halo_mode(dev) == 2) ||
+           (mode >= 1 || (arch == 2 && STRATA_PA_GFX12_DEFAULT) || (arch == 1 && pa_halo_mode(dev) == 2) ||
             (mode < 0 && strata::core::q4_arch_fast()));
 #else
     return false;

@@ -340,6 +340,11 @@ void route_and_plan_256x8(const float* logits, int32_t* ids, float* weights, int
         launch_router_plan(route_and_plan_256x8_m8_kernel, dim3(1), dim3(32, n_tok), st,
                    logits, ids, weights, n_tok, res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err);
 #if STRATA_VERIFY_MAX_T >= 16
+#if STRATA_VERIFY_MAX_T > 64
+    } else if (n_tok > 64) {
+        launch_router_plan(route_and_plan_256x8_w128_kernel, dim3(1), dim3(32, 16), st,
+                   logits, ids, weights, n_tok, res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err);
+#endif
     } else {
         launch_router_plan(route_and_plan_256x8_w64_kernel, dim3(1), dim3(32, 16), st,
                    logits, ids, weights, n_tok, res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err);

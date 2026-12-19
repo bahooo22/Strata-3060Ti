@@ -1475,7 +1475,7 @@ static bool fused_gr_q8_r97_coop_exact(const FusedGrArgs* a, int n_tok, void* st
         (void) a; (void) n_tok; (void) stream; (void) stamp_buf; (void) stamp_i0; (void) out_q8;
         return false;
     }
-    if (!strata::core::r9700_q4_exact()) return false;
+    if (!strata::core::r9700_q4_exact() && !strata::core::kqp_r9700_active()) return false;
     static const bool on = strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_HC_COOP_EXACT", true);
     if (!on) return false;
     if (n_tok < 1 || n_tok > 32 || a == nullptr) return false;

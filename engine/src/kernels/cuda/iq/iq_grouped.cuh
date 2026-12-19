@@ -23,18 +23,19 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
         }
     }
 #if defined(STRATA_Q4_OPT) && STRATA_EXP_LAYOUTS && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
-    // Spec K7-2: Blackwell sm_120 Hot/Cold cnt>8 disjoint split + O(1) tile-split Swap-AB INT8 TC K-quant grouped MoE.
+    // Spec K7-2 + KQP multiplicity-bucketed MoE scheduler (T=8..64, all 7 GSQ-RCO/K-quant formats).
     bool w64_tc_gu_done = false;
     bool w64_tc_hot_gu = false;
     bool w64_tc_hot_dn = false;
+    bool w64_kqp_bucketed = false;
     const int32_t* w64_cold_cnt = nullptr;
     const int32_t* w64_cold_idx = nullptr;
     if (!g_grouped_v1 && !nib_layout(L) && g_exp_mode < 0 && g_exp_phase == 0 &&
         (grid_groups == 0 || grid_groups >= cap_groups)) {
-        const bool hot_cold_ok = (exp_mode() == 8 && gu_nt512() && L.n_embd == 2048);
+        const bool hot_cold_ok = (exp_mode() == 8 && L.n_embd == 2048 && (gu_nt512() || strata::core::kqp_parallel_active() || std::getenv("STRATA_MOE_W64_TC") != nullptr));
         const int w64_rc = launch_moe_w64_tc_kq(L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok, cap_groups, cap_entries,
                                                 (const block_q8_1*) x_q8_1, scratch, out, hot_cold_ok, (cudaStream_t) stream,
-                                                &w64_cold_cnt, &w64_cold_idx);
+                                                &w64_cold_cnt, &w64_cold_idx, &w64_kqp_bucketed);
         if (w64_rc == 1) {
             strata::dispatch::kernel(strata::dispatch::kExpert, 3, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
             check("native_expert_grouped/w64_tc_kq");
@@ -48,6 +49,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     const bool w64_tc_gu_done = false;
     const bool w64_tc_hot_gu = false; (void) w64_tc_hot_gu;
     const bool w64_tc_hot_dn = false; (void) w64_tc_hot_dn;
+    const bool w64_kqp_bucketed = false; (void) w64_kqp_bucketed;
     const int32_t* w64_cold_cnt = nullptr; (void) w64_cold_cnt;
     const int32_t* w64_cold_idx = nullptr; (void) w64_cold_idx;
 #endif
@@ -179,20 +181,20 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                 }
             } else {
                 switch (L.d_type) {
-                    case 18: launch_pdl(native_down_lds_kernel<18>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-                    case 21: launch_pdl(native_down_lds_kernel<21>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-                    case 22: launch_pdl(native_down_lds_kernel<22>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-                    case 23: launch_pdl(native_down_lds_kernel<23>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    case 18: launch_pdl(native_down_lds_kernel<18>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
+                    case 21: launch_pdl(native_down_lds_kernel<21>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
+                    case 22: launch_pdl(native_down_lds_kernel<22>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
+                    case 23: launch_pdl(native_down_lds_kernel<23>, gl_dn, dim3(256), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
                     default: break;
                 }
             }
         } else {
             switch (L.d_type) {
-                case 8:  launch_pdl(native_down_lds_kernel<8, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-                case 12: launch_pdl(native_down_lds_kernel<12, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
-                case 13: launch_pdl(native_down_lds_kernel<13, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                case 8:  launch_pdl(native_down_lds_kernel<8, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
+                case 12: launch_pdl(native_down_lds_kernel<12, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
+                case 13: launch_pdl(native_down_lds_kernel<13, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
 #ifdef STRATA_Q6K_EXPERTS
-                case 14: launch_pdl(native_down_lds_kernel<14, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                case 14: launch_pdl(native_down_lds_kernel<14, 512>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr); break;
 #endif
                 default: break;
             }
@@ -226,17 +228,24 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                                                                 );   // K-quant / Q8_0 gate-up of Qwen4's width: 16 warps a block (STRATA_GU_NT512=1)
 #if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
         if (w64_tc_hot_gu) {
-            const dim3 gl_cold((unsigned) (L.n_ff / 32), (unsigned) (w64_cold_idx ? (cap_groups < 96 ? cap_groups : 96) : cap_groups));
+            const int cold_y_cap = w64_kqp_bucketed ? 128 : 96;
+            const dim3 gl_cold((unsigned) (L.n_ff / 32), (unsigned) (w64_cold_idx ? (cap_groups < cold_y_cap ? cap_groups : cold_y_cap) : cap_groups));
             const int32_t* ng_cold = w64_cold_idx ? w64_cold_cnt : n_groups;
 #define STRATA_GU_FUSED_PDL_512_COLD(T) launch_pdl(native_gu_fused_kernel<T, 512, true>, gl_cold, dim3(512), sh, s, grp_ptr, grp_start, ng_cold, ent_tok, X, L, hq, w64_cold_idx)
+#define STRATA_GU_FUSED_PDL_256_COLD_S16(T) launch_pdl(native_gu_fused_kernel<T, 256, true, false, true>, gl_cold, dim3(256), sh, s, grp_ptr, grp_start, ng_cold, ent_tok, X, L, hq, w64_cold_idx)
             switch (L.gu_type) {
+                case 10: STRATA_GU_FUSED_PDL_512_COLD(10); break;
+                case 11: STRATA_GU_FUSED_PDL_512_COLD(11); break;
                 case 12: STRATA_GU_FUSED_PDL_512_COLD(12); break;
                 case 13: STRATA_GU_FUSED_PDL_512_COLD(13); break;
 #ifdef STRATA_Q6K_EXPERTS
                 case 14: STRATA_GU_FUSED_PDL_512_COLD(14); break;
 #endif
+                case 23: STRATA_GU_FUSED_PDL_256_COLD_S16(23); break;
+                case 42: STRATA_GU_FUSED_PDL_256_COLD_S16(42); break;
                 default: break;
             }
+#undef STRATA_GU_FUSED_PDL_256_COLD_S16
 #undef STRATA_GU_FUSED_PDL_512_COLD
         } else
 #endif
@@ -252,6 +261,56 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
                 default: break;
             }
+        } else if (strata::core::kqp_amd_dec() && L.n_embd == 2048 &&
+                   (L.gu_type == 10 || L.gu_type == 11 || L.gu_type == 12 || L.gu_type == 13 || L.gu_type == 23 || L.gu_type == 42)) {
+        // KQP AMD bit-exact 2-3 CTA/CU LNT=8 dual-row 16-lane sub-warp GU + 0-ULP INT8 WMMA for hot buckets (cnt >= min_cnt).
+        const size_t sh8 = (size_t) 8 * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+        const int raw_min = strata::core::kqp_amd_wmma_moe_min();
+        const int wmma_min = raw_min <= 1 ? 1 : raw_min == 2 ? 2 : raw_min == 3 ? 3 : raw_min <= 4 ? 4 : raw_min <= 6 ? 6 : 8;
+        const bool use_wmma_gu = strata::core::kqp_amd_wmma_moe() && L.had_block == 0 && L.tail_off == 0 &&
+                                 kqp_hip_wmma_moe_type_ok(L.gu_type) && cap_entries >= wmma_min;
+        if (use_wmma_gu) {
+            auto launch_cold_gu = [&](auto tag) {
+                constexpr int TG_C = decltype(tag)::value;
+                switch (wmma_min - 1) {
+                    case 1: native_gu_fused_kernel<TG_C, 256, false, false, true, 8, 1><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+                    case 2: native_gu_fused_kernel<TG_C, 256, false, false, true, 8, 2><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+                    case 3: native_gu_fused_kernel<TG_C, 256, false, false, true, 8, 3><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+                    case 5: native_gu_fused_kernel<TG_C, 256, false, false, true, 8, 5><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+                    case 7: native_gu_fused_kernel<TG_C, 256, false, false, true, 8, 7><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+                    default: break;
+                }
+            };
+            if (wmma_min > 1) {
+                switch (L.gu_type) {
+                    case 10: launch_cold_gu(std::integral_constant<int, 10>{}); break;
+                    case 11: launch_cold_gu(std::integral_constant<int, 11>{}); break;
+                    case 12: launch_cold_gu(std::integral_constant<int, 12>{}); break;
+                    case 23: launch_cold_gu(std::integral_constant<int, 23>{}); break;
+                    case 42: launch_cold_gu(std::integral_constant<int, 42>{}); break;
+                    default: break;
+                }
+            }
+            switch (L.gu_type) {
+                case 10: moe_gu_wmma_exact_hip_kernel<10><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, wmma_min); break;
+                case 11: moe_gu_wmma_exact_hip_kernel<11><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, wmma_min); break;
+                case 12: moe_gu_wmma_q4k_exact_hip_kernel<<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, wmma_min); break;
+                case 23: moe_gu_wmma_exact_hip_kernel<23><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, wmma_min); break;
+                case 42: moe_gu_wmma_exact_hip_kernel<42><<<gl, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, wmma_min); break;
+                default: break;
+            }
+        } else
+#endif
+        switch (L.gu_type) {
+            case 10: native_gu_fused_kernel<10, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 11: native_gu_fused_kernel<11, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 12: native_gu_fused_kernel<12, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 13: native_gu_fused_kernel<13, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 23: native_gu_fused_kernel<23, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            case 42: native_gu_fused_kernel<42, 256, false, false, true, 8><<<gl, 256, sh8, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
+            default: break;
+        }
         } else if (strata::core::r9700_q4_moe_lds8() && strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_MOE_GU8", true) && L.n_embd == 2048 &&
                    (L.gu_type == 16 || L.gu_type == 17 || L.gu_type == 18 || L.gu_type == 21 || L.gu_type == 22)) {
         const size_t sh8 = (size_t) 8 * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
@@ -494,20 +553,32 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
     if ((em0d == 7 || em0d == 8) && lds_down_ok) {
         const dim3 gl((unsigned) ((L.n_embd + LDS_RB - 1) / LDS_RB), (unsigned) cap_groups);
         const size_t sh = (size_t) LDS_NT * (size_t) (L.n_ff / 32) * sizeof(block_q8_1);
-#define STRATA_DOWN_LDS_PDL(T) launch_pdl(native_down_lds_kernel<T>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out)
-#define STRATA_DOWN_LDS_PDL_H(T) launch_pdl(native_down_lds_kernel<T, 256, false, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out)
-#define STRATA_DOWN_LDS_PDL_512(T) launch_pdl(native_down_lds_kernel<T, 512>, gl, dim3(512), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out)
+#define STRATA_DOWN_LDS_PDL(T) launch_pdl(native_down_lds_kernel<T>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
+#define STRATA_DOWN_LDS_PDL_H(T) launch_pdl(native_down_lds_kernel<T, 256, false, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
+#define STRATA_DOWN_LDS_PDL_512(T) launch_pdl(native_down_lds_kernel<T, 512>, gl, dim3(512), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
 #if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
         if (w64_tc_hot_dn) {
-#define STRATA_DOWN_LDS_PDL_512_COLD(T) launch_pdl(native_down_lds_kernel<T, 512, true>, gl, dim3(512), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out)
+            const int cold_y_cap = w64_kqp_bucketed ? 128 : 96;
+            const dim3 gl_cold((unsigned) ((L.n_embd + LDS_RB - 1) / LDS_RB),
+                               (unsigned) (w64_cold_idx ? (cap_groups < cold_y_cap ? cap_groups : cold_y_cap) : cap_groups));
+            const int32_t* ng_cold = w64_cold_idx ? w64_cold_cnt : n_groups;
+#define STRATA_DOWN_LDS_PDL_512_COLD(T) launch_pdl(native_down_lds_kernel<T, 512, true>, gl_cold, dim3(512), sh, s, grp_ptr, grp_start, ng_cold, ent_dst, hq, L, out, w64_cold_idx)
+#define STRATA_DOWN_LDS_PDL_256_COLD(T) launch_pdl(native_down_lds_kernel<T, 256, true>, gl_cold, dim3(256), sh, s, grp_ptr, grp_start, ng_cold, ent_dst, hq, L, out, w64_cold_idx)
+#define STRATA_DOWN_LDS_PDL_256_COLD_H(T) launch_pdl(native_down_lds_kernel<T, 256, true, false, true>, gl_cold, dim3(256), sh, s, grp_ptr, grp_start, ng_cold, ent_dst, hq, L, out, w64_cold_idx)
             switch (L.d_type) {
+                case 10: STRATA_DOWN_LDS_PDL_256_COLD(10); break;
+                case 11: STRATA_DOWN_LDS_PDL_256_COLD(11); break;
                 case 12: STRATA_DOWN_LDS_PDL_512_COLD(12); break;
                 case 13: STRATA_DOWN_LDS_PDL_512_COLD(13); break;
 #ifdef STRATA_Q6K_EXPERTS
                 case 14: STRATA_DOWN_LDS_PDL_512_COLD(14); break;
 #endif
+                case 23: STRATA_DOWN_LDS_PDL_256_COLD(23); break;
+                case 42: STRATA_DOWN_LDS_PDL_256_COLD(42); break;
                 default: break;
             }
+#undef STRATA_DOWN_LDS_PDL_256_COLD_H
+#undef STRATA_DOWN_LDS_PDL_256_COLD
 #undef STRATA_DOWN_LDS_PDL_512_COLD
         } else
 #endif
@@ -537,11 +608,54 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
             }
 #endif
         } else {
-        const int halo_sub512 = (strata::core::halo_q4_fast() || strata::core::r9700_q4_active()) ? 1 : 0;
+        const int halo_sub512 = (strata::core::halo_q4_fast() || strata::core::r9700_q4_active() || strata::core::kqp_amd_dec()) ? 1 : 0;
+        const bool kqp_sub8 = strata::core::kqp_amd_dec() && L.n_ff == 512;
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+        const int raw_min_d = strata::core::kqp_amd_wmma_moe_min();
+        const int wmma_min_d = raw_min_d <= 1 ? 1 : raw_min_d == 2 ? 2 : raw_min_d == 3 ? 3 : raw_min_d <= 4 ? 4 : raw_min_d <= 6 ? 6 : 8;
+        const bool use_wmma_dn = strata::core::kqp_amd_wmma_moe() && L.n_ff == 512 && L.had_block == 0 && L.tail_off == 0 &&
+                                 kqp_hip_wmma_moe_type_ok(L.d_type) && cap_entries >= wmma_min_d;
+        if (use_wmma_dn) {
+            auto launch_cold_dn = [&](auto tag) {
+                constexpr int TD_C = decltype(tag)::value;
+                constexpr bool kHaloC = (TD_C == 12);
+                constexpr bool kSub8C = !kHaloC;
+                switch (wmma_min_d - 1) {
+                    case 1: native_down_lds_kernel<TD_C, 256, false, false, kHaloC, LDS_NT, kSub8C, 1><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    case 2: native_down_lds_kernel<TD_C, 256, false, false, kHaloC, LDS_NT, kSub8C, 2><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    case 3: native_down_lds_kernel<TD_C, 256, false, false, kHaloC, LDS_NT, kSub8C, 3><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    case 5: native_down_lds_kernel<TD_C, 256, false, false, kHaloC, LDS_NT, kSub8C, 5><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    case 7: native_down_lds_kernel<TD_C, 256, false, false, kHaloC, LDS_NT, kSub8C, 7><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+                    default: break;
+                }
+            };
+            if (wmma_min_d > 1) {
+                switch (L.d_type) {
+                    case 10: launch_cold_dn(std::integral_constant<int, 10>{}); break;
+                    case 11: launch_cold_dn(std::integral_constant<int, 11>{}); break;
+                    case 12: launch_cold_dn(std::integral_constant<int, 12>{}); break;
+                    case 23: launch_cold_dn(std::integral_constant<int, 23>{}); break;
+                    case 42: launch_cold_dn(std::integral_constant<int, 42>{}); break;
+                    default: break;
+                }
+            }
+            const dim3 gdn32((unsigned) ((L.n_embd + 31) / 32), (unsigned) cap_groups);
+            const dim3 gdn16((unsigned) ((L.n_embd + 15) / 16), (unsigned) cap_groups);
+            switch (L.d_type) {
+                case 10: moe_down_wmma_exact_hip_kernel<10><<<gdn32, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, wmma_min_d); break;
+                case 11: moe_down_wmma_exact_hip_kernel<11><<<gdn32, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, wmma_min_d); break;
+                case 12: moe_down_wmma_q4k_exact_hip_kernel<<<gdn16, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, wmma_min_d); break;
+                case 23: moe_down_wmma_exact_hip_kernel<23><<<gdn32, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, wmma_min_d); break;
+                case 42: moe_down_wmma_exact_hip_kernel<42><<<gdn32, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, wmma_min_d); break;
+                default: break;
+            }
+        } else {
+#endif
+#define STRATA_DOWN_LDS_PDL_S8(T) launch_pdl(native_down_lds_kernel<T, 256, false, false, false, LDS_NT, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr)
         switch (L.d_type) {
             case 8:  if (halo_sub512) STRATA_DOWN_LDS_PDL_H(8); else STRATA_DOWN_LDS_PDL(8); break;
-            case 10: STRATA_DOWN_LDS_PDL(10); break;
-            case 11: STRATA_DOWN_LDS_PDL(11); break;
+            case 10: if (kqp_sub8) STRATA_DOWN_LDS_PDL_S8(10); else STRATA_DOWN_LDS_PDL(10); break;
+            case 11: if (kqp_sub8) STRATA_DOWN_LDS_PDL_S8(11); else STRATA_DOWN_LDS_PDL(11); break;
             case 12: if (halo_sub512) STRATA_DOWN_LDS_PDL_H(12); else STRATA_DOWN_LDS_PDL(12); break;
             case 13: if (halo_sub512) STRATA_DOWN_LDS_PDL_H(13); else STRATA_DOWN_LDS_PDL(13); break;
 #ifdef STRATA_Q6K_EXPERTS
@@ -572,19 +686,23 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
                 STRATA_DOWN_LDS_PDL(21); break;
             case 22: STRATA_DOWN_LDS_PDL(22); break;
-            case 23: STRATA_DOWN_LDS_PDL(23); break;
+            case 23: if (kqp_sub8) STRATA_DOWN_LDS_PDL_S8(23); else STRATA_DOWN_LDS_PDL(23); break;
             case 40: {
 #if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
                 static const bool sub8 = [] { const char* v = std::getenv("STRATA_NVFP4_DOWN_SUB8"); return !v || v[0] != '0'; }();
                 if (sub8 && L.n_ff == 512)
-                    launch_pdl(native_down_lds_kernel<40, 256, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+                    launch_pdl(native_down_lds_kernel<40, 256, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr);
                 else
 #endif
                     STRATA_DOWN_LDS_PDL(40);
                 break;
             }
-            default: STRATA_DOWN_LDS_PDL(42); break;
+            default: if (kqp_sub8 && L.d_type == 42) STRATA_DOWN_LDS_PDL_S8(42); else STRATA_DOWN_LDS_PDL(42); break;
         }
+#undef STRATA_DOWN_LDS_PDL_S8
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+        }
+#endif
         }
 #undef STRATA_DOWN_LDS_PDL_512
 #undef STRATA_DOWN_LDS_PDL_H

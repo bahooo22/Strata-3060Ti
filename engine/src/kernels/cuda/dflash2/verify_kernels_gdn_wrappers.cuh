@@ -70,6 +70,13 @@ void gdn_conv_commit(float* history, const float* qkv, int channels, const int32
     check("gdn_conv_commit");
 }
 
+void gdn_conv_commit_groups(const GdnConvCommitGroups& groups, const float* qkv, int channels, void* stream) {
+    if (groups.n <= 0) return;
+    const dim3 grid((unsigned) ((channels + 255) / 256), (unsigned) groups.n);
+    gdn_conv_commit_groups_kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(groups, qkv, channels);
+    check("gdn_conv_commit_groups");
+}
+
 bool gdn_commit_layers(float* state, int64_t state_stride, int64_t conv_off, const float* qkv, int64_t qkv_stride,
                        const float* h, int64_t h_stride, const float* gate, const float* beta, int64_t gb_stride,
                        int conv_channels, int h_k, int h_v, int n_max, int n_layers, const int32_t* n_keep, void* stream) {

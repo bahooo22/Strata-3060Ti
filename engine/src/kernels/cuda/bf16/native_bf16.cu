@@ -5,6 +5,13 @@
 #include "strata/core/nv8211.hpp"
 #include "strata/kernels/window_limits.hpp"
 #include "strata/core/r9700_q4.hpp"
+#include "strata/core/kqp_parallel.hpp"
+#if __has_include("strata/core/kqp_cuda.hpp")
+#include "strata/core/kqp_cuda.hpp"
+#define STRATA_NATIVE_BF16_HAS_KQP_CUDA 1
+#else
+#define STRATA_NATIVE_BF16_HAS_KQP_CUDA 0
+#endif
 #include "../common/s26_tsum.cuh"
 #include "strata/kernels/bf16_bits.hpp"
 #include "strata/kernels/pdl.hpp"

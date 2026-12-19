@@ -2357,6 +2357,8 @@ static bool launch_pair_exact_r97(int, const void*, const void*, const void*,
     return false;
 }
 
+#include "dense_wmma_exact_hip.cuh"
+
 static bool launch(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                    int n_in, int n_out, int T, cudaStream_t s) {
     const auto* w = reinterpret_cast<const uint8_t*>(weights);

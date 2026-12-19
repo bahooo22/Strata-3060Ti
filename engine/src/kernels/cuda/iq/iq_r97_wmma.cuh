@@ -315,4 +315,5 @@ __global__ void __launch_bounds__(128) native_down_wmma_iq3s_r97_kernel(
     (void)grp_ptr; (void)grp_start; (void)n_groups; (void)ent_dst; (void)hq; (void)L; (void)out;
 #endif
 }
+#include "moe_wmma_kq_exact_hip.cuh"
 #endif

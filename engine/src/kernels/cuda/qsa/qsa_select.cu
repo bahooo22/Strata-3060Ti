@@ -13,6 +13,7 @@
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/core/amd_community.hpp"
 #include "strata/core/r9700_q4.hpp"
+#include "strata/core/kqp_amd.hpp"
 #include "strata/core/r9700_q4_pf.hpp"
 #ifdef STRATA_RTX30_CUDA
 #include "strata/core/rtx30_q4.hpp"

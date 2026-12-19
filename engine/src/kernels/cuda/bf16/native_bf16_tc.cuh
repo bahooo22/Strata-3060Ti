@@ -476,15 +476,28 @@ static bool bf16_tc_dsm_ks_dispatch(int ks_req, const float* x, int64_t ldx, con
 }
 #endif
 
+static bool bf16_kqp_exact() {
+#if defined(__HIPCC__)
+    return false;
+#else
+    return strata::core::kqp_parallel_exact()
+#if STRATA_NATIVE_BF16_HAS_KQP_CUDA
+           || strata::core::kqp_cuda_exact()
+#endif
+        ;
+#endif
+}
+
 static bool bf16_tc_enabled() {
 #if defined(__HIPCC__)
     return false;
 #else
     static const int env = [] {
         const char* v = std::getenv("STRATA_BF16_TC");
-        return (v != nullptr && v[0] != '\0') ? std::atoi(v) : 1;
+        return (v != nullptr && v[0] != '\0') ? std::atoi(v) : -1;
     }();
     if (env == 0) return false;
+    if (env < 0 && bf16_kqp_exact()) return false;
     static std::atomic<int> ok[64]{};
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { (void) cudaGetLastError(); return false; }

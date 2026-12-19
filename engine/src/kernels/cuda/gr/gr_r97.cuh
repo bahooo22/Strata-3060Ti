@@ -12,7 +12,24 @@ struct GrContigR97 {
     bool has_inj;
     bool want_q8;
 };
-// The R9700 kernels below are for the Qwen4 q4_lite geometry only. In any other geometry (Flash-Next default build,
+
+__device__ __forceinline__ GrContigR97 gr_advance_tok(GrContigR97 g, int t0) {
+    constexpr size_t kQ8RowBytes = (size_t) (N / 32) * 36u;
+    g.a0.R     += (size_t) t0 * D;
+    g.a0.mixed += (size_t) t0 * N;
+    g.a0.lo    += (size_t) t0 * LR;
+    g.a0.rs    += (size_t) t0 * HC;
+    if (g.a0.apply) {
+        g.a0.R_out    += (size_t) t0 * D;
+        g.a0.bo_prev  += (size_t) t0 * N;
+        g.a0.inj_prev += (size_t) t0 * HC;
+    }
+    if (g.has_inj && g.a0.inject_out != nullptr) g.a0.inject_out += (size_t) t0 * HC;
+    if (g.want_q8 && g.a0.q8_mixed != nullptr)
+        g.a0.q8_mixed = reinterpret_cast<uint8_t*>(g.a0.q8_mixed) + (size_t) t0 * kQ8RowBytes;
+    return g;
+}
+// The kernels below are for the Qwen4 q4_lite geometry only. In any other geometry (Flash-Next default build,
 // HY4, ...) fused_gr_q8_r97_exact returns false before any launch, so they still compile there but never run.
 constexpr bool kR97GrGeom = (N == 2048 && HC == 4 && LR == 256);
 
@@ -93,10 +110,22 @@ __device__ __forceinline__ void gr_r97_ssp4(float* __restrict__ ssp, const GrCon
 #endif
 }
 
-template <int T>
+template <int T, bool WIDE = false>
 __global__ void __launch_bounds__(THREADS, 2) gr_down_q8_r97_kernel(GrContigR97 g,
                                                                     float* __restrict__ part,
-                                                                    float* __restrict__ ssg_w) {
+                                                                    float* __restrict__ ssg_w,
+                                                                    int n_chunks = 1) {
+    int rg = (int) blockIdx.x;
+    if constexpr (WIDE) {
+        rg = (int) blockIdx.x / n_chunks;
+        const int ch = (int) blockIdx.x - rg * n_chunks;
+        const int t0 = ch * 16;
+        g = gr_advance_tok(g, t0);
+        part  += (size_t) t0 * Q8_NKC * PR;
+        ssg_w += (size_t) t0 * Q8_NKC * WARPS;
+    } else {
+        (void) n_chunks;
+    }
     constexpr int P = pow2_ceil(T);
     constexpr int RPW = 2;                   // 2 rows/warp -> 16 rows/CTA -> 17 x 8 = 136 CTAs (~2.1 CTAs/CU, 2x less R+bo+xs traffic!)
     constexpr int RG_ = LR / (WARPS * RPW);  // 256 / 16 = 16 (+ 1 inj = 17)
@@ -106,7 +135,7 @@ __global__ void __launch_bounds__(THREADS, 2) gr_down_q8_r97_kernel(GrContigR97 
     __shared__ __align__(16) float xs[T][KTILE];
 
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
-    const int rg = blockIdx.x, kc = blockIdx.y, c = kc / Q8_CPS;
+    const int kc = blockIdx.y, c = kc / Q8_CPS;
     const bool inj = rg == RG_;
     const bool inj_bf16 = inj && g.a0.q8_inject == nullptr;
     const bool active_r0 = inj ? (g.has_inj && warp < HC) : true;
@@ -246,8 +275,8 @@ __global__ void __launch_bounds__(THREADS) gr_mid_q8_r97_kernel(GrContigR97 g,
     }
 }
 
-template <int T>
-__global__ void __launch_bounds__(512, 1) gr_up_q8_r97_kernel(GrContigR97 g) {
+template <int T, bool WIDE = false>
+__global__ void __launch_bounds__(512, 1) gr_up_q8_r97_kernel(GrContigR97 g, int n_chunks = 1) {
     constexpr int P = pow2_ceil(T);
     constexpr int U_THREADS = 512;
     constexpr int U_WARPS = 16;
@@ -257,7 +286,15 @@ __global__ void __launch_bounds__(512, 1) gr_up_q8_r97_kernel(GrContigR97 g) {
     __shared__ float rsS[T][HC];
     __shared__ float gout[T][HC][U_COLS];
     const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
-    const int d0 = blockIdx.x * U_COLS;
+    int d_blk = (int) blockIdx.x;
+    if constexpr (WIDE) {
+        d_blk = (int) blockIdx.x / n_chunks;
+        const int ch = (int) blockIdx.x - d_blk * n_chunks;
+        g = gr_advance_tok(g, ch * 16);
+    } else {
+        (void) n_chunks;
+    }
+    const int d0 = d_blk * U_COLS;
     const int tk = tsum_token<P>(lane);
     const bool owner = lane == tsum_lane<P>(tk) && tk < T;
     if (t < T * HC) {
@@ -328,7 +365,7 @@ __global__ void __launch_bounds__(512, 1) gr_up_q8_r97_kernel(GrContigR97 g) {
             for (int o = 16; o > 0; o >>= 1) qsum += __shfl_xor_sync(0xffffffffu, qsum, o);
             const float d = q8_1_finite(q81_div(amax, 127.0f));
             const int8_t q = q8_1_quant(xi, d, amax);
-            GrQ81* y = reinterpret_cast<GrQ81*>(g.a0.q8_mixed) + (size_t) warp * (N / 32) + blockIdx.x;
+            GrQ81* y = reinterpret_cast<GrQ81*>(g.a0.q8_mixed) + (size_t) warp * (N / 32) + d_blk;
             y->qs[lane] = q;
             if (lane == 0) y->ds = q8_1_ds(d, qsum);
         }
@@ -345,14 +382,16 @@ static void launch_gr_q8_r97_t(const GrContigR97& g, float* part, float* ssg_w, 
     gr_up_q8_r97_kernel<T><<<N / 32, 512, 0, st>>>(g);
 }
 
-static bool fused_gr_q8_r97_exact(const FusedGrArgs* a, int n_tok, void* stream,
-                                  unsigned long long* stamp_buf, int stamp_i0, bool* out_q8) {
+static bool fused_gr_q8_r97_exact_can_run(const FusedGrArgs* a, int n_tok, void* stream) {
     if constexpr (!kR97GrGeom) {
-        (void) a; (void) n_tok; (void) stream; (void) stamp_buf; (void) stamp_i0; (void) out_q8;
+        (void) a; (void) n_tok; (void) stream;
         return false;
     }
-    if (n_tok < 1 || n_tok > 16 || a == nullptr) return false;
+    if (n_tok < 1 || n_tok > kFusedGrWideT || a == nullptr) return false;
     if (a[0].q8_down == nullptr || a[0].q8_up == nullptr || a[0].lo == nullptr) return false;
+#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+    if (hc_soa128_lookup(a[0].q8_down) != 0 || hc_soa128_lookup(a[0].q8_up) != 0) return false;
+#endif
     const bool apply = a[0].apply;
     const bool has_inj = (a[0].q8_inject != nullptr || a[0].w_inject != nullptr) && a[0].inject_out != nullptr;
     const bool want_q8 = a[0].q8_mixed != nullptr;
@@ -377,6 +416,22 @@ static bool fused_gr_q8_r97_exact(const FusedGrArgs* a, int n_tok, void* stream,
         if (cudaStreamIsCapturing(st, &cap_st) == cudaSuccess && cap_st == cudaStreamCaptureStatusNone)
             wide_gr_ensure_scratch(dev);
     }
+    return g_wide_gr_scr[dev].u_buf != nullptr;
+}
+
+static bool fused_gr_q8_r97_exact(const FusedGrArgs* a, int n_tok, void* stream,
+                                  unsigned long long* stamp_buf, int stamp_i0, bool* out_q8) {
+    if constexpr (!kR97GrGeom) {
+        (void) a; (void) n_tok; (void) stream; (void) stamp_buf; (void) stamp_i0; (void) out_q8;
+        return false;
+    }
+    if (n_tok < 1 || n_tok > 16 || a == nullptr) return false;
+    if (!fused_gr_q8_r97_exact_can_run(a, n_tok, stream)) return false;
+    const bool has_inj = (a[0].q8_inject != nullptr || a[0].w_inject != nullptr) && a[0].inject_out != nullptr;
+    const bool want_q8 = a[0].q8_mixed != nullptr;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
+    cudaStream_t st = (cudaStream_t) stream;
     WideGrScratch& scr = g_wide_gr_scr[dev];
     if (scr.u_buf == nullptr) return false;
     // u_buf holds kFusedGrWideT * D = 524,288 floats; part (16 * Q8_NKC * PR = 66,560) + ssg_w (16 * Q8_NKC * WARPS = 2,048) fits easily.
@@ -404,5 +459,39 @@ static bool fused_gr_q8_r97_exact(const FusedGrArgs* a, int n_tok, void* stream,
     }
     if (out_q8) *out_q8 = want_q8;
     return true;
+}
+
+static bool fused_gr_q8_r97_exact_wide(const FusedGrArgs* a, int n_tok, void* stream,
+                                       unsigned long long* stamp_buf, int stamp_i0, bool* out_q8) {
+    if constexpr (!kR97GrGeom) {
+        (void) a; (void) n_tok; (void) stream; (void) stamp_buf; (void) stamp_i0; (void) out_q8;
+        return false;
+    }
+    if (n_tok <= 16 || n_tok > kFusedGrWideT || a == nullptr) return false;
+    if (!fused_gr_q8_r97_exact_can_run(a, n_tok, stream)) return false;
+    const bool has_inj = (a[0].q8_inject != nullptr || a[0].w_inject != nullptr) && a[0].inject_out != nullptr;
+    const bool want_q8 = a[0].q8_mixed != nullptr;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
+    cudaStream_t st = (cudaStream_t) stream;
+    WideGrScratch& scr = g_wide_gr_scr[dev];
+    if (scr.u_buf == nullptr) return false;
+    const int n_chunks = n_tok / 16;
+    const int T_full = n_chunks * 16;
+    const int rem = n_tok - T_full;
+    float* part  = scr.u_buf;
+    float* ssg_w = scr.u_buf + (size_t) T_full * Q8_NKC * PR;
+    GrContigR97 g{a[0], has_inj, want_q8};
+    if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
+    gr_down_q8_r97_kernel<16, true><<<dim3((unsigned) ((LR / (WARPS * 2) + 1) * n_chunks), (unsigned) Q8_NKC), THREADS, 0, st>>>(g, part, ssg_w, n_chunks);
+    gr_mid_q8_r97_kernel<16><<<(unsigned) T_full, THREADS, 0, st>>>(g, part, ssg_w);
+    if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
+    gr_up_q8_r97_kernel<16, true><<<(unsigned) ((N / 32) * n_chunks), 512, 0, st>>>(g, n_chunks);
+    if (rem > 0) {
+        bool q8_rem = false;
+        if (!fused_gr_q8_r97_exact(a + T_full, rem, stream, nullptr, 0, &q8_rem)) return false;
+    }
+    if (out_q8) *out_q8 = want_q8;
+    return cudaGetLastError() == cudaSuccess;
 }
 #endif

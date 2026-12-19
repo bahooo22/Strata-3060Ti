@@ -50,6 +50,9 @@ int pa_halo_mode(int dev) {
         const bool got = hipGetDeviceProperties(&p, dev) == hipSuccess && hipDeviceGetAttribute(&integ, hipDeviceAttributeIntegrated, dev) == hipSuccess;
         (void) hipGetLastError();
         ok[dev] = got && strata::kernels::gfx_arch_is_gfx1151(p.gcnArchName) && (p.multiProcessorCount == 20 || p.multiProcessorCount == 40) && integ == 1 ? 1 : 2;
+#if defined(STRATA_HIP_GFX1150)
+        if (got && integ == 1 && strata::kernels::gfx_arch_is(p.gcnArchName, "gfx1150")) ok[dev] = 1;   // Strix Point (890M / 880M)
+#endif
         if (ok[dev] == 1 && env == 2)
             std::fprintf(stderr, "strata: STRATA_HALO_Q4: the prompt attention on matrix cores (int8 K/V) on the Strix Halo (%s, fast form)\n", p.gcnArchName);
     }
@@ -69,11 +72,11 @@ int hip_wmma_arch(int dev) {
         static bool told = false;
         if (!told && (mode >= 1 || arch[dev] == 2 || (arch_fast && arch[dev] == 1))) {
             told = true;
-            const bool on = (arch[dev] == 2 && (mode >= 1 || strata::core::kGfx12PromptDefaultsOn || (mode < 0 && arch_fast))) ||
+            const bool on = (arch[dev] == 2 && (mode >= 1 || STRATA_PA_GFX12_DEFAULT || (mode < 0 && arch_fast))) ||
                             (arch[dev] == 1 && (mode >= 1 || (mode < 0 && arch_fast)));
             if (mode >= 1 || on)
                 std::fprintf(stderr, "strata: %sthe prompt attention on matrix cores %s (%s)%s\n", mode >= 1 ? "STRATA_HIP_WMMA: " : "",
-                             !on ? "unavailable" : ((mode == 2 || (mode < 0 && arch_fast && !(arch[dev] == 2 && strata::core::kGfx12PromptDefaultsOn))) ? "chosen per call" : "on"),
+                             !on ? "unavailable" : ((mode == 2 || (mode < 0 && arch_fast && !(arch[dev] == 2 && STRATA_PA_GFX12_DEFAULT))) ? "chosen per call" : "on"),
                              prop.gcnArchName,
                              mode >= 1 ? "" : " by default; STRATA_HIP_WMMA=0 turns it off");
             else
@@ -101,7 +104,7 @@ bool hip_wmma_usable(int64_t n_q, int64_t cap) {
     if (mode == 1) return true;
     if (mode == 2) return hip_wmma_auto_pick(arch, n_q, cap);
     if (arch == 1 && pa_halo_mode(dev) == 2) return true;   // STRATA_HALO_Q4 fast form, Strix Halo only (switch off: false, the old rule below)
-    if (arch == 2 && strata::core::kGfx12PromptDefaultsOn) return true;   // unset: the gfx12 default (Linux; Windows is opt-in until tested there)
+    if (arch == 2 && STRATA_PA_GFX12_DEFAULT) return true;   // unset: the gfx12 default (Linux; Windows is opt-in until tested there)
     if (strata::core::q4_arch_fast()) return hip_wmma_auto_pick(arch, n_q, cap);   // STRATA_Q4_ARCH=1 fast: auto-pick on gfx11 / gfx1151 and Windows gfx12
     return false;
 }

@@ -13,7 +13,7 @@ bool qsa_decode_attn_slots(const float* q, const QsaAttnSlotPools& pools, const 
     static const bool batch64 = [] {
         const char* v = std::getenv("STRATA_QSA_ATTN_BATCH64");
         if (v != nullptr && v[0] != '\0') return v[0] == '1' && v[1] == '\0';
-        return strata::core::r9700_q4_active();
+        return strata::core::r9700_q4_active() || strata::core::kqp_parallel_active() || strata::core::kqp_amd_batch();
     }();
     // The compact descriptor does not carry upstream's optional FP8 flag.
     bool fp8 = false;

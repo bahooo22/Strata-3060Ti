@@ -145,7 +145,6 @@ sampler_split_part_kernel(const float* __restrict__ logits, int n_vocab, const i
     }
 }
 
-#if !defined(__HIPCC__)
 __global__ void __launch_bounds__(kSplitWarps * 32)
 sampler_slots_part_kernel(const float* __restrict__ logits, int n_vocab, const SamplerSlotRow* rows,
                           int n_blocks, int2* __restrict__ cand) {
@@ -232,8 +231,6 @@ sampler_slots_part_kernel(const float* __restrict__ logits, int n_vocab, const S
     }
 }
 
-#endif
-
 /// **SPLIT STAGE 2: ONE WARP PER ROW MERGES THE BLOCK LISTS, THEN RUNS THE TAIL.**  The row's lists (at most 64 x
 /// 64 entries, 32 KB) are copied to shared memory, merged into the row's top_k list, and `sampled_tail_warp` picks.
 __global__ void __launch_bounds__(32)
@@ -255,7 +252,6 @@ sampler_split_merge_kernel(const int2* __restrict__ cand, int n_blocks, int n_vo
     sampled_tail_warp(sel_ids, sel_logit, k, p, t, out, ex);
 }
 
-#if !defined(__HIPCC__)
 __global__ void __launch_bounds__(32)
 sampler_slots_merge_kernel(const int2* cand, int n_blocks, int n_vocab, const SamplerSlotRow* rows,
                            int gumbel, int* out) {
@@ -278,4 +274,3 @@ sampler_slots_merge_kernel(const int2* cand, int n_blocks, int n_vocab, const Sa
     __syncwarp();
     sampled_tail_warp(sel_ids, sel_logit, k, p, 0, out + row.out_idx, ex);
 }
-#endif

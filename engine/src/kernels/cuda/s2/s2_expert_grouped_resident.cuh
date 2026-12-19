@@ -47,4 +47,45 @@ __global__ void group_resident_kernel(const int32_t* __restrict__ ids, int n, in
         ent_tok[at] = i / k_per_tok;
     }
 }
+__global__ void group_resident_wide_kernel(const int32_t* __restrict__ ids, int n, int k_per_tok, const uint8_t* base,
+                                           long long blob, unsigned long long* __restrict__ grp_ptr,
+                                           int32_t* __restrict__ grp_start, int32_t* __restrict__ counts,
+                                           int32_t* __restrict__ ent_dst, int32_t* __restrict__ ent_tok) {
+    __shared__ int e_s[1024], first_s[1024], rank_s[1024], size_s[1024], gidx_s[1024], gstart_s[1025];
+    for (int i = threadIdx.x; i < n; i += blockDim.x) e_s[i] = ids[i];
+    s2_sync_lds();
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {
+        const int e = e_s[i];
+        int first = i, rank = 0, size = 0;
+        for (int j = 0; j < i; ++j)
+            if (e_s[j] == e) { if (first == i) first = j; ++rank; }
+        if (first == i)
+            for (int j = i; j < n; ++j) size += (e_s[j] == e);
+        first_s[i] = first;
+        rank_s[i] = rank;
+        size_s[i] = (first == i) ? size : 0;
+    }
+    s2_sync_lds();
+    if (threadIdx.x == 0) {
+        int gi = 0, acc = 0;
+        for (int j = 0; j < n; ++j)
+            if (first_s[j] == j) {
+                gidx_s[j] = gi;
+                gstart_s[gi] = acc;
+                grp_ptr[gi] = (unsigned long long) (base + (size_t) e_s[j] * (size_t) blob);
+                grp_start[gi] = acc;
+                acc += size_s[j];
+                ++gi;
+            }
+        grp_start[gi] = acc;
+        counts[0] = gi;
+        counts[1] = acc;
+    }
+    s2_sync_lds();
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {
+        const int at = gstart_s[gidx_s[first_s[i]]] + rank_s[i];
+        ent_dst[at] = i;
+        ent_tok[at] = i / k_per_tok;
+    }
+}
 }  // namespace

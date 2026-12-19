@@ -2,6 +2,26 @@
 
 #pragma once
 
+__global__ void gdn_conv_commit_groups_kernel(GdnConvCommitGroups gg, const float* __restrict__ qkv, int C) {
+    const int g = (int) blockIdx.y;
+    if (g >= gg.n) return;
+    const int c = (int) (blockIdx.x * blockDim.x + threadIdx.x);
+    if (c >= C) return;
+    const int n = *gg.keep[g];
+    if (n <= 0) return;
+    float* hist = gg.conv[g];
+    const float* qkv_g = qkv + (size_t) gg.first[g] * (size_t) C;
+    float seq[3];
+#pragma unroll
+    for (int j = 0; j < 3; ++j) {
+        const int src = n + j;
+        seq[j] = src < 3 ? hist[c * 3 + src] : qkv_g[(size_t) (src - 3) * C + c];
+    }
+    hist[c * 3] = seq[0];
+    hist[c * 3 + 1] = seq[1];
+    hist[c * 3 + 2] = seq[2];
+}
+
 // `fast` of gdn_ab_body: bit 0 = STRATA_SMALL_UNR bit 1 (gdn_ab_fast).  The q4_lite 2048-wide read (STRATA_Q4_OPT) takes it on CUDA, as before.  A
 // HIP q4_lite build compiles it only for the STRATA_RDNA23 cards: there it also needs bit 1 (2), which gdn_ab_fast sets when q4_opt_enabled(), so
 // every other AMD card reads a 2048-wide row as a build without the macro did.

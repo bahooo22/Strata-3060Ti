@@ -148,4 +148,15 @@ int current_cc() {
 #endif
 }
 
+// The rows one argmax pass takes and the scratch is sized for. HIP: the 64-row pass (kMaxT, the 4-tile stage 1) is the
+// STRATA_KQP_R9700 / STRATA_KQP_STRIX switch's; with both off a window above 32 rows is split into 32-row passes over 32-row
+// scratch, as in 0.2.33, so the default R9700 head runs the kernels and launch shapes it ran before.
+int vhead_rows_cap() {
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    return (strata::core::kqp_r9700_active() || strata::core::kqp_strix_active()) ? BitplaneHeadHandle::kMaxT : 32;
+#else
+    return BitplaneHeadHandle::kMaxT;
+#endif
+}
+
 }  // namespace

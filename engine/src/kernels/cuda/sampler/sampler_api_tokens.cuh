@@ -53,9 +53,8 @@ bool sample_greedy_cluster(const float* logits, int n_tokens, int n_vocab, int* 
 
 bool sample_tokens_slots(const float* logits, int n_vocab, const SamplerSlotRow* rows, int n_rows, int* out, void* stream) {
 #if defined(__HIPCC__)
-    (void) logits; (void) n_vocab; (void) rows; (void) n_rows; (void) out; (void) stream;
-    return false;
-#else
+    if (!strata::core::kqp_amd_sampler()) return false;
+#endif
     if (!logits || !rows || !out || n_vocab <= 0 || n_rows < 1 || n_rows > kSplitMaxRows ||
         sampled_path() != SampledPath::Split || stream_capturing(stream)) return false;
     const int n_blocks = (n_vocab + kSplitBlockSpan - 1) / kSplitBlockSpan;
@@ -80,7 +79,6 @@ bool sample_tokens_slots(const float* logits, int n_vocab, const SamplerSlotRow*
     if (e != cudaSuccess) { std::fprintf(stderr, "sample_tokens_slots launch: %s\n", cudaGetErrorString(e)); std::exit(1); }
     if (stream == nullptr) cudaDeviceSynchronize();
     return true;
-#endif
 }
 
 void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* history, int history_len,

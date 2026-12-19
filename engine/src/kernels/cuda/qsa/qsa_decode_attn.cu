@@ -4,6 +4,8 @@
 #include "strata/core/rdna23_opt.hpp"
 #include "strata/core/sm75_series.hpp"
 #include "strata/core/sm120_series.hpp"
+#include "strata/core/kqp_parallel.hpp"
+#include "strata/core/kqp_amd.hpp"
 #include "strata/core/geometry.hpp"
 #include "strata/kernels/dp4a.hpp"
 #include "strata/kernels/kv_q8.hpp"

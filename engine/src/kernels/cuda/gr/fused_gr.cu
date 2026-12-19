@@ -14,6 +14,14 @@
 #include <stdexcept>
 #include "strata/kernels/dense_i8_tc.hpp"
 #include "strata/core/r9700_q4.hpp"
+#include "strata/core/kqp_amd.hpp"
+#include "strata/core/kqp_parallel.hpp"
+#if __has_include("strata/core/kqp_cuda.hpp")
+#include "strata/core/kqp_cuda.hpp"
+#define STRATA_FUSED_GR_HAS_KQP_CUDA 1
+#else
+#define STRATA_FUSED_GR_HAS_KQP_CUDA 0
+#endif
 #include "strata/kernels/bf16_bits.hpp"
 #include "strata/kernels/f16_bits.hpp"
 #include "strata/kernels/verify_kernels.hpp"
@@ -513,15 +521,26 @@ bool fused_gr_read_multi(const FusedGrArgs* a, int n_tok, float* xn_scratch, voi
             if (all_ok) return all_q8;
         }
     }
-    if (n_tok >= 1 && n_tok <= kFusedGrWideT && a != nullptr && strata::core::r9700_q4_hc_r97()) {
+    if (n_tok >= 1 && n_tok <= kFusedGrWideT && a != nullptr && (strata::core::r9700_q4_hc_r97() || strata::core::kqp_amd_dec())) {
         if (n_tok <= 32) {
             bool q8_r97 = false;
             if (fused_gr_q8_r97_coop_exact(a, n_tok, stream, stamp_buf, stamp_i0, &q8_r97)) return q8_r97;
+        } else if (strata::core::kqp_r9700_active()) {
+            bool all_ok = true, all_q8 = true;
+            for (int t0 = 0; t0 < n_tok && all_ok; t0 += 32) {
+                const int nt = (n_tok - t0 > 32) ? 32 : (n_tok - t0);
+                bool q8_s = false;
+                all_ok = fused_gr_q8_r97_coop_exact(a + t0, nt, stream, (t0 == 0) ? stamp_buf : nullptr, stamp_i0, &q8_s);
+                all_q8 = all_q8 && q8_s;
+            }
+            if (all_ok) return all_q8;
         }
         if (n_tok <= 16) {
             bool q8_r97 = false;
             if (fused_gr_q8_r97_exact(a, n_tok, stream, stamp_buf, stamp_i0, &q8_r97)) return q8_r97;
         } else {
+            bool q8_r97 = false;
+            if (strata::core::kqp_amd_active() && fused_gr_q8_r97_exact_wide(a, n_tok, stream, stamp_buf, stamp_i0, &q8_r97)) return q8_r97;   // the wide launch is the KQP AMD switch's; off: the 16-token slices of 0.2.33
             bool all_ok = true, all_q8 = true;
             for (int t0 = 0; t0 < n_tok && all_ok; t0 += 16) {
                 const int nt = (n_tok - t0 > 16) ? 16 : (n_tok - t0);
@@ -545,8 +564,49 @@ bool fused_gr_read_multi(const FusedGrArgs* a, int n_tok, float* xn_scratch, voi
         std::fprintf(stderr, "fused_gr_read_multi: invalid arguments (%d tokens)\n", n_tok);
         std::exit(1);
     }
+#if !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    // CUDA EXACT mode (STRATA_KQP_PARALLEL=1 exact or STRATA_KQP_CUDA=1 exact):
+    // Use fused_gr_q8_wide_exact_cuda (0.000000 ULP vs T<=8 gr_down_q8_fast_kernel + gr_up_q8_tc_kernel,
+    // loading q8_up once for all T=9..128 tokens) and fall back to exact 8-token slices if unsupported.
+    const bool cuda_kqp_exact = strata::core::kqp_parallel_exact()
+#if STRATA_FUSED_GR_HAS_KQP_CUDA
+                                || strata::core::kqp_cuda_exact()
+#endif
+        ;
+    if (cuda_kqp_exact) {
+        bool q8_ex = false;
+        if (fused_gr_q8_wide_exact_cuda(a, n_tok, xn_scratch, stream, stamp_buf, stamp_i0, &q8_ex)) return q8_ex;
+    }
+#else
+    const bool cuda_kqp_exact = false;
+#endif
     bool q8 = false;
-    if (fused_gr_q8_wide(a, n_tok, xn_scratch, stream, stamp_buf, stamp_i0, &q8)) return q8;
+    if (!cuda_kqp_exact && n_tok <= 64) {
+        if (fused_gr_q8_wide(a, n_tok, xn_scratch, stream, stamp_buf, stamp_i0, &q8)) return q8;
+    } else if (!cuda_kqp_exact) {
+        // Chunk >64 tokens safely: if c0=0 runs fused_gr_q8_wide(64) (which may apply residual in-place),
+        // handle any remaining chunk (including a <= kFusedGrMaxT tail) without ever re-running c0=0.
+        bool q8_0 = false;
+        if (fused_gr_q8_wide(a, 64, xn_scratch, stream, stamp_buf, stamp_i0, &q8_0)) {
+            bool all_q8 = q8_0;
+            for (int c0 = 64; c0 < n_tok; c0 += 64) {
+                const int ct = n_tok - c0 < 64 ? n_tok - c0 : 64;
+                bool q8_s = false;
+                if (ct > kFusedGrMaxT && fused_gr_q8_wide(a + c0, ct, xn_scratch + (size_t) c0 * D, stream, nullptr, stamp_i0, &q8_s)) {
+                    all_q8 = all_q8 && q8_s;
+                } else {
+                    for (int k0 = 0; k0 < ct; k0 += kFusedGrMaxT) {
+                        const int kt = ct - k0 < kFusedGrMaxT ? ct - k0 : kFusedGrMaxT;
+                        FusedGrArgs s[kFusedGrMaxT];
+                        for (int k = 0; k < kt; ++k) s[k] = a[c0 + k0 + k];
+                        s[0].q8_cnt = a[0].q8_cnt;
+                        all_q8 = fused_gr_read_multi_slice(s, kt, xn_scratch + (size_t) (c0 + k0) * D, stream, nullptr, stamp_i0) && all_q8;
+                    }
+                }
+            }
+            return all_q8;
+        }
+    }
     for (int c0 = 0; c0 < n_tok; c0 += kFusedGrMaxT) {
         const int ct = n_tok - c0 < kFusedGrMaxT ? n_tok - c0 : kFusedGrMaxT;
         FusedGrArgs s[kFusedGrMaxT];
@@ -711,7 +771,13 @@ int fused_gr_variant() {
 }
 
 void fused_gr_check() {
-    if (kFusedGrWideT > kFusedGrMaxT && ((dense_i8_tc_supported() && dense_i8_tc_type_ok(8)) || strata::core::r9700_q4_hc_r97())) {
+    if (kFusedGrWideT > kFusedGrMaxT && ((dense_i8_tc_supported() && dense_i8_tc_type_ok(8)) ||
+                                         strata::core::r9700_q4_hc_r97() || strata::core::kqp_amd_dec() ||
+                                         strata::core::kqp_parallel_exact()
+#if STRATA_FUSED_GR_HAS_KQP_CUDA
+                                         || strata::core::kqp_cuda_exact()
+#endif
+        )) {
         int _d = 0;
         if (cudaGetDevice(&_d) == cudaSuccess) wide_gr_ensure_scratch(_d);
     }
