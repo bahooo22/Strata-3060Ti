@@ -41,6 +41,35 @@
       }
     },
     {
+      "name": "cuda-all",
+      "displayName": "CUDA all-engines build for the RTX 30 series (no tests)",
+      "description": "Every CUDA engine of the tree in one build: strata (q4_lite geometry, Q4S, Q6_K experts, native IQ experts, own CPU quant pool) plus the opt-in strata-hy4, HY4-Flash GGUF, Nemotron and Inkling binaries, sm_86 only. The local 3060 Ti gate: same flag family as the merge build, so its strata.exe stays bit-comparable token-for-token with a merge-build binary on the Nemotron probes. strata-split is Linux-only and strata-ling32 is a standalone project - both stay off here; STRATA_RTX30_CUDA does not exist (the sm_86 switches are runtime env vars). Compiler paths (nvcc, MSVC, Windows Kits) are passed on the command line, not pinned here. The matching build preset names the four engine binaries on purpose: with tests off and the own quant pool a release build links no ggml, and the ggml-base reference tools registered in the tree (native_expert_down_ref_test and friends) do not compile then - upstream CI builds only strata for the same reason.",
+      "inherits": "cuda-compile",
+      "cacheVariables": {
+        "STRATA_ENABLE_CUDA": "ON",
+        "STRATA_ENABLE_HIP": "OFF",
+        "STRATA_ENABLE_SYCL": "OFF",
+        "STRATA_BUILD_TESTS": "OFF",
+        "STRATA_PORTABLE": "OFF",
+        "STRATA_GEOMETRY": "q4_lite",
+        "STRATA_Q4S": "ON",
+        "STRATA_Q6K_EXPERTS": "ON",
+        "STRATA_NATIVE_EXPERTS": "ON",
+        "STRATA_OWN_CPU_QUANT": "ON",
+        "STRATA_BUILD_NEMOTRON": "ON",
+        "STRATA_BUILD_HY4": "ON",
+        "STRATA_BUILD_HY4_FLASH": "ON",
+        "STRATA_BUILD_INKLING": "ON",
+        "STRATA_BUILD_INKLING2": "ON",
+        "STRATA_BUILD_SPLIT": "OFF",
+        "STRATA_BUILD_LING32": "OFF",
+        "STRATA_BW_Q4_BUILD": "OFF",
+        "STRATA_EXPERIMENTAL_SM60": "OFF",
+        "STRATA_CUDA_IQ_CUR_SLOT": "OFF",
+        "CMAKE_CUDA_ARCHITECTURES": "86"
+      }
+    },
+    {
       "name": "hip-compile",
       "displayName": "HIP compile-only (the release flags of packaging/build_hip_linux.sh, no tests)",
       "description": "Builds the strata target for gfx1100 and gfx1201 with ROCm's hipcc. A release build links no ggml; if hipcc is not on PATH pass -DCMAKE_HIP_COMPILER=<rocm>/llvm/bin/clang++.",
@@ -60,6 +89,7 @@
     { "name": "cpu-check", "configurePreset": "cpu-check", "jobs": 0 },
     { "name": "cpu-check-native", "configurePreset": "cpu-check-native", "jobs": 0 },
     { "name": "cuda-compile", "configurePreset": "cuda-compile", "targets": ["strata"], "jobs": 0 },
+    { "name": "cuda-all", "configurePreset": "cuda-all", "targets": ["strata", "strata-q36", "strata-hy4", "strata-inkling"], "jobs": 0 },
     { "name": "hip-compile", "configurePreset": "hip-compile", "targets": ["strata"], "jobs": 0 }
   ],
   "testPresets": [
