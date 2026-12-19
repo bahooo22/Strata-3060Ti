@@ -27,6 +27,12 @@ macro(strata_cuda_toolchain)
   # `enable_language(CUDA)` gives the .cu compile rules but NOT the imported targets, so `CUDA::cudart` has to
   # be brought in explicitly for the host-side tests that call cudaMalloc themselves.
   find_package(CUDAToolkit REQUIRED)
+  # CUDA 13.x bundles CCCL, whose cuda/std/__cccl/preprocessor.h aborts with fatal error C1189 under MSVC's
+  # traditional preprocessor (reproduced on the fork tip before this merge: vision_gguf.cu, tu_test.log).
+  # /Zc:preprocessor is the switch CCCL itself names; scoped to CUDA-language compiles, MSVC only.
+  if(MSVC)
+    add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/Zc:preprocessor>)
+  endif()
   option(STRATA_EXPERIMENTAL_SM60 "community build for GPUs below compute capability 7.5: Pascal sm_60, Volta sm_70 (#236)" OFF)
   option(STRATA_BW_Q4_BUILD "opt-in Blackwell sm_120a-real build additions for STRATA_BW_Q4=1 (default OFF)" OFF)
   if(_strata_cuda_arch_defaulted)
