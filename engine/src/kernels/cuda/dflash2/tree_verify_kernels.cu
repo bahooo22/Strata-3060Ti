@@ -1,3 +1,4 @@
+// dflash2: Spec S2 UBTree + Bole/TreeWY CUDA kernels.
 // src/kernels/cuda/tree_verify_kernels.cu - Spec S2 UBTree + Bole/TreeWY CUDA kernels.
 //
 // Standalone compilation unit (zero edits to verify_kernels.cu / dflash2.cu / qsa_decode_attn.cu).

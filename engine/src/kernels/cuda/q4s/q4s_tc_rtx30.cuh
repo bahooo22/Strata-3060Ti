@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the STRATA_RTX30 CUDA sm_80+ INT8 TC prefill kernels (monolith lines 1137-1422)
 // q4s_tc_rtx30.cuh - part of the Q4S expert monolith: the STRATA_RTX30 CUDA sm_80+ INT8 TC prefill kernels (monolith lines 1137-1422)
 
 #pragma once

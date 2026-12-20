@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the P4/P6 hit-select kernels and add_hits, in their own anonymous namespace (monolith lines 691-745)
 // s2_expert_grouped_select.cuh - part of the s2_expert_grouped monolith: the P4/P6 hit-select kernels and add_hits, in their own anonymous namespace (monolith lines 691-745)
 
 #pragma once

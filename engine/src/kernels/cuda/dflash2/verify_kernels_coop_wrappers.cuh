@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_coop_wrappers
 // dflash2 verify: gdn_mixer_coop_init_r97 and gdn_mixer_coop_r97 - the cooperative mixer entry points.
 
 #pragma once

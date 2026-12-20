@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_conv
 // dflash2 verify: GDN convolution kernels - the S/RG/RPG constants, check(), gdn_conv_l2_body, gdn_conv_l2_multi/groups_kernel and gdn_conv_commit_kernel.
 
 #pragma once

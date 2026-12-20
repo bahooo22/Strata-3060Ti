@@ -1,3 +1,4 @@
+// mmvq: a Q8_0 decode GEMV for Pascal GP100 (compute capability 6.0), opt-in with
 // src/kernels/cuda/q8_sm60.cuh - a Q8_0 decode GEMV for Pascal GP100 (compute capability 6.0), opt-in with
 // STRATA_Q8_SM60=1.  Included by native_mmvq.cu, and by a standalone parity/speed check, so both run this code.
 //

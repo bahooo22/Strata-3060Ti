@@ -1,3 +1,4 @@
+// geometry: the geometry of a Nemotron 3.5 Lightning (nemotron_h_moe) GGUF,
 // src/nemotron/nemotron_geometry.hpp - the geometry of a Nemotron 3.5 Lightning (nemotron_h_moe) GGUF,
 // read from its metadata: Mamba-2 hybrid layers + MoE + the nextn (MTP) block.  The model's hparams do not fit
 // the Qwen4 ModelGeometry (Gated-DeltaNet + QSA), so this family carries its own struct (as hy4flash_gguf does).

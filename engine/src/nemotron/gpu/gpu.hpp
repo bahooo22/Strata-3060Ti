@@ -1,3 +1,4 @@
+// gpu: the first CUDA decode path for Nemotron 3.5 Lightning.
 // src/nemotron/nemotron_gpu.hpp - the first CUDA decode path for Nemotron 3.5 Lightning.
 // Dense matrices and expert slices go through strata_kernels's native_mmvq (quantized weights live in VRAM),
 // the MoE experts sit in an LRU slot cache (host mmap -> VRAM), attention runs as three small CUDA kernels over an

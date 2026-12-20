@@ -1,3 +1,4 @@
+// cli: entry for the Nemotron 3.5 Lightning (nemotron_h_moe) backend.
 // src/nemotron/nemotron_main.cpp - entry for the Nemotron 3.5 Lightning (nemotron_h_moe) backend.
 // Stage 2: the CPU reference forward (token ids -> logits / greedy tokens) and the CUDA decode path (--gpu);
 // the server path (chat template, streaming, tokenizer) comes after the parity gate.

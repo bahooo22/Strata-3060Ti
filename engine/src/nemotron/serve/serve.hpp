@@ -1,3 +1,4 @@
+// serve: the Strata engine's stdin/stdout line protocol for Nemotron 3.5 Lightning:
 // src/nemotron/nemotron_serve.hpp - the Strata engine's stdin/stdout line protocol for Nemotron 3.5 Lightning:
 // READY <ctx>, then per line `GEN <max_new> [key=value ...] <ids-csv>` -> `T <id>` lines -> `DONE <gen> <prompt> <pt_ms> <dec_ms> <finish>`;
 // QUIT ends the loop.  Greedy only; unknown keys are ignored.

@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_argmax
 // dflash2 verify: the wave32 argmax/row-top-prob split path (own !GFX906 guard) - argmax_rows/_val_idx, merge_halves, row_top_prob_split and the gfx906 stubs.
 
 #pragma once

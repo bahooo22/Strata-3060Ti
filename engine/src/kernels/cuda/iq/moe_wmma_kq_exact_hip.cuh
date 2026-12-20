@@ -1,3 +1,4 @@
+// iq: moe_wmma_kq_exact_hip
 // Copyright (c) 2026 Niko1221 and the Strata contributors
 // SPDX-License-Identifier: MIT
 //

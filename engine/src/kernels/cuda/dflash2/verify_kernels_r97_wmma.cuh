@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_r97_wmma
 // dflash2 verify: the R9700 (gfx1201, wave32) WMMA kernels (own __HIPCC__ guard) - ab_wmma_r97/t32, step_split8_r97 and out_norm_r97.
 
 #pragma once

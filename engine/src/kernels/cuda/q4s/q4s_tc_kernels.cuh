@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the sm_70+ exact-integer FP16 TC prefill kernels (monolith lines 818-1136)
 // q4s_tc_kernels.cuh - part of the Q4S expert monolith: the sm_70+ exact-integer FP16 TC prefill kernels (monolith lines 818-1136)
 
 #pragma once

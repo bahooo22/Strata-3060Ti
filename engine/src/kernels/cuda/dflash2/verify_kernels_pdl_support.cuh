@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_pdl_support
 // dflash2 verify: the programmatic dependent launch support - pdl_scope, pdl_supported and pdl_launch_ok.
 
 #pragma once

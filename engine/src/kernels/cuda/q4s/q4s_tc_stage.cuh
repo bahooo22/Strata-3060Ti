@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the sm_70+ exact-integer FP16 TC helpers and TcStage (monolith lines 682-817)
 // q4s_tc_stage.cuh - part of the Q4S expert monolith: the sm_70+ exact-integer FP16 TC helpers and TcStage (monolith lines 682-817)
 
 #pragma once

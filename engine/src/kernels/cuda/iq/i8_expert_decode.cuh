@@ -1,3 +1,4 @@
+// iq: part of the i8_expert monolith: the per-format decode path: the byte offsets, i8_load, i8_pack, the grid tables and i8_convert with the grid sources (monolith lines 145-491)
 // i8_expert_decode.cuh - part of the i8_expert monolith: the per-format decode path: the byte offsets, i8_load, i8_pack, the grid tables and i8_convert with the grid sources (monolith lines 145-491)
 
 #pragma once

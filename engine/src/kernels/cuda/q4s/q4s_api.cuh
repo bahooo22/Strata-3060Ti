@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the public API implementations (monolith lines 1733-2237)
 // q4s_api.cuh - part of the Q4S expert monolith: the public API implementations (monolith lines 1733-2237)
 
 #pragma once

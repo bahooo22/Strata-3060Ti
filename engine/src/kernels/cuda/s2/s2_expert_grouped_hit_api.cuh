@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the public per-hit path: the select-old and last-path queries, the scratch bytes and moe_hit_grouped_s2 (monolith lines 646-690)
 // s2_expert_grouped_hit_api.cuh - part of the s2_expert_grouped monolith: the public per-hit path: the select-old and last-path queries, the scratch bytes and moe_hit_grouped_s2 (monolith lines 646-690)
 
 #pragma once

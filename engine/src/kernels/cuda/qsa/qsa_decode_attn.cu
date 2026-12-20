@@ -1,3 +1,4 @@
+// qsa: see include/strata/kernels/qsa_decode_attn.hpp.
 // src/kernels/cuda/qsa_decode_attn.cu - see include/strata/kernels/qsa_decode_attn.hpp.
 #include "strata/kernels/qsa_decode_attn.hpp"
 #include "strata/core/r9700_q4.hpp"

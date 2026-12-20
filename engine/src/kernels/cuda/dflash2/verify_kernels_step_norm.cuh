@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_step_norm
 // dflash2 verify: gdn_step_norm_multi_kernel - the single fused GDN recurrence (ALL_OUT/Q templates).
 
 #pragma once

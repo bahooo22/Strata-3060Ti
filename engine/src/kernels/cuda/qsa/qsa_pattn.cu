@@ -1,3 +1,4 @@
+// qsa: see include/strata/kernels/qsa_pattn.hpp.
 // src/kernels/cuda/qsa_pattn.cu - see include/strata/kernels/qsa_pattn.hpp.
 //
 // Every value below is computed by the operation the production path uses, on the same operands, in the same order:

@@ -1,3 +1,4 @@
+// mla: Strata's own absorbed-MLA attention over a latent KV cache (see strata/kernels/mla_latent_attn.hpp).
 // mla_latent_attn.cu - Strata's own absorbed-MLA attention over a latent KV cache (see strata/kernels/mla_latent_attn.hpp).
 //
 // Clean-room design from the maths: S = scale * (q_abs . c + q_rope . k_pe), online softmax over key tiles, O += P c, split-K over the key

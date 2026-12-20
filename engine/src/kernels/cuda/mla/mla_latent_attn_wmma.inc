@@ -1,3 +1,4 @@
+// mla: AMD WMMA decode / verify kernel of mla_latent_attn.cu (included inside its anonymous namespace; compiled for gfx11 and gfx12 only).
 // mla_latent_attn_wmma.inc - AMD WMMA decode / verify kernel of mla_latent_attn.cu (included inside its anonymous namespace; compiled for gfx11 and gfx12 only).
 //
 // Cache: type kF16x2, one fp32 value x per cache element stored as two fp16 numbers, hi = fp16(x), lo = fp16((x - hi) * 2048), in two planes of one row:

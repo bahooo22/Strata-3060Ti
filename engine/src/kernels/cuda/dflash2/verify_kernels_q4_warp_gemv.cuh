@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_warp_gemv
 // dflash2 verify: qwen4-opt - resident_plan_warp_kernel and router_gemv_and_plan_256x8_kernel inside their own !__HIPCC__ guard.
 
 #pragma once

@@ -1,3 +1,4 @@
+// mmvq: the interleaved copy of 2..8 q8_1 activation columns (native_mmvq.hpp) as the
 // src/kernels/cuda/q8_1_il.cuh - the interleaved copy of 2..8 q8_1 activation columns (native_mmvq.hpp) as the
 // multi-column dot products read it, for native_mmvq.cu and iq_kernels.cu.
 #pragma once

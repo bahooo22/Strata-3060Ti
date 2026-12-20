@@ -1,3 +1,4 @@
+// tensor: row-wise dequant (host) and matvec for the Nemotron CPU reference.
 // src/nemotron/nemotron_tensor.cpp - row-wise dequant (host) and matvec for the Nemotron CPU reference.
 #include "tensor/tensor.hpp"
 

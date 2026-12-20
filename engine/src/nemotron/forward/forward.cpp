@@ -1,3 +1,4 @@
+// forward: CPU reference forward for Nemotron 3.5 Lightning (nemotron_h_moe).
 // src/nemotron/nemotron_forward.cpp - CPU reference forward for Nemotron 3.5 Lightning (nemotron_h_moe).
 // Arithmetic follows the reference graph: RMSNorm -> {Mamba-2 | NoPE GQA attention | MoE} -> residual,
 // final RMSNorm -> lm_head.  Mamba-2: z/xBC/dt split, causal conv1d (kernel 4) + SiLU, per-head scalar-decay

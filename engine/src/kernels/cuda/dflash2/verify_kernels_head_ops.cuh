@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_head_ops
 // dflash2 verify: logits_nonfinite_rows, or_u32_rows and the multi-block head-op capability caches (multi_block_head_ops, argmax_rows_wanted).
 
 #pragma once

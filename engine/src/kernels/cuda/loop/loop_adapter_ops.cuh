@@ -1,3 +1,4 @@
+// loop: part of the loop_adapter monolith: the loop ops: the itinerary builder, workspace entry, cross-pass mixer, the LoRA adds with their f16 and gated forms, set_coda, the GDN A/B epilogue and the CD-hidden entries (monolith lines 1373-1723)
 // loop_adapter_ops.cuh - part of the loop_adapter monolith: the loop ops: the itinerary builder, workspace entry, cross-pass mixer, the LoRA adds with their f16 and gated forms, set_coda, the GDN A/B epilogue and the CD-hidden entries (monolith lines 1373-1723)
 
 #pragma once

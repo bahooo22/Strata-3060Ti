@@ -1,3 +1,4 @@
+// weights: bind the Nemotron 3.5 Lightning trunk tensors and validate shapes.
 // src/nemotron/nemotron_weights.cpp - bind the Nemotron 3.5 Lightning trunk tensors and validate shapes.
 #include "weights/weights.hpp"
 

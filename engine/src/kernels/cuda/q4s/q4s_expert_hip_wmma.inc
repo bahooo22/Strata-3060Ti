@@ -1,3 +1,4 @@
+// q4s: HIP only (included by q4s_expert.cu under STRATA_USE_HIP / __HIPCC__).
 // src/kernels/cuda/q4s_expert_hip_wmma.inc - HIP only (included by q4s_expert.cu under STRATA_USE_HIP / __HIPCC__).
 //
 // The Q4S prompt-expert tile on AMD wave32 WMMA (gfx11: RDNA3 / 3.5, gfx12: RDNA4): the same arithmetic as the CUDA sm_70+

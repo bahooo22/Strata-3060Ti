@@ -1,3 +1,4 @@
+// iq: the Volta form of the int8 expert kernels (TUNE-0216): the same products as i8_kernel, on the tensor cores.
 // src/kernels/cuda/i8h_volta.cuh - the Volta form of the int8 expert kernels (TUNE-0216): the same products as i8_kernel, on the tensor cores.
 // Included by i8_expert.cuh (inside iq_kernels.cu's anonymous namespace) after the tile kernels; it uses their decode (i8_load / i8_pack / i8_convert), their
 // activation image and their tile tables.  CUDA only; the device code is Volta's (__CUDA_ARCH__ 700): every other architecture compiles a trap.

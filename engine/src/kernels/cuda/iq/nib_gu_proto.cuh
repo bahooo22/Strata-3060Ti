@@ -1,3 +1,4 @@
+// iq: STRATA_NIB_GU_PROTO: a staging variant of nib_gu_kernel (STRATA_EXPERT_NIBBLE's
 // src/kernels/cuda/nib_gu_proto.cuh - STRATA_NIB_GU_PROTO: a staging variant of nib_gu_kernel (STRATA_EXPERT_NIBBLE's
 // 4-bit gate/up), included by iq_kernels.cu inside its anonymous namespace after nib_gu_kernel.
 //

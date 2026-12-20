@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the A/B path selection (STRATA_OLD_GROUPED), the scratch and alignment queries and the per-hit launch helpers for gu, swiglu-q8 and down (monolith lines 517-644)
 // s2_expert_grouped_launch.cuh - part of the s2_expert_grouped monolith: the A/B path selection (STRATA_OLD_GROUPED), the scratch and alignment queries and the per-hit launch helpers for gu, swiglu-q8 and down (monolith lines 517-644)
 
 #pragma once

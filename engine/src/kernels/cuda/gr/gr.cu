@@ -1,3 +1,4 @@
+// gr: P2.S2: the gated residual / hyper-connection, `gr_read` and `gr_write`.
 // src/kernels/cuda/gr.cu - P2.S2: the gated residual / hyper-connection, `gr_read` and `gr_write`.
 //
 // See include/strata/kernels/gr.hpp for the semantics, for why the weights are bf16, and for the history of

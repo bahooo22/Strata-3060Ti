@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_handoff_pdl
 // dflash2 verify: the graph handoff primitives - strata_now_ns, the wait_flag_ge/wait_handoff/handoff_publish/wait_flag_ge_stamped kernels and their launchers.
 
 #pragma once

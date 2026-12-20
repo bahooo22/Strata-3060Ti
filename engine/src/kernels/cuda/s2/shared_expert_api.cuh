@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the public API: coop init, the router-shared coop entry, shared_expert_multi, the verify path and the moe combine entry (monolith lines 1787-2198)
 // shared_expert_api.cuh - part of the shared_expert monolith: the public API: coop init, the router-shared coop entry, shared_expert_multi, the verify path and the moe combine entry (monolith lines 1787-2198)
 
 #pragma once

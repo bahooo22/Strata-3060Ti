@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: helpers, using-declarations and the first templates (monolith lines 43-270)
 // q4s_core.cuh - part of the Q4S expert monolith: helpers, using-declarations and the first templates (monolith lines 43-270)
 
 #pragma once

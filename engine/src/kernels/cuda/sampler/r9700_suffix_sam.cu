@@ -1,3 +1,4 @@
+// sampler: R9700 (gfx1201) GPU-resident 128K multi-order
 // src/kernels/cuda/r9700_suffix_sam.cu - R9700 (gfx1201) GPU-resident 128K multi-order
 // (16/12/8/5/3/2-gram) recency-ring hash-chain suffix index with multi-branch continuation output.
 #include "strata/kernels/r9700_suffix_sam.hpp"

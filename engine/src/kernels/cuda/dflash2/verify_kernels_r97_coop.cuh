@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_r97_coop
 // dflash2 verify: the R9700 cooperative GDN mixer (own __HIPCC__ guard) - GdnCoopScratchR97, gdn_coop_ensure_scratch and gdn_mixer_coop_r97_kernel.
 
 #pragma once

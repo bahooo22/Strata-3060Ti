@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the scalar decode and prefill kernels (monolith lines 271-677)
 // q4s_kernels.cuh - part of the Q4S expert monolith: the scalar decode and prefill kernels (monolith lines 271-677)
 
 #pragma once

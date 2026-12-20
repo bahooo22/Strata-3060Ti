@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the sm_80+ Q8_1 tensor-core shared-expert kernels (gu and down, w64) with the enabled() query (monolith lines 225-694)
 // shared_expert_w64_tc.cuh - part of the shared_expert monolith: the sm_80+ Q8_1 tensor-core shared-expert kernels (gu and down, w64) with the enabled() query (monolith lines 225-694)
 
 #pragma once

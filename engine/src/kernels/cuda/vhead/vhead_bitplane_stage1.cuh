@@ -1,3 +1,4 @@
+// vhead: part of the vhead_bitplane monolith: the prep kernel, the stage-1 tensor-core tile-bound kernel with the R9700 include and the guarded device helpers (monolith lines 455-795)
 // vhead_bitplane_stage1.cuh - part of the vhead_bitplane monolith: the prep kernel, the stage-1 tensor-core tile-bound kernel with the R9700 include and the guarded device helpers (monolith lines 455-795)
 
 #pragma once

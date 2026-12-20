@@ -1,3 +1,4 @@
+// loop: part of the loop_adapter monolith: the host-side store: HostTensor, JsonVal/JsonParser, the device workspace and mixer-step structs, LoopAdapterStore, g_pub and the warp-sum helper (monolith lines 23-337)
 // loop_adapter_store.cuh - part of the loop_adapter monolith: the host-side store: HostTensor, JsonVal/JsonParser, the device workspace and mixer-step structs, LoopAdapterStore, g_pub and the warp-sum helper (monolith lines 23-337)
 
 #pragma once

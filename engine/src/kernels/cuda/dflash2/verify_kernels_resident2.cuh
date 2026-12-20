@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_resident2
 // dflash2 verify: the resident expert plan namespace (part 2) - resident_hits_plan_kernel, route_tail_renorm_kernel, resident_plan_par_kernel, wait_flag_ge_or and the copy kernels.
 
 #pragma once

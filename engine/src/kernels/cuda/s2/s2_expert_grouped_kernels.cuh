@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the geometry constants, the fp16 and dp4a helpers, the old per-row gu/swiglu/down kernels, the pair kernels with their chunk helpers, the activation correction and the cpu-order projection/swiglu/quantize path (monolith lines 36-516)
 // s2_expert_grouped_kernels.cuh - part of the s2_expert_grouped monolith: the geometry constants, the fp16 and dp4a helpers, the old per-row gu/swiglu/down kernels, the pair kernels with their chunk helpers, the activation correction and the cpu-order projection/swiglu/quantize path (monolith lines 36-516)
 
 #pragma once

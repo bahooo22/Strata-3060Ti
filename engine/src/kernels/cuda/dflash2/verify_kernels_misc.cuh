@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_misc
 // dflash2 verify: the small support kernels - embedding gather, broadcast/hc-mean streams, routing stats, blob fetch/rebase, ident hits, row gather/map/top-prob, mtp select, dense steps, force token.
 
 #pragma once

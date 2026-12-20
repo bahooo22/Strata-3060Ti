@@ -1,3 +1,4 @@
+// mla: part of the mla_latent_attn monolith: the latent and pe load helpers, the generic and merge kernels, the DevInfo env cache, the Variant/Resolved/Chosen types with the choose and prepare env logic and the launch templates with the anonymous namespace close (monolith lines 571-971)
 // mla_latent_attn_kernels.cuh - part of the mla_latent_attn monolith: the latent and pe load helpers, the generic and merge kernels, the DevInfo env cache, the Variant/Resolved/Chosen types with the choose and prepare env logic and the launch templates with the anonymous namespace close (monolith lines 571-971)
 
 #pragma once

@@ -1,3 +1,4 @@
+// tokenizer: GPT-2 byte-level BPE of the Nemotron 3.5 Lightning GGUF
 // src/nemotron/nemotron_tokenizer.cpp - GPT-2 byte-level BPE of the Nemotron 3.5 Lightning GGUF
 // (tokenizer.ggml.model = gpt2, pre = pixtral -> tekken-like pre-split + ignore_merges, as llama.cpp's
 // LLAMA_VOCAB_PRE_TYPE_TEKKEN branch).  The vocabulary arrays are read straight from the GGUF header: the shared

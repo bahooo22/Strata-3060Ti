@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_vsort_r97
 // dflash2 verify: qwen4-opt R9700 - route_and_plan_256x8_vsort_r97_kernel inside its own HIP guard.
 
 #pragma once

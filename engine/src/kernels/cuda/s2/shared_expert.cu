@@ -1,3 +1,4 @@
+// s2: P2.S2: the shared expert.
 // src/kernels/cuda/shared_expert.cu - P2.S2: the shared expert.
 //
 // `ref/moe.py::shared_expert`, transcribed:

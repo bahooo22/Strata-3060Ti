@@ -1,3 +1,4 @@
+// http: a minimal OpenAI-compatible HTTP server for the Nemotron 3.5 Lightning CUDA path.
 // src/nemotron/nemotron_http.hpp - a minimal OpenAI-compatible HTTP server for the Nemotron 3.5 Lightning CUDA path.
 // GET /health, GET /v1/models, POST /v1/chat/completions (greedy decode; stream and non-stream).
 #pragma once

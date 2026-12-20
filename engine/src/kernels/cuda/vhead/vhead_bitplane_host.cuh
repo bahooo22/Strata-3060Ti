@@ -1,3 +1,4 @@
+// vhead: part of the vhead_bitplane monolith: the host side: the support query, the env cache, the RTX30 zone, the dispatch guards and the launch entries, closing the strata::kernels namespace (monolith lines 943-1207)
 // vhead_bitplane_host.cuh - part of the vhead_bitplane monolith: the host side: the support query, the env cache, the RTX30 zone, the dispatch guards and the launch entries, closing the strata::kernels namespace (monolith lines 943-1207)
 
 #pragma once

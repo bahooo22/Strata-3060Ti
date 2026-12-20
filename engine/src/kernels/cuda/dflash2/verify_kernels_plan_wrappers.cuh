@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_plan_wrappers
 // dflash2 verify: the plan-side launchers - resident_hits_plan, route_tail_renorm, wait_flag_ge_or, copy_i32/copy_or_zero_from_mapped.
 
 #pragma once

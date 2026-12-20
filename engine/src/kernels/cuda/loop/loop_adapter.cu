@@ -1,3 +1,4 @@
+// loop: Looped Qwen3.8-Flash-Next (qwen4_exp) safetensors loader & CUDA kernels.
 // src/kernels/cuda/loop_adapter.cu - Looped Qwen3.8-Flash-Next (qwen4_exp) safetensors loader & CUDA kernels.
 #include "strata/kernels/loop_adapter.hpp"
 #include "strata/kernels/bf16_bits.hpp"

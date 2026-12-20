@@ -1,3 +1,4 @@
+// iq: part of the i8_expert monolith: the shared-memory tile struct with the 48 KB static_assert, the tile-list kernel, the row decode helper and the main i8_kernel (monolith lines 492-870)
 // i8_expert_tiles.cuh - part of the i8_expert monolith: the shared-memory tile struct with the 48 KB static_assert, the tile-list kernel, the row decode helper and the main i8_kernel (monolith lines 492-870)
 
 #pragma once

@@ -1,3 +1,4 @@
+// iq: see include/strata/kernels/iq_kernels.hpp.
 // src/kernels/cuda/iq_kernels.cu - see include/strata/kernels/iq_kernels.hpp.
 //
 // The dot products (vec_dot_*_q8_1), the dequantizers and the q8_1 quantizer are transcribed from llama.cpp

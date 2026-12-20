@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_deferred
 // dflash2 verify: the experimental deferred recurrence (gdn_deferred_kernel, gdn_deferred_flush_kernel) inside their own !__HIPCC__ guard.
 
 #pragma once

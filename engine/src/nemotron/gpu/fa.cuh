@@ -1,3 +1,4 @@
+// gpu: the TC flash-attention prefill kernel of src/qwen35/q36_fa.cuh, adapted for
 // src/nemotron/nemotron_fa.cuh - the TC flash-attention prefill kernel of src/qwen35/q36_fa.cuh, adapted for
 // Nemotron 3.5 Lightning: head_dim 128 (was 256) and 16 query heads per KV head (was 8).  The tile geometry is
 // derived from kHD/kG, so the same (Qs, Slice) instantiations stay valid.

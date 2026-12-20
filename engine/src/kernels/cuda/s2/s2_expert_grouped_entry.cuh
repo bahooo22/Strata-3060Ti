@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the public entries: moe_group_resident, grouped_s2_impl with the verify-window guards, moe_grouped_s2, the wide variant, moe_hit_add and the cpu-order entry (monolith lines 1244-1451)
 // s2_expert_grouped_entry.cuh - part of the s2_expert_grouped monolith: the public entries: moe_group_resident, grouped_s2_impl with the verify-window guards, moe_grouped_s2, the wide variant, moe_hit_add and the cpu-order entry (monolith lines 1244-1451)
 
 #pragma once

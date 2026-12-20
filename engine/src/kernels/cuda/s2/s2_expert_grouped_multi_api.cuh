@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the public multi-entry path: moe_hit_select, moe_hit_grouped_s2_dev, moe_hit_select_multi and moe_hit_grouped_s2_multi (monolith lines 746-808)
 // s2_expert_grouped_multi_api.cuh - part of the s2_expert_grouped monolith: the public multi-entry path: moe_hit_select, moe_hit_grouped_s2_dev, moe_hit_select_multi and moe_hit_grouped_s2_multi (monolith lines 746-808)
 
 #pragma once

@@ -1,3 +1,4 @@
+// qsa: see include/strata/kernels/qsa_select.hpp.
 // src/kernels/cuda/qsa_select.cu - see include/strata/kernels/qsa_select.hpp.
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm75_series.hpp"

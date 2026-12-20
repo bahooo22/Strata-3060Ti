@@ -1,3 +1,4 @@
+// vhead: part of the vhead_bitplane monolith: the exact-dot warp helpers, the seed-eval kernel, the stage-2 tile kernel, the token-extract kernel and the anonymous namespace close (monolith lines 796-942)
 // vhead_bitplane_eval.cuh - part of the vhead_bitplane monolith: the exact-dot warp helpers, the seed-eval kernel, the stage-2 tile kernel, the token-extract kernel and the anonymous namespace close (monolith lines 796-942)
 
 #pragma once

@@ -1,3 +1,4 @@
+// loop: part of the loop_adapter monolith: the public entry points: loop_adapter(), LoopAdapter::lora, free, load, replicate, the extra-slot queries and the loop schedule builders (monolith lines 1073-1372)
 // loop_adapter_api.cuh - part of the loop_adapter monolith: the public entry points: loop_adapter(), LoopAdapter::lora, free, load, replicate, the extra-slot queries and the loop schedule builders (monolith lines 1073-1372)
 
 #pragma once

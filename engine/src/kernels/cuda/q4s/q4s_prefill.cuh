@@ -1,3 +1,4 @@
+// q4s: part of the Q4S expert monolith: the host-side per-device tables and prefill workspace (monolith lines 1426-1731)
 // q4s_prefill.cuh - part of the Q4S expert monolith: the host-side per-device tables and prefill workspace (monolith lines 1426-1731)
 
 #pragma once

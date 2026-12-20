@@ -1,3 +1,4 @@
+// mla: the tensor-core kernel of mla_latent_attn.cu (included inside its anonymous namespace; sm_80+, mma.sync m16n8k16 fp16 -> fp32).
 // mla_latent_attn_tc.inc - the tensor-core kernel of mla_latent_attn.cu (included inside its anonymous namespace; sm_80+, mma.sync m16n8k16 fp16 -> fp32).
 //
 // One block = one query token x 16 consecutive heads (the 16 rows of an mma tile), 8 warps, key tiles of 16 slots.

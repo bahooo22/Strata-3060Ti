@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the device-built resident groups for the MTP layer, in their own anonymous namespace (monolith lines 1198-1243)
 // s2_expert_grouped_resident.cuh - part of the s2_expert_grouped monolith: the device-built resident groups for the MTP layer, in their own anonymous namespace (monolith lines 1198-1243)
 
 #pragma once

@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_api1
 // dflash2 verify: the first public launchers - fetch_blobs, res_patch, rebase_ptrs, add_streams_broadcast, ident_hits, copy_row_to_first, mtp_select, force_token, gather_rows, map_ids, row_top_prob.
 
 #pragma once

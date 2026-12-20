@@ -1,3 +1,4 @@
+// bf16: native_bf16
 #include "strata/core/bw_dense_defaults.hpp"
 #include "strata/core/q4_opt.hpp"
 #include "strata/kernels/bf16_gemv.hpp"

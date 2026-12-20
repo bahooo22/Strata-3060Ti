@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the R9700 cooperative scratch and the router-shared coop kernel template (monolith lines 1225-1783)
 // shared_expert_r97_coop.cuh - part of the shared_expert monolith: the R9700 cooperative scratch and the router-shared coop kernel template (monolith lines 1225-1783)
 
 #pragma once

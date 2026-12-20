@@ -1,3 +1,4 @@
+// q4s: Q4S (.strata v1.1/v1.2 per-expert S_K + FWHT-128 float activation)
 // src/kernels/cuda/q4s_expert.cu - Q4S (.strata v1.1/v1.2 per-expert S_K + FWHT-128 float activation)
 // GPU kernels for CUDA (sm_60..sm_121) and HIP wave32 (gfx1030..gfx1201, gfx1151).
 //

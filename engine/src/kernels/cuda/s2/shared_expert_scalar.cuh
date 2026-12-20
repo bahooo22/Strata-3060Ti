@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the scalar SwiGLU, activation-image, scalar-gate, scale and combine kernels with the native BF16 flag (monolith lines 53-174)
 // shared_expert_scalar.cuh - part of the shared_expert monolith: the scalar SwiGLU, activation-image, scalar-gate, scale and combine kernels with the native BF16 flag (monolith lines 53-174)
 
 #pragma once

@@ -1,3 +1,4 @@
+// sampler: P2.S2: the sampler chain, in llama.cpp's order.
 // src/kernels/cuda/sampler.cu - P2.S2: the sampler chain, in llama.cpp's order.
 //
 //     penalties -> top_k -> top_p -> min_p -> temperature -> pick

@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_maxt8
 // dflash2 verify: the STRATA_VERIFY_MAX_T >= 8 CUDA kernels (own !__HIPCC__ guard) - PDL_RESTRICT, split8, out_norm_pdl, the cp_async helpers, w64_pipe and out_norm_pdl_128.
 
 #pragma once

@@ -1,3 +1,4 @@
+// common: several warp sums at once (P per-lane values -> P sums), bitwise equal to P separate xor-butterfly warp sums
 // S26: several warp sums at once (P per-lane values -> P sums), bitwise equal to P separate xor-butterfly warp sums
 // (`for (o = 16; o > 0; o >>= 1) v += shfl_xor(v, o)`).  At offset 16 a lane keeps half of its P values and adds the
 // partner's copy of that half, at 8 half again, ... until one value is left, then plain xor steps for the remaining

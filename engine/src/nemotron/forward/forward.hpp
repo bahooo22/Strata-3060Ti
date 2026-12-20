@@ -1,3 +1,4 @@
+// forward: CPU reference forward for a Nemotron 3.5 Lightning trunk.
 // src/nemotron/nemotron_forward.hpp - CPU reference forward for a Nemotron 3.5 Lightning trunk.
 // One token at a time (prefill = repeated step); Mamba-2 conv/ssm state per mamba layer, K/V pool
 // per attention layer (NoPE: the rope fields in the metadata are not used by the architecture).

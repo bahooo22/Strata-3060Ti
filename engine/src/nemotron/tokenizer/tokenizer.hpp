@@ -1,3 +1,4 @@
+// tokenizer: GPT-2 byte-level BPE tokenizer of a Nemotron 3.5 Lightning GGUF
 // src/nemotron/nemotron_tokenizer.hpp - GPT-2 byte-level BPE tokenizer of a Nemotron 3.5 Lightning GGUF
 // (tokenizer.ggml.model = gpt2, tokenizer.ggml.pre = pixtral -> tekken-style pre-split, ignore_merges).
 #pragma once

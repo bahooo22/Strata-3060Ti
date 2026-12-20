@@ -1,3 +1,4 @@
+// dflash2: the small kernels of the DFlash2 drafter.  See include/strata/kernels/dflash2.hpp.
 // src/kernels/cuda/dflash2.cu - the small kernels of the DFlash2 drafter.  See include/strata/kernels/dflash2.hpp.
 #include "strata/kernels/dflash2.hpp"
 #include "strata/kernels/dflash2_mask.hpp"

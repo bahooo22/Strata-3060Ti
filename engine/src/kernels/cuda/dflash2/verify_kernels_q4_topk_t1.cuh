@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_topk_t1
 // dflash2 verify: qwen4-opt (inside the .cu STRATA_Q4_OPT guard) - topk_256x8_warp and route_and_plan_256x8_t1_kernel.
 
 #pragma once

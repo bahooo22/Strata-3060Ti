@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_util_wrappers
 // dflash2 verify: the utility launchers - embedding_gather_dev, broadcast_streams, hc_mean_streams, route_marginal_stats, copy_indexed, gpu_noop/gpu_stamp, copy_rows_strided.
 
 #pragma once

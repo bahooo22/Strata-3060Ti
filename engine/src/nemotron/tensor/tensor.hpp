@@ -1,3 +1,4 @@
+// tensor: a GGUF matrix as the Nemotron CPU reference reads it:
 // src/nemotron/nemotron_tensor.hpp - a GGUF matrix as the Nemotron CPU reference reads it:
 // dim 0 of the tensor is the row (n_in elements), the remaining dims flatten into n_out rows.
 // Rows are dequantized on the fly with strata::quant::dequant_row (IQ4_NL, IQ4_XS, Q8_0, ...; F32 direct).

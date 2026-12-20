@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_split
 // dflash2 verify: the S25/S26 split recurrence - GS_COLS, gdn_step_split_kernel, gdn_state_replay_kernel and gdn_out_norm_kernel.
 
 #pragma once

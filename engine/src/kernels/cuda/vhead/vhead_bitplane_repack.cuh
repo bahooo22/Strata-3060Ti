@@ -1,3 +1,4 @@
+// vhead: part of the vhead_bitplane monolith: the anonymous namespace opening, the Q81Block struct and the three tiled repack kernels (Q8_0, Q6_K, Q4_K/Q5_K) (monolith lines 74-454)
 // vhead_bitplane_repack.cuh - part of the vhead_bitplane monolith: the anonymous namespace opening, the Q81Block struct and the three tiled repack kernels (Q8_0, Q6_K, Q4_K/Q5_K) (monolith lines 74-454)
 
 #pragma once

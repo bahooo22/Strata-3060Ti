@@ -1,3 +1,4 @@
+// qsa: qsa_scores_gfx1100_test
 // Test-only translation unit: production scorer plus the unchanged warp dispatch.
 // The production library does not compile this reference wrapper.
 #include "qsa_select.cu"

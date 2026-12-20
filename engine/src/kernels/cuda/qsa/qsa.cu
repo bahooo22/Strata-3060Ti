@@ -1,3 +1,4 @@
+// qsa: P2.S2: the QSA cache, indexer and attention (see include/strata/kernels/qsa.hpp).
 // src/kernels/cuda/qsa.cu - P2.S2: the QSA cache, indexer and attention (see include/strata/kernels/qsa.hpp).
 //
 // The header documents the layouts and the scope; this file documents the four decisions that are about the

@@ -1,3 +1,4 @@
+// s2: part of the s2_expert_grouped monolith: the P6 grouped kernels (gu/down and the staged t variants) with the group constants and stage_chunk, in their own anonymous namespace (monolith lines 809-1197)
 // s2_expert_grouped_blocks.cuh - part of the s2_expert_grouped monolith: the P6 grouped kernels (gu/down and the staged t variants) with the group constants and stage_chunk, in their own anonymous namespace (monolith lines 809-1197)
 
 #pragma once

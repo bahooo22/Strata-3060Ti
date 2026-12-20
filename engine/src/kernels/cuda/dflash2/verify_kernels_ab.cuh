@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_ab
 // dflash2 verify: the GDN a/b projection - the STRATA_GDN_AB_Q4W macro, gdn_ab_body and gdn_ab_multi/tiled8/wide_kburst_kernel.
 
 #pragma once

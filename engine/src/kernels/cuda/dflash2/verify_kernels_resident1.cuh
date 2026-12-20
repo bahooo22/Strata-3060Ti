@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_resident1
 // dflash2 verify: the resident expert plan namespace (part 1) - the kResidentPlan constants, resident_plan_indexed_kernel (own !__HIPCC__ guard) and resident_plan_kernel.
 
 #pragma once

@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_w64
 // dflash2 verify: qwen4-opt - route_and_plan_256x8_w64_kernel inside its own STRATA_VERIFY_MAX_T >= 16 guard.
 
 #pragma once

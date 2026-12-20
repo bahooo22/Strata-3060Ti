@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_resident_wrapper
 // dflash2 verify: the resident_plan launcher (the fast-mode dispatch and the narrow/max kernels).
 
 #pragma once

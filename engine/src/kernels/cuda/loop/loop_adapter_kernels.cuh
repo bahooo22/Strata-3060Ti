@@ -1,3 +1,4 @@
+// loop: part of the loop_adapter monolith: the device kernels: grouped RMSNorm, the LoRA projection A/B, the workspace and mixer combines with their delta forms, f16 rows, the GDN A/B epilogue, the CD-hidden kernels, the dual-mix norm, SiLU and the flagged row scale (monolith lines 338-703)
 // loop_adapter_kernels.cuh - part of the loop_adapter monolith: the device kernels: grouped RMSNorm, the LoRA projection A/B, the workspace and mixer combines with their delta forms, f16 rows, the GDN A/B epilogue, the CD-hidden kernels, the dual-mix norm, SiLU and the flagged row scale (monolith lines 338-703)
 
 #pragma once

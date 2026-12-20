@@ -1,3 +1,4 @@
+// loop: part of the loop_adapter monolith: the safetensors upload path: g_coda_sel, target_suffix, upload_folded_lora, finish_store, upload_dual_parts and upload_to_store (monolith lines 704-1070)
 // loop_adapter_upload.cuh - part of the loop_adapter monolith: the safetensors upload path: g_coda_sel, target_suffix, upload_folded_lora, finish_store, upload_dual_parts and upload_to_store (monolith lines 704-1070)
 
 #pragma once

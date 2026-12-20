@@ -1,3 +1,4 @@
+// dense_tc: Clean-room MIT INT8 Tensor Core dense GEMM (sm_75+: Turing..Blackwell).
 // src/kernels/cuda/dense_i8_tc.cu - Clean-room MIT INT8 Tensor Core dense GEMM (sm_75+: Turing..Blackwell).
 //
 // MIT License

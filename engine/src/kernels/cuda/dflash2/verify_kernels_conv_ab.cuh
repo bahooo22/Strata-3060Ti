@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_conv_ab
 // dflash2 verify: the STRATA_FUSE_CONVAB fused conv+norm+a/b kernel, gdn_step_commit(_layers) and gdn_conv_commit_layers, and the S26 GdnQ81/gdn_q8_1_store helper.
 
 #pragma once

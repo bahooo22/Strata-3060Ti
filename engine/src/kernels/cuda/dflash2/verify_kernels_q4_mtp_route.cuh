@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_mtp_route
 // dflash2 verify: qwen4-opt MTP pick and route (own Q4_OPT && !__HIPCC__ guard) - the cluster/greedy MTP kernels, mtp_greedy_select_prob, route_and_plan_256x8 and router_gemv_and_plan_256x8 with their stubs.
 
 #pragma once

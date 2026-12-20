@@ -1,3 +1,4 @@
+// iq: part of the i8_expert monolith: the variant-B tile (code 8): its shared struct, the bitplane loader, i8b_kernel and the Volta tensor-core include (monolith lines 871-1156)
 // i8_expert_bp.cuh - part of the i8_expert monolith: the variant-B tile (code 8): its shared struct, the bitplane loader, i8b_kernel and the Volta tensor-core include (monolith lines 871-1156)
 
 #pragma once

@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the R9700 WMMA shared-expert kernels (gu, down, down+SwiGLU, t32 variants) with launch() (monolith lines 709-1224)
 // shared_expert_r97_kernels.cuh - part of the shared_expert monolith: the R9700 WMMA shared-expert kernels (gu, down, down+SwiGLU, t32 variants) with launch() (monolith lines 709-1224)
 
 #pragma once

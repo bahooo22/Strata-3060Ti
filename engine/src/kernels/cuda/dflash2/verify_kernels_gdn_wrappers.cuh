@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_gdn_wrappers
 // dflash2 verify: the GDN launchers - the conv/ab/commit/deferred wrappers and gdn_step_norm_multi with its split/pipe/commit mode caches.
 
 #pragma once

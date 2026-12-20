@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_wait_l2
 // dflash2 verify: wait_copy_i32_from_mapped, wait_flag_ge, l2_prefetch_ranges and wait_flag_ge_stamped.
 
 #pragma once

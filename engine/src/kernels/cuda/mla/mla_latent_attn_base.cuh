@@ -1,3 +1,4 @@
+// mla: part of the mla_latent_attn monolith: the anonymous namespace opening, the DevArgs struct, the Rs warp reduction, the f32/f16/Q8_0 cache-format loaders and the fp32 mla_fast_kernel (monolith lines 30-568)
 // mla_latent_attn_base.cuh - part of the mla_latent_attn monolith: the anonymous namespace opening, the DevArgs struct, the Rs warp reduction, the f32/f16/Q8_0 cache-format loaders and the fp32 mla_fast_kernel (monolith lines 30-568)
 
 #pragma once

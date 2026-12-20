@@ -1,3 +1,4 @@
+// dflash2: verify_kernels_q4_m4m8
 // dflash2 verify: qwen4-opt - route_and_plan_256x8_m4/m8_kernel inside their own !__HIPCC__ guard.
 
 #pragma once

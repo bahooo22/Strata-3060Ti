@@ -1,3 +1,4 @@
+// bf16: see include/strata/kernels/dequant_bf16.hpp.
 // src/kernels/cuda/dequant_bf16.cu - see include/strata/kernels/dequant_bf16.hpp.
 //
 // Arithmetic transcribed from ggml/src/ggml-quants.c at the pinned llama.cpp (MIT License, Copyright (c) 2023-2026

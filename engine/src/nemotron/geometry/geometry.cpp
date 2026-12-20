@@ -1,3 +1,4 @@
+// geometry: read the nemotron_h_moe geometry from the GGUF metadata.
 // src/nemotron/nemotron_geometry.cpp - read the nemotron_h_moe geometry from the GGUF metadata.
 #include "geometry/geometry.hpp"
 

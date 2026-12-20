@@ -1,3 +1,4 @@
+// weights: the trunk tensors of a Nemotron 3.5 Lightning GGUF, bound by name.
 // src/nemotron/nemotron_weights.hpp - the trunk tensors of a Nemotron 3.5 Lightning GGUF, bound by name.
 // Every layer is exactly one of: Mamba-2 mixer (recurrent), attention (NoPE GQA) or MoE; the
 // nextn (blk.52) block is not part of the first port and is bound nowhere.

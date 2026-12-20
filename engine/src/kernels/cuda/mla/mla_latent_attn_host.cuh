@@ -1,3 +1,4 @@
+// mla: part of the mla_latent_attn monolith: the host side: the split suggestion, the plan query, the partials, merge and attn entries, closing the strata::kernels namespace (monolith lines 972-1030)
 // mla_latent_attn_host.cuh - part of the mla_latent_attn monolith: the host side: the split suggestion, the plan query, the partials, merge and attn entries, closing the strata::kernels namespace (monolith lines 972-1030)
 
 #pragma once

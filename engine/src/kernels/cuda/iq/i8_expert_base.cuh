@@ -1,3 +1,4 @@
+// iq: part of the i8_expert monolith: the unroll macros and stage constants, the format query functions, the I8_AS load helpers, the q8_1 quantize kernel and the dot-product helpers (monolith lines 38-144)
 // i8_expert_base.cuh - part of the i8_expert monolith: the unroll macros and stage constants, the format query functions, the I8_AS load helpers, the q8_1 quantize kernel and the dot-product helpers (monolith lines 38-144)
 
 #pragma once

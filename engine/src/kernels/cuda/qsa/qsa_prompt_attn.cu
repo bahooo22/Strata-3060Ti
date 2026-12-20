@@ -1,3 +1,4 @@
+// qsa: see include/strata/kernels/qsa_prompt_attn.hpp.
 // src/kernels/cuda/qsa_prompt_attn.cu - see include/strata/kernels/qsa_prompt_attn.hpp.
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm120_series.hpp"

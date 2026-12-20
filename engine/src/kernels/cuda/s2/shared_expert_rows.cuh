@@ -1,3 +1,4 @@
+// s2: part of the shared_expert monolith: the row-scale and sigmoid-scale rows kernels with the BF16 env flag (monolith lines 175-224)
 // shared_expert_rows.cuh - part of the shared_expert monolith: the row-scale and sigmoid-scale rows kernels with the BF16 env flag (monolith lines 175-224)
 
 #pragma once

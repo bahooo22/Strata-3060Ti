@@ -1,3 +1,4 @@
+// serve: the Strata engine stdin/stdout line protocol for Nemotron 3.5 Lightning.
 // src/nemotron/nemotron_serve.cpp - the Strata engine stdin/stdout line protocol for Nemotron 3.5 Lightning.
 #include "serve/serve.hpp"
 
