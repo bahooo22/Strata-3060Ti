@@ -1222,8 +1222,14 @@ else()
 endif()
 
 # ---- strata-nemochonk: Mistral 5 NemoChonk-Nano-95B / Flash-422B native engine (src/nemochonk, CUDA + AVX2) ----
-# OFF by default so existing CI presets stay unchanged; zero llama.cpp / zero GGML dependencies.
-option(STRATA_BUILD_NEMOCHONK "Build strata-nemochonk: Mistral 5 NemoChonk native CUDA+AVX2 engine" OFF)
+# ON by default whenever CUDA is enabled (fork policy, owner directive 2026-12-20); CPU-only
+# builds keep it OFF so their configure stays unchanged. Zero llama.cpp / zero GGML dependencies.
+if(STRATA_ENABLE_CUDA)
+  set(_strata_nemo_default ON)
+else()
+  set(_strata_nemo_default OFF)
+endif()
+option(STRATA_BUILD_NEMOCHONK "Build strata-nemochonk: Mistral 5 NemoChonk native CUDA+AVX2 engine" ${_strata_nemo_default})
 if(STRATA_BUILD_NEMOCHONK AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/nemochonk/CMakeLists.txt")
   if(NOT STRATA_ENABLE_CUDA)
     message(FATAL_ERROR "STRATA_BUILD_NEMOCHONK requires STRATA_ENABLE_CUDA=ON")
