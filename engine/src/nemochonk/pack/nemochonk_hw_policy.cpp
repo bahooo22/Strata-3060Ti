@@ -1,4 +1,6 @@
+// pack: nemochonk_hw_policy.cpp
 #include "nemochonk_hw_policy_part01.cuh"
+}
 
 AmdgpuSysfsVramInfo read_linux_amdgpu_sysfs_vram(const std::string& pci_bdf) {
     return read_linux_amdgpu_sysfs_vram_at("/sys/bus/pci/devices", pci_bdf);

@@ -1,3 +1,4 @@
+// ncsy: ncsy_main.cpp
 #include "ncsy_main_part01.cuh"
                 int32_t nxt = E.next_token_greedy_from(lg.data() + static_cast<size_t>(nlog - 1) * V);
                 gens.push_back(nxt);

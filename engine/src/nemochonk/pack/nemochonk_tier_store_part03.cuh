@@ -1,3 +1,4 @@
+// pack: nemochonk_tier_store_part03.cuh - part 03 of the nemochonk_tier_store split
             copy_to_vram_slot_locked(chosen_slot, cand);
 
             BackgroundPromotionOp op{};

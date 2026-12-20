@@ -31,18 +31,18 @@ if(NOT NEMOCHONK_VERSION)
   set(NEMOCHONK_VERSION "0.0.0")
 endif()
 
-set(_nc_cu ${_nc_dir}/nc_kernels.cu ${_nc_dir}/nc_kquant_kernels.cu ${_nc_dir}/nc_engine.cu)
+set(_nc_cu ${_nc_dir}/kernels/kernels.cu ${_nc_dir}/kernels/kquant_kernels.cu ${_nc_dir}/engine/engine.cu)
 set_source_files_properties(${_nc_cu} PROPERTIES LANGUAGE HIP)
 
-set(_nc_cpp ${_nc_dir}/nc_cpu_mxfp4.cpp ${_engine_root}/src/spec/suffix_drafter.cpp)
+set(_nc_cpp ${_nc_dir}/cpu_mxfp4/cpu_mxfp4.cpp ${_engine_root}/src/spec/suffix_drafter.cpp)
 set(_nc_is_x86 OFF)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x86|i686)$")
   set(_nc_is_x86 ON)
 endif()
 if(_nc_is_x86)
-  list(APPEND _nc_cpp ${_nc_dir}/nc_cpu_mxfp4_avx2.cpp ${_nc_dir}/nc_sk_dispatch.cpp
+  list(APPEND _nc_cpp ${_nc_dir}/cpu_mxfp4/cpu_mxfp4_avx2.cpp ${_nc_dir}/cpu_mxfp4/sk_dispatch.cpp
        ${_engine_root}/src/quant/sk_codecs_base.cpp ${_engine_root}/src/quant/x86/sk_codecs_avx2.cpp)
-  set_source_files_properties(${_nc_dir}/nc_cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c")
+  set_source_files_properties(${_nc_dir}/cpu_mxfp4/cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c")
   set_source_files_properties(${_engine_root}/src/quant/sk_codecs_base.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
   set_source_files_properties(${_engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c;-ffp-contract=off")
 else()
@@ -75,14 +75,14 @@ target_compile_options(nemochonk_core PUBLIC
   "$<$<COMPILE_LANGUAGE:HIP>:-freciprocal-math>" "$<$<COMPILE_LANGUAGE:HIP>:-ffp-contract=fast>" "$<$<COMPILE_LANGUAGE:HIP>:-fno-math-errno>" "$<$<COMPILE_LANGUAGE:HIP>:-fgpu-flush-denormals-to-zero>")
 target_link_libraries(nemochonk_core PUBLIC hip::host roc::hipblas Threads::Threads)
 
-add_executable(strata-nemochonk ${_nc_dir}/nc_main.cpp)
+add_executable(strata-nemochonk ${_nc_dir}/cli/main.cpp)
 target_compile_definitions(strata-nemochonk PRIVATE NEMOCHONK_VERSION="${NEMOCHONK_VERSION}")
 target_link_libraries(strata-nemochonk PRIVATE nemochonk_core)
 if(WIN32)
   target_link_libraries(strata-nemochonk PRIVATE ws2_32)
 endif()
 
-add_executable(nc_unit_test ${_nc_dir}/nc_unit_test.cpp)
+add_executable(nc_unit_test ${_nc_dir}/tests/unit_test.cpp)
 target_link_libraries(nc_unit_test PRIVATE nemochonk_core)
 
 add_executable(nc_dbg ${CMAKE_CURRENT_SOURCE_DIR}/nc_dbg.cpp)

@@ -1,3 +1,4 @@
+// ncx: ncx_sm86_stats.cpp - lists the routed-expert codec classes of a .strata pack (count, bytes, share of the p_hit weighted bytes).
 // ncx_sm86_stats.cpp - lists the routed-expert codec classes of a .strata pack (count, bytes, share of the p_hit weighted bytes).
 // Tool of the nc-sm86 lane; build: g++ -O2 -I. ncx_sm86_stats.cpp ncx_pack.cpp libncx_zstd.a
 #include "ncx_pack.hpp"

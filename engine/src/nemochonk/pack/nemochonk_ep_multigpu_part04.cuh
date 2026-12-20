@@ -1,3 +1,4 @@
+// pack: nemochonk_ep_multigpu_part04.cuh - part 04 of the nemochonk_ep_multigpu split
 // -----------------------------------------------------------------------------
 LatentEpTransport::~LatentEpTransport() {
     shutdown();

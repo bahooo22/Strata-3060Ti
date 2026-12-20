@@ -1,3 +1,4 @@
+// pack: nemochonk_main_part03.cuh - part 03 of the nemochonk_main split
 // -----------------------------------------------------------------------------
 inline int cmd_bench(bool as_json) {
     constexpr size_t V_BM = 1024u;

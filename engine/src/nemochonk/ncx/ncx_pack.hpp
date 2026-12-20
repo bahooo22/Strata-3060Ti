@@ -1,3 +1,4 @@
+// ncx: ncx_pack.hpp - self-contained reader for NemoChonk .strata v3.1 packs (header, Section 0 manifest,
 // ncx_pack.hpp - self-contained reader for NemoChonk .strata v3.1 packs (header, Section 0 manifest,
 // Section 1 trunk tensors, Section 3 expert directory, Section 4 slabs, Section 5 golden vectors).
 // Written against the REAL packs (nc-cuda lane): tensor names, formats and the Section 5 layout come

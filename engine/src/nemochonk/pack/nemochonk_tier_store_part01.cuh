@@ -1,3 +1,4 @@
+// pack: nemochonk_tier_store_part01.cuh - part 01 of the nemochonk_tier_store split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tier_store.cu
 //

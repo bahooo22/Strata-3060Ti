@@ -1,3 +1,4 @@
+// pack: nemochonk_gdp_part01.cuh - part 01 of the nemochonk_gdp split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_gdp.cu
 //

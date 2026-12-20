@@ -1,6 +1,8 @@
+// pack: nemochonk_file.cpp
 #include "nemochonk_file_part01.cuh"
 #include "nemochonk_file_part02.cuh"
 #include "nemochonk_file_part03.cuh"
+    }
     const uint64_t version = ver->as_u64(0);
     if (version != 31u && version != 11u) {
         err = "Unsupported Section 5 self-check version " + std::to_string(version) + " (known: 31, 11)";

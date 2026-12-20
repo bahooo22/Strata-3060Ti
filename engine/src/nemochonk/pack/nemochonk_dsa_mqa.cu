@@ -1,3 +1,4 @@
+// pack: nemochonk_dsa_mqa.cu
 #include "nemochonk_dsa_mqa_part01.cuh"
 void mqa_latent512_chunk64_attend(
     gpu::Stream&          stream,

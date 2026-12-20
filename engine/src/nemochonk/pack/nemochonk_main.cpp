@@ -1,3 +1,4 @@
+// pack: nemochonk_main.cpp
 #include "nemochonk_main_part01.cuh"
 #include "nemochonk_main_part02.cuh"
 #include "nemochonk_main_part03.cuh"

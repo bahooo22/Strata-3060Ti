@@ -1,3 +1,4 @@
+// pack: nemochonk_moe_tc.cu
 #include "nemochonk_moe_tc_part01.cuh"
 void shortcut_moe_forward(
     gpu::Stream&            stream,

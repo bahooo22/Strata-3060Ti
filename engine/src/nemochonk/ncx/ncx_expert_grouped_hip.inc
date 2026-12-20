@@ -1,3 +1,4 @@
+// ncx: ncx_expert_grouped_hip.inc - AMD (RDNA3 / RDNA3.5 / RDNA4) prefill experts on f16 WMMA, grouped by expert (sp-hip lane). Included by ncx_expert_grouped.inc.
 // ncx_expert_grouped_hip.inc - AMD (RDNA3 / RDNA3.5 / RDNA4) prefill experts on f16 WMMA, grouped by expert (sp-hip lane). Included by ncx_expert_grouped.inc.
 //
 // The same plan as the TF32 mma.sync kernels (k_group_pairs sorts the pairs of a chunk by expert into work items of up to 16 pairs of ONE expert): one weight decode per

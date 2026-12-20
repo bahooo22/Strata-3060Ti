@@ -1,5 +1,6 @@
+// hip: nc_dbg.cpp - nc_dbg: step-by-step CPU/GPU init probe for the HIP build (prints before every step, so a crash site is visible).
 // nc_dbg: step-by-step CPU/GPU init probe for the HIP build (prints before every step, so a crash site is visible).
-#include "nc_cpu_mxfp4.hpp"
+#include "cpu_mxfp4/cpu_mxfp4.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>

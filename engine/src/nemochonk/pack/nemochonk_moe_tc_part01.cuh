@@ -1,3 +1,4 @@
+// pack: nemochonk_moe_tc_part01.cuh - part 01 of the nemochonk_moe_tc split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_moe_tc.cu
 //

@@ -1,3 +1,4 @@
+// ncsy: ncsy_kernels_part02.cuh - part 02 of the ncsy_kernels split
 // ---------------------------------------------------------------------------------------------
 struct MultiItem {
     const uint8_t* W;

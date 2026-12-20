@@ -1,3 +1,4 @@
+// pack: nemochonk_engine.cu
 #include "nemochonk_engine_part01.cuh"
 #include "nemochonk_engine_part02.cuh"
 #include "nemochonk_engine_part03.cuh"

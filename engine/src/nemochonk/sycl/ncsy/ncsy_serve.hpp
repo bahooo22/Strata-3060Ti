@@ -1,3 +1,4 @@
+// ncsy: ncsy_serve.hpp
 #pragma once
 // ncsy_serve.hpp - the Strata engine line protocol (stdin/stdout) on the ncsy runtime, with conversation prefix reuse.
 //

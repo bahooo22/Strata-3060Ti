@@ -1,3 +1,4 @@
+// ncx: ncx_fastmtp.inc - nc-fastmtp lane: tools and drafting code that sit on top of ncx_dmtp.inc (included by ncx_main.cu, inside the
 // ncx_fastmtp.inc - nc-fastmtp lane: tools and drafting code that sit on top of ncx_dmtp.inc (included by ncx_main.cu, inside the
 // anonymous namespace). Kept out of ncx_main.cu so the ncx core (lane nc-cuda) and this lane do not edit the same lines.
 //

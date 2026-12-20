@@ -1,3 +1,4 @@
+// pack: nemochonk_suffix_drafter_part01.cuh - part 01 of the nemochonk_suffix_drafter split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_suffix_drafter.cpp
 //

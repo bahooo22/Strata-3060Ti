@@ -1,3 +1,4 @@
+// pack: nemochonk_tier_store.cu
 #include "nemochonk_tier_store_part01.cuh"
 #include "nemochonk_tier_store_part02.cuh"
 #include "nemochonk_tier_store_part03.cuh"

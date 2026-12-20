@@ -1,3 +1,4 @@
+// ncsy: ncsy_kernels_part01.cuh - part 01 of the ncsy_kernels split
 // =============================================================================
 // ncsy_kernels.hpp - SYCL kernels of the NemoChonk-Nano-95B-A7B Intel engine ("ncsy").
 // Written from the wire spec and the independent numpy reference (nc_ref.py); float32 activations.

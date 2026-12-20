@@ -1,3 +1,4 @@
+// ncx: ncx_vision.cu - GPU path of the Pixtral vision encoder + the NcxVision front end (see ncx_vision.hpp).
 // ncx_vision.cu - GPU path of the Pixtral vision encoder + the NcxVision front end (see ncx_vision.hpp).
 // S8_K matrices stay in VRAM in the pack's own encoding (262 B per 256 weights) and are decoded with the inverse
 // FWHT128 (launch_decode_bf16 / launch_decode_f32 of ncx_kernels) into one scratch right before their cuBLAS GEMM;

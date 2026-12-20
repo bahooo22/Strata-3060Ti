@@ -1,3 +1,4 @@
+// pack: nemochonk_pack_verifier.cpp
 #include "nemochonk_pack_verifier_part01.cuh"
 #include "nemochonk_pack_verifier_part02.cuh"
 #include "nemochonk_pack_verifier_part03.cuh"

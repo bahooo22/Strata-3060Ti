@@ -1,3 +1,4 @@
+// ncx: ncx_pptest.inc - `ncx pptest`: unit test + microbench of the INT8 tensor-core trunk prefill GEMM (sp-pp-trunk lane), no model.
 // ncx_pptest.inc - `ncx pptest`: unit test + microbench of the INT8 tensor-core trunk prefill GEMM (sp-pp-trunk lane), no model.
 // Random S8_K-like weights (int8 q[N][K], float scale per 64 columns) and random bf16 activations; compares, for the shapes of the trunk matrices,
 //   old = k_dequant_q8 -> BF16 cuBLAS (what qlin did for M >= 9)   and   new = launch_pp_gemm_bf16 (x16 and x8 planes)

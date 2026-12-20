@@ -1,3 +1,4 @@
+// pack: nemochonk_spec_graph_part02.cuh - part 02 of the nemochonk_spec_graph split
 // -----------------------------------------------------------------------------
 GdpStateRingRollbackManager::GdpStateRingRollbackManager(
     uint32_t num_gdp_layers,

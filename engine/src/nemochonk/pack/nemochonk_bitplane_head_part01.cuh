@@ -1,3 +1,4 @@
+// pack: nemochonk_bitplane_head_part01.cuh - part 01 of the nemochonk_bitplane_head split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_bitplane_head.cu
 //

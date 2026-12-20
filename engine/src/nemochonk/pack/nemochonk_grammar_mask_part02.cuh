@@ -1,3 +1,4 @@
+// pack: nemochonk_grammar_mask_part02.cuh - part 02 of the nemochonk_grammar_mask split
 // -----------------------------------------------------------------------------
 void JsonSchemaGrammarMask::clear() noexcept {
     mode_         = GrammarMode::JsonObject;

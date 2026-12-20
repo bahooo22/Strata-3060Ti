@@ -1,3 +1,4 @@
+// pack: nemochonk_grammar_mask_part03.cuh - part 03 of the nemochonk_grammar_mask split
                 return (cnd.prop_mask & st.eligible_mask) != 0u;
             };
 

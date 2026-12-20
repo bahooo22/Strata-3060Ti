@@ -1,3 +1,4 @@
+// pack: nemochonk_tier1_accel_part02.cuh - part 02 of the nemochonk_tier1_accel split
 // -----------------------------------------------------------------------------
 inline void unpack_sk_subgroup_to_u8(
     uint8_t        code_id,
@@ -597,4 +598,3 @@ inline void finalize_moe_combine_rows(
 } // namespace
 
 // -----------------------------------------------------------------------------
-// 1. `BucketedShortcutMoE` Implementation

@@ -1,3 +1,5 @@
+// pack: nemochonk_tekken_part02.cuh - part 02 of the nemochonk_tekken split
+            }
             if (!entry.has_bytes && has_str) {
                 entry.raw_bytes = std::move(str_tmp);
                 entry.has_bytes = true;

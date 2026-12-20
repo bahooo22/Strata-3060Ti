@@ -1,3 +1,4 @@
+// pack: nemochonk_main_part02.cuh - part 02 of the nemochonk_main split
 // -----------------------------------------------------------------------------
 struct GpuPlanSummary {
     bool          valid                 = false;

@@ -1,3 +1,4 @@
+// ncx: ncx_peer_hip_stub.cpp - the two-GPU EP-2 peer mode (ncx_peer.cu) uses CUDA PTX (system-scope release/acquire, %globaltimer, host-pinned mailboxes polled from kernels)
 // ncx_peer_hip_stub.cpp - the two-GPU EP-2 peer mode (ncx_peer.cu) uses CUDA PTX (system-scope release/acquire, %globaltimer, host-pinned mailboxes polled from kernels)
 // and is not part of the HIP build. This stub keeps ncx linking: init() fails with a clear message, so --peer-device reports it and the engine runs on one card.
 #include "ncx_peer.hpp"

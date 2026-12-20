@@ -1,3 +1,4 @@
+// ncx: ncx_expert_bw.inc - Blackwell sm_120 (RTX 50 / PRO 6000) prefill experts on the block-scaled tensor cores (sp-pp-bw lane).
 // ncx_expert_bw.inc - Blackwell sm_120 (RTX 50 / PRO 6000) prefill experts on the block-scaled tensor cores (sp-pp-bw lane).
 //
 // Included by ncx_expert_grouped.inc and used by its launcher. Same work items as the TF32 path (up to 16 pairs of one expert), but the multiply is the

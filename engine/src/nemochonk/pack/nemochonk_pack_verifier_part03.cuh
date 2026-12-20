@@ -1,3 +1,4 @@
+// pack: nemochonk_pack_verifier_part03.cuh - part 03 of the nemochonk_pack_verifier split
 // -----------------------------------------------------------------------------
 std::string PackAuditReport::to_json() const {
     std::ostringstream os;

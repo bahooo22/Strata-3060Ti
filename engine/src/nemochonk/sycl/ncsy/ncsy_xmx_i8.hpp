@@ -1,3 +1,4 @@
+// ncsy: ncsy_xmx_i8.hpp
 #pragma once
 // =============================================================================
 // ncsy_xmx_i8.hpp - prefill GEMMs on the XMX units with INT8 operands (DPAS s8 x s8 -> s32, 8x16x32 per instruction).

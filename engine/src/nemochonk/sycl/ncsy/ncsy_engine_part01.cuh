@@ -1,3 +1,4 @@
+// ncsy: ncsy_engine_part01.cuh - part 01 of the ncsy_engine split
 // ncsy_engine.cpp - see ncsy_engine.hpp
 #include "ncsy_engine.hpp"
 

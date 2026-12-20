@@ -1,5 +1,7 @@
+// ncx: ncx_kernels.cu
 #include "ncx_kernels_part01.cuh"
 #include "ncx_kernels_part02.cuh"
+        if (lane == 0) { s_weq[warp] = __popc(bq); }
         __syncthreads();
         // ties taken before this thread = the chunk's ties in lower warps and lanes, on top of the earlier chunks'
         uint32_t eq_before = s_ties + __popc(bq & below);

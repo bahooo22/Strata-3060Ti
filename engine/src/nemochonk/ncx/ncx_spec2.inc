@@ -1,3 +1,4 @@
+// ncx: ncx_spec2.inc - nc-fastmtp lane: lossless speculative decoding with several draft sources and a cost-based policy.
 // ncx_spec2.inc - nc-fastmtp lane: lossless speculative decoding with several draft sources and a cost-based policy.
 // Included by ncx_main.cu after ncx_dmtp.inc (inside the anonymous namespace).
 //

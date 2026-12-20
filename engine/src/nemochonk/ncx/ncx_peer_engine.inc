@@ -1,3 +1,4 @@
+// ncx: ncx_peer_engine.inc - Engine::setup_experts_peer (included by ncx_main.cu after the Engine definition; nc-peer lane)
 // ncx_peer_engine.inc - Engine::setup_experts_peer (included by ncx_main.cu after the Engine definition; nc-peer lane)
 //
 // Called from setup_experts() when --peer-device is given. Splits the routed experts over this card (device 0, trunk + KV +

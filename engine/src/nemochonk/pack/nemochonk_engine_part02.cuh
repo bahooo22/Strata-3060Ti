@@ -1,3 +1,4 @@
+// pack: nemochonk_engine_part02.cuh - part 02 of the nemochonk_engine split
 // -----------------------------------------------------------------------------
 void NemoChonkBatchEngine::FixedBatchWorkspace::ensure(uint32_t rows, const ModelConfig& cfg) {
     max_rows = rows;

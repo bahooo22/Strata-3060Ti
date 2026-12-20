@@ -1,3 +1,4 @@
+// ncx: ncx_kernels.hpp - host-callable launchers of the ncx kernels (ncx_kernels.cu)
 // ncx_kernels.hpp - host-callable launchers of the ncx kernels (ncx_kernels.cu)
 #pragma once
 #include <cuda_bf16.h>

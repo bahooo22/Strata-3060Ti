@@ -1,3 +1,4 @@
+// ncx: ncx_kvarena.hpp - elastic KV cache: virtual address range reserved for the whole context, physical memory mapped as the
 // ncx_kvarena.hpp - elastic KV cache: virtual address range reserved for the whole context, physical memory mapped as the
 // context grows (2 MiB granules, CUDA VMM) and given back when it shrinks (nc-spark lane; NCX_ELASTIC_KV=1).
 //
@@ -30,7 +31,7 @@ public:
 #include <cstdio>
 #include <vector>
 
-#include "nc_elastic.hpp"  // NcVmmApi (driver entry points resolved at run time, no -lcuda)
+#include "engine/elastic.hpp"  // NcVmmApi (driver entry points resolved at run time, no -lcuda)
 
 namespace ncx {
 

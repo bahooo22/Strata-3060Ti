@@ -1,3 +1,4 @@
+// pack: nemochonk_ep_multigpu_part05.cuh - part 05 of the nemochonk_ep_multigpu split
 // -----------------------------------------------------------------------------
 bool EpShortcutMoEExecutor::build_shared_expert_shards(std::string* err) {
     const uint32_t W = plan_.world_size;

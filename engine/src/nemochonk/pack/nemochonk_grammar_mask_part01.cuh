@@ -1,3 +1,4 @@
+// pack: nemochonk_grammar_mask_part01.cuh - part 01 of the nemochonk_grammar_mask split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_grammar_mask.cpp
 //

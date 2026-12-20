@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert_avx512vnni.cpp - optional int8-activation row kernels (AVX-512 VNNI + VBMI), runtime-selected.
 // ncx_cpu_expert_avx512vnni.cpp - optional int8-activation row kernels (AVX-512 VNNI + VBMI), runtime-selected.
 // Activations quantised per 64-block (QAct); weights decoded to u8 in registers, one vpdpbusd per 64 weights:
 //   S2_E8P: 8 group indices -> one 8x u64 gather of the e8p rows (magnitudes 0..4), the 64 sign bits as a k-mask

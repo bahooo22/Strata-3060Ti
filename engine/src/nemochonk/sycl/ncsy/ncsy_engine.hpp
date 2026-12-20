@@ -1,3 +1,4 @@
+// ncsy: ncsy_engine.hpp
 #pragma once
 // =============================================================================
 // ncsy_engine.hpp - NemoChonk-Nano-95B-A7B forward pass on Intel SYCL (Arc / Battlemage), from .strata v3.1 packs.

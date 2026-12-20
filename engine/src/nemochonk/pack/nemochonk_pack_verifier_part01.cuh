@@ -1,3 +1,4 @@
+// pack: nemochonk_pack_verifier_part01.cuh - part 01 of the nemochonk_pack_verifier split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_pack_verifier.cpp
 //

@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "strata/core/block_stats.hpp"
-#include "nc_block_stats_adapter.hpp"
+#include "engine/block_stats_adapter.hpp"
 
 namespace stats = strata::core;
 namespace nemochonk_live = strata::nemochonk::live;

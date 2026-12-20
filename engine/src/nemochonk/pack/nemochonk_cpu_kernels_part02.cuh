@@ -1,3 +1,4 @@
+// pack: nemochonk_cpu_kernels_part02.cuh - part 02 of the nemochonk_cpu_kernels split
 // -----------------------------------------------------------------------------
 void gemm_sk_tile(
     const uint8_t*       weight_bytes,

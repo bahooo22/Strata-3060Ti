@@ -1,3 +1,4 @@
+// sycl: nemochonk_sy.hpp
 #pragma once
 // =============================================================================
 // engine/src/nemochonk/sycl/nemochonk_sy.hpp

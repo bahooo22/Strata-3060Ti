@@ -1,3 +1,4 @@
+// pack: nemochonk_cuda_stage.cuh
 #pragma once
 // =============================================================================
 // engine/src/nemochonk/pack/nemochonk_cuda_stage.cuh   (nvcc / hipcc only)

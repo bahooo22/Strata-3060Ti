@@ -1,3 +1,4 @@
+// pack: nemochonk_file_part02.cuh - part 02 of the nemochonk_file split
 struct RealTrunkCensus {
     uint32_t n_gdp     = 0;
     uint32_t n_dsa     = 0;

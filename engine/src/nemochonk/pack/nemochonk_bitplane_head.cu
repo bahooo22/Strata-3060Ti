@@ -1,3 +1,4 @@
+// pack: nemochonk_bitplane_head.cu
 #include "nemochonk_bitplane_head_part01.cuh"
 // -----------------------------------------------------------------------------
 BitplaneEvalStats ProgressiveBitplaneLmHead::evaluate_mode1_4b4b(

@@ -1,3 +1,4 @@
+// ncx: ncx_fastmtp_ident2.inc - nc-fastmtp lane: `ident2` checks the state ROLLBACK of a verify window.
 // ncx_fastmtp_ident2.inc - nc-fastmtp lane: `ident2` checks the state ROLLBACK of a verify window.
 // Plain greedy decode records the hidden row of every step. Then the same tokens are replayed in windows of varying sizes, some of them
 // with a wrong token planted so that only a prefix is accepted; after each window the engine rolls back to "after the accepted tokens"

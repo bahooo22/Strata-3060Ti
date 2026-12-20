@@ -1,3 +1,4 @@
+// pack: nemochonk_tekken_part01.cuh - part 01 of the nemochonk_tekken split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tekken.cpp
 //
@@ -597,4 +598,3 @@ private:
                 if (decode_base64(b64_tmp, entry.raw_bytes)) {
                     entry.has_bytes = true;
                 }
-            }

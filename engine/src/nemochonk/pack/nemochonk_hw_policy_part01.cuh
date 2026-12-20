@@ -1,3 +1,4 @@
+// pack: nemochonk_hw_policy_part01.cuh - part 01 of the nemochonk_hw_policy split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_hw_policy.cpp
 //
@@ -597,4 +598,3 @@ bool apply_pre_init_platform_quirks(TargetArchFamily arch) noexcept {
         return enforce_rdna4_single_hw_queue(true);
     }
     return true;
-}

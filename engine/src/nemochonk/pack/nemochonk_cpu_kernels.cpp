@@ -1,3 +1,4 @@
+// pack: nemochonk_cpu_kernels.cpp
 #include "nemochonk_cpu_kernels_part01.cuh"
 #include "nemochonk_cpu_kernels_part02.cuh"
 #include "nemochonk_cpu_kernels_part03.cuh"

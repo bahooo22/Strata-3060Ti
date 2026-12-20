@@ -1,3 +1,4 @@
+// pack: nemochonk_tekken.cpp
 #include "nemochonk_tekken_part01.cuh"
 #include "nemochonk_tekken_part02.cuh"
 #include "nemochonk_tekken_part03.cuh"

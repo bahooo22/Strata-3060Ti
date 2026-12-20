@@ -1,3 +1,4 @@
+// pack: nemochonk_tier_store_part02.cuh - part 02 of the nemochonk_tier_store split
     live_main_slots_ = static_cast<uint32_t>(vram_slots_.size());
     if (vram_used > 0ull) {
         vram_virtual_span_bytes_ = opts_.vram_elastic_vmm

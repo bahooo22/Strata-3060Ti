@@ -1,3 +1,4 @@
+// pack: nemochonk_main_part01.cuh - part 01 of the nemochonk_main split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_main.cpp
 //

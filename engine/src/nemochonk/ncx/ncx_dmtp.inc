@@ -1,3 +1,4 @@
+// ncx: ncx_dmtp.inc - DMTP-5 speculative decoding on top of the ncx engine (included by ncx_main.cu, inside the anonymous namespace).
 // ncx_dmtp.inc - DMTP-5 speculative decoding on top of the ncx engine (included by ncx_main.cu, inside the anonymous namespace).
 // Algorithm = the pack's reference `speculative_generate_dmtp5` (04_dmtp5_export_7gates_and_r2.py), with the verification done as ONE
 // batched trunk forward of [y_cur, drafts...] and a GDP state rollback instead of sequential T=1 steps:

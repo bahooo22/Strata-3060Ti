@@ -1,3 +1,4 @@
+// ncx: ncx_hip_gemm.cuh - AMD (RDNA3 / RDNA3.5 / RDNA4) prefill GEMM of the S8_K trunk on f16 WMMA (sp-hip lane). Included by ncx_kernels.cu after ncx_expert_grouped.inc
 // ncx_hip_gemm.cuh - AMD (RDNA3 / RDNA3.5 / RDNA4) prefill GEMM of the S8_K trunk on f16 WMMA (sp-hip lane). Included by ncx_kernels.cu after ncx_expert_grouped.inc
 // (it uses that file's WMMA helpers).
 //

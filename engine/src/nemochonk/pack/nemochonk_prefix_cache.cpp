@@ -1,5 +1,7 @@
+// pack: nemochonk_prefix_cache.cpp
 #include "nemochonk_prefix_cache_part01.cuh"
 #include "nemochonk_prefix_cache_part02.cuh"
+    }
 
     return insert_snapshot_internal(tokens, num_tokens, std::move(snap), boundary, boundary_salt);
 }

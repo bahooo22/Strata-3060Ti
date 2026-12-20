@@ -1,3 +1,4 @@
+// pack: nemochonk_pack_verifier_part02.cuh - part 02 of the nemochonk_pack_verifier split
 // -----------------------------------------------------------------------------
 struct JsonMember;
 

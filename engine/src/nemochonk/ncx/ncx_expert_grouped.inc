@@ -1,3 +1,4 @@
+// ncx: ncx_expert_grouped.inc - Provenance: own code (nc-spark / sp-pp lanes, no llama.cpp or ggml code); the mma.sync operand lists follow the PTX ISA syntax (the same operand syntax every CUDA tensor-core wr...
 // Provenance: own code (nc-spark / sp-pp lanes, no llama.cpp or ggml code); the mma.sync operand lists follow the PTX ISA syntax (the same operand syntax every CUDA tensor-core wrapper uses).
 // ncx_expert_grouped.inc - prefill path of the routed experts on tensor cores: one weight decode per EXPERT, not per (token, expert) pair
 // (nc-spark lane).

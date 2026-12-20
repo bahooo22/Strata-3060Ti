@@ -1,3 +1,4 @@
+// pack: nemochonk_cpu_kernels_part01.cuh - part 01 of the nemochonk_cpu_kernels split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_cpu_kernels.cpp
 //

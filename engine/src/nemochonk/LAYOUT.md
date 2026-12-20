@@ -1,47 +1,41 @@
 # engine/src/nemochonk layout
 
-Monolith sources are split into include parts of at most 600 lines each. A part is a verbatim
-run of the original file cut at a declaration boundary (or at a statement boundary inside a
-function body, after a closing brace); the entry keeps one `#include "part"` line at the cut,
-so the entry preprocesses to exactly the original text (byte-identical reconstruction gate,
-`glm/scripts/nemo_split_layout.py`). Pure move: no code was changed in the split.
+One subdirectory = one feature. Every part of that feature lives in its directory, one file per part.
+The engine executable entry is `cli/main.cpp` (`add_executable(strata-nemochonk cli/main.cpp)`);
+the parts of a split monolith (`<entry>_partNN.cuh`) sit next to their entry and are included by it.
 
-| entry | entry lines | parts |
-|---|---|---|
-| `nc_cpu_mxfp4.cpp` | 581 | `nc_cpu_mxfp4_part01.cuh` (593) |
-| `nc_engine.cu` | 510 | `nc_engine_part01.cuh` (600), `nc_engine_part02.cuh` (590), `nc_engine_part03.cuh` (593), `nc_engine_part04.cuh` (595), `nc_engine_part05.cuh` (591), `nc_engine_part06.cuh` (585), `nc_engine_part07.cuh` (595), `nc_engine_part08.cuh` (599), `nc_engine_part09.cuh` (598), `nc_engine_part10.cuh` (600) |
-| `nc_gguf.hpp` | 369 | `nc_gguf_part01.cuh` (597) |
-| `nc_http_server.hpp` | 116 | `nc_http_server_part01.cuh` (579), `nc_http_server_part02.cuh` (599) |
-| `nc_kernels.cu` | 304 | `nc_kernels_part01.cuh` (530), `nc_kernels_part02.cuh` (349), `nc_kernels_part03.cuh` (330), `nc_kernels_part04.cuh` (556), `nc_kernels_part05.cuh` (365), `nc_kernels_part06.cuh` (567), `nc_kernels_part07.cuh` (599), `nc_kernels_part08.cuh` (535), `nc_kernels_part09.cuh` (442), `nc_kernels_part10.cuh` (599), `nc_kernels_part11.cuh` (391) |
-| `nc_kquant_kernels.cu` | 428 | `nc_kquant_kernels_part01.cuh` (595), `nc_kquant_kernels_part02.cuh` (439), `nc_kquant_kernels_part03.cuh` (382) |
-| `nc_main.cpp` | 94 | `nc_main_part01.cuh` (600), `nc_main_part02.cuh` (592) |
-| `nc_mmproj.hpp` | 38 | `nc_mmproj_part01.cuh` (598) |
-| `nc_tekken.hpp` | 183 | `nc_tekken_part01.cuh` (596) |
-| `nc_tp4.cuh` | 112 | `nc_tp4_part01.cuh` (594) |
-| `nc_unit_test.cpp` | 584 | `nc_unit_test_part01.cuh` (594), `nc_unit_test_part02.cuh` (593), `nc_unit_test_part03.cuh` (598), `nc_unit_test_part04.cuh` (582), `nc_unit_test_part05.cuh` (581) |
-| `ncx/ncx_kernels.cu` | 31 | `ncx_kernels_part01.cuh` (514), `ncx_kernels_part02.cuh` (600) |
-| `ncx/ncx_main.cu` | 393 | `ncx_main_part01.cuh` (594), `ncx_main_part02.cuh` (567), `ncx_main_part03.cuh` (599), `ncx_main_part04.cuh` (590), `ncx_main_part05.cuh` (596) |
-| `ncx/ncx_vision_cpu.cpp` | 226 | `ncx_vision_cpu_part01.cuh` (560) |
-| `pack/nemochonk_bitplane_head.cu` | 544 | `nemochonk_bitplane_head_part01.cuh` (575) |
-| `pack/nemochonk_cpu_kernels.cpp` | 232 | `nemochonk_cpu_kernels_part01.cuh` (344), `nemochonk_cpu_kernels_part02.cuh` (595), `nemochonk_cpu_kernels_part03.cuh` (463) |
-| `pack/nemochonk_dsa_mqa.cu` | 268 | `nemochonk_dsa_mqa_part01.cuh` (514) |
-| `pack/nemochonk_engine.cu` | 389 | `nemochonk_engine_part01.cuh` (474), `nemochonk_engine_part02.cuh` (569), `nemochonk_engine_part03.cuh` (591) |
-| `pack/nemochonk_ep_multigpu.cu` | 180 | `nemochonk_ep_multigpu_part01.cuh` (334), `nemochonk_ep_multigpu_part02.cuh` (452), `nemochonk_ep_multigpu_part03.cuh` (498), `nemochonk_ep_multigpu_part04.cuh` (523), `nemochonk_ep_multigpu_part05.cuh` (587) |
-| `pack/nemochonk_file.cpp` | 452 | `nemochonk_file_part01.cuh` (588), `nemochonk_file_part02.cuh` (586), `nemochonk_file_part03.cuh` (600) |
-| `pack/nemochonk_gdp.cu` | 199 | `nemochonk_gdp_part01.cuh` (387), `nemochonk_gdp_part02.cuh` (469) |
-| `pack/nemochonk_grammar_mask.cpp` | 308 | `nemochonk_grammar_mask_part01.cuh` (330), `nemochonk_grammar_mask_part02.cuh` (589), `nemochonk_grammar_mask_part03.cuh` (401) |
-| `pack/nemochonk_hw_policy.cpp` | 195 | `nemochonk_hw_policy_part01.cuh` (600) |
-| `pack/nemochonk_main.cpp` | 283 | `nemochonk_main_part01.cuh` (407), `nemochonk_main_part02.cuh` (586), `nemochonk_main_part03.cuh` (585) |
-| `pack/nemochonk_moe_tc.cu` | 242 | `nemochonk_moe_tc_part01.cuh` (414) |
-| `pack/nemochonk_pack_verifier.cpp` | 343 | `nemochonk_pack_verifier_part01.cuh` (404), `nemochonk_pack_verifier_part02.cuh` (547), `nemochonk_pack_verifier_part03.cuh` (599) |
-| `pack/nemochonk_prefix_cache.cpp` | 204 | `nemochonk_prefix_cache_part01.cuh` (436), `nemochonk_prefix_cache_part02.cuh` (600) |
-| `pack/nemochonk_spec_graph.cu` | 132 | `nemochonk_spec_graph_part01.cuh` (427), `nemochonk_spec_graph_part02.cuh` (508), `nemochonk_spec_graph_part03.cuh` (588) |
-| `pack/nemochonk_suffix_drafter.cpp` | 147 | `nemochonk_suffix_drafter_part01.cuh` (596) |
-| `pack/nemochonk_tekken.cpp` | 443 | `nemochonk_tekken_part01.cuh` (600), `nemochonk_tekken_part02.cuh` (574), `nemochonk_tekken_part03.cuh` (589) |
-| `pack/nemochonk_tier1_accel.cu` | 257 | `nemochonk_tier1_accel_part01.cuh` (396), `nemochonk_tier1_accel_part02.cuh` (600), `nemochonk_tier1_accel_part03.cuh` (558), `nemochonk_tier1_accel_part04.cuh` (453) |
-| `pack/nemochonk_tier_store.cu` | 346 | `nemochonk_tier_store_part01.cuh` (590), `nemochonk_tier_store_part02.cuh` (582), `nemochonk_tier_store_part03.cuh` (587) |
-| `sycl/ncsy/ncsy_engine.cpp` | 49 | `ncsy_engine_part01.cuh` (596) |
-| `sycl/ncsy/ncsy_kernels.hpp` | 278 | `ncsy_kernels_part01.cuh` (527), `ncsy_kernels_part02.cuh` (447), `ncsy_kernels_part03.cuh` (579) |
-| `sycl/ncsy/ncsy_main.cpp` | 95 | `ncsy_main_part01.cuh` (593) |
+| directory | feature | files | what is inside |
+|---|---|---|---|
+| `cli/` | strata-nemochonk entry | `main.cpp`, `main_part01.cuh`, `main_part02.cuh` | argument parsing and dispatch of `strata-nemochonk`: plain/MTP generation, `--serve` (HTTP), bench and self-check modes; the entry executable is `add_executable(strata-nemochonk cli/main.cpp)` |
+| `tests/` | unit test (`nc_unit_test`) | `unit_test.cpp`, `unit_test_part01.cuh`, `unit_test_part02.cuh`, `unit_test_part03.cuh`, `unit_test_part04.cuh`, `unit_test_part05.cuh` | the `nc_unit_test` executable: 76 self-checks of the engine, kernels, tokenizer, HTTP server, sampling and disk/live paths |
+| `http/` | OpenAI-compatible HTTP+SSE server | `http.hpp`, `http_part01.cuh`, `http_part02.cuh` | lightweight cross-platform OpenAI chat-completions server over NcEngine (sockets, request parsing, SSE streaming) |
+| `sycl/ncsy/` | `ncsy` Intel SYCL engine | `ncsy_engine.cpp`, `ncsy_engine.hpp`, `ncsy_engine_part01.cuh`, `ncsy_kernels.hpp`, `ncsy_kernels_part01.cuh`, `ncsy_kernels_part02.cuh`, `ncsy_kernels_part03.cuh`, `ncsy_main.cpp`, `ncsy_main_part01.cuh`, `ncsy_moe.cpp`, `ncsy_serve.cpp`, `ncsy_serve.hpp`, `ncsy_xmx.hpp`, `ncsy_xmx_i8.hpp` | the SYCL port of the NemoChonk engine (`.strata` v3.1): kernels, MoE path, XMX paths, serve loop; built standalone with icx |
+| `ncx/` | `.strata` v3.1 pack runtime (`ncx`) | `ncx_arch.hpp`, `ncx_bw_mma_probe.cu`, `ncx_codec.cuh`, `ncx_cpu_expert.cpp`, `ncx_cpu_expert.hpp`, `ncx_cpu_expert_avx2.cpp`, `ncx_cpu_expert_avx2q.cpp`, `ncx_cpu_expert_avx512.cpp`, `ncx_cpu_expert_avx512vnni.cpp`, `ncx_cpu_expert_impl.hpp`, `ncx_cpu_expert_test.cpp`, `ncx_dmtp.inc`, `ncx_elastic_hip.hpp`, `ncx_expert_bw.inc`, `ncx_expert_bw_big.inc`, `ncx_expert_grouped.inc`, `ncx_expert_grouped_hip.inc`, `ncx_expert_grouped_i8.inc`, `ncx_fastmtp.inc`, `ncx_fastmtp_ident2.inc`, `ncx_fastmtp_prof.inc`, `ncx_hip_gemm.cuh`, `ncx_hip_trunk.cuh`, `ncx_kernels.cu`, `ncx_kernels.hpp`, `ncx_kernels_part01.cuh`, `ncx_kernels_part02.cuh`, `ncx_kvarena.hpp`, `ncx_main.cu`, `ncx_main_part01.cuh`, `ncx_main_part02.cuh`, `ncx_main_part03.cuh`, `ncx_main_part04.cuh`, `ncx_main_part05.cuh`, `ncx_oldtc.cuh`, `ncx_oldtc_experts.cuh`, `ncx_pack.cpp`, `ncx_pack.hpp`, `ncx_peer.cu`, `ncx_peer.hpp`, `ncx_peer_engine.inc`, `ncx_peer_hip_stub.cpp`, `ncx_pp_trunk.cuh`, `ncx_pptest.inc`, `ncx_serve.inc`, `ncx_sm86_experts.cuh`, `ncx_sm86_stats.cpp`, `ncx_sm86_trunk.cuh`, `ncx_spec2.inc`, `ncx_spec2_cmd.inc`, `ncx_tkbench.inc`, `ncx_vision.cu`, `ncx_vision.hpp`, `ncx_vision_cpu.cpp`, `ncx_vision_cpu.hpp`, `ncx_vision_cpu_part01.cuh`, `ncx_vision_img.cpp`, `ncx_vision_test.cpp` | the `ncx` runtime: CUDA kernels, codec-aware routed experts (sm86/hip paths, CPU expert AVX2/AVX-512 tiers), peer transport, Pixtral vision encoder (`ncx_vision`), `.strata` packing and serve/spec/fastmtp loops |
+| `pack/` | NemoChonk pack tools | `nemochonk_bitplane_head.cu`, `nemochonk_bitplane_head_part01.cuh`, `nemochonk_cpu_kernels.cpp`, `nemochonk_cpu_kernels_part01.cuh`, `nemochonk_cpu_kernels_part02.cuh`, `nemochonk_cpu_kernels_part03.cuh`, `nemochonk_cuda_stage.cuh`, `nemochonk_dsa_mqa.cu`, `nemochonk_dsa_mqa_part01.cuh`, `nemochonk_engine.cu`, `nemochonk_engine_part01.cuh`, `nemochonk_engine_part02.cuh`, `nemochonk_engine_part03.cuh`, `nemochonk_ep_multigpu.cu`, `nemochonk_ep_multigpu_part01.cuh`, `nemochonk_ep_multigpu_part02.cuh`, `nemochonk_ep_multigpu_part03.cuh`, `nemochonk_ep_multigpu_part04.cuh`, `nemochonk_ep_multigpu_part05.cuh`, `nemochonk_file.cpp`, `nemochonk_file_part01.cuh`, `nemochonk_file_part02.cuh`, `nemochonk_file_part03.cuh`, `nemochonk_gdp.cu`, `nemochonk_gdp_part01.cuh`, `nemochonk_gdp_part02.cuh`, `nemochonk_grammar_mask.cpp`, `nemochonk_grammar_mask_part01.cuh`, `nemochonk_grammar_mask_part02.cuh`, `nemochonk_grammar_mask_part03.cuh`, `nemochonk_hw_policy.cpp`, `nemochonk_hw_policy_part01.cuh`, `nemochonk_main.cpp`, `nemochonk_main_part01.cuh`, `nemochonk_main_part02.cuh`, `nemochonk_main_part03.cuh`, `nemochonk_moe_tc.cu`, `nemochonk_moe_tc_part01.cuh`, `nemochonk_pack_verifier.cpp`, `nemochonk_pack_verifier_part01.cuh`, `nemochonk_pack_verifier_part02.cuh`, `nemochonk_pack_verifier_part03.cuh`, `nemochonk_prefix_cache.cpp`, `nemochonk_prefix_cache_part01.cuh`, `nemochonk_prefix_cache_part02.cuh`, `nemochonk_spec_graph.cu`, `nemochonk_spec_graph_part01.cuh`, `nemochonk_spec_graph_part02.cuh`, `nemochonk_spec_graph_part03.cuh`, `nemochonk_suffix_drafter.cpp`, `nemochonk_suffix_drafter_part01.cuh`, `nemochonk_tekken.cpp`, `nemochonk_tekken_part01.cuh`, `nemochonk_tekken_part02.cuh`, `nemochonk_tekken_part03.cuh`, `nemochonk_tier1_accel.cu`, `nemochonk_tier1_accel_part01.cuh`, `nemochonk_tier1_accel_part02.cuh`, `nemochonk_tier1_accel_part03.cuh`, `nemochonk_tier1_accel_part04.cuh`, `nemochonk_tier_store.cu`, `nemochonk_tier_store_part01.cuh`, `nemochonk_tier_store_part02.cuh`, `nemochonk_tier_store_part03.cuh` | the pack libraries and tools (`ncpack_core`, `ncpack_gpu`, `strata-nemochonk-pack`): file reader, grammar mask, prefix cache, spec graph, tier store/tier1 accel, tekken, CPU kernels, DSA/MQA, MoE TC, EP multi-GPU, GDP, bitplane head, hw policy, pack verifier, suffix drafter, cuda stage; public contracts live in `engine/include/strata/nemochonk/` |
+| `pack/metal/` | pack Metal backend | `nemochonk_metal_engine.hpp`, `nemochonk_metal_main.cpp` | the Metal engine of the pack (`nemochonk_metal_main.cpp`, `nemochonk_metal_engine.hpp`) |
+| `pack/sycl/` | pack SYCL kernels | `nemochonk_sy.hpp`, `nemochonk_sy_core.cpp`, `nemochonk_sy_k_dsa.cpp`, `nemochonk_sy_k_gdp.cpp`, `nemochonk_sy_k_moe_xmx.cpp`, `nemochonk_sy_k_spec.cpp` | the pack SYCL kernels (`nemochonk_sy_*`) used for spill reports; built into `ncsy` only with `NCSY_WITH_PACK_KERNELS=ON` |
+| `hip/` | HIP probes / standalone HIP build | `nc_dbg.cpp`, `nc_lbench.cu`, `nc_vmm_probe.cu` | standalone AMD HIP build of the engine (`hip/CMakeLists.txt`) and its probes: `nc_dbg`, `nc_lbench`, `nc_vmm_probe` |
+| `engine/` | NcEngine (hybrid CPU/GPU + multi-GPU) | `block_stats_adapter.hpp`, `disk_experts.hpp`, `elastic.hpp`, `engine.cu`, `engine.hpp`, `engine_part01.cuh`, `engine_part02.cuh`, `engine_part03.cuh`, `engine_part04.cuh`, `engine_part05.cuh`, `engine_part06.cuh`, `engine_part07.cuh`, `engine_part08.cuh`, `engine_part09.cuh`, `engine_part10.cuh`, `live_cache.hpp`, `split_policy.hpp` | the engine: `engine.hpp` public face (NcEngine), `engine.cu` entry + ten parts (forward, MTP, HTTP glue, graph head), disk-backed experts (`disk_experts.hpp`), live cache (`live_cache.hpp`), elastic VMM (`elastic.hpp`), split policy, block stats adapter |
+| `tekken/` | Tekken v15 tokenizer | `tekken.hpp`, `tekken_part01.cuh`, `tekken_unicode.hpp` | the native Tekken v15 (n4-v6, 262144 vocab) BPE tokenizer and Mistral v15 chat formatter (+ unicode tables) |
+| `config/` | model configuration | `config.hpp` | NemoChonk (Mistral Large 5 Nano) configuration: GGUF metadata and the 72-sublayer -> 40-block spec |
+| `mmproj/` | Pixtral vision encoder (mmproj) | `mmproj.hpp`, `mmproj_part01.cuh` | the native Pixtral vision encoder: mmproj tensors of a GGUF file (image decode, patches, projector) |
+| `sampling/` | token sampler | `sampling.hpp` | the token sampler shared by plain decoding and MTP speculative sampling (min_p/top_k/top_p/temperature, dist/accept) |
+| `tp/` | tensor-parallel transport | `bench.cu`, `probe.cu`, `rsag.cuh`, `tp.hpp`, `tp_part01.cuh`, `transport.cuh` | TP4 rank transport (`tp.hpp` public face with its part, `transport.cuh`, `rsag.cuh` reduce-scatter/all-gather) and the probe/bench executables |
+| `cpu_mxfp4/` | CPU MXFP4 / K-quant experts | `cpu_mxfp4.cpp`, `cpu_mxfp4.hpp`, `cpu_mxfp4_avx2.cpp`, `cpu_mxfp4_part01.cuh`, `sk_dispatch.cpp` | the runtime-dispatched CPU expert engine: MXFP4 + K-quant + S_K kernels, isolated AVX2+FMA+F16C translation unit and the sk_codecs tier dispatch |
+| `kernels/` | CUDA kernels | `butterfly_sm86.cuh`, `dense_lowbit_sm86.cuh`, `gdp_wy_sm86.cuh`, `kernels.cu`, `kernels.hpp`, `kernels_part01.cuh`, `kernels_part02.cuh`, `kernels_part03.cuh`, `kernels_part04.cuh`, `kernels_part05.cuh`, `kernels_part06.cuh`, `kernels_part07.cuh`, `kernels_part08.cuh`, `kernels_part09.cuh`, `kernels_part10.cuh`, `kernels_part11.cuh`, `kquant_kernels.cu`, `kquant_kernels_part01.cuh`, `kquant_kernels_part02.cuh`, `kquant_kernels_part03.cuh`, `mqa_fast_sm86.cuh`, `mxfp4_decode_sm86.cuh`, `mxfp4_tc_sm86.cuh`, `pdl.cuh`, `prefetch_sm86.cuh`, `q8_smallk_sm86.cuh`, `trunk_fused.inc` | the sm_75..sm_120 kernel interface (`kernels.hpp`), kernel entry + eleven parts, K-quant kernels + three parts, `trunk_fused.inc`, PDL helpers (`pdl.cuh`) and the eight sm_86 acceleration headers (butterfly, dense_lowbit, gdp_wy, mqa_fast, mxfp4_decode, mxfp4_tc, prefetch, q8_smallk) |
+| `gguf/` | GGUF / safetensors readers | `gguf.hpp`, `gguf_part01.cuh`, `safetensors.hpp` | the multi-shard GGUF v2/v3 reader and K-quant geometry/dequant helpers (`gguf.hpp` + its part) and the multi-shard safetensors reader |
 
-Total: 35 split entries, 96 parts.
+Total: 18 feature directories, 224 files.
+
+Rules:
+
+- one subdirectory = one feature; every part of the feature lives in its directory (`*_partNN.cuh` parts
+  next to their entry); internals (`internal.hpp`, `*.cuh`, `*.inc`, `*_partNN.cuh`) never leave it;
+- an engine-side feature has one public face, `<feature>/<feature>.hpp` (`engine/engine.hpp`,
+  `kernels/kernels.hpp`, `gguf/gguf.hpp`, `tekken/tekken.hpp`, `http/http.hpp`, `sampling/sampling.hpp`,
+  `config/config.hpp`, `cpu_mxfp4/cpu_mxfp4.hpp`, `mmproj/mmproj.hpp`, `tp/tp.hpp`); the executable
+  subsystems (`cli/`, `tests/`, `ncx/`, `pack/`, `sycl/ncsy/`, `hip/`) are not single-face header features:
+  pack contracts live in `engine/include/strata/nemochonk/`, ncx exposes its `ncx_*.hpp` interfaces;
+- dependencies point down this table only, no cycles;
+- a file header is one line: `// <feature>: <part>` (rolled out by the normalization commit);
+- parts stay at or below 600 lines; a file without a row here is a violation.

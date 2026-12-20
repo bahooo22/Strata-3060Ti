@@ -1,3 +1,4 @@
+// pack: nemochonk_tier1_accel_part04.cuh - part 04 of the nemochonk_tier1_accel split
 // -----------------------------------------------------------------------------
 TwoStageDsaIndexer::TwoStageDsaIndexer(const TwoStageDsaConfig& cfg) {
     init(cfg);

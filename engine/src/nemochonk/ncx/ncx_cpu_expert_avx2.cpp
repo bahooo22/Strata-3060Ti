@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert_avx2.cpp - AVX2+FMA+F16C row kernels for the CPU expert path (compiled with -mavx2 -mfma -mf16c,
 // ncx_cpu_expert_avx2.cpp - AVX2+FMA+F16C row kernels for the CPU expert path (compiled with -mavx2 -mfma -mf16c,
 // called only after a runtime CPU check). Float activations; weights are decoded to float in registers:
 //   S2_E8P: 8 weights = one (idx, sign) byte pair -> float magnitude row from a 256x8 table, sign by xor with a

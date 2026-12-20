@@ -1,3 +1,4 @@
+// ncx: ncx_fastmtp_prof.inc - nc-fastmtp lane: `tprof`, GPU time per phase of a T-row forward (eager, NCX_PROF=1) after the first prompt,
 // ncx_fastmtp_prof.inc - nc-fastmtp lane: `tprof`, GPU time per phase of a T-row forward (eager, NCX_PROF=1) after the first prompt,
 // 24 windows. Run it for T=1 and T=5 to see what a verify window costs on top of a plain step.
 //   NCX_PROF=1 ncx tprof --model PACK --prompts P --gen T

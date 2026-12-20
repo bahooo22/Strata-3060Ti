@@ -1,3 +1,4 @@
+// pack: nemochonk_suffix_drafter.cpp
 #include "nemochonk_suffix_drafter_part01.cuh"
             if (!ok || has_child(p, br.token_id) >= 0) continue;
             GraftSpec g{};

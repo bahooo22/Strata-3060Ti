@@ -1,3 +1,4 @@
+// ncx: ncx_kernels_part02.cuh - part 02 of the ncx_kernels split
 // ------------------------------------------------------------------------------------------------
 __global__ void k_relayout_s8(const uint8_t* __restrict__ raw, int8_t* __restrict__ q, float* __restrict__ sc) {
     const size_t sb = blockIdx.x;
@@ -597,4 +598,3 @@ __global__ void k_topk_det(const float* __restrict__ scores, int stride, int32_t
         const uint32_t bq = __ballot_sync(0xffffffffu, eq);
         const uint32_t bg = __ballot_sync(0xffffffffu, gt);
         const uint32_t below = (1u << lane) - 1u;
-        if (lane == 0) { s_weq[warp] = __popc(bq); }

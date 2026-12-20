@@ -1,3 +1,4 @@
+// ncx: ncx_vision_cpu.hpp - internal: CPU (RAM + all cores) path of the Pixtral vision encoder (see ncx_vision.hpp).
 // ncx_vision_cpu.hpp - internal: CPU (RAM + all cores) path of the Pixtral vision encoder (see ncx_vision.hpp).
 #pragma once
 #include <atomic>

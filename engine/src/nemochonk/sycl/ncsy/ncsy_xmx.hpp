@@ -1,3 +1,4 @@
+// ncsy: ncsy_xmx.hpp
 #pragma once
 // =============================================================================
 // ncsy_xmx.hpp - prefill GEMMs on the XMX (DPAS) units: fp16 x fp16 -> fp32 joint_matrix 8x16x16.

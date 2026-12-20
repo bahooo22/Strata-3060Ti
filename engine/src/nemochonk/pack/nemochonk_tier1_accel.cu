@@ -1,3 +1,4 @@
+// pack: nemochonk_tier1_accel.cu
 #include "nemochonk_tier1_accel_part01.cuh"
 #include "nemochonk_tier1_accel_part02.cuh"
 #include "nemochonk_tier1_accel_part03.cuh"

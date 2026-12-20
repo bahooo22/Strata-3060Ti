@@ -1,3 +1,4 @@
+// pack: nemochonk_spec_graph.cu
 #include "nemochonk_spec_graph_part01.cuh"
 #include "nemochonk_spec_graph_part02.cuh"
 #include "nemochonk_spec_graph_part03.cuh"

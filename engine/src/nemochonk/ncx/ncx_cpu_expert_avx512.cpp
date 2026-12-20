@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert_avx512.cpp - AVX-512 (F/BW/VL/DQ + BMI2) row kernels for the CPU expert path, called only after a
 // ncx_cpu_expert_avx512.cpp - AVX-512 (F/BW/VL/DQ + BMI2) row kernels for the CPU expert path, called only after a
 // runtime CPU check. Float activations, 16 weights per register:
 //   S2_E8P: two (idx, sign) pairs -> two 8-float magnitude rows (table) in one zmm, the 16 sign bits (pext of the

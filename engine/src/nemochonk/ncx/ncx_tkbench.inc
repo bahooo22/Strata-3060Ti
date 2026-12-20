@@ -1,3 +1,4 @@
+// ncx: ncx_tkbench.inc - `ncx tkbench`: cold-cache (L2 flushed) timing of the single-token trunk kernels, one at a time (sp-trunk lane).
 // ncx_tkbench.inc - `ncx tkbench`: cold-cache (L2 flushed) timing of the single-token trunk kernels, one at a time (sp-trunk lane).
 // Included by ncx_main.cu after the Engine is complete. Weights come from the real pack; activations are whatever the scratch holds.
 // streaming read of n16 uint4 words by `blocks` x 256 threads, UNROLL independent loads per thread per step (what a pure bandwidth-bound GEMV could reach)

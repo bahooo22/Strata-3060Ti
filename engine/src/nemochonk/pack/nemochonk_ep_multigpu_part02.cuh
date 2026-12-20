@@ -1,3 +1,4 @@
+// pack: nemochonk_ep_multigpu_part02.cuh - part 02 of the nemochonk_ep_multigpu split
 // -----------------------------------------------------------------------------
 void dequant_superblock_256(
     uint8_t        code_id,

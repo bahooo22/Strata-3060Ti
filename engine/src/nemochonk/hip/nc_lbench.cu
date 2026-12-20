@@ -1,3 +1,4 @@
+// hip: nc_lbench.cu - nc_lbench: kernel launch latency on this HIP runtime/driver (Windows WDDM vs Linux KFD differ a lot):
 // nc_lbench: kernel launch latency on this HIP runtime/driver (Windows WDDM vs Linux KFD differ a lot):
 //   - back-to-back empty kernels on one stream (async, then synchronize)
 //   - the same 100 kernels as one graph replay

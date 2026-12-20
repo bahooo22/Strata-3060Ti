@@ -1,3 +1,4 @@
+// ncx: ncx_arch.hpp - ARCH FRAME: NVIDIA architecture classes and the per-class tuning table of the ncx runtime.
 // ncx_arch.hpp - ARCH FRAME: NVIDIA architecture classes and the per-class tuning table of the ncx runtime.
 //
 // Why: one set of kernel shapes does not fit every card (Strata keeps separate paths per class for Qwen4 / Inkling-2:

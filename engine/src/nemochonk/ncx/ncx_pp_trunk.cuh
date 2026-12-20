@@ -1,3 +1,4 @@
+// ncx: ncx_pp_trunk.cuh - INT8 tensor-core prefill GEMM for the S8_K trunk (sp-pp-trunk lane). Included by ncx_kernels.cu after ncx_hip_trunk.cuh.
 // ncx_pp_trunk.cuh - INT8 tensor-core prefill GEMM for the S8_K trunk (sp-pp-trunk lane). Included by ncx_kernels.cu after ncx_hip_trunk.cuh.
 //
 // Prefill (M >= 32 rows) used to dequantise the whole weight matrix to BF16 scratch for every call and run a BF16 cuBLAS GEMM. This path

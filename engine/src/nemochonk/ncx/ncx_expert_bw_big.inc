@@ -1,3 +1,4 @@
+// ncx: ncx_expert_bw_big.inc - sm_120 block-scaled prefill experts for BIG chunks (sp-basalt-pp lane).
 // ncx_expert_bw_big.inc - sm_120 block-scaled prefill experts for BIG chunks (sp-basalt-pp lane).
 //
 // k_bw_mm (ncx_expert_bw.inc) works on items of up to 16 pairs of one expert: with a 4096-token chunk an expert has ~80 pairs, so its weights are decoded

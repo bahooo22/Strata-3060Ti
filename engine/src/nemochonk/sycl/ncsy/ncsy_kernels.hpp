@@ -1,3 +1,4 @@
+// ncsy: ncsy_kernels.hpp
 #pragma once
 #include "ncsy_kernels_part01.cuh"
 #include "ncsy_kernels_part02.cuh"

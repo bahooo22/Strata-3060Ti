@@ -1,3 +1,4 @@
+// ncx: ncx_oldtc_experts.cuh - grouped routed-expert prefill on FP16 tensor cores (wmma 16x16x16, FP32 accumulate) for Volta sm_70 and Turing sm_75
 // ncx_oldtc_experts.cuh - grouped routed-expert prefill on FP16 tensor cores (wmma 16x16x16, FP32 accumulate) for Volta sm_70 and Turing sm_75
 // (sp-pp-old lane). Included by ncx_kernels.cu after ncx_expert_grouped.inc; it only uses that file's sb_decode8 and k_expert_act, and has its own
 // work-item builder. Sits beside the TF32 kernels of sm_80+ (which need cvt.tf32 / m16n8k8 tf32 and so cannot run here).

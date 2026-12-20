@@ -1,3 +1,4 @@
+// pack: nemochonk_prefix_cache_part02.cuh - part 02 of the nemochonk_prefix_cache split
 // -----------------------------------------------------------------------------
 uint64_t dsa_kv_page_payload_bytes(const DsaKvPage& page) noexcept {
     return static_cast<uint64_t>(page.k_fp8.size()) +
@@ -597,4 +598,3 @@ bool NemoChonkPrefixCache::insert_prefix(
         for (const DsaKvPage& pg : src.pages) {
             dst.pages.push_back(std::make_shared<const DsaKvPage>(pg));
         }
-    }

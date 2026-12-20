@@ -1,3 +1,4 @@
+// pack: nemochonk_engine_part01.cuh - part 01 of the nemochonk_engine split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_engine.cu
 //

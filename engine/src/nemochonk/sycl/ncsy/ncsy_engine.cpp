@@ -1,3 +1,4 @@
+// ncsy: ncsy_engine.cpp
 #include "ncsy_engine_part01.cuh"
     if (want_logits) {
         const double t0 = now_s();

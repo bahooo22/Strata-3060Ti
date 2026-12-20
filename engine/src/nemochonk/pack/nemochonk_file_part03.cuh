@@ -1,3 +1,4 @@
+// pack: nemochonk_file_part03.cuh - part 03 of the nemochonk_file split
 // -----------------------------------------------------------------------------
 NemoChonkPackReader::NemoChonkPackReader() = default;
 NemoChonkPackReader::NemoChonkPackReader(NemoChonkPackReader&&) noexcept = default;
@@ -597,4 +598,3 @@ bool verify_section5_json(
     if (root.type != JsonValue::Obj || !ver || !xoff || !recs || recs->type != JsonValue::Arr) {
         err = "Section 5 JSON lacks version / x_offset / records";
         return false;
-    }

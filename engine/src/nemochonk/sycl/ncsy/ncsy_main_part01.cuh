@@ -1,3 +1,4 @@
+// ncsy: ncsy_main_part01.cuh - part 01 of the ncsy_main split
 // ncsy_main.cpp - driver of the Intel SYCL NemoChonk engine: greedy generation, logit dumps for golden/KL, speed rows.
 //   ncsy --pack P.strata --idx P.idx --prompts prompts.txt --gen N [--dump out.bin] [--chunk 1024] [--ctx 32768] [--pool-gib X] [--prof]
 //   ncsy --pack ... --bench-prefill 4096 [--bench-decode 64]

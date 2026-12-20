@@ -1,3 +1,4 @@
+// pack: nemochonk_gdp_part02.cuh - part 02 of the nemochonk_gdp split
 // -----------------------------------------------------------------------------
 void gdp_fused_in_proj(
     gpu::Stream&          stream,

@@ -1,3 +1,4 @@
+// ncx: ncx_spec2_cmd.inc - nc-fastmtp lane: greedy generation with the Spec2 policy and the `spec2` benchmark command.
 // ncx_spec2_cmd.inc - nc-fastmtp lane: greedy generation with the Spec2 policy and the `spec2` benchmark command.
 //   ncx spec2 --model PACK [--dmtp5 DMTP5] --prompts P.json --first-prompt A --max-prompts N --gen G
 //             [--predict none|self|noisy|<file of comma separated ids>] [--no-mtp] [--no-look] [--no-pred]

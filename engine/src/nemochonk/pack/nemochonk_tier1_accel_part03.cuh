@@ -1,3 +1,5 @@
+// pack: nemochonk_tier1_accel_part03.cuh - part 03 of the nemochonk_tier1_accel split
+// 1. `BucketedShortcutMoE` Implementation
 // -----------------------------------------------------------------------------
 void BucketedMoeWorkspace::ensure(
     uint32_t                  max_rows,

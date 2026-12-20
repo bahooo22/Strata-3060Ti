@@ -1,3 +1,4 @@
+// ncx: ncx_peer.cu - two-GPU routed experts for ncx (see ncx_peer.hpp)
 // ncx_peer.cu - two-GPU routed experts for ncx (see ncx_peer.hpp)
 #include "ncx_peer.hpp"
 

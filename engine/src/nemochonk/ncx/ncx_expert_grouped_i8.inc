@@ -1,3 +1,4 @@
+// ncx: ncx_expert_grouped_i8.inc - Provenance: own code (sp-pp lane, no llama.cpp or ggml code); the mma.sync operand lists follow the PTX ISA syntax.
 // Provenance: own code (sp-pp lane, no llama.cpp or ggml code); the mma.sync operand lists follow the PTX ISA syntax.
 // ncx_expert_grouped_i8.inc - INT8 tensor-core prefill experts (sp-pp lane, 12-19). Included by ncx_expert_grouped.inc (NVIDIA only).
 //

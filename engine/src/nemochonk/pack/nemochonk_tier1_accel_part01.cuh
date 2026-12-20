@@ -1,3 +1,4 @@
+// pack: nemochonk_tier1_accel_part01.cuh - part 01 of the nemochonk_tier1_accel split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tier1_accel.cu
 //

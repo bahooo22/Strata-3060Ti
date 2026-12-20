@@ -1,3 +1,4 @@
+// ncx: ncx_bw_mma_probe.cu - Standalone check of the sm_120a fragment / scale layout used by ncx_expert_bw.inc (not part of any target): nvcc -arch=sm_120a -O2 -o mma_probe ncx_bw_mma_probe.cu && ./mma_probe
 // Standalone check of the sm_120a fragment / scale layout used by ncx_expert_bw.inc (not part of any target): nvcc -arch=sm_120a -O2 -o mma_probe ncx_bw_mma_probe.cu && ./mma_probe
 // Expected: probe 1 prints 0.125 .. 2 for the bytes 0x01..0x10 (an e2m1 sits in bits 5:2), probe 3 "shift 2 tidsel 0: maxerr 0".
 // sp-pp-bw probe: layout of mma.sync m16n8k32 kind::mxf8f6f4 block_scale e4m3 x e2m1 (ue8m0 scales, scale_vec::1X)

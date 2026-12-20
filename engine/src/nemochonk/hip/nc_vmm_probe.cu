@@ -1,3 +1,4 @@
+// hip: nc_vmm_probe.cu - nc_vmm_probe: does this HIP runtime (Windows / Linux) support the virtual memory management API (hipMemAddressReserve, hipMemCreate, hipMemMap...)?
 // nc_vmm_probe: does this HIP runtime (Windows / Linux) support the virtual memory management API (hipMemAddressReserve, hipMemCreate, hipMemMap...)?
 // That is what an elastic KV pool (grow / shrink in 2 MiB granules) needs. Second part: do kernels and copies behave on mapped memory exactly as on hipMalloc memory?
 #include <hip/hip_runtime.h>

@@ -398,7 +398,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     set_tests_properties(block_pool_test PROPERTIES TIMEOUT 60)
   endif()
   # S3 step 4 (owner plan 2026-12-20, bold-meadow-rudd.md): nemochonk StatsProvider adapter unit test.
-  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/nemochonk/nc_live_cache.hpp")
+  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/nemochonk/engine/live_cache.hpp")
     set_source_files_properties(tests/nemochonk/nc_block_stats_adapter_test.cpp PROPERTIES LANGUAGE CUDA)
     add_executable(nc_block_stats_adapter_test tests/nemochonk/nc_block_stats_adapter_test.cpp)
     target_include_directories(nc_block_stats_adapter_test PRIVATE include src/nemochonk)

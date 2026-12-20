@@ -1,3 +1,4 @@
+// ncx: ncx_main.cu
 #include "ncx_main_part01.cuh"
 #include "ncx_main_part02.cuh"
 #include "ncx_main_part03.cuh"

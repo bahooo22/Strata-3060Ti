@@ -1,3 +1,4 @@
+// pack: nemochonk_grammar_mask.cpp
 #include "nemochonk_grammar_mask_part01.cuh"
 #include "nemochonk_grammar_mask_part02.cuh"
 #include "nemochonk_grammar_mask_part03.cuh"

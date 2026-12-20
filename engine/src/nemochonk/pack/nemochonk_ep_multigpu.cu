@@ -1,3 +1,4 @@
+// pack: nemochonk_ep_multigpu.cu
 #include "nemochonk_ep_multigpu_part01.cuh"
 #include "nemochonk_ep_multigpu_part02.cuh"
 #include "nemochonk_ep_multigpu_part03.cuh"

@@ -1,3 +1,4 @@
+// ncx: ncx_main_part05.cuh - part 05 of the ncx_main split
             if (L[(size_t)i].mixer == 2) {  // KV rows of the DSA layers (debug: elastic vs plain KV)
                 const Dsa& dd = L[(size_t)i].dsa;
                 const struct { const bf16* p; int w; const char* n; } kvs[] = {{dd.kc, ATT_HD, "k"}, {dd.vc, ATT_HD, "v"}, {dd.ikc, IDX_HD, "ik"}};

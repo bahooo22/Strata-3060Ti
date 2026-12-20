@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert.hpp - CPU compute of NemoChonk routed experts straight from host/pinned slabs (nc-cuda lane).
 // ncx_cpu_expert.hpp - CPU compute of NemoChonk routed experts straight from host/pinned slabs (nc-cuda lane).
 // Experts that miss the VRAM pool are computed in place on the CPU, in parallel with the GPU, instead of being
 // copied over PCIe. Same math as k_expert_w1/k_expert_act/k_expert_w2 in ncx_kernels.cu:

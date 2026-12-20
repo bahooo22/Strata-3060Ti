@@ -96,16 +96,16 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|x86|i686)$")
 endif()
 
 set(_nc_core_srcs
-  nc_cpu_mxfp4.cpp
-  nc_kernels.cu
-  nc_kquant_kernels.cu
-  nc_engine.cu
+  cpu_mxfp4/cpu_mxfp4.cpp
+  kernels/kernels.cu
+  kernels/kquant_kernels.cu
+  engine/engine.cu
 )
 if(_nc_is_x86)
   # Isolate AVX2+FMA+F16C strictly to runtime-dispatched x86 TUs (never compile baseline TUs or sk_codecs.cpp unconditionally with AVX2)
   list(APPEND _nc_core_srcs
-    nc_cpu_mxfp4_avx2.cpp
-    nc_sk_dispatch.cpp
+    cpu_mxfp4/cpu_mxfp4_avx2.cpp
+    cpu_mxfp4/sk_dispatch.cpp
     ${_engine_root}/src/quant/sk_codecs_base.cpp
     ${_engine_root}/src/quant/x86/sk_codecs_avx2.cpp
   )
@@ -124,7 +124,7 @@ target_include_directories(nemochonk_core PUBLIC
 )
 if(NEMOCHONK_HIP)
   set(_nc_hip_compat "${_engine_root}/include/strata/hip_compat")
-  set_source_files_properties(nc_kernels.cu nc_kquant_kernels.cu nc_engine.cu nc_main.cpp nc_unit_test.cpp PROPERTIES LANGUAGE HIP)
+  set_source_files_properties(kernels/kernels.cu kernels/kquant_kernels.cu engine/engine.cu cli/main.cpp tests/unit_test.cpp PROPERTIES LANGUAGE HIP)
   target_include_directories(nemochonk_core BEFORE PUBLIC "${_nc_hip_compat}")
   target_compile_definitions(nemochonk_core PUBLIC STRATA_USE_HIP=1)
   # The shim renames the CUDA runtime to HIP; force-include it into every host and device source, as the main engine does.
@@ -143,10 +143,10 @@ endif()
 if(_nc_is_x86)
   target_compile_definitions(nemochonk_core PRIVATE NC_HAVE_AVX2_TU=1 STRATA_SK_X86_TIERS=1)
   if(MSVC)
-    set_source_files_properties(nc_cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+    set_source_files_properties(cpu_mxfp4/cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
     set_source_files_properties(${_engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
   else()
-    set_source_files_properties(nc_cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c")
+    set_source_files_properties(cpu_mxfp4/cpu_mxfp4_avx2.cpp PROPERTIES COMPILE_OPTIONS "-O3;-mavx2;-mfma;-mf16c")
     set_source_files_properties(${_engine_root}/src/quant/sk_codecs_base.cpp PROPERTIES
                                 COMPILE_OPTIONS "-O3;-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
     set_source_files_properties(${_engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES
@@ -175,7 +175,7 @@ if(MSVC)
   set_target_properties(nemochonk_core PROPERTIES CUDA_RUNTIME_LIBRARY Shared)
 endif()
 
-add_executable(strata-nemochonk nc_main.cpp)
+add_executable(strata-nemochonk cli/main.cpp)
 target_compile_definitions(strata-nemochonk PRIVATE NEMOCHONK_VERSION="${NEMOCHONK_VERSION}")
 target_link_libraries(strata-nemochonk PRIVATE nemochonk_core)
 if(WIN32)
@@ -191,7 +191,7 @@ if(COMMAND strata_utf8_manifest)
   strata_utf8_manifest(strata-nemochonk)
 endif()
 
-add_executable(nc_unit_test nc_unit_test.cpp)
+add_executable(nc_unit_test tests/unit_test.cpp)
 target_link_libraries(nc_unit_test PRIVATE nemochonk_core)
 if(_nc_target_cuda_archs)
   set_target_properties(nc_unit_test PROPERTIES CUDA_ARCHITECTURES "${_nc_target_cuda_archs}")
@@ -288,10 +288,10 @@ target_compile_options(ncx_cpu_expert_test PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-O
 if(_nc_target_cuda_archs)
   set_target_properties(ncx_cpu_expert_test PROPERTIES CUDA_ARCHITECTURES "${_nc_target_cuda_archs}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_executable(nc_tp_probe nc_tp_probe.cu)
+  add_executable(nc_tp_probe tp/probe.cu)
   target_link_libraries(nc_tp_probe PRIVATE CUDA::cudart)
   add_dependencies(strata-nemochonk nc_tp_probe)
-  add_executable(nc_tp_bench EXCLUDE_FROM_ALL nc_tp_bench.cu)
+  add_executable(nc_tp_bench EXCLUDE_FROM_ALL tp/bench.cu)
   target_link_libraries(nc_tp_bench PRIVATE CUDA::cudart)
   add_dependencies(nc_tp_bench nc_tp_probe)
 endif()

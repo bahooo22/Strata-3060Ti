@@ -1,3 +1,4 @@
+// ncx: ncx_main_part02.cuh - part 02 of the ncx_main split
         bf16* d = dalloc<bf16>((size_t)(N * K), &bytes_trunk);
         const uint8_t* src = P->ptr(*t);
         if (t->code == ncx::C_BF16) {

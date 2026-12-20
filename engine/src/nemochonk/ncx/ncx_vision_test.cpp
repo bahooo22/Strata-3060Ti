@@ -1,3 +1,4 @@
+// ncx: ncx_vision_test.cpp - run the Pixtral vision encoder of a NemoChonk Vision pack on one image.
 // ncx_vision_test - run the Pixtral vision encoder of a NemoChonk Vision pack on one image.
 //   ncx_vision_test --pack Vision.strata --image X.png [--size HxW] [--cpu|--gpu|--auto] [--threads N] [--reps N]
 //                   [--fp32 (default: fp32 activations + GEMMs) | --tf32 (fp32 activations, TF32 GEMMs on GPU) | --bf16 (reference numerics)]

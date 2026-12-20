@@ -1,3 +1,4 @@
+// ncsy: ncsy_moe.cpp - the routed-expert layer: grouped prefill GEMMs and the batched decode path, with asynchronous host->VRAM streaming of the
 // ncsy_moe.cpp - the routed-expert layer: grouped prefill GEMMs and the batched decode path, with asynchronous host->VRAM streaming of the
 // experts that are not resident (pinned staging filled by a thread pool, copied on a second queue while the resident experts compute).
 #include "ncsy_engine.hpp"

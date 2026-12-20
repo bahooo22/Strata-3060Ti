@@ -1,3 +1,4 @@
+// ncsy: ncsy_kernels_part03.cuh - part 03 of the ncsy_kernels split
 // ---------------------------------------------------------------------------------------------
 inline void wide_read_rms(sycl::queue& q, const float* st, float a0, float a1, float a2, const float* nw, float* out, int T, int D, float eps) {
     q.submit([&](sycl::handler& h) {

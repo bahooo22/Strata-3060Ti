@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert_avx2q.cpp - optional int8-activation row kernels for AVX2 CPUs (no AVX-512), runtime-selected.
 // ncx_cpu_expert_avx2q.cpp - optional int8-activation row kernels for AVX2 CPUs (no AVX-512), runtime-selected.
 // Activations quantised per 64-block (QAct); weights decoded to bytes in registers; vpmaddubsw + vpmaddwd:
 //   S2_E8P: 8 group indices -> 8 u64 table rows (magnitudes 0..4, unsigned); the sign bits are applied to the

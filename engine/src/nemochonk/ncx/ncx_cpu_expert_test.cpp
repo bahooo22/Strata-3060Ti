@@ -1,3 +1,4 @@
+// ncx: ncx_cpu_expert_test.cpp - accuracy + speed test of the CPU routed-expert path (ncx_cpu_expert.*) on real slabs of a
 // ncx_cpu_expert_test.cpp - accuracy + speed test of the CPU routed-expert path (ncx_cpu_expert.*) on real slabs of a
 // .strata pack. Reference: plain double-precision scalar decode + math in this file. Optional --gpu: the same experts
 // through launch_expert_pairs (ncx_kernels.cu).

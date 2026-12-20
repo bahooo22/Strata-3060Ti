@@ -1,3 +1,4 @@
+// ncx: ncx_main_part03.cuh - part 03 of the ncx_main split
 void Engine::alloc_row_scratch(size_t T) {
     d_emb_raw = dalloc<uint8_t>(T * emb_row_bytes);
     d_streams = dalloc<float>(T * R * H);

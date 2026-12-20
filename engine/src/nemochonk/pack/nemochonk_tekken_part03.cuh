@@ -1,3 +1,4 @@
+// pack: nemochonk_tekken_part03.cuh - part 03 of the nemochonk_tekken split
     auto set_sp = [&](uint32_t id, const char* str) {
         if (id < n_special) pieces[id] = str;
     };

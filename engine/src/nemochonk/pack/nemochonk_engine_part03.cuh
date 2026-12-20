@@ -1,3 +1,4 @@
+// pack: nemochonk_engine_part03.cuh - part 03 of the nemochonk_engine split
 bool NemoChonkBatchEngine::execute_window_eager(
     const std::vector<WindowTokenTask>& tasks,
     BatchSlotState*                     target_slot_override

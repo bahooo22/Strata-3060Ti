@@ -1,3 +1,4 @@
+// ncx: ncx_main_part01.cuh - part 01 of the ncx_main split
 // ncx_main.cu - NemoChonk-Nano-95B-A7B runtime for .strata v3.1 packs on NVIDIA GPUs (nc-cuda lane).
 //
 // What it is: a thin engine over the kernel library of PR #10138 (nc_kernels.cu: GDP, sparse-MQA/DSA, wide residual,
@@ -10,7 +11,7 @@
 //   ncx run     --model PACK --ids 1,2,3 [--gen N]    greedy decode from token ids
 //   ncx golden  --model PACK --prompts prompts.json --out DIR [--max-prompts N]   teacher-forced top-64 + lse per position
 //   ncx dumptaps --model PACK --ids ... --taps DIR    streams after every block (first 24 tokens), float32
-#include "nc_kernels.cuh"
+#include "kernels/kernels.hpp"
 #include "ncx_arch.hpp"
 #include "ncx_cpu_expert.hpp"
 #include "ncx_kernels.hpp"
@@ -19,7 +20,7 @@
 #include "ncx_elastic_hip.hpp"
 #include "ncx_peer.hpp"
 #include "ncx_vision.hpp"
-#include "nc_pdl.cuh"
+#include "kernels/pdl.cuh"
 
 #ifndef NCX_VERSION
 #define NCX_VERSION "0.2.35-ncx"

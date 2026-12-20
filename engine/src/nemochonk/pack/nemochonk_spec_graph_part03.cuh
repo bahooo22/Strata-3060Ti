@@ -1,3 +1,4 @@
+// pack: nemochonk_spec_graph_part03.cuh - part 03 of the nemochonk_spec_graph split
 // -----------------------------------------------------------------------------
 void AdaptiveBatchDraftPolicy::observe_outcome(
     uint32_t slot_id,

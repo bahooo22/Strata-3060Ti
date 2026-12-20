@@ -1,3 +1,4 @@
+// pack: nemochonk_spec_graph_part01.cuh - part 01 of the nemochonk_spec_graph split
 // =============================================================================
 // engine/src/nemochonk/nemochonk_spec_graph.cu
 //

@@ -1,3 +1,4 @@
+// ncx: ncx_vision.hpp - Pixtral vision encoder for the NemoChonk Vision pack (NemoChonk-Nano-95B-A7B-Vision.strata).
 // ncx_vision.hpp - Pixtral vision encoder for the NemoChonk Vision pack (NemoChonk-Nano-95B-A7B-Vision.strata).
 //
 // Mirrors encode_images() of nemochonk_engine_v31.py: patch_conv 14x14/14 -> ln_pre RMSNorm -> 30 x (pre-norm attention

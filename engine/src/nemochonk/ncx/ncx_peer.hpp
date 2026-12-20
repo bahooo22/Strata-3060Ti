@@ -1,3 +1,4 @@
+// ncx: ncx_peer.hpp - two-GPU routed experts for ncx (nc-peer lane).
 // ncx_peer.hpp - two-GPU routed experts for ncx (nc-peer lane).
 //
 // Expert parallelism over the 768-dim latent, EP-2: GPU 0 runs the trunk (attention, dense, shared experts, lm_head, KV) and

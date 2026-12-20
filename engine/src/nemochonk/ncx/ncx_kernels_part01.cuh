@@ -1,9 +1,10 @@
+// ncx: ncx_kernels_part01.cuh - part 01 of the ncx_kernels split
 // ncx_kernels.cu - NemoChonk-on-.strata kernels that the PR-derived library (ncpr/) does not have:
 // codec decode to BF16 (+ inverse FWHT128), embedding gather, and the codec-aware routed expert path.
 #include "ncx_kernels.hpp"
 
 #include "ncx_codec.cuh"
-#include "../nc_pdl.cuh"
+#include "kernels/pdl.cuh"
 
 #include <algorithm>
 #include <chrono>

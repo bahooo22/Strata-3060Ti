@@ -1,3 +1,4 @@
+// pack: nemochonk_cpu_kernels_part03.cuh - part 03 of the nemochonk_cpu_kernels split
         if (!half_sb_nz.empty()) {
             for (uint32_t sb = 0; sb < n_sb; ++sb) {
                 uint8_t nz0 = 0u;

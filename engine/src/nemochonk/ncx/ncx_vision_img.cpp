@@ -1,3 +1,4 @@
+// ncx: ncx_vision_img.cpp - image file -> normalised [3, H, W] float for the Pixtral encoder (see ncx_vision.hpp).
 // ncx_vision_img.cpp - image file -> normalised [3, H, W] float for the Pixtral encoder (see ncx_vision.hpp).
 // Follows mistral_common's ImageEncoder: alpha composited on white, RGB, size rule (longest side <= max_image_size,
 // each side rounded up to a multiple of patch*merge = 28), bicubic resize (PIL kernel a = -0.5, support widened when
