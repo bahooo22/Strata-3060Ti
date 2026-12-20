@@ -167,6 +167,8 @@ void print_usage() {
         "  --kv bf16|q8_0|q4_0    DSA K/V cache quantization format (default: bf16)\n"
         "  --promote N            Dynamic LRU expert promotion threshold in decode (default: 3, 0 = off)\n"
         "  --expert-profile P     Hot-expert preload profile: auto | off | PATH (default: auto)\n"
+        "  --expert-disk 0|1|auto GGUF routed experts on disk behind an LRU RAM cache; auto = on when they exceed\n"
+        "                         the free physical memory (env STRATA_NC_DISK_EXPERTS=0|1 and STRATA_NC_DISK_CACHE_GB=N)\n"
         "  --overlap 0|1          Shortcut MoE CPU/GPU overlap (default: 1)\n"
         "  --cpu-threads N        AVX2 CPU cold-expert threads (default: auto)\n"
         "  --temp F               Sampling temperature (default: 0.0 greedy; recommended: 1.0)\n"
@@ -880,6 +882,11 @@ int main(int argc, char** argv) {
         }
         else if (a == "--promote") opts.promote_thresh = std::atoi(nx().c_str());
         else if (a == "--expert-profile") opts.expert_profile = nx();
+        else if (a == "--expert-disk") {
+            std::string v = nx();
+            for (char& ch : v) ch = (char)std::tolower((unsigned char)ch);
+            opts.expert_disk = (v == "auto") ? -1 : std::atoi(v.c_str());
+        }
         else if (a == "--overlap") opts.shortcut_overlap = (std::atoi(nx().c_str()) != 0);
         else if (a == "--cpu-threads") opts.cpu_threads = std::atoi(nx().c_str());
         else if (a == "--temp") temp = std::strtof(nx().c_str(), nullptr);

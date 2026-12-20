@@ -664,7 +664,8 @@ bool NcEngine::load(const NcEngineOpts& opts,std::string& err){
        (opts.stage_warm && !opts.stage_min)){
         err="--stage-min needs at least 5 rows for warmup";return false;
     }
-    if ((opts.stage_min || opts.split_fast || opts.split_pipe || opts.cpu_q8 || !opts.expert_profile.empty() ||
+    if ((opts.stage_min || opts.split_fast || opts.split_pipe || opts.cpu_q8 ||
+         (!opts.expert_profile.empty() && opts.expert_profile != "auto" && opts.expert_profile != "off") ||
          !opts.route_trace.empty()) && (opts.placement!="split" || !opts.split_fast)) {
         err="split options require --placement split --split-fast";return false;
     }

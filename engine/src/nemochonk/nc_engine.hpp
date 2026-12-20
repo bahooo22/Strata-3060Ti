@@ -83,6 +83,7 @@ struct NcEngineOpts {
     int cpu_threads = 0;                // 0 = auto
     int promote_thresh = 3;             // dynamic LRU promote threshold during decode (0 = off/static)
     std::string expert_profile = "auto"; // --expert-profile PATH|auto|off: hot-expert preloading profile
+    int expert_disk = -1;               // --expert-disk 0|1|auto: GGUF routed experts on disk behind an LRU RAM cache; -1 = auto (on when they exceed free RAM)
     bool shortcut_overlap = true;       // overlap CPU cold experts with GPU mixer + shared + hot experts
     bool load_mtp = false;              // load mtp_layers.0 + mtp_linear for speculative drafting
     std::string mtp_dir;                // optional Safetensors dir supplying MTP head for GGUF models
