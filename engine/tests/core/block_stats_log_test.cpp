@@ -21,9 +21,9 @@ static bool test_stats_collector() {
     check1 &= collector.buffered_count() == 0;
 
     // Log 3 events
-    strata::core::BlockAccessEvent e1{1, 100, true, 1234567890, 10, 0};
-    strata::core::BlockAccessEvent e2{1, 101, false, 1234567891, 11, 0};
-    strata::core::BlockAccessEvent e3{2, 200, true, 1234567892, 20, 1};
+    strata::core::BlockAccessEvent e1{1, 100, true, 1234567890, 10, 0, 3000};
+    strata::core::BlockAccessEvent e2{1, 101, false, 1234567891, 11, 0, 500};
+    strata::core::BlockAccessEvent e3{2, 200, true, 1234567892, 20, 1, 65535};
 
     collector.log(e1);
     collector.log(e2);
@@ -41,16 +41,19 @@ static bool test_stats_collector() {
     if (f) {
         char line[256];
         int line_count = 0;
+        const unsigned int heat_want[3] = {3000u, 500u, 65535u};
         while (std::fgets(line, sizeof(line), f)) {
             ++line_count;
-            // Verify CSV format: request_id, block_key, hit, timestamp_us, context_pos, request_type
+            // Verify CSV format: request_id, block_key, hit, timestamp_us, context_pos, request_type, heat
             unsigned long long req_id;
             long long block_key;
             int hit, ctx_pos, req_type;
             unsigned long long ts;
-            int parsed = std::sscanf(line, "%llu,%lld,%d,%llu,%d,%d",
-                                     &req_id, &block_key, &hit, &ts, &ctx_pos, &req_type);
-            check2 &= parsed == 6;
+            unsigned int heat;
+            int parsed = std::sscanf(line, "%llu,%lld,%d,%llu,%d,%d,%u",
+                                     &req_id, &block_key, &hit, &ts, &ctx_pos, &req_type, &heat);
+            check2 &= parsed == 7;
+            check2 &= heat == heat_want[line_count - 1];  // heat survives the roundtrip
         }
         std::fclose(f);
         check2 &= line_count == 3;

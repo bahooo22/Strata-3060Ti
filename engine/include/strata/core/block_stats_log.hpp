@@ -20,6 +20,7 @@ struct BlockAccessEvent {
     uint64_t timestamp_us = 0;     // microseconds since epoch
     int context_pos = 0;           // position in context (token index)
     int request_type = 0;          // 0: decode, 1: prefill, 2: verify
+    uint32_t heat = 0;             // BlockStats.heat (uint16 widened) at access time - a scorer feature
 };
 
 /// Collects block access events and writes them to a log file for offline training.

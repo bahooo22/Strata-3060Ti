@@ -32,15 +32,16 @@ void StatsCollector::flush() {
     FILE* f = std::fopen(path_.c_str(), "a");
     if (!f) return;
 
-    // Write events as CSV: request_id, block_key, hit, timestamp_us, context_pos, request_type
+    // Write events as CSV: request_id, block_key, hit, timestamp_us, context_pos, request_type, heat
     for (const auto& e : buffer_) {
-        std::fprintf(f, "%llu,%lld,%d,%llu,%d,%d\n",
+        std::fprintf(f, "%llu,%lld,%d,%llu,%d,%d,%u\n",
                      static_cast<unsigned long long>(e.request_id),
                      static_cast<long long>(e.block_key),
                      e.hit ? 1 : 0,
                      static_cast<unsigned long long>(e.timestamp_us),
                      e.context_pos,
-                     e.request_type);
+                     e.request_type,
+                     e.heat);
     }
 
     std::fclose(f);

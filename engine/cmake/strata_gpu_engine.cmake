@@ -466,6 +466,18 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME block_stats_log_test COMMAND block_stats_log_test)
     set_tests_properties(block_stats_log_test PROPERTIES TIMEOUT 60)
   endif()
+  # S4 step 3 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): the nightly job's executable - a thin
+  # CLI wrapper over scorer_train.hpp (logs -> retrain -> weights for the S3 indexer's rollout). Pure host, one TU.
+  add_executable(s4_scorer_train src/core/s4_scorer_train.cpp)
+  target_include_directories(s4_scorer_train PRIVATE include)
+  # S4 step 3: the training logic's unit test - CSV parsing, sample building, the fit report. Pure host.
+  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/scorer_train_test.cpp")
+    add_executable(scorer_train_test tests/core/scorer_train_test.cpp)
+    target_include_directories(scorer_train_test PRIVATE include)
+    target_link_libraries(scorer_train_test PRIVATE Threads::Threads)
+    add_test(NAME scorer_train_test COMMAND scorer_train_test)
+    set_tests_properties(scorer_train_test PROPERTIES TIMEOUT 60)
+  endif()
   # S4 step 2 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): logistic scorer unit test -
   # header-only, pure host, no GPU and no model files.
   if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/block_scorer_test.cpp")
