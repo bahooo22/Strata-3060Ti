@@ -277,7 +277,7 @@ inline void nc_gdp_decode_sm86(gdp::Args a, cudaStream_t stream, bool fuse = fal
         gdp::recur<true, 4><<<a.H, 512, 0, stream>>>(a);
     else {
         gdp::recur<false, 2><<<dim3(a.H, 16), 64, 0, stream>>>(a);
-        nc_gdp_o_norm_gated(a.out, a.gate, a.weight, a.gated, a.T, a.H, 64, a.eps, stream, a.pack);
+        nc_gdp_o_norm_gated(a.out, a.gate, a.weight, a.gated, a.T, a.H, 64, a.eps, stream, nullptr, a.pack);
     }
 }
 // Caller owns a stream-bound FP32 cuBLAS handle, host pointer mode.

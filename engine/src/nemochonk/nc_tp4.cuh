@@ -243,7 +243,6 @@ struct NcEngine::Tp {
             if(!w.gdp||!w.result||!w.sum||!a.partial)return false;
             NC_CUDA_CHECK(cudaMemcpy(w.gdp,a.gdp_states.data(),32*sizeof(GdpState),cudaMemcpyHostToDevice));
             NC_CUDA_CHECK(cudaDeviceSynchronize());
-            a.tok_embeddings.reset();
             return true;
         },err);
         if(!ok)return false;
@@ -366,7 +365,7 @@ struct NcEngine::Tp {
                     g.d_topk_wts+i*k,g.mx_work,a.partial+n*H+i*L,std::min(tile,n-i),1024,s,path,c.clamp_scale);
         }
         bool shared(MoeLayerWeights& m,const WideConnWeights* wc,int n,size_t next=0,bool fuse_read=true){
-            nc_rmsnorm_f32_to_bf16(w.sum+n*H,m.latent_norm,g.d_latent_normed,n,L,c.norm_eps,s,g.slot(Slot::Latent,n));
+            nc_rmsnorm_f32_to_bf16(w.sum+n*H,m.latent_norm,g.d_latent_normed,n,L,c.norm_eps,s,nullptr,g.slot(Slot::Latent,n));
             linear(g.d_latent_normed,g.prepared(m.up_proj,Slot::Latent,n),g.d_routed_out,n);
             activated(g.d_ffn_in,m.shared_w1,g.d_shared_inter,n);
             if(a.replicated){
@@ -423,10 +422,10 @@ struct NcEngine::Tp {
                 bool moe=b.spec.ffn==FfnKind::MOE;
                 if(moe){
                     if(!ready)nc_wide_read_rmsnorm(g.d_streams,b.moe.d_shortcut_read_logit,b.moe.shortcut_pre_norm,
-                        g.d_shortcut,n,H,3,c.norm_eps,s,g.slot(Slot::Shortcut,n));
+                        g.d_shortcut,n,H,3,c.norm_eps,s,false,nullptr,g.slot(Slot::Shortcut,n));
                     route(b.moe,g.d_shortcut,n);
                 }
-                if(!ready)nc_wide_read_rmsnorm(g.d_streams,b.attn_conn.d_read_logit,b.attn_norm,g.d_normed,n,H,3,c.norm_eps,s,g.slot(Slot::Attn,n));
+                if(!ready)nc_wide_read_rmsnorm(g.d_streams,b.attn_conn.d_read_logit,b.attn_norm,g.d_normed,n,H,3,c.norm_eps,s,false,nullptr,g.slot(Slot::Attn,n));
                 if(b.spec.mixer==MixerKind::GDP)
                     a.run_gdp_mixer(g,b.gdp,a.gdp_states[b.spec.gdp_idx],c,g.d_normed,nullptr,n);
                 else a.run_dsa_mixer(g,b.dsa,a.dsa_caches[b.spec.dsa_idx],c,g.d_normed,nullptr,pos,n);
@@ -437,7 +436,7 @@ struct NcEngine::Tp {
                 ready=mixer_read(n,moe,b.attn_conn,next,b.spec.ffn!=FfnKind::NONE,fuse_read);
                 b.project_streams(g.d_streams,n,H,3,s);
                 if(b.spec.ffn!=FfnKind::NONE){
-                    if(!ready)nc_wide_read_rmsnorm(g.d_streams,b.ffn_conn.d_read_logit,b.ffn_norm,g.d_ffn_in,n,H,3,c.norm_eps,s,g.slot(Slot::Ffn,n));
+                    if(!ready)nc_wide_read_rmsnorm(g.d_streams,b.ffn_conn.d_read_logit,b.ffn_norm,g.d_ffn_in,n,H,3,c.norm_eps,s,false,nullptr,g.slot(Slot::Ffn,n));
                     if(moe)ready=shared(b.moe,&b.ffn_conn,n,next,fuse_read);
                     else{
                         activated(g.d_ffn_in,b.dense.w1,g.d_dense_inter,n);
@@ -451,7 +450,7 @@ struct NcEngine::Tp {
                     a.dump_f32_device(0,g.d_streams,n*3*H,taps+fn);
                 }
             }
-            if(!ready)nc_wide_read_rmsnorm(g.d_streams,g.d_readout_logit,g.d_final_norm_w,g.d_final_h,n,H,3,c.norm_eps,s,g.slot(Slot::Head,n));
+            if(!ready)nc_wide_read_rmsnorm(g.d_streams,g.d_readout_logit,g.d_final_norm_w,g.d_final_h,n,H,3,c.norm_eps,s,false,nullptr,g.slot(Slot::Head,n));
         }
         void head(B* x,int n,int draft){
             // Last-only prefill points inside the original activation; its
@@ -477,7 +476,7 @@ struct NcEngine::Tp {
                 nc_rmsnorm_bf16(g.d_mtp_x,m.moe.shortcut_pre_norm,g.d_shortcut,n,H,c.norm_eps,s,g.slot(Slot::Shortcut,n));
                 route(m.moe,g.d_shortcut,n);
             }
-            a.run_dsa_mixer(g,m.dsa,m.cache,c,g.d_normed,nullptr,pos+d-1,n,!predict);
+            a.run_dsa_mixer(g,m.dsa,m.cache,c,g.d_normed,nullptr,pos+d-1,n,nullptr,!predict);
             if(!predict)return;
             reduce(n,true,nullptr,g.d_mixer_out);
             nc_add_bf16(g.d_mtp_x,g.d_mixer_out,g.d_mtp_res,n*H,s);
@@ -671,7 +670,7 @@ bool NcEngine::load(const NcEngineOpts& opts,std::string& err){
     }
     bool possible=opts.gpu_ids.size()==4&&opts.peer_device<0&&opts.split_block<0&&
         opts.fixed_slots<0&&opts.vram_experts_cap_gib<0&&opts.max_chunk>=4&&opts.max_chunk<=4096&&
-        !GgufDir::is_gguf_path(opts.model_dir);
+        !NcGgufDir::is_gguf_path(opts.model_dir);
     if(possible&&opts.placement!="split"){
         auto ids=opts.gpu_ids;
         std::sort(ids.begin(),ids.end());
