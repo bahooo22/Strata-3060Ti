@@ -478,6 +478,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME scorer_train_test COMMAND scorer_train_test)
     set_tests_properties(scorer_train_test PROPERTIES TIMEOUT 60)
   endif()
+  # S4 step 4 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): the scorer indexer's unit test -
+  # "give the next N blocks" ranking and the eviction order over a fake StatsProvider. Pure host.
+  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/scorer_indexer_test.cpp")
+    add_executable(scorer_indexer_test tests/core/scorer_indexer_test.cpp)
+    target_include_directories(scorer_indexer_test PRIVATE include)
+    target_link_libraries(scorer_indexer_test PRIVATE Threads::Threads)
+    add_test(NAME scorer_indexer_test COMMAND scorer_indexer_test)
+    set_tests_properties(scorer_indexer_test PROPERTIES TIMEOUT 60)
+  endif()
   # S4 step 2 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): logistic scorer unit test -
   # header-only, pure host, no GPU and no model files.
   if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/block_scorer_test.cpp")
