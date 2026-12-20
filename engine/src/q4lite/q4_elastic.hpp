@@ -82,6 +82,10 @@ public:
     double resident_fraction() const;          // experts on the card / all experts (by count)
     uint64_t evicted_chunks() const { return evicted_; }
     uint64_t promoted_chunks() const { return promoted_; }
+    // S3 step 7 (owner plan 2026-12-20): the decayed per-key usage profiles for the server StatsProvider adapter.
+    // score[k] = half-life 32 tokens, longterm[k] = half-life ~20000 tokens; k = layer * n_exp + expert.
+    const std::vector<float>& usage_score() const;
+    const std::vector<float>& usage_longterm() const;
     std::string report() const;
 
 private:

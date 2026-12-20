@@ -573,6 +573,10 @@ double ElasticExperts::resident_fraction() const {
     return static_cast<double>(p_->resident_count(p_->prefix_bytes(mapped_, gran_))) / static_cast<double>(p_->n_exp_total);
 }
 
+// S3 step 7 (owner plan 2026-12-20): usage profiles for the server StatsProvider adapter.
+const std::vector<float>& ElasticExperts::usage_score() const { return p_->score; }
+const std::vector<float>& ElasticExperts::usage_longterm() const { return p_->longterm; }
+
 // the coldest chunks of the card prefix leave: their experts are copied to the pinned arena first, the table points there, then the chunks are unmapped
 bool ElasticExperts::take(int64_t n, std::vector<unsigned long long>& out) {
     Impl& I = *p_;
