@@ -386,6 +386,7 @@ from strata_control import vision_reader  # noqa: E402
 from strata_control import draft_layer  # noqa: E402
 from strata_control import drafting  # noqa: E402
 from strata_control import vram_fit  # noqa: E402
+from strata_control import kv_policy  # noqa: E402
 from strata_control import user_args  # noqa: E402
 from strata_control import gpu_roles  # noqa: E402
 from serve import ready as ready_file  # noqa: E402
@@ -4074,6 +4075,12 @@ def engine_args(cfg: dict, exe: str | None = None, *, announce: bool = True) -> 
             print(f"[strata] drafting: DFlash2 alone ({' '.join(decision.flags[:2])}, --draft-conf {args[args.index('--draft-conf') + 1] if '--draft-conf' in args else '-'})", flush=True)
         if decision.vocab:                                   # log only (a support log shows which draft vocabulary was used and why)
             print(f"[strata] drafting: {decision.vocab}", flush=True)
+    # S1 (owner plan 2026-12-20): the server's KV dtype policy - "kv_policy" in the config picks the KV cache dtype per model and per
+    # context at every start (strata_control/kv_policy.py).  The person's own --kv / --kv-type in the args wins, and vram_fit.fit_start
+    # below prices the session with whatever dtype ends up in the args.
+    args, kv_note = kv_policy.apply(cfg, args, exe, drafting_vram_mib(cfg, backend, archs), backend)
+    if kv_note and announce:
+        print(f"[strata] {kv_note}", flush=True)
     # A card that is short of VRAM for this start (a single request on a small card, or "parallel" 2 or more, every request slot a session of its own) gets work moved off
     # the GPU, never a smaller context and never fewer requests (owner, 2026-11-02): a smaller KV window on CUDA, a smaller prompt chunk and reserve on Arc, and the
     # engine sizes the rest; one plain note says it is slower (strata_control/vram_fit.py fit_start).  The person's own values are kept.  Nothing changes without one
@@ -10001,6 +10008,10 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
                     help="request this many simultaneous engine slots without changing the saved config")
     ap.add_argument("--batch-groups", default=None,
                     help="pipeline groups: auto or a positive integer, without changing the saved config")
+    ap.add_argument("--kv-dtype", default=None, metavar="DTYPE",
+                    help="the KV cache dtype policy for this start: fp16, fp8, int8, q4, k8v4 or auto "
+                         "(also \"kv_policy\": {\"dtype\": DTYPE, \"above\": N, \"refuse\": true} in the config; "
+                         "the engine's own --kv / --kv-type in the saved args wins)")
     ap.add_argument("--max-queue", type=int, default=None,
                     help="maximum inference calls waiting beyond effective engine slots; 0 refuses overload")
     ap.add_argument("--queue-timeout", type=float, default=None,
@@ -10136,6 +10147,11 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         if parallel_flag_conflicts(cfg):
             ap.error("--parallel conflicts with an explicit --batch/--slots in the saved engine args")
         cfg["parallel"] = a.parallel
+    if a.kv_dtype is not None:
+        if kv_policy.normalize(a.kv_dtype) is None:
+            ap.error("--kv-dtype must be fp16, fp8, int8, q4, k8v4 or auto")
+        cfg["kv_policy"] = {**(cfg.get("kv_policy") if isinstance(cfg.get("kv_policy"), dict) else {}),
+                            "dtype": a.kv_dtype.strip().lower()}
     if a.batch_groups is not None:
         if a.batch_groups != "auto" and (not a.batch_groups.isdecimal() or int(a.batch_groups) < 1):
             ap.error("--batch-groups must be auto or a positive integer")
