@@ -105,6 +105,7 @@ void GpuForward::Impl::moe(uint64_t il) {
                                   (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
+    if (live_on) policy.observe(idx_host.data(), (int)used, 1, false);
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
     // misses are published as a batch, so all four workers start on them before the first hit kernel is enqueued.
@@ -168,6 +169,10 @@ void GpuForward::reset() {
     I.tick = 0;
     I.hits = 0;
     I.misses = 0;
+    std::fill(I.live_map.begin(), I.live_map.end(), -1);
+    std::fill(I.live_slots.begin(), I.live_slots.end(), -1);
+    I.live_hits = 0;
+    I.live_promotes = 0;
     hits_ = misses_ = 0;
 }
 

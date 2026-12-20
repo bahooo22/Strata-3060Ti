@@ -23,6 +23,7 @@
 #include "env.hpp"
 #include "gpu/gpu.hpp"
 #include "tensor/tensor.hpp"
+#include "strata/core/live_cache.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
 #include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -134,6 +135,7 @@ struct GpuForward::Impl {
 
     // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
     static constexpr int kStage = 64;   // deep ring: the host never waits for the previous slot uploads
+    strata::core::live::Round round;    // spreads the copy opportunities over the layers (S2 step 2; drives from step 3)
     uint8_t* h_stage[kStage] = {};
     cudaEvent_t stage_ev[kStage] = {};
     int stage_next = 0;
@@ -184,6 +186,12 @@ struct GpuForward::Impl {
     std::vector<uint64_t> slot_stamp;
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
+    // live-cache policy (S2 step 2, plan async-live-cache-1220 A.2): observation-only bookkeeping - the slot
+    // decisions stay with slot_reserve/slot_map until step 3 puts STRATA_NEMO_LIVE behind victim/choose/poll
+    strata::core::live::Policy policy;
+    std::vector<int> live_map;      // expert -> slot (-1 not resident), size n_expert
+    std::vector<int> live_slots;    // slot -> expert (-1 empty), size n_slots
+    bool live_on = false;           // false when n_expert > kLiveMaxExperts (plan risk (b))
     double vfrac = 0.98;        // vram_fraction of init: the slot budget of batch_set follows it
     int64_t mamba_slots = 0;    // mamba layers (the rows of d_conv_st / d_ssm_st)
 
@@ -202,6 +210,7 @@ struct GpuForward::Impl {
     std::vector<float> x_, xn_, proj_, xbc_, y_, hff_, tmp_, out_, router_, probs_;
     std::vector<int> top_idx_;
     uint64_t hits = 0, misses = 0;
+    uint64_t live_hits = 0, live_promotes = 0;   // policy stats; filled from step 3, cleared by reset()
     int pinned_moe_layers = 0;
     bool pin_mmap = false;   // cudaHostRegister on the mmap-ed expert weights fails (OOM) and leaves the pages half-pinned
 

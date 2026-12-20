@@ -19,6 +19,7 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
                                             (float)g->expert_weights_scale, (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)n * (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
+    if (live_on) policy.observe(idx_host_b.data(), (int)(n * used), (int)n, true);
 
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     const size_t xq_col = (size_t)(e / 32) * 36;   // one q8_1 column of the e-wide activation
@@ -160,6 +161,9 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         cu(cudaMemcpyAsync(idx_host_b.data(), d_idxb, (size_t)pairs * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
         sync();
     }
+    // observe once per layer chunk (the alesha nc_engine.cu:1674 pattern): the GPU router's ids, before the
+    // diagnostics below can overwrite idx_host_b
+    if (live_on) policy.observe(idx_host_b.data(), (int)pairs, (int)n, true);
     // diagnostic: MoE routing dump (STRATA_NEMOTRON_MOE_DUMP=DIR, STRATA_NEMOTRON_MOE_DUMP_LAYERS=24,27)
     if (const char* dd = std::getenv("STRATA_NEMOTRON_MOE_DUMP")) {
         if (*dd) {
