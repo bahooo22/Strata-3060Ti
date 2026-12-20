@@ -1,0 +1,18 @@
+flowchart TD
+  start(["Старт: main 8a80f1111"])
+  asis["as-is: дубль Policy в nemochonk/engine/live_cache.hpp (120 строк) + core/live_cache.hpp (122)"]
+  shim["шим: include core + namespace alias strata::nemochonk::live"]
+  includers["includers и cmake-гейт не трогаем"]
+  epoch["новый core-файл: strata::sync::EpochCoordinator (epoch+spin+done, паттерн ncx_cpu_expert.cpp:193-202)"]
+  test["tests/core/epoch_coordinator_test.cpp"]
+  gates["гейты: cuda-compile, cmake-cpu, hip-configure, ctest-срез, nemochonk unit 76/76, fast 32k &gt;=3 OFF bit-exact"]
+  merge(["ff-only в main + ритуальный коммит"])
+
+  start --> asis
+  asis --> shim
+  asis --> epoch
+  shim --> includers
+  epoch --> test
+  includers --> gates
+  test --> gates
+  gates --> merge

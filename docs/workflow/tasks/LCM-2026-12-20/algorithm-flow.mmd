@@ -1,0 +1,15 @@
+flowchart TD
+  start(["Старт: база 8a80f1111"])
+  shim["шим live_cache.hpp → core + namespace-alias"]
+  epoch["EpochCoordinator: publish/arrive/wait_done"]
+  cmake["cmake: цель epoch_coordinator_test"]
+  tests["4 детерминированных кейса теста"]
+  gates{"гейты: cuda-compile, ctest 5/5, nc_unit, cmake-cpu, fast-32k"}
+  merge(["ff-only merge в main + ритуальный коммит"])
+
+  start --> shim
+  shim --> epoch
+  epoch --> cmake
+  cmake --> tests
+  tests --> gates
+  gates --> merge

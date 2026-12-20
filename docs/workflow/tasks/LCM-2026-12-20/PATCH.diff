@@ -1,0 +1,281 @@
+diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
+index 5a175dc09..bbc590788 100644
+--- a/engine/cmake/strata_gpu_engine.cmake
++++ b/engine/cmake/strata_gpu_engine.cmake
+@@ -379,6 +379,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+     add_test(NAME live_policy_test COMMAND live_policy_test)
+     set_tests_properties(live_policy_test PROPERTIES TIMEOUT 60)
+   endif()
++  # W1 LCM (owner plan 2026-12-20, serene-delta-moorhen.md): common epoch coordinator unit test.
++  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
++    set_source_files_properties(tests/core/epoch_coordinator_test.cpp PROPERTIES LANGUAGE CUDA)
++    add_executable(epoch_coordinator_test tests/core/epoch_coordinator_test.cpp)
++    target_include_directories(epoch_coordinator_test PRIVATE include)
++    target_link_libraries(epoch_coordinator_test PRIVATE CUDA::cudart Threads::Threads)
++    add_test(NAME epoch_coordinator_test COMMAND epoch_coordinator_test)
++    set_tests_properties(epoch_coordinator_test PROPERTIES TIMEOUT 60)
++  endif()
+   # S3 step 2 (owner plan 2026-12-20, bold-meadow-rudd.md): BlockStats/StatsProvider Pull-interface unit test.
+   if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
+     set_source_files_properties(tests/core/block_stats_test.cpp PROPERTIES LANGUAGE CUDA)
+diff --git a/engine/include/strata/core/epoch_coordinator.hpp b/engine/include/strata/core/epoch_coordinator.hpp
+new file mode 100644
+index 000000000..4a7336d8e
+--- /dev/null
++++ b/engine/include/strata/core/epoch_coordinator.hpp
+@@ -0,0 +1,57 @@
++// strata: epoch_coordinator.hpp
++#pragma once
++
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <thread>
++
++namespace strata::sync {
++
++// Generalises the epoch+spin+done pattern of ncx/ncx_cpu_expert.cpp (wake_gen /
++// sleepers / done): the dispatcher publishes a batch generation, workers run to
++// the end of that generation, done counts arrivals, wait_done spins with yield.
++// Contract: publish() happens after every worker of the previous generation has
++// finished arriving (the same contract the ncx pattern relies on via CLOSED).
++// Host-only primitive, no allocations, no CUDA types; consumers arrive in W3/S2-V2.
++class EpochCoordinator {
++public:
++    // Opens a new generation with `items` expected arrivals; returns the generation id.
++    int64_t publish(int64_t items) {
++        total_.store(items, std::memory_order_relaxed);
++        done_.store(0, std::memory_order_relaxed);
++        return gen_.fetch_add(1, std::memory_order_acq_rel) + 1;
++    }
++
++    int64_t generation() const { return gen_.load(std::memory_order_acquire); }
++    int64_t done() const { return done_.load(std::memory_order_acquire); }
++
++    // One worker arrival; true when this was the last arrival of the generation.
++    bool arrive_and_check() {
++        const int64_t d = done_.fetch_add(1, std::memory_order_acq_rel) + 1;
++        return d >= total_.load(std::memory_order_relaxed);
++    }
++
++    // Spins until done() >= total(); `spin_us` between yields, `timeout_us` = 0 waits forever.
++    // Returns whether the batch completed (false only on timeout).
++    bool wait_done(uint64_t spin_us = 200, uint64_t timeout_us = 0) {
++        const auto t0 = std::chrono::steady_clock::now();
++        for (;;) {
++            if (done_.load(std::memory_order_acquire) >= total_.load(std::memory_order_relaxed))
++                return true;
++            if (timeout_us) {
++                const auto el = std::chrono::duration_cast<std::chrono::microseconds>(
++                                    std::chrono::steady_clock::now() - t0).count();
++                if ((uint64_t)el >= timeout_us) return false;
++            }
++            std::this_thread::sleep_for(std::chrono::microseconds(spin_us > 0 ? spin_us : 1));
++        }
++    }
++
++private:
++    alignas(64) std::atomic<int64_t> gen_{0};
++    alignas(64) std::atomic<int64_t> total_{0};
++    alignas(64) std::atomic<int64_t> done_{0};
++};
++
++} // namespace strata::sync
+\ No newline at end of file
+diff --git a/engine/src/nemochonk/engine/live_cache.hpp b/engine/src/nemochonk/engine/live_cache.hpp
+index 6ad059908..381b17b67 100644
+--- a/engine/src/nemochonk/engine/live_cache.hpp
++++ b/engine/src/nemochonk/engine/live_cache.hpp
+@@ -1,120 +1,11 @@
+ // engine: live_cache.hpp
+ #pragma once
+ 
+-#include <cuda_runtime_api.h>
+-#include <algorithm>
+-#include <array>
+-#include <cstdint>
+-#include <stdexcept>
+-#include <vector>
+-
+-namespace strata::nemochonk::live {
+-
+-inline void check(cudaError_t rc) {
+-    if (rc != cudaSuccess) throw std::runtime_error(cudaGetErrorString(rc));
+-}
+-
+-// One host dispatch thread owns both maps. In split-fast the router D2H
+-// barrier retires all earlier reads before an old slot can become scratch.
+-struct Policy {
+-    std::array<unsigned,512> prompt{}, heat{};
+-    std::array<uint64_t,512> last{};
+-    uint64_t rows = 0;
+-    int spare = -1, pending = -1;
+-
+-    void observe(const int* ids, int n, int tokens, bool prefill) {
+-        if (prefill) {
+-            for (int i=0; i<n; ++i) ++prompt[ids[i]];
+-            return;
+-        }
+-        if (rows/128 != (rows+tokens)/128)
+-            for (auto& h : heat) h >>= 1;
+-        rows += tokens;
+-        for (int i=0; i<n; ++i) {
+-            ++heat[ids[i]];
+-            last[ids[i]] = rows;
+-        }
+-    }
+-
+-    // Retain some decode history when a new, possibly repetitive prompt
+-    // arrives. Ties preserve the calibrated order (evict the tail first).
+-    unsigned warm_score(int e) const { return prompt[e] + 2*heat[e]; }
+-    void rank(std::vector<int>& cold, std::vector<int>& victims) const {
+-        victims.erase(std::remove(victims.begin(),victims.end(),-1),victims.end());
+-        std::reverse(victims.begin(),victims.end());
+-        std::stable_sort(cold.begin(),cold.end(),[&](int a,int b){return warm_score(a)>warm_score(b);});
+-        std::stable_sort(victims.begin(),victims.end(),[&](int a,int b){return warm_score(a)<warm_score(b);});
+-    }
+-
+-    int choose(const int* misses, int count) const {
+-        if (!count || pending>=0) return -1;
+-        int best = misses[0];
+-        for (int i=1;i<count;i++) if (heat[misses[i]]>heat[best]) best=misses[i];
+-        return heat[best]>=2 ? best : -1;
+-    }
+-
+-    int victim(const std::vector<int>& slots, int cand) const {
+-        int old=-1;
+-        for (auto it=slots.rbegin();it!=slots.rend();++it) {
+-            int e=*it;
+-            if (e<0 || last[e]==rows) continue;
+-            if (old<0 || heat[e]<heat[old] || (heat[e]==heat[old] && last[e]<last[old]))
+-                old=e;
+-        }
+-        return old>=0 && heat[cand]>heat[old] ? old : -1;
+-    }
+-
+-    void submit(int e, void* dst, const void* src, size_t bytes, cudaStream_t copy, cudaEvent_t ready) {
+-        check(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyHostToDevice, copy));
+-        check(cudaEventRecord(ready,copy));
+-        pending=e;
+-    }
+-
+-    // Not ready means keep using the previous mapping, including CPU misses.
+-    // A staged prefill can have admitted the candidate in the meantime.
+-    bool poll(cudaEvent_t ready, std::vector<int>& map, std::vector<int>& slots) {
+-        if (pending<0) return false;
+-        auto status=cudaEventQuery(ready);
+-        if (status==cudaErrorNotReady) return false;
+-        check(status);
+-        int e=pending;
+-        pending=-1;
+-        if (map[e]>=0) return false;
+-        int old=victim(slots,e);
+-        if (old<0) return false;
+-        int next=map[old];
+-        slots[next]=-1;
+-        map[old]=-1;
+-        slots[spare]=e;
+-        map[e]=spare;
+-        spare=next;
+-        return true;
+-    }
+-};
+-
+-// Called on the compute stream after resident and slab reads and before
+-// recording slab reuse. No transfer from the host or post-PP warm pass.
+-inline void warm(void* dst, const void* src, size_t bytes, cudaStream_t compute,
+-                 int old, int e, std::vector<int>& map, std::vector<int>& slots) {
+-    check(cudaMemcpyAsync(dst,src,bytes,cudaMemcpyDeviceToDevice,compute));
+-    slots[map[old]]=e;
+-    map[e]=map[old];
+-    map[old]=-1;
+-}
+-
+-// Spread copy opportunities over the entire model instead of always filling
+-// the budget with early layers. Empty opportunities carry forward this step.
+-struct Round {
+-    int limit=0, left=0, visit=0, offset=0;
+-    void begin(int budget) {
+-        limit=left=budget;
+-        visit=0;
+-        offset=(offset+1)%28;
+-    }
+-    bool eligible() {
+-        int i=visit++;
+-        return left>0 && i*limit + offset >= (limit-left+1)*28 - limit;
+-    }
+-};
+-
+-} // namespace strata::nemochonk::live
++// W1 LCM shim (owner plan 2026-12-20): the live policy lives in strata/core now;
++// this copy is only the nemochonk namespace alias, so includers stay untouched.
++// Behaviour is bit-identical: the policy body was lifted to core in S2 step 1 (A.1).
++#include "strata/core/live_cache.hpp"
++
++namespace strata::nemochonk {
++namespace live = strata::core::live;
++} // namespace strata::nemochonk
+\ No newline at end of file
+diff --git a/engine/tests/core/epoch_coordinator_test.cpp b/engine/tests/core/epoch_coordinator_test.cpp
+new file mode 100644
+index 000000000..4f7855bdb
+--- /dev/null
++++ b/engine/tests/core/epoch_coordinator_test.cpp
+@@ -0,0 +1,56 @@
++// W1 LCM (owner plan 2026-12-20, serene-delta-moorhen.md): unit test of the common
++// epoch coordinator.  It checks engine/include/strata/core/epoch_coordinator.hpp:
++// publish/generation, arrivals across threads, back-to-back generations, the empty
++// batch and the wait_done timeout (host-only, no engine library).
++//
++//     cmake --build <build-dir> --target epoch_coordinator_test && epoch_coordinator_test
++
++#include <atomic>
++#include <cstdio>
++#include <thread>
++#include <vector>
++
++#include "strata/core/epoch_coordinator.hpp"
++
++static bool test_epoch_coordinator() {
++    bool ok = true;
++    strata::sync::EpochCoordinator ec;
++
++    // (a) basic generation: four arrivals finish it.
++    const int64_t g1 = ec.publish(4);
++    std::vector<std::thread> th;
++    for (int i = 0; i < 4; ++i)
++        th.emplace_back([&ec] { ec.arrive_and_check(); });
++    for (auto& t : th) t.join();
++    th.clear();
++    ok &= g1 == 1 && ec.generation() == 1 && ec.done() == 4 && ec.wait_done(100, 1000000);
++
++    // (b) back-to-back generations keep their own counters.
++    const int64_t g2 = ec.publish(3);
++    for (int i = 0; i < 3; ++i)
++        th.emplace_back([&ec] { ec.arrive_and_check(); });
++    for (auto& t : th) t.join();
++    th.clear();
++    ok &= g2 == 2 && ec.generation() == 2 && ec.done() == 3 && ec.wait_done(100, 1000000);
++
++    // (c) empty batch: done() >= total() holds immediately.
++    ec.publish(0);
++    ok &= ec.done() == 0 && ec.wait_done(100, 1000000);
++
++    // (d) wait_done timeout: one of two arrivals, the wait gives up and reports false.
++    //     Both arrivals are from this thread so the race cannot flip the verdict.
++    ec.publish(2);
++    ec.arrive_and_check();
++    const bool timed_out = !ec.wait_done(100, 50000);
++    ec.arrive_and_check();
++    ok &= timed_out && ec.done() == 2 && ec.wait_done(100, 1000000);
++
++    std::printf("[PASS/CHECK] epoch coordinator: gen, arrivals, back-to-back, empty, timeout ok=%d\n", int(ok));
++    return ok;
++}
++
++int main() {
++    const bool ok = test_epoch_coordinator();
++    std::printf("epoch_coordinator_test: %s\n", ok ? "PASS" : "FAIL");
++    return ok ? 0 : 1;
++}
+\ No newline at end of file

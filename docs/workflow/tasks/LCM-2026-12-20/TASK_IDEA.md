@@ -1,0 +1,9 @@
+# TASK_IDEA LCM-2026-12-20
+
+- goal: W1 «LCM» — унифицировать источник live-политики: `src/nemochonk/engine/live_cache.hpp` становится шимом над `include/strata/core/live_cache.hpp` (один источник политики, минус дубль 120 строк), и завести общесерверный примитив `include/strata/core/epoch_coordinator.hpp` (паттерн epoch+spin+done из `ncx/ncx_cpu_expert.cpp:193-202`) с юнит-тестом `tests/core/epoch_coordinator_test.cpp`.
+- idea_algorithm: (a) шим: файл `engine/live_cache.hpp` заменяет содержимое на `#include "strata/core/live_cache.hpp"` + `namespace strata::nemochonk { namespace live = strata::core::live; }` + шапку `// engine: live_cache.hpp`; includers (block_stats_adapter.hpp:12, engine_part01.cuh:7, unit_test_part01.cuh:5) и EXISTS-гейт strata_gpu_engine.cmake:401 НЕ трогаем; диф сверен лично (отличия nemochonk-копии от core: шапка, namespace, `512`→`kLiveMaxExperts`, финальный перевод строки — по дифу 20.12); (b) EpochCoordinator: header-only класс в `strata::sync` — publish(n) поднимает generation и сбрасывает done, воркеры работают по generation, done-счётчик с spin-ожиданием (паттерн wake_gen/sleepers/done), без новых зависимостей; (c) тест: publish→workers→done==total, два generation подряд, пустой batch.
+- idea_diagram: idea-flow.mmd
+- constraints: поведение бит-в-бит (шим не меняет арифметику и решения слотов); SRP — новое только новыми файлами, в ядре nemochonk только шим; includers/cmake-гейты не правятся; fast 32k ≥3 OFF-diff-пусто; гейты: cuda-compile, cmake-cpu, hip-compile (configure-only, oneAPI/HIP отсутствуют), ctest (live_cache_test, nc_block_stats_adapter_test, block_stats_test, epoch_coordinator_test), nemochonk unit (76/76).
+- expected_effect: перф 0% (W1a/W1b — код-гигиена и примитив без потребителей); польза: один источник live-политики для всех движков, готовый примитив для async-контура (S2 V2/W3).
+- base_sha: `8a80f111199297585dfb5c53d190aa101eb6ce01`
+- branch: `task/LCM-2026-12-20`

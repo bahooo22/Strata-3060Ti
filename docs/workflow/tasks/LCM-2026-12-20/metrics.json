@@ -1,0 +1,47 @@
+{
+  "taskId": "LCM-2026-12-20",
+  "metrics": {
+    "32k": {
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id; max-new 64; greedy; base F:/tmp/build-nemo-fa-1220 vs cand F:/tmp/build-lcm-1220",
+      "baseline": {
+        "window": "32k",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id; max-new 64; greedy",
+        "pp_tok_s_median": 1284.9,
+        "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+      },
+      "runs": [
+        { "window": "32k", "side": "base", "run": 1, "rc": 0, "pp_tok_s": 1284.9, "prompt_total_s": 24.91, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "base", "run": 2, "rc": 0, "pp_tok_s": 1284.3, "prompt_total_s": 24.92, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "base", "run": 3, "rc": 0, "pp_tok_s": 1287.6, "prompt_total_s": 24.85, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 1, "rc": 0, "pp_tok_s": 1283.9, "prompt_total_s": 24.92, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 2, "rc": 0, "pp_tok_s": 1286.7, "prompt_total_s": 24.87, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 3, "rc": 0, "pp_tok_s": 1284.6, "prompt_total_s": 24.91, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "ThinkingCap nemotron IQ4_XS (default path)",
+      "baseline": { "window": "160k", "profile": "ThinkingCap nemotron IQ4_XS (default path)" },
+      "runs": [
+        {
+          "window": "160k",
+          "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da2814… identical base vs cand); W1-патч не трогает nemotron/qwen runtime-код (шим live_cache + новый header strata::sync, ни один includer default-пути их не использует)",
+          "note": "решение progress: структурная волна W1 (шим + EpochCoordinator-фундамент для S2-остатков), LLM-окна — паритет by construction"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "ThinkingCap nemotron IQ4_XS (default path)",
+      "baseline": { "window": "200k", "profile": "ThinkingCap nemotron IQ4_XS (default path)" },
+      "runs": [
+        {
+          "window": "200k",
+          "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da2814… identical base vs cand); W1-патч не трогает nemotron/qwen runtime-код",
+          "note": "решение progress: структурная волна W1; 200k-окно замерялось на main 8a80f1111 (гейт W9, AUDIT-08) — патч на него не влияет"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

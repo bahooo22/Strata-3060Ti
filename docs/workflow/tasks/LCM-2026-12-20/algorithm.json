@@ -1,0 +1,21 @@
+{
+  "taskId": "LCM-2026-12-20",
+  "title": "W1 LCM: шим live_cache + EpochCoordinator",
+  "nodes": [
+    { "id": "start", "label": "Старт: база 8a80f1111", "shape": "start" },
+    { "id": "shim", "label": "шим live_cache.hpp → core + namespace-alias", "shape": "process" },
+    { "id": "epoch", "label": "EpochCoordinator: publish/arrive/wait_done", "shape": "process" },
+    { "id": "cmake", "label": "cmake: цель epoch_coordinator_test", "shape": "process" },
+    { "id": "tests", "label": "4 детерминированных кейса теста", "shape": "process" },
+    { "id": "gates", "label": "гейты: cuda-compile, ctest 5/5, nc_unit, cmake-cpu, fast-32k", "shape": "decision" },
+    { "id": "merge", "label": "ff-only merge в main + ритуальный коммит", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "shim" },
+    { "from": "shim", "to": "epoch" },
+    { "from": "epoch", "to": "cmake" },
+    { "from": "cmake", "to": "tests" },
+    { "from": "tests", "to": "gates" },
+    { "from": "gates", "to": "merge" }
+  ]
+}

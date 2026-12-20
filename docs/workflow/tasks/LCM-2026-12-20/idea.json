@@ -1,0 +1,24 @@
+{
+  "taskId": "LCM-2026-12-20",
+  "title": "Идея W1 LCM: шим live_cache + EpochCoordinator",
+  "nodes": [
+    {"id": "start", "label": "Старт: main 8a80f1111", "shape": "start"},
+    {"id": "asis", "label": "as-is: дубль Policy в nemochonk/engine/live_cache.hpp (120 строк) + core/live_cache.hpp (122)", "shape": "process"},
+    {"id": "shim", "label": "шим: include core + namespace alias strata::nemochonk::live", "shape": "process"},
+    {"id": "includers", "label": "includers и cmake-гейт не трогаем", "shape": "process"},
+    {"id": "epoch", "label": "новый core-файл: strata::sync::EpochCoordinator (epoch+spin+done, паттерн ncx_cpu_expert.cpp:193-202)", "shape": "process"},
+    {"id": "test", "label": "tests/core/epoch_coordinator_test.cpp", "shape": "process"},
+    {"id": "gates", "label": "гейты: cuda-compile, cmake-cpu, hip-configure, ctest-срез, nemochonk unit 76/76, fast 32k >=3 OFF bit-exact", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "asis"},
+    {"from": "asis", "to": "shim"},
+    {"from": "asis", "to": "epoch"},
+    {"from": "shim", "to": "includers"},
+    {"from": "epoch", "to": "test"},
+    {"from": "includers", "to": "gates"},
+    {"from": "test", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}
