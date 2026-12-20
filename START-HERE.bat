@@ -52,7 +52,13 @@ set "PYTHONHOME="
 set "PYTHONPATH="
 rem one block, read before it runs: setup.py --update pulls the newest code, which can change this very file
 (
-  if exist fork_setup.py (
+  rem fork_config.py is the config door (owner 2026-12-20): terminal/strata-fork-config.json,
+  rem confirmed field by field; rc 3 = no local build ready -> the normal setup.py starts
+  if exist fork_config.py (
+    "python\python.exe" fork_config.py %*
+    if not errorlevel 3 ( if errorlevel 1 pause & exit /b )
+    if not errorlevel 3 exit /b
+  ) else if exist fork_setup.py (
     "python\python.exe" fork_setup.py %*
     if not errorlevel 3 ( if errorlevel 1 pause & exit /b )
     echo   no local fork build is ready: the normal setup starts
@@ -65,7 +71,13 @@ rem one block, read before it runs: setup.py --update pulls the newest code, whi
 :run
 rem one block, read before it runs: setup.py --update pulls the newest code, which can change this very file
 (
-  if exist fork_setup.py (
+  rem fork_config.py is the config door (owner 2026-12-20): terminal/strata-fork-config.json,
+  rem confirmed field by field; rc 3 = no local build ready -> the normal setup.py starts
+  if exist fork_config.py (
+    ".venv\Scripts\python.exe" fork_config.py %*
+    if not errorlevel 3 ( if errorlevel 1 pause & exit /b )
+    if not errorlevel 3 exit /b
+  ) else if exist fork_setup.py (
     ".venv\Scripts\python.exe" fork_setup.py %*
     if not errorlevel 3 ( if errorlevel 1 pause & exit /b )
     echo   no local fork build is ready: the normal setup starts
