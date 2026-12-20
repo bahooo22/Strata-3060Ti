@@ -1,0 +1,30 @@
+{
+  "taskId": "S4-CONTOURS-2026-12-20",
+  "title": "W2 S4-CONTOURS: скоринговая эвикция, лог резервов, ранжирование промоута, env-проброс",
+  "nodes": [
+    { "id": "start", "label": "Старт: база 46da00d5a (W1 LCM)", "shape": "start" },
+    { "id": "a_pool", "label": "(a) BlockPool: скоринговая жертва через ScorerIndexer (обход mu_)", "shape": "process" },
+    { "id": "a_test", "label": "(a) block_pool_scorer_test: 4 кейса", "shape": "process" },
+    { "id": "b_log", "label": "(b) BlockStatsLog: хуки slot_reserve + STRATA_BLOCK_STATS", "shape": "process" },
+    { "id": "c_q4", "label": "(c) q4_elastic: rank_next промоута за STRATA_Q4_SCORER_INDEXER=1", "shape": "process" },
+    { "id": "c_test", "label": "(c) q4_scorer_indexer_test: 3 кейса", "shape": "process" },
+    { "id": "d_srv", "label": "(d) server.py: configure_block_stats_env (2 call sites)", "shape": "process" },
+    { "id": "d_test", "label": "(d) test_block_stats_env_passthrough", "shape": "process" },
+    { "id": "gates", "label": "гейты: py 56/56, ctest 17/17, cuda-compile, cmake-cpu, q4_elastic.obj", "shape": "decision" },
+    { "id": "merge", "label": "ff-only merge в main + ритуальный коммит", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "a_pool" },
+    { "from": "a_pool", "to": "a_test" },
+    { "from": "start", "to": "b_log" },
+    { "from": "start", "to": "c_q4" },
+    { "from": "c_q4", "to": "c_test" },
+    { "from": "start", "to": "d_srv" },
+    { "from": "d_srv", "to": "d_test" },
+    { "from": "a_test", "to": "gates" },
+    { "from": "b_log", "to": "gates" },
+    { "from": "c_test", "to": "gates" },
+    { "from": "d_test", "to": "gates" },
+    { "from": "gates", "to": "merge" }
+  ]
+}

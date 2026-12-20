@@ -17,7 +17,8 @@ from strata_cli.cli import main
 from strata_cli.client import (ClientError, Endpoint, card_link, normalize_legacy, normalize_status_only,
                                sanitize_telemetry, server_url)
 from strata_cli.render import display_width, field, render_view, safe
-from serve.server import (configure_batch_telemetry_env, parse_batch_window_sample,
+from serve.server import (configure_batch_telemetry_env, configure_block_stats_env,
+                          parse_batch_window_sample,
                           parse_stage_in_flight_sample, parse_engine_stage_line,
                           read_engine_stage_log, visible_device_order)
 
@@ -210,6 +211,20 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(env["STRATA_BATCH_TELEMETRY"], "1")
         configure_batch_telemetry_env(env, {"batch_telemetry": True}, False)
         self.assertNotIn("STRATA_BATCH_TELEMETRY", env)
+
+    def test_block_stats_env_passthrough(self):
+        # W2 S4-CONTOURS: cfg keys reach the engine env; absent/falsy leave it untouched (defaults off).
+        env = {}
+        configure_block_stats_env(env, {})
+        self.assertNotIn("STRATA_BLOCK_STATS", env)
+        self.assertNotIn("STRATA_Q4_SCORER_INDEXER", env)
+        configure_block_stats_env(env, {"block_stats_log": "F:/tmp/bs.csv", "scorer_indexer": True})
+        self.assertEqual(env["STRATA_BLOCK_STATS"], "F:/tmp/bs.csv")
+        self.assertEqual(env["STRATA_Q4_SCORER_INDEXER"], "1")
+        # falsy / wrong-typed values are ignored, previously set keys stay as they are
+        env2 = {}
+        configure_block_stats_env(env2, {"block_stats_log": "", "block_stats_log2": 5, "scorer_indexer": False})
+        self.assertEqual(env2, {})
 
     def test_batch_window_sample_distinguishes_processed_rows_from_active_slots(self):
         self.assertEqual(parse_batch_window_sample("BSTAT 3 18 9 1000\n"),

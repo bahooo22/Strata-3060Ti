@@ -1,6 +1,7 @@
 // gpu: expert slot LRU and H2D staging publish
 
 #include "internal.hpp"
+#include "stats_log.hpp"
 
 namespace strata::nemotron {
 
@@ -12,6 +13,7 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
         ++hits;
         slot_stamp[(size_t)it->second] = ++tick;
         *fresh = false;
+        BlockStatsLog::log_reserve(key, true);  // S4 step 1: hit event for the indexer's offline training
         return it->second;
     }
     ++misses;
@@ -35,6 +37,7 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     slot_map[key] = s;
     slot_stamp[(size_t)s] = ++tick;
     *fresh = true;
+    BlockStatsLog::log_reserve(key, false);  // S4 step 1: miss event (the slot had to be loaded)
     return s;
 }
 

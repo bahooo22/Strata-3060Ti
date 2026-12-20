@@ -1,0 +1,30 @@
+{
+  "taskId": "S4-CONTOURS-2026-12-20",
+  "status": "PENDING",
+  "before": {
+    "branches": [],
+    "worktrees": ["wt-w2-1220"]
+  },
+  "after": {
+    "branches": [],
+    "worktrees": []
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/S4-CONTOURS-2026-12-20"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PENDING",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "postState": {
+    "branches": [
+      "main",
+      "task/S4-CONTOURS-2026-12-20"
+    ],
+    "worktrees": []
+  }
+}

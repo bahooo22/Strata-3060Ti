@@ -1,0 +1,644 @@
+diff --git a/engine/cmake/nemotron_gguf.cmake b/engine/cmake/nemotron_gguf.cmake
+index 1f694280d..294ce660e 100644
+--- a/engine/cmake/nemotron_gguf.cmake
++++ b/engine/cmake/nemotron_gguf.cmake
+@@ -11,6 +11,7 @@ add_library(strata_nemotron STATIC
+     src/nemotron/http/json.cpp
+     src/nemotron/http/chat.cpp
+     src/nemotron/serve/serve.cpp
++    src/core/block_stats_log.cpp
+     src/nemotron/gpu/init.cu
+     src/nemotron/gpu/state.cu
+     src/nemotron/gpu/stage.cu
+diff --git a/engine/cmake/strata_gpu_engine.cmake b/engine/cmake/strata_gpu_engine.cmake
+index bbc590788..b2eec26aa 100644
+--- a/engine/cmake/strata_gpu_engine.cmake
++++ b/engine/cmake/strata_gpu_engine.cmake
+@@ -406,6 +406,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+     add_test(NAME block_pool_test COMMAND block_pool_test)
+     set_tests_properties(block_pool_test PROPERTIES TIMEOUT 60)
+   endif()
++  # W2 S4-CONTOURS (owner plan 2026-12-20, bold-meadow-rudd.md, item (a)): scorer-driven eviction victim in BlockPool.
++  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906)
++    set_source_files_properties(tests/core/block_pool_scorer_test.cpp PROPERTIES LANGUAGE CUDA)
++    add_executable(block_pool_scorer_test tests/core/block_pool_scorer_test.cpp)
++    target_include_directories(block_pool_scorer_test PRIVATE include)
++    target_link_libraries(block_pool_scorer_test PRIVATE CUDA::cudart Threads::Threads)
++    add_test(NAME block_pool_scorer_test COMMAND block_pool_scorer_test)
++    set_tests_properties(block_pool_scorer_test PROPERTIES TIMEOUT 60)
++  endif()
+   # S3 step 4 (owner plan 2026-12-20, bold-meadow-rudd.md): nemochonk StatsProvider adapter unit test.
+   if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/nemochonk/engine/live_cache.hpp")
+     set_source_files_properties(tests/nemochonk/nc_block_stats_adapter_test.cpp PROPERTIES LANGUAGE CUDA)
+@@ -442,6 +451,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
+     add_test(NAME q4_block_stats_adapter_test COMMAND q4_block_stats_adapter_test)
+     set_tests_properties(q4_block_stats_adapter_test PROPERTIES TIMEOUT 60)
+   endif()
++  # W2 S4-CONTOURS (owner plan 2026-12-20, bold-meadow-rudd.md, item (c)): q4lite scorer wiring (Q4StatsProvider -> ScorerIndexer).
++  if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/q4lite/q4_elastic.hpp")
++    set_source_files_properties(tests/q4lite/q4_scorer_indexer_test.cpp PROPERTIES LANGUAGE CUDA)
++    add_executable(q4_scorer_indexer_test tests/q4lite/q4_scorer_indexer_test.cpp)
++    target_include_directories(q4_scorer_indexer_test PRIVATE include src/q4lite)
++    target_link_libraries(q4_scorer_indexer_test PRIVATE CUDA::cudart Threads::Threads)
++    add_test(NAME q4_scorer_indexer_test COMMAND q4_scorer_indexer_test)
++    set_tests_properties(q4_scorer_indexer_test PROPERTIES TIMEOUT 60)
++  endif()
+   # S3 step 8 (owner plan 2026-12-20, bold-meadow-rudd.md): qwen35 StatsProvider adapter unit test.
+   if(STRATA_BUILD_TESTS AND STRATA_ENABLE_CUDA AND NOT STRATA_HIP_GFX906 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/qwen35/q36_engine.cu")
+     set_source_files_properties(tests/qwen35/q36_block_stats_adapter_test.cpp PROPERTIES LANGUAGE CUDA)
+diff --git a/engine/include/strata/core/block_pool.hpp b/engine/include/strata/core/block_pool.hpp
+index 1f6c26f14..ed018fd8f 100644
+--- a/engine/include/strata/core/block_pool.hpp
++++ b/engine/include/strata/core/block_pool.hpp
+@@ -16,6 +16,7 @@
+ #include <mutex>
+ 
+ #include "strata/core/block_stats.hpp"
++#include "strata/core/scorer_indexer.hpp"
+ 
+ namespace strata::core {
+ 
+@@ -59,9 +60,22 @@ public:
+         return it != key_to_slot_.end() ? it->second : -1;
+     }
+ 
++    /// Bind the trained scorer (optional). Call once during setup, before concurrent use: the pointer is
++    /// read under mu_ but never changes afterwards, so no synchronization is needed for the bind itself.
++    void attach_scorer(const ScorerIndexer* indexer) { indexer_ = indexer; }
++
++    /// The request shape the scorer ranks against (evict_order inputs). Stored under mu_; default 0/0.
++    void set_request_context(int request_type, int context_pos) {
++        std::lock_guard<std::mutex> lk(mu_);
++        request_type_ = request_type;
++        context_pos_ = context_pos;
++    }
++
+     /// Mark a block as resident (called by engine after successful load).
++    /// With an attached scorer the eviction victim is the lowest P(hit) resident key (evict_order,
++    /// stable); without one the coldest by last_used (the pre-scorer default, bit-identical).
+     void mark_resident(int64_t key, int slot_idx, bool pinned = false) {
+-        std::lock_guard<std::mutex> lk(mu_);
++        std::unique_lock<std::mutex> lk(mu_);
+         auto it = key_to_slot_.find(key);
+         if (it != key_to_slot_.end()) {
+             // Update existing slot
+@@ -71,7 +85,33 @@ public:
+         }
+         // Evict if full (unless pinned)
+         if (static_cast<int64_t>(resident_.size()) >= max_blocks_) {
+-            evict_coldest();
++            if (indexer_) {
++                // Trap (owner plan 2026-12-20, W2): get_resident_keys() takes the same mu_ and the mutex is
++                // not recursive - the keys are copied here and the scoring runs after the lock is released.
++                std::vector<int64_t> keys;
++                std::unordered_map<int64_t, char> pin_of;
++                keys.reserve(resident_.size());
++                pin_of.reserve(resident_.size());
++                for (const auto& slot : resident_) {
++                    keys.push_back(slot.key);
++                    pin_of[slot.key] = slot.pinned ? 1 : 0;
++                }
++                const int request_type = request_type_;
++                const int context_pos = context_pos_;
++                lk.unlock();
++                const std::vector<int64_t> order = indexer_->evict_order(keys, request_type, context_pos);
++                int64_t victim = -1;
++                for (int64_t k : order) {
++                    auto pit = pin_of.find(k);
++                    if (pit != pin_of.end() && pit->second) continue;  // pinned blocks survive any ranking
++                    victim = k;
++                    break;
++                }
++                lk.lock();
++                if (victim >= 0) evict_key_locked(victim);
++            } else {
++                evict_coldest_locked();
++            }
+         }
+         int slot = static_cast<int>(resident_.size());
+         resident_.push_back(BlockSlot(key, slot_idx, next_tick_++, pinned));
+@@ -81,16 +121,7 @@ public:
+     /// Mark a block as evicted (called by engine after eviction).
+     void mark_evicted(int64_t key) {
+         std::lock_guard<std::mutex> lk(mu_);
+-        auto it = key_to_slot_.find(key);
+-        if (it == key_to_slot_.end()) return;
+-        int slot = it->second;
+-        key_to_slot_.erase(it);
+-        // Compact: move last element into freed slot
+-        if (slot < static_cast<int>(resident_.size()) - 1) {
+-            resident_[slot] = resident_.back();
+-            key_to_slot_[resident_[slot].key] = slot;
+-        }
+-        resident_.pop_back();
++        evict_key_locked(key);
+     }
+ 
+     /// Update last_used tick for a resident block (called on cache hit).
+@@ -132,10 +163,29 @@ protected:
+     std::vector<BlockSlot> resident_;
+     std::unordered_map<int64_t, int> key_to_slot_;  ///< key -> index in resident_
+     mutable std::mutex mu_;
++    const ScorerIndexer* indexer_ = nullptr;  ///< optional trained scorer; set once via attach_scorer
++    int request_type_ = 0;                    ///< scorer input: 0 decode / 1 prefill / 2 verify
++    int context_pos_ = 0;                     ///< scorer input: token index in the request
+ 
+ private:
++    /// Remove a resident key (mu_ held): erase the map entry and compact the vector by moving the last
++    /// element into the freed slot. Shared by mark_evicted, the coldest rule and the scorer victim.
++    bool evict_key_locked(int64_t key) {
++        auto it = key_to_slot_.find(key);
++        if (it == key_to_slot_.end()) return false;
++        int slot = it->second;
++        key_to_slot_.erase(it);
++        // Compact: move last element into freed slot
++        if (slot < static_cast<int>(resident_.size()) - 1) {
++            resident_[slot] = resident_.back();
++            key_to_slot_[resident_[slot].key] = slot;
++        }
++        resident_.pop_back();
++        return true;
++    }
++
+     /// Evict the coldest unpinned block (lowest last_used). Returns true if evicted.
+-    bool evict_coldest() {
++    bool evict_coldest_locked() {
+         if (resident_.empty()) return false;
+         int coldest_idx = -1;
+         uint64_t coldest_tick = UINT64_MAX;
+@@ -147,15 +197,7 @@ private:
+             }
+         }
+         if (coldest_idx < 0) return false;  // all pinned
+-        int64_t evicted_key = resident_[coldest_idx].key;
+-        key_to_slot_.erase(evicted_key);
+-        // Compact: move last element into freed slot
+-        if (coldest_idx < static_cast<int>(resident_.size()) - 1) {
+-            resident_[coldest_idx] = resident_.back();
+-            key_to_slot_[resident_[coldest_idx].key] = coldest_idx;
+-        }
+-        resident_.pop_back();
+-        return true;
++        return evict_key_locked(resident_[coldest_idx].key);
+     }
+ };
+ 
+diff --git a/engine/src/nemotron/gpu/stage.cu b/engine/src/nemotron/gpu/stage.cu
+index d8ea69e87..795d17dc4 100644
+--- a/engine/src/nemotron/gpu/stage.cu
++++ b/engine/src/nemotron/gpu/stage.cu
+@@ -1,6 +1,7 @@
+ // gpu: expert slot LRU and H2D staging publish
+ 
+ #include "internal.hpp"
++#include "stats_log.hpp"
+ 
+ namespace strata::nemotron {
+ 
+@@ -12,6 +13,7 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
+         ++hits;
+         slot_stamp[(size_t)it->second] = ++tick;
+         *fresh = false;
++        BlockStatsLog::log_reserve(key, true);  // S4 step 1: hit event for the indexer's offline training
+         return it->second;
+     }
+     ++misses;
+@@ -35,6 +37,7 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
+     slot_map[key] = s;
+     slot_stamp[(size_t)s] = ++tick;
+     *fresh = true;
++    BlockStatsLog::log_reserve(key, false);  // S4 step 1: miss event (the slot had to be loaded)
+     return s;
+ }
+ 
+diff --git a/engine/src/nemotron/gpu/stats_log.hpp b/engine/src/nemotron/gpu/stats_log.hpp
+new file mode 100644
+index 000000000..059380333
+--- /dev/null
++++ b/engine/src/nemotron/gpu/stats_log.hpp
+@@ -0,0 +1,52 @@
++// src/nemotron/gpu/stats_log.hpp - W2 S4-CONTOURS (owner plan 2026-12-20, bold-meadow-rudd.md, item (b)):
++// runtime block access logging for the server indexer (S4 step 1). Gate: env STRATA_BLOCK_STATS = log path;
++// every expert slot hit/miss in GpuForward::Impl::slot_reserve becomes a core::BlockAccessEvent for the
++// offline scorer training (s4_scorer_train). Header-only; the collector itself lives in src/core/block_stats_log.cpp.
++//
++// Threading contract: StatsCollector is NOT thread-safe (block_stats_log.hpp:27) - one collector belongs to
++// one request thread. log_reserve is called only from slot_reserve, the host dispatcher path (stage.cu:8),
++// which runs single-threaded on the dispatch thread; do not call it from staging workers.
++#pragma once
++
++#include <chrono>
++#include <cstdint>
++#include <cstdlib>
++#include <string>
++
++#include "strata/core/block_stats_log.hpp"
++
++namespace strata::nemotron {
++
++struct BlockStatsLog {
++    /// Log path from env STRATA_BLOCK_STATS; empty string = logging disabled (the default).
++    static const std::string& path() {
++        static const std::string p = [] {
++            const char* e = std::getenv("STRATA_BLOCK_STATS");
++            return e != nullptr ? std::string(e) : std::string();
++        }();
++        return p;
++    }
++
++    static bool enabled() { return !path().empty(); }
++
++    /// One hit/miss event for the canonical expert key (layer * n_expert + expert). request_id, context_pos,
++    /// request_type and heat stay 0: the stage LRU tracks slot hits/misses only, not per-key heat
++    /// (accepted remainder, owner plan 2026-12-20 W2). Events buffer in the collector and flush on
++    /// threshold (1000) or at process exit.
++    static void log_reserve(int64_t block_key, bool hit) {
++        if (!enabled()) return;
++        static strata::core::StatsCollector collector;
++        static const bool opened = collector.open(path());
++        if (!opened) return;
++        strata::core::BlockAccessEvent ev;
++        ev.block_key = block_key;
++        ev.hit = hit;
++        ev.timestamp_us = static_cast<uint64_t>(
++            std::chrono::duration_cast<std::chrono::microseconds>(
++                std::chrono::system_clock::now().time_since_epoch())
++                .count());
++        collector.log(ev);
++    }
++};
++
++}  // namespace strata::nemotron
+\ No newline at end of file
+diff --git a/engine/src/q4lite/q4_elastic.cu b/engine/src/q4lite/q4_elastic.cu
+index 6f0ff3405..d97fcb6c7 100644
+--- a/engine/src/q4lite/q4_elastic.cu
++++ b/engine/src/q4lite/q4_elastic.cu
+@@ -3,8 +3,10 @@
+ #include "q4_bw.hpp"
+ #include "q4_halo.hpp"
+ #include "q4_specmoeoff.hpp"
++#include "q4_block_stats_adapter.hpp"
+ 
+ #include "strata/core/vmm.hpp"
++#include "strata/core/scorer_indexer.hpp"
+ #include "strata/platform/direct_file.hpp"
+ #include "strata/q4lite/q4_file.hpp"
+ 
+@@ -18,6 +20,7 @@
+ #include <cmath>
+ #include <filesystem>
+ #include <map>
++#include <memory>
+ #include <numeric>
+ 
+ namespace strata::q4lite {
+@@ -153,6 +156,12 @@ struct ElasticExperts::Impl {
+     const uint8_t** h_null_pinned = nullptr;   // pinned single nullptr for async d_vram_slab_ptrs clear
+     std::vector<AsyncSwapPair> active_swaps;
+     double async_tokens_pending = 0.0;
++    // ---- W2 S4-CONTOURS (item (c)): scorer-gated promotion ranking (STRATA_Q4_SCORER_INDEXER=1).
++    // The provider points into score/longterm below (Impl is heap-allocated once, the vector objects never move);
++    // scorer_idx stays null when the env gate is off - the default path is untouched.
++    bool scorer_tried = false;
++    std::unique_ptr<Q4StatsProvider> scorer_prov;
++    std::unique_ptr<strata::core::ScorerIndexer> scorer_idx;
+ 
+     void drain_async() {
+         if (async_st == AsyncState::Idle) return;
+@@ -733,6 +742,20 @@ bool ElasticExperts::tick(int n_tokens, cudaStream_t s, std::string& err) {
+     // Zero cudaStreamSynchronize on compute stream `s`; 100% race-free two-step demote/promote!
+     if (specmoeoff::async_elastic_on() && !I.async_failed) {
+         const size_t n = static_cast<size_t>(I.n_exp_total);
++        // W2 S4-CONTOURS (item (c)): latch the STRATA_Q4_SCORER_INDEXER gate once. Flat expert index space:
++        // the provider maps key -> score[key] with (layer=1, expert=n), so rank_next/evict_order see keys 0..n-1.
++        // No weights file is wired yet (the nightly job trains server-side, S4 step 3): every score is 0.5 and
++        // rank_next degenerates to the stable input order - exactly the score-desc sort below. The gate is the
++        // plumbing for the trained scorer, not a behavior change by itself.
++        if (!I.scorer_tried) {
++            I.scorer_tried = true;
++            const char* se = std::getenv("STRATA_Q4_SCORER_INDEXER");
++            if (se != nullptr && std::strcmp(se, "1") == 0 && n > 0) {
++                I.scorer_prov = std::make_unique<Q4StatsProvider>(&I.score, &I.longterm, 1, static_cast<int64_t>(n));
++                I.scorer_idx = std::make_unique<strata::core::ScorerIndexer>();
++                I.scorer_idx->attach(I.scorer_prov.get(), 1, static_cast<int64_t>(n), 1);
++            }
++        }
+         if (!I.async_inited) {
+             I.async_inited = true;
+             uint64_t max_b = 0;
+@@ -806,6 +829,15 @@ bool ElasticExperts::tick(int n_tokens, cudaStream_t s, std::string& err) {
+                     auto& host = kv.second.second;
+                     std::sort(card.begin(), card.end(), [&](uint32_t a, uint32_t b) { return I.score[a] < I.score[b]; });
+                     std::sort(host.begin(), host.end(), [&](uint32_t a, uint32_t b) { return I.score[a] > I.score[b]; });
++                    if (I.scorer_idx) {
++                        // W2 (c): the scorer re-ranks the promotion candidates by P(hit) descending, stable on
++                        // ties - without weights the output is exactly the score-desc order sorted just above.
++                        std::vector<int64_t> cand(host.begin(), host.end());
++                        const std::vector<int64_t> ranked = I.scorer_idx->rank_next(cand, max_batch, 0, 0);
++                        host.clear();
++                        host.reserve(ranked.size());
++                        for (int64_t k : ranked) host.push_back(static_cast<uint32_t>(k));
++                    }
+                     for (size_t i = 0; i < card.size() && i < host.size() && static_cast<int>(I.active_swaps.size()) < max_batch; ++i) {
+                         const uint32_t A = card[i], B = host[i];
+                         if (!(I.score[B] >= 1.0f && I.score[B] > I.score[A] * 1.5f + 0.5f)) break;
+diff --git a/engine/tests/core/block_pool_scorer_test.cpp b/engine/tests/core/block_pool_scorer_test.cpp
+new file mode 100644
+index 000000000..09ab70837
+--- /dev/null
++++ b/engine/tests/core/block_pool_scorer_test.cpp
+@@ -0,0 +1,121 @@
++// W2 S4-CONTOURS (owner plan 2026-12-20, bold-meadow-rudd.md, item (a)): unit test for the
++// scorer-driven eviction victim in BlockPool - with an attached ScorerIndexer the evicted block is
++// the lowest P(hit) resident key (pinned ones survive), without one the coldest-by-last_used default
++// stays bit-identical. Deterministic: fake provider, handcrafted weights, no GPU, no model files.
++// The scorer path must not deadlock: keys are copied under mu_ and evict_order runs after unlock
++// (get_resident_keys takes the same non-recursive mutex - calling it there would hang; ctest TIMEOUT 60).
++//
++//     cmake --build <build-dir> --target block_pool_scorer_test && block_pool_scorer_test
++
++#include <cstdio>
++#include <string>
++#include <vector>
++
++#include "strata/core/block_pool.hpp"
++
++namespace pool = strata::core;
++
++// Fake engine stats: even keys are hot (heat 60000), odd keys cold (heat 1000).
++struct FakeProvider : pool::StatsProvider {
++    bool get_stats(int64_t key, pool::BlockStats& out) const override {
++        out.key = key;
++        out.hits = 0;
++        out.misses = 0;
++        out.last_used = 0;
++        out.heat = (key % 2 == 0) ? 60000u : 1000u;
++        return true;
++    }
++    void get_all_keys(std::vector<int64_t>& keys_out) const override { keys_out.clear(); }
++};
++
++// Handcrafted scorer: score = sigmoid(10 * heat_norm - 5) -> hot keys ~0.984, cold ~0.008.
++static bool write_hot_cold_weights(const std::string& path) {
++    pool::LogisticScorer m;
++    m.init(5);
++    m.w = {0.0f, 0.0f, 10.0f, 0.0f, 0.0f};
++    m.b = -5.0f;
++    return m.save(path);
++}
++
++static bool test_default_coldest() {
++    bool ok = true;
++    pool::BlockPool bp;
++    bp.init(2);
++    bp.mark_resident(10, 0, false);
++    bp.mark_resident(20, 1, false);
++    bp.touch(10);  // 10 becomes fresher than 20
++    bp.mark_resident(30, 2, false);
++    ok &= bp.is_resident(10) >= 0 && bp.is_resident(30) >= 0;
++    ok &= bp.is_resident(20) == -1;  // coldest by last_used evicted (pre-scorer contract)
++    std::printf("[PASS/CHECK] default_coldest: %d\n", int(ok));
++    return ok;
++}
++
++static bool test_scorer_victim() {
++    bool ok = true;
++    const std::string weights_path = "F:/tmp/s4_pool_scorer_test.txt";
++    ok &= write_hot_cold_weights(weights_path);
++    FakeProvider provider;
++    pool::ScorerIndexer idx;
++    ok &= idx.load_weights(weights_path);
++    idx.attach(&provider, 48, 64, 100000);
++
++    pool::BlockPool bp;
++    bp.init(2);
++    bp.attach_scorer(&idx);
++    bp.set_request_context(0, 0);
++    bp.mark_resident(1, 0, false);  // odd: cold
++    bp.mark_resident(2, 1, false);  // even: hot
++    bp.mark_resident(3, 2, false);  // forces an eviction: key 1 (lowest P(hit)) must go
++    ok &= bp.is_resident(1) == -1;
++    ok &= bp.is_resident(2) >= 0 && bp.is_resident(3) >= 0;
++    std::printf("[PASS/CHECK] scorer_victim: %d\n", int(ok));
++    return ok;
++}
++
++static bool test_pinned_survives() {
++    bool ok = true;
++    const std::string weights_path = "F:/tmp/s4_pool_scorer_test.txt";
++    FakeProvider provider;
++    pool::ScorerIndexer idx;
++    ok &= idx.load_weights(weights_path);
++    idx.attach(&provider, 48, 64, 100000);
++
++    pool::BlockPool bp;
++    bp.init(2);
++    bp.attach_scorer(&idx);
++    bp.mark_resident(1, 0, true);   // odd: cold AND pinned - first in evict_order but must survive
++    bp.mark_resident(6, 1, false);  // even: hot, unpinned - the actual victim
++    bp.mark_resident(7, 2, false);
++    ok &= bp.is_resident(1) >= 0;
++    ok &= bp.is_resident(6) == -1;
++    ok &= bp.is_resident(7) >= 0;
++    std::printf("[PASS/CHECK] pinned_survives: %d\n", int(ok));
++    return ok;
++}
++
++static bool test_no_weights_stable_order() {
++    bool ok = true;
++    FakeProvider provider;
++    pool::ScorerIndexer idx;  // no weights loaded: every score 0.5, evict_order stable on input order
++    idx.attach(&provider, 48, 64, 100000);
++
++    pool::BlockPool bp;
++    bp.init(2);
++    bp.attach_scorer(&idx);
++    bp.mark_resident(10, 0, false);
++    bp.mark_resident(20, 1, false);
++    bp.touch(10);  // coldest-by-tick would evict 20; the scorer's stable order evicts the first resident, 10
++    bp.mark_resident(30, 2, false);
++    ok &= bp.is_resident(10) == -1;
++    ok &= bp.is_resident(20) >= 0 && bp.is_resident(30) >= 0;
++    std::printf("[PASS/CHECK] no_weights_stable_order: %d\n", int(ok));
++    return ok;
++}
++
++int main() {
++    const bool ok = test_default_coldest() && test_scorer_victim() && test_pinned_survives() &&
++                    test_no_weights_stable_order();
++    std::printf("block_pool_scorer_test: %s\n", ok ? "PASS" : "FAIL");
++    return ok ? 0 : 1;
++}
+\ No newline at end of file
+diff --git a/engine/tests/q4lite/q4_scorer_indexer_test.cpp b/engine/tests/q4lite/q4_scorer_indexer_test.cpp
+new file mode 100644
+index 000000000..f386c33be
+--- /dev/null
++++ b/engine/tests/q4lite/q4_scorer_indexer_test.cpp
+@@ -0,0 +1,90 @@
++// W2 S4-CONTOURS (owner plan 2026-12-20, bold-meadow-rudd.md, item (c)): unit test for the q4lite
++// scorer wiring - Q4StatsProvider (flat expert key space, layer=1) feeding ScorerIndexer::rank_next /
++// evict_order the way ElasticExperts::tick ranks promotion candidates. Deterministic: fake score
++// vectors, handcrafted weights, no GPU, no model files.
++//
++//     cmake --build <build-dir> --target q4_scorer_indexer_test && q4_scorer_indexer_test
++
++#include <cstdio>
++#include <string>
++#include <vector>
++
++#include "q4_block_stats_adapter.hpp"
++#include "strata/core/scorer_indexer.hpp"
++
++namespace q4 = strata::q4lite;
++namespace stats = strata::core;
++
++// Handcrafted scorer: score = sigmoid(10 * heat_norm - 5) -> hot keys ~0.993, cold ~0.008.
++static bool write_hot_cold_weights(const std::string& path) {
++    stats::LogisticScorer m;
++    m.init(5);
++    m.w = {0.0f, 0.0f, 10.0f, 0.0f, 0.0f};
++    m.b = -5.0f;
++    return m.save(path);
++}
++
++static bool test_flat_key_space() {
++    bool ok = true;
++    // The tick uses a flat expert index space: provider(1 layer, n experts) -> keys 0..n-1.
++    q4::Q4StatsProvider prov(nullptr, nullptr, 1, 8);
++    std::vector<int64_t> keys;
++    prov.get_all_keys(keys);
++    ok &= keys.size() == 8;
++    for (int64_t i = 0; i < 8; ++i) ok &= keys[static_cast<size_t>(i)] == i;
++    // heat cap: score >= 4095 saturates to uint16 max.
++    std::vector<float> score(8, 0.0f);
++    score[3] = 5000.0f;
++    q4::Q4StatsProvider prov2(&score, nullptr, 1, 8);
++    stats::BlockStats bs{};
++    ok &= prov2.get_stats(3, bs) && bs.heat == 65535u;
++    score[3] = 62.5f;  // heat 1000
++    ok &= prov2.get_stats(3, bs) && bs.heat == 1000u;
++    std::printf("[PASS/CHECK] flat_key_space: %d\n", int(ok));
++    return ok;
++}
++
++static bool test_rank_and_evict() {
++    bool ok = true;
++    const std::string weights_path = "F:/tmp/s4_q4_scorer_test.txt";
++    ok &= write_hot_cold_weights(weights_path);
++
++    std::vector<float> score(16, 0.0f);
++    std::vector<float> longterm(16, 0.0f);
++    score[3] = 5000.0f;   // hot: heat capped 65535
++    score[11] = 62.5f;    // cold: heat 1000
++    q4::Q4StatsProvider prov(&score, &longterm, 1, 16);
++    stats::ScorerIndexer idx;
++    ok &= idx.load_weights(weights_path);
++    idx.attach(&prov, 1, 16, 1);
++
++    // rank_next: P(hit) descending - the hot key first, top_n clamps.
++    std::vector<int64_t> r = idx.rank_next({11, 3, 5}, 1, 0, 0);
++    ok &= r.size() == 1 && r[0] == 3;
++    // evict_order: ascending P(hit) - the cold key comes out first.
++    std::vector<int64_t> e = idx.evict_order({3, 11}, 0, 0);
++    ok &= e.size() == 2 && e[0] == 11 && e[1] == 3;
++    // Stable ties: equal scores keep the input order (both cold here).
++    std::vector<int64_t> e2 = idx.evict_order({5, 7, 9}, 0, 0);
++    ok &= e2.size() == 3 && e2[0] == 5 && e2[1] == 7 && e2[2] == 9;
++    std::printf("[PASS/CHECK] rank_and_evict: %d\n", int(ok));
++    return ok;
++}
++
++static bool test_no_weights_stable() {
++    bool ok = true;
++    std::vector<float> score(8, 100.0f);
++    q4::Q4StatsProvider prov(&score, nullptr, 1, 8);
++    stats::ScorerIndexer idx;  // no weights: every score 0.5, rankings stable on input order
++    idx.attach(&prov, 1, 8, 1);
++    std::vector<int64_t> r = idx.rank_next({4, 2, 6}, 2, 0, 0);
++    ok &= r.size() == 2 && r[0] == 4 && r[1] == 2;
++    std::printf("[PASS/CHECK] no_weights_stable: %d\n", int(ok));
++    return ok;
++}
++
++int main() {
++    const bool ok = test_flat_key_space() && test_rank_and_evict() && test_no_weights_stable();
++    std::printf("q4_scorer_indexer_test: %s\n", ok ? "PASS" : "FAIL");
++    return ok ? 0 : 1;
++}
+\ No newline at end of file
+diff --git a/terminal/serve/server.py b/terminal/serve/server.py
+index 88a06fc6b..c2feeeca5 100644
+--- a/terminal/serve/server.py
++++ b/terminal/serve/server.py
+@@ -869,6 +869,18 @@ def configure_batch_telemetry_env(env: dict, cfg: dict, override: bool | None) -
+         env.pop("STRATA_BATCH_TELEMETRY", None)
+ 
+ 
++def configure_block_stats_env(env: dict, cfg: dict) -> None:
++    """W2 S4-CONTOURS: pass the S4 contours to the engine environment. cfg["block_stats_log"] (a path string)
++    becomes STRATA_BLOCK_STATS (the nemotron hit/miss event log); cfg["scorer_indexer"] True becomes
++    STRATA_Q4_SCORER_INDEXER=1 (the q4lite promotion ranking gate). Absent or falsy values leave env untouched
++    - the defaults are off."""
++    log_path = cfg.get("block_stats_log")
++    if isinstance(log_path, str) and log_path:
++        env["STRATA_BLOCK_STATS"] = log_path
++    if cfg.get("scorer_indexer") is True:
++        env["STRATA_Q4_SCORER_INDEXER"] = "1"
++
++
+ class StrataEngine:
+     """The resident engine: `strata --serve` reads `GEN <max_new> <ids>` lines and streams `T <id>` lines, then
+     `DONE ...`.  Requests are serialized by the service's FIFO, so one pipe is enough.
+@@ -9723,6 +9735,7 @@ def start_engine_or_fallback(cfg: dict, exe: str, effort_end: list[str] | None,
+         exe2 = cfg2["exe"] if os.path.isabs(cfg2["exe"]) else os.path.abspath(os.path.join(cfg2.get("cwd") or ".", cfg2["exe"]))
+     env2 = child_env(cfg2, offline=offline)
+     configure_batch_telemetry_env(env2, cfg2, batch_telemetry)
++    configure_block_stats_env(env2, cfg2)
+     effort2 = effort_end_args(cfg2, exe2, tok)
+     extra2 = [*(effort2 or []), *loop_think_id_args(cfg2, exe2, tok)]
+     engine = StrataEngine(exe2, engine_args(cfg2, exe2) + extra2, cwd=cfg2.get("cwd"), log=cfg2.get("log"), env=env2, lazy=lazy,
+@@ -10379,6 +10392,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
+         # missing shard or a plugin would break the promise the flag makes.
+         env = child_env(cfg, offline=a.offline)
+         configure_batch_telemetry_env(env, cfg, a.batch_telemetry)
++        configure_block_stats_env(env, cfg)
+         sampling_defaults = sampling_defaults_from_config(cfg)
+         if sampling_defaults:
+             pretty = ", ".join(f"{k}={v}" for k, v in sampling_defaults.items())
+diff --git a/terminal/tests/terminal/test_terminal.py b/terminal/tests/terminal/test_terminal.py
+index fd590d2bb..8d0c96f8e 100644
+--- a/terminal/tests/terminal/test_terminal.py
++++ b/terminal/tests/terminal/test_terminal.py
+@@ -17,7 +17,8 @@ from strata_cli.cli import main
+ from strata_cli.client import (ClientError, Endpoint, card_link, normalize_legacy, normalize_status_only,
+                                sanitize_telemetry, server_url)
+ from strata_cli.render import display_width, field, render_view, safe
+-from serve.server import (configure_batch_telemetry_env, parse_batch_window_sample,
++from serve.server import (configure_batch_telemetry_env, configure_block_stats_env,
++                          parse_batch_window_sample,
+                           parse_stage_in_flight_sample, parse_engine_stage_line,
+                           read_engine_stage_log, visible_device_order)
+ 
+@@ -211,6 +212,20 @@ class ContractTests(unittest.TestCase):
+         configure_batch_telemetry_env(env, {"batch_telemetry": True}, False)
+         self.assertNotIn("STRATA_BATCH_TELEMETRY", env)
+ 
++    def test_block_stats_env_passthrough(self):
++        # W2 S4-CONTOURS: cfg keys reach the engine env; absent/falsy leave it untouched (defaults off).
++        env = {}
++        configure_block_stats_env(env, {})
++        self.assertNotIn("STRATA_BLOCK_STATS", env)
++        self.assertNotIn("STRATA_Q4_SCORER_INDEXER", env)
++        configure_block_stats_env(env, {"block_stats_log": "F:/tmp/bs.csv", "scorer_indexer": True})
++        self.assertEqual(env["STRATA_BLOCK_STATS"], "F:/tmp/bs.csv")
++        self.assertEqual(env["STRATA_Q4_SCORER_INDEXER"], "1")
++        # falsy / wrong-typed values are ignored, previously set keys stay as they are
++        env2 = {}
++        configure_block_stats_env(env2, {"block_stats_log": "", "block_stats_log2": 5, "scorer_indexer": False})
++        self.assertEqual(env2, {})
++
+     def test_batch_window_sample_distinguishes_processed_rows_from_active_slots(self):
+         self.assertEqual(parse_batch_window_sample("BSTAT 3 18 9 1000\n"),
+                          {"windows": 3, "processed_rows": 18, "active_rows": 9, "elapsed_ms": 1000})

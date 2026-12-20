@@ -11,6 +11,7 @@ add_library(strata_nemotron STATIC
     src/nemotron/http/json.cpp
     src/nemotron/http/chat.cpp
     src/nemotron/serve/serve.cpp
+    src/core/block_stats_log.cpp
     src/nemotron/gpu/init.cu
     src/nemotron/gpu/state.cu
     src/nemotron/gpu/stage.cu

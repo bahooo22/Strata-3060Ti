@@ -1,0 +1,24 @@
+flowchart TD
+  start(["Старт: база 46da00d5a (W1 LCM)"])
+  a_pool["(a) BlockPool: скоринговая жертва через ScorerIndexer (обход mu_)"]
+  a_test["(a) block_pool_scorer_test: 4 кейса"]
+  b_log["(b) BlockStatsLog: хуки slot_reserve + STRATA_BLOCK_STATS"]
+  c_q4["(c) q4_elastic: rank_next промоута за STRATA_Q4_SCORER_INDEXER=1"]
+  c_test["(c) q4_scorer_indexer_test: 3 кейса"]
+  d_srv["(d) server.py: configure_block_stats_env (2 call sites)"]
+  d_test["(d) test_block_stats_env_passthrough"]
+  gates{"гейты: py 56/56, ctest 17/17, cuda-compile, cmake-cpu, q4_elastic.obj"}
+  merge(["ff-only merge в main + ритуальный коммит"])
+
+  start --> a_pool
+  a_pool --> a_test
+  start --> b_log
+  start --> c_q4
+  c_q4 --> c_test
+  start --> d_srv
+  d_srv --> d_test
+  a_test --> gates
+  b_log --> gates
+  c_test --> gates
+  d_test --> gates
+  gates --> merge

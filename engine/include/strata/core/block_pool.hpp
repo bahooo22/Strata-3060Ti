@@ -16,6 +16,7 @@
 #include <mutex>
 
 #include "strata/core/block_stats.hpp"
+#include "strata/core/scorer_indexer.hpp"
 
 namespace strata::core {
 
@@ -59,9 +60,22 @@ public:
         return it != key_to_slot_.end() ? it->second : -1;
     }
 
-    /// Mark a block as resident (called by engine after successful load).
-    void mark_resident(int64_t key, int slot_idx, bool pinned = false) {
+    /// Bind the trained scorer (optional). Call once during setup, before concurrent use: the pointer is
+    /// read under mu_ but never changes afterwards, so no synchronization is needed for the bind itself.
+    void attach_scorer(const ScorerIndexer* indexer) { indexer_ = indexer; }
+
+    /// The request shape the scorer ranks against (evict_order inputs). Stored under mu_; default 0/0.
+    void set_request_context(int request_type, int context_pos) {
         std::lock_guard<std::mutex> lk(mu_);
+        request_type_ = request_type;
+        context_pos_ = context_pos;
+    }
+
+    /// Mark a block as resident (called by engine after successful load).
+    /// With an attached scorer the eviction victim is the lowest P(hit) resident key (evict_order,
+    /// stable); without one the coldest by last_used (the pre-scorer default, bit-identical).
+    void mark_resident(int64_t key, int slot_idx, bool pinned = false) {
+        std::unique_lock<std::mutex> lk(mu_);
         auto it = key_to_slot_.find(key);
         if (it != key_to_slot_.end()) {
             // Update existing slot
@@ -71,7 +85,33 @@ public:
         }
         // Evict if full (unless pinned)
         if (static_cast<int64_t>(resident_.size()) >= max_blocks_) {
-            evict_coldest();
+            if (indexer_) {
+                // Trap (owner plan 2026-12-20, W2): get_resident_keys() takes the same mu_ and the mutex is
+                // not recursive - the keys are copied here and the scoring runs after the lock is released.
+                std::vector<int64_t> keys;
+                std::unordered_map<int64_t, char> pin_of;
+                keys.reserve(resident_.size());
+                pin_of.reserve(resident_.size());
+                for (const auto& slot : resident_) {
+                    keys.push_back(slot.key);
+                    pin_of[slot.key] = slot.pinned ? 1 : 0;
+                }
+                const int request_type = request_type_;
+                const int context_pos = context_pos_;
+                lk.unlock();
+                const std::vector<int64_t> order = indexer_->evict_order(keys, request_type, context_pos);
+                int64_t victim = -1;
+                for (int64_t k : order) {
+                    auto pit = pin_of.find(k);
+                    if (pit != pin_of.end() && pit->second) continue;  // pinned blocks survive any ranking
+                    victim = k;
+                    break;
+                }
+                lk.lock();
+                if (victim >= 0) evict_key_locked(victim);
+            } else {
+                evict_coldest_locked();
+            }
         }
         int slot = static_cast<int>(resident_.size());
         resident_.push_back(BlockSlot(key, slot_idx, next_tick_++, pinned));
@@ -81,16 +121,7 @@ public:
     /// Mark a block as evicted (called by engine after eviction).
     void mark_evicted(int64_t key) {
         std::lock_guard<std::mutex> lk(mu_);
-        auto it = key_to_slot_.find(key);
-        if (it == key_to_slot_.end()) return;
-        int slot = it->second;
-        key_to_slot_.erase(it);
-        // Compact: move last element into freed slot
-        if (slot < static_cast<int>(resident_.size()) - 1) {
-            resident_[slot] = resident_.back();
-            key_to_slot_[resident_[slot].key] = slot;
-        }
-        resident_.pop_back();
+        evict_key_locked(key);
     }
 
     /// Update last_used tick for a resident block (called on cache hit).
@@ -132,10 +163,29 @@ protected:
     std::vector<BlockSlot> resident_;
     std::unordered_map<int64_t, int> key_to_slot_;  ///< key -> index in resident_
     mutable std::mutex mu_;
+    const ScorerIndexer* indexer_ = nullptr;  ///< optional trained scorer; set once via attach_scorer
+    int request_type_ = 0;                    ///< scorer input: 0 decode / 1 prefill / 2 verify
+    int context_pos_ = 0;                     ///< scorer input: token index in the request
 
 private:
+    /// Remove a resident key (mu_ held): erase the map entry and compact the vector by moving the last
+    /// element into the freed slot. Shared by mark_evicted, the coldest rule and the scorer victim.
+    bool evict_key_locked(int64_t key) {
+        auto it = key_to_slot_.find(key);
+        if (it == key_to_slot_.end()) return false;
+        int slot = it->second;
+        key_to_slot_.erase(it);
+        // Compact: move last element into freed slot
+        if (slot < static_cast<int>(resident_.size()) - 1) {
+            resident_[slot] = resident_.back();
+            key_to_slot_[resident_[slot].key] = slot;
+        }
+        resident_.pop_back();
+        return true;
+    }
+
     /// Evict the coldest unpinned block (lowest last_used). Returns true if evicted.
-    bool evict_coldest() {
+    bool evict_coldest_locked() {
         if (resident_.empty()) return false;
         int coldest_idx = -1;
         uint64_t coldest_tick = UINT64_MAX;
@@ -147,15 +197,7 @@ private:
             }
         }
         if (coldest_idx < 0) return false;  // all pinned
-        int64_t evicted_key = resident_[coldest_idx].key;
-        key_to_slot_.erase(evicted_key);
-        // Compact: move last element into freed slot
-        if (coldest_idx < static_cast<int>(resident_.size()) - 1) {
-            resident_[coldest_idx] = resident_.back();
-            key_to_slot_[resident_[coldest_idx].key] = coldest_idx;
-        }
-        resident_.pop_back();
-        return true;
+        return evict_key_locked(resident_[coldest_idx].key);
     }
 };
 

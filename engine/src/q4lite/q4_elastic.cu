@@ -3,8 +3,10 @@
 #include "q4_bw.hpp"
 #include "q4_halo.hpp"
 #include "q4_specmoeoff.hpp"
+#include "q4_block_stats_adapter.hpp"
 
 #include "strata/core/vmm.hpp"
+#include "strata/core/scorer_indexer.hpp"
 #include "strata/platform/direct_file.hpp"
 #include "strata/q4lite/q4_file.hpp"
 
@@ -18,6 +20,7 @@
 #include <cmath>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <numeric>
 
 namespace strata::q4lite {
@@ -153,6 +156,12 @@ struct ElasticExperts::Impl {
     const uint8_t** h_null_pinned = nullptr;   // pinned single nullptr for async d_vram_slab_ptrs clear
     std::vector<AsyncSwapPair> active_swaps;
     double async_tokens_pending = 0.0;
+    // ---- W2 S4-CONTOURS (item (c)): scorer-gated promotion ranking (STRATA_Q4_SCORER_INDEXER=1).
+    // The provider points into score/longterm below (Impl is heap-allocated once, the vector objects never move);
+    // scorer_idx stays null when the env gate is off - the default path is untouched.
+    bool scorer_tried = false;
+    std::unique_ptr<Q4StatsProvider> scorer_prov;
+    std::unique_ptr<strata::core::ScorerIndexer> scorer_idx;
 
     void drain_async() {
         if (async_st == AsyncState::Idle) return;
@@ -733,6 +742,20 @@ bool ElasticExperts::tick(int n_tokens, cudaStream_t s, std::string& err) {
     // Zero cudaStreamSynchronize on compute stream `s`; 100% race-free two-step demote/promote!
     if (specmoeoff::async_elastic_on() && !I.async_failed) {
         const size_t n = static_cast<size_t>(I.n_exp_total);
+        // W2 S4-CONTOURS (item (c)): latch the STRATA_Q4_SCORER_INDEXER gate once. Flat expert index space:
+        // the provider maps key -> score[key] with (layer=1, expert=n), so rank_next/evict_order see keys 0..n-1.
+        // No weights file is wired yet (the nightly job trains server-side, S4 step 3): every score is 0.5 and
+        // rank_next degenerates to the stable input order - exactly the score-desc sort below. The gate is the
+        // plumbing for the trained scorer, not a behavior change by itself.
+        if (!I.scorer_tried) {
+            I.scorer_tried = true;
+            const char* se = std::getenv("STRATA_Q4_SCORER_INDEXER");
+            if (se != nullptr && std::strcmp(se, "1") == 0 && n > 0) {
+                I.scorer_prov = std::make_unique<Q4StatsProvider>(&I.score, &I.longterm, 1, static_cast<int64_t>(n));
+                I.scorer_idx = std::make_unique<strata::core::ScorerIndexer>();
+                I.scorer_idx->attach(I.scorer_prov.get(), 1, static_cast<int64_t>(n), 1);
+            }
+        }
         if (!I.async_inited) {
             I.async_inited = true;
             uint64_t max_b = 0;
@@ -806,6 +829,15 @@ bool ElasticExperts::tick(int n_tokens, cudaStream_t s, std::string& err) {
                     auto& host = kv.second.second;
                     std::sort(card.begin(), card.end(), [&](uint32_t a, uint32_t b) { return I.score[a] < I.score[b]; });
                     std::sort(host.begin(), host.end(), [&](uint32_t a, uint32_t b) { return I.score[a] > I.score[b]; });
+                    if (I.scorer_idx) {
+                        // W2 (c): the scorer re-ranks the promotion candidates by P(hit) descending, stable on
+                        // ties - without weights the output is exactly the score-desc order sorted just above.
+                        std::vector<int64_t> cand(host.begin(), host.end());
+                        const std::vector<int64_t> ranked = I.scorer_idx->rank_next(cand, max_batch, 0, 0);
+                        host.clear();
+                        host.reserve(ranked.size());
+                        for (int64_t k : ranked) host.push_back(static_cast<uint32_t>(k));
+                    }
                     for (size_t i = 0; i < card.size() && i < host.size() && static_cast<int>(I.active_swaps.size()) < max_batch; ++i) {
                         const uint32_t A = card[i], B = host[i];
                         if (!(I.score[B] >= 1.0f && I.score[B] > I.score[A] * 1.5f + 0.5f)) break;

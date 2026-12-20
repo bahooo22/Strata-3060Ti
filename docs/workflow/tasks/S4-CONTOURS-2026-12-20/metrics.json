@@ -1,0 +1,47 @@
+{
+  "taskId": "S4-CONTOURS-2026-12-20",
+  "metrics": {
+    "32k": {
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id; max-new 64; greedy; base F:/tmp/build-lcm-1220 (дерево 46da00d5a) vs cand F:/tmp/build-s4c-1220 (ветка task/S4-CONTOURS-2026-12-20)",
+      "baseline": {
+        "window": "32k",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id; max-new 64; greedy",
+        "pp_tok_s_median": 1284.6,
+        "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+      },
+      "runs": [
+        { "window": "32k", "side": "base", "run": 1, "rc": 0, "pp_tok_s": 1284.6, "prompt_total_s": 24.91, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "base", "run": 2, "rc": 0, "pp_tok_s": 1283.1, "prompt_total_s": 24.94, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "base", "run": 3, "rc": 0, "pp_tok_s": 1285.3, "prompt_total_s": 24.90, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 1, "rc": 0, "pp_tok_s": 1283.7, "prompt_total_s": 24.93, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 2, "rc": 0, "pp_tok_s": 1280.6, "prompt_total_s": 24.99, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" },
+        { "window": "32k", "side": "cand", "run": 3, "rc": 0, "pp_tok_s": 1286.8, "prompt_total_s": 24.87, "tg_step_median_s": 0.02, "gen_count": 64, "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02" }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "ThinkingCap nemotron IQ4_XS (default path)",
+      "baseline": { "window": "160k", "profile": "ThinkingCap nemotron IQ4_XS (default path)" },
+      "runs": [
+        {
+          "window": "160k",
+          "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da2814… identical base vs cand, 6/6 rc=0); W2-патч не трогает default-путь strata.exe: BlockStatsLog no-op без STRATA_BLOCK_STATS, скоринг BlockPool только при attach_scorer, q4_elastic.cu вне основной сборки, server.py вне exe",
+          "note": "решение progress: W2 — контур обучения скоринга (plumbing за env-гейтами), LLM-окна — паритет by construction"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "ThinkingCap nemotron IQ4_XS (default path)",
+      "baseline": { "window": "200k", "profile": "ThinkingCap nemotron IQ4_XS (default path)" },
+      "runs": [
+        {
+          "window": "200k",
+          "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da2814… identical base vs cand); W2-патч не трогает nemotron/qwen runtime-код при пустых env",
+          "note": "решение progress: W2 — контур обучения скоринга; 200k-окно замерялось на main (гейт W9, AUDIT-08) — патч на него не влияет"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

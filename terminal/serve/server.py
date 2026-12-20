@@ -869,6 +869,18 @@ def configure_batch_telemetry_env(env: dict, cfg: dict, override: bool | None) -
         env.pop("STRATA_BATCH_TELEMETRY", None)
 
 
+def configure_block_stats_env(env: dict, cfg: dict) -> None:
+    """W2 S4-CONTOURS: pass the S4 contours to the engine environment. cfg["block_stats_log"] (a path string)
+    becomes STRATA_BLOCK_STATS (the nemotron hit/miss event log); cfg["scorer_indexer"] True becomes
+    STRATA_Q4_SCORER_INDEXER=1 (the q4lite promotion ranking gate). Absent or falsy values leave env untouched
+    - the defaults are off."""
+    log_path = cfg.get("block_stats_log")
+    if isinstance(log_path, str) and log_path:
+        env["STRATA_BLOCK_STATS"] = log_path
+    if cfg.get("scorer_indexer") is True:
+        env["STRATA_Q4_SCORER_INDEXER"] = "1"
+
+
 class StrataEngine:
     """The resident engine: `strata --serve` reads `GEN <max_new> <ids>` lines and streams `T <id>` lines, then
     `DONE ...`.  Requests are serialized by the service's FIFO, so one pipe is enough.
@@ -9723,6 +9735,7 @@ def start_engine_or_fallback(cfg: dict, exe: str, effort_end: list[str] | None, 
         exe2 = cfg2["exe"] if os.path.isabs(cfg2["exe"]) else os.path.abspath(os.path.join(cfg2.get("cwd") or ".", cfg2["exe"]))
     env2 = child_env(cfg2, offline=offline)
     configure_batch_telemetry_env(env2, cfg2, batch_telemetry)
+    configure_block_stats_env(env2, cfg2)
     effort2 = effort_end_args(cfg2, exe2, tok)
     extra2 = [*(effort2 or []), *loop_think_id_args(cfg2, exe2, tok)]
     engine = StrataEngine(exe2, engine_args(cfg2, exe2) + extra2, cwd=cfg2.get("cwd"), log=cfg2.get("log"), env=env2, lazy=lazy,
@@ -10379,6 +10392,7 @@ def _main(argv=None, *, lifecycle_event=None, interrupt_exit_code: int = 0) -> i
         # missing shard or a plugin would break the promise the flag makes.
         env = child_env(cfg, offline=a.offline)
         configure_batch_telemetry_env(env, cfg, a.batch_telemetry)
+        configure_block_stats_env(env, cfg)
         sampling_defaults = sampling_defaults_from_config(cfg)
         if sampling_defaults:
             pretty = ", ".join(f"{k}={v}" for k, v in sampling_defaults.items())

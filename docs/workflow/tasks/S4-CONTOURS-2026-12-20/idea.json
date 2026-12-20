@@ -1,0 +1,30 @@
+{
+  "taskId": "S4-CONTOURS-2026-12-20",
+  "title": "Идея W2 S4-CONTOURS: скоринговая эвикция + лог статистики + ранжирование промоута",
+  "nodes": [
+    {"id": "start", "label": "Старт: main 46da00d5a", "shape": "start"},
+    {"id": "a_pool", "label": "(a) block_pool.hpp: const ScorerIndexer* + жертва evict_order; ключи под mu_, скоринг вне лока; дефолт evict_coldest", "shape": "process"},
+    {"id": "a_test", "label": "(a) tests/core/block_pool_scorer_test.cpp", "shape": "process"},
+    {"id": "b_log", "label": "(b) новый src/nemotron/gpu/stats_log.hpp: STRATA_BLOCK_STATS, hit/miss из slot_reserve (stage.cu:6-20), host-поток", "shape": "process"},
+    {"id": "c_q4", "label": "(c) q4_elastic.cu:732+: Q4StatsProvider + rank_next промоут-кандидатов, env STRATA_Q4_SCORER_INDEXER=1", "shape": "process"},
+    {"id": "c_test", "label": "(c) тест на фейковых данных + позитивный прогон q4lite (standalone)", "shape": "process"},
+    {"id": "d_srv", "label": "(d) server.py: env-проброс block_stats/scorer_indexer по образцу configure_batch_telemetry_env:863-869", "shape": "process"},
+    {"id": "d_test", "label": "(d) py-тест set/unset", "shape": "process"},
+    {"id": "gates", "label": "гейты: cuda-compile, cmake-cpu, ctest, standalone q4lite, py-тест, fast 32k >=3 OFF bit-exact", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "a_pool"},
+    {"from": "a_pool", "to": "a_test"},
+    {"from": "start", "to": "b_log"},
+    {"from": "start", "to": "c_q4"},
+    {"from": "c_q4", "to": "c_test"},
+    {"from": "start", "to": "d_srv"},
+    {"from": "d_srv", "to": "d_test"},
+    {"from": "a_test", "to": "gates"},
+    {"from": "b_log", "to": "gates"},
+    {"from": "c_test", "to": "gates"},
+    {"from": "d_test", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}
