@@ -184,8 +184,6 @@ void GpuForward::Impl::batch_set(int nb_new) {
         }
         slot_key.assign((size_t)n_slots, -1);
         slot_stamp.assign((size_t)n_slots, 0);
-        live_map.assign((size_t)g->n_expert, -1);
-        live_slots.assign((size_t)n_slots, -1);
         batch_cap = nb_new;
     } catch (const std::exception& ex) {
         std::fprintf(stderr, "nemotron gpu batch_set(%d): %s\n", nb_new, ex.what());
@@ -406,9 +404,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         I.slot_key.assign((size_t)I.n_slots, -1);
         I.slot_stamp.assign((size_t)I.n_slots, 0);
-        I.live_map.assign((size_t)g.n_expert, -1);
-        I.live_slots.assign((size_t)I.n_slots, -1);
-        I.live_on = g.n_expert <= (int64_t)strata::core::live::kLiveMaxExperts;
+        I.gpolicy.init((int64_t)g.n_trunk * g.n_expert);
+        if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
         slots_ = (uint64_t)I.n_slots;
 
         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]

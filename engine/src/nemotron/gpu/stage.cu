@@ -20,8 +20,16 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     if (n_loaded < n_slots) {
         s = (int)n_loaded++;
     } else {
-        s = (int)(std::min_element(slot_stamp.begin(), slot_stamp.end()) - slot_stamp.begin());
-        slot_map.erase(slot_key[(size_t)s]);
+        // step 3 (STRATA_NEMO_LIVE=1): rank the evict by policy heat instead of the min LRU tick; fall back to the
+        // tick when no resident expert is colder than the candidate (gpolicy.victim returns -1).
+        int victim = live_on ? gpolicy.victim(slot_key, n_loaded, key) : -1;
+        if (victim >= 0) {
+            s = slot_map[victim];
+            slot_map.erase(victim);
+        } else {
+            s = (int)(std::min_element(slot_stamp.begin(), slot_stamp.end()) - slot_stamp.begin());
+            slot_map.erase(slot_key[(size_t)s]);
+        }
     }
     slot_key[(size_t)s] = key;
     slot_map[key] = s;

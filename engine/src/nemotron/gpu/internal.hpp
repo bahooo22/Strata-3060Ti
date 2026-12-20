@@ -24,6 +24,7 @@
 #include "gpu/gpu.hpp"
 #include "tensor/tensor.hpp"
 #include "strata/core/live_cache.hpp"
+#include "live_policy.hpp"
 #define STRATA_Q81_FASTMATH_DIV 1
 #include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -186,12 +187,11 @@ struct GpuForward::Impl {
     std::vector<uint64_t> slot_stamp;
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
-    // live-cache policy (S2 step 2, plan async-live-cache-1220 A.2): observation-only bookkeeping - the slot
-    // decisions stay with slot_reserve/slot_map until step 3 puts STRATA_NEMO_LIVE behind victim/choose/poll
-    strata::core::live::Policy policy;
-    std::vector<int> live_map;      // expert -> slot (-1 not resident), size n_expert
-    std::vector<int> live_slots;    // slot -> expert (-1 empty), size n_slots
-    bool live_on = false;           // false when n_expert > kLiveMaxExperts (plan risk (b))
+    // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
+    // nemotron's native slot_key/slot_map; STRATA_NEMO_LIVE=1 (default 0) switches slot_reserve from the min LRU
+    // tick to GlobalPolicy::victim. Async promotion (Policy::submit/poll) is V2 (step 5) - nemotron has no ring yet.
+    strata::nemotron::GlobalPolicy gpolicy;
+    bool live_on = false;           // STRATA_NEMO_LIVE != 0 (plan step 3 opt-in gate)
     double vfrac = 0.98;        // vram_fraction of init: the slot budget of batch_set follows it
     int64_t mamba_slots = 0;    // mamba layers (the rows of d_conv_st / d_ssm_st)
 
@@ -210,7 +210,6 @@ struct GpuForward::Impl {
     std::vector<float> x_, xn_, proj_, xbc_, y_, hff_, tmp_, out_, router_, probs_;
     std::vector<int> top_idx_;
     uint64_t hits = 0, misses = 0;
-    uint64_t live_hits = 0, live_promotes = 0;   // policy stats; filled from step 3, cleared by reset()
     int pinned_moe_layers = 0;
     bool pin_mmap = false;   // cudaHostRegister on the mmap-ed expert weights fails (OOM) and leaves the pages half-pinned
 
