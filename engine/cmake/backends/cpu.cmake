@@ -387,7 +387,7 @@ target_sources(strata_kernels_cpu PRIVATE
   src/artifact/strata_reader.cpp
 )
 # When STRATA_NATIVE_EXPERTS=ON and STRATA_OWN_CPU_QUANT=ON, strata_quant already provides strata::quant::sk::*.
-# Otherwise supply sk_codecs.cpp here so q4_file.cpp resolves dequant_sk_row without duplicate symbols.
+# Otherwise the block below supplies the codecs here so q4_file.cpp resolves dequant_sk_row without duplicate symbols.
 # Contraction off on every compiler (MSVC: /fp:precise; clang-cl / icx: /fp:precise alone allows it, so also -ffp-contract=off).
 if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
   set(_strata_q4s_fp "/fp:precise;/clang:-ffp-contract=off")
@@ -397,8 +397,34 @@ else()
   set(_strata_q4s_fp "-ffp-contract=off")
 endif()
 if(NOT (STRATA_NATIVE_EXPERTS AND STRATA_OWN_CPU_QUANT))
-  target_sources(strata_kernels_cpu PRIVATE src/quant/sk_codecs.cpp)
-  set_source_files_properties(src/quant/sk_codecs.cpp PROPERTIES COMPILE_OPTIONS "${_strata_q4s_fp}")
+  # Supply the S_K codecs here so q4_file.cpp resolves dequant_sk_row without duplicate symbols.  On x86 that is the same
+  # run-time ISA tier build as cmake/backends/quant.cmake (sk_dispatch.cpp + isa.cpp for caps() + base / avx2 / avx512 tiers);
+  # sk_codecs_avx512.cpp is whitelisted in tools/check_isa_guard.py.  Everywhere else sk_codecs.cpp stays the one TU.
+  if(STRATA_CPU_X86)
+    target_sources(strata_kernels_cpu PRIVATE
+      src/quant/sk_dispatch.cpp
+      src/quant/sk_codecs_base.cpp
+      src/quant/x86/sk_codecs_avx2.cpp
+      src/quant/x86/sk_codecs_avx512.cpp
+      src/quant/isa.cpp)
+    target_compile_definitions(strata_kernels_cpu PRIVATE STRATA_SK_X86_TIERS=1)
+    if(MSVC)
+      set_source_files_properties(src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+      if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+        set_source_files_properties(src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512;/clang:-mavx512vnni;/clang:-ffp-contract=off")
+      else()
+        set_source_files_properties(src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+      endif()
+    else()
+      set_source_files_properties(src/quant/sk_codecs_base.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
+      set_source_files_properties(src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
+      set_source_files_properties(src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS
+                                  "-mavx512f;-mavx512bw;-mavx512vl;-mavx512dq;-mavx512vnni;-mavx2;-mfma;-mf16c;-ffp-contract=off")
+    endif()
+  else()
+    target_sources(strata_kernels_cpu PRIVATE src/quant/sk_codecs.cpp)
+    set_source_files_properties(src/quant/sk_codecs.cpp PROPERTIES COMPILE_OPTIONS "${_strata_q4s_fp}")
+  endif()
 endif()
 target_include_directories(strata_kernels_cpu PRIVATE src/q4lite)
 set_source_files_properties(src/q4lite/q4_moe_cpu.cpp PROPERTIES COMPILE_OPTIONS "${_strata_q4s_fp}")

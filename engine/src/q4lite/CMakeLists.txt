@@ -60,11 +60,25 @@ set_source_files_properties(${engine_root}/src/artifact/gguf_reader.cpp PROPERTI
 option(Q4LITE_RDNA23_AVX512 "Build AVX-512 hybrid MoE worker for STRATA_RDNA23" ON)
 
 # --- the CPU core: container reader, S_K codecs, manifest, PLE hash and table reader ---
+# The S_K / SF4 / MX8 codecs on x86 are the run-time ISA tiers of cmake/backends/quant.cmake (sk_dispatch.cpp + sk_codecs_base.cpp +
+# x86/sk_codecs_avx2.cpp + x86/sk_codecs_avx512.cpp, picked from caps() in isa.cpp): a CPU without AVX2 never executes an AVX2
+# instruction and a -march=native host cannot leak wider code into the base tier.  Everywhere else sk_codecs.cpp stays the one
+# compile-time-selected TU (its NEON dotprod is checked at run time inside it).
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  set(_q4_sk_srcs
+    ${engine_root}/src/quant/sk_dispatch.cpp
+    ${engine_root}/src/quant/sk_codecs_base.cpp
+    ${engine_root}/src/quant/x86/sk_codecs_avx2.cpp
+    ${engine_root}/src/quant/x86/sk_codecs_avx512.cpp
+    ${engine_root}/src/quant/isa.cpp)
+else()
+  set(_q4_sk_srcs ${engine_root}/src/quant/sk_codecs.cpp)
+endif()
 add_library(q4lite_core STATIC
   ${engine_root}/src/artifact/strata_reader.cpp
   ${engine_root}/src/artifact/gguf_reader.cpp
   ${engine_root}/src/artifact/dequant.cpp
-  ${engine_root}/src/quant/sk_codecs.cpp
+  ${_q4_sk_srcs}
   ${engine_root}/src/platform/direct_file.cpp
   ${engine_root}/src/platform/memory.cpp
   ${engine_root}/src/kernels/ngram.cpp
@@ -78,38 +92,52 @@ add_library(q4lite_core STATIC
   ${engine_root}/src/spec/suffix_drafter.cpp)
 target_include_directories(q4lite_core PUBLIC ${engine_root}/include ${_zstd_inc})
 target_link_libraries(q4lite_core PUBLIC ${_zstd_link} Threads::Threads)
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT MSVC)
-  set_source_files_properties(${engine_root}/src/quant/sk_codecs.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c")
-  set_source_files_properties(q4_moe_cpu.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
-  if(Q4LITE_RDNA23_AVX512)
-    # #795: only the kernel file gets the AVX-512 flags (no STL, no shared inline code in it); the pool, the CPU check and the self-test
-    # (q4_moe_cpu_rdna23.cpp, q4_moe_cpu.cpp) stay on the baseline ISA, because every q4lite build reaches them, CUDA included.
-    target_sources(q4lite_core PRIVATE q4_moe_cpu_rdna23_avx512.cpp)
-    set_source_files_properties(q4_moe_cpu_rdna23_avx512.cpp PROPERTIES
-      COMPILE_OPTIONS "-mavx512f;-mavx512bw;-mavx512dq;-mavx512vl;-mavx512vnni;-mfma;-mf16c;-ffp-contract=off"
-      COMPILE_DEFINITIONS "Q4LITE_HAVE_RDNA23_AVX512=1")
-    set_source_files_properties(q4_moe_cpu_rdna23.cpp q4_moe_cpu.cpp PROPERTIES COMPILE_DEFINITIONS "Q4LITE_HAVE_RDNA23_AVX512=1")
-  endif()
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND MSVC)
-  # cl.exe / clang-cl / icx: no target attribute, so the SpecMoEOff++ pool's AVX2 kernels are their own file (/arch:AVX2) and the AVX-512
-  # kernels the same file as above (/arch:AVX512).  The pool and the CPU checks (cpuid) stay on the baseline ISA (#795).  Contraction off
-  # on all of them (clang-cl / icx: /fp:precise alone allows it), so every tier is the scalar expert bit for bit.
-  if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
-    set(_q4_fp "/fp:precise;/clang:-ffp-contract=off")
-    set(_q4_avx512_defs "Q4LITE_HAVE_RDNA23_AVX512=1")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  target_compile_definitions(q4lite_core PRIVATE STRATA_SK_X86_TIERS=1)
+  if(NOT MSVC)
+    set_source_files_properties(q4_moe_cpu.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    # the tier files are -ffp-contract=off: the float steps are the base tier's in the base tier's order and the integer sums are
+    # exact, so the S_K dots are bit-identical per tier (the contract of cmake/backends/quant.cmake)
+    set_source_files_properties(${engine_root}/src/quant/sk_codecs_base.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS
+                                "-mavx512f;-mavx512bw;-mavx512vl;-mavx512dq;-mavx512vnni;-mavx2;-mfma;-mf16c;-ffp-contract=off")
+    if(Q4LITE_RDNA23_AVX512)
+      # #795: only the kernel file gets the AVX-512 flags (no STL, no shared inline code in it); the pool, the CPU check and the self-test
+      # (q4_moe_cpu_rdna23.cpp, q4_moe_cpu.cpp) stay on the baseline ISA, because every q4lite build reaches them, CUDA included.
+      target_sources(q4lite_core PRIVATE q4_moe_cpu_rdna23_avx512.cpp)
+      set_source_files_properties(q4_moe_cpu_rdna23_avx512.cpp PROPERTIES
+        COMPILE_OPTIONS "-mavx512f;-mavx512bw;-mavx512dq;-mavx512vl;-mavx512vnni;-mfma;-mf16c;-ffp-contract=off"
+        COMPILE_DEFINITIONS "Q4LITE_HAVE_RDNA23_AVX512=1")
+      set_source_files_properties(q4_moe_cpu_rdna23.cpp q4_moe_cpu.cpp PROPERTIES COMPILE_DEFINITIONS "Q4LITE_HAVE_RDNA23_AVX512=1")
+    endif()
   else()
-    set(_q4_fp "/fp:precise")
-    set(_q4_avx512_defs "Q4LITE_HAVE_RDNA23_AVX512=1;__restrict__=__restrict")   # (cl.exe: that file spells restrict the GCC way)
-  endif()
-  target_sources(q4lite_core PRIVATE q4_moe_cpu_avx2.cpp)
-  set_source_files_properties(q4_moe_cpu_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;${_q4_fp}")
-  set_source_files_properties(q4_moe_cpu.cpp q4_moe_cpu_rdna23.cpp PROPERTIES COMPILE_OPTIONS "${_q4_fp}")
-  set_property(SOURCE q4_moe_cpu.cpp APPEND PROPERTY COMPILE_DEFINITIONS Q4LITE_HAVE_SPEC_AVX2_TU=1)
-  if(Q4LITE_RDNA23_AVX512)
-    target_sources(q4lite_core PRIVATE q4_moe_cpu_rdna23_avx512.cpp)
-    set_source_files_properties(q4_moe_cpu_rdna23_avx512.cpp PROPERTIES
-      COMPILE_OPTIONS "/arch:AVX512;${_q4_fp}" COMPILE_DEFINITIONS "${_q4_avx512_defs}")
-    set_property(SOURCE q4_moe_cpu_rdna23.cpp q4_moe_cpu.cpp APPEND PROPERTY COMPILE_DEFINITIONS Q4LITE_HAVE_RDNA23_AVX512=1)
+    # cl.exe / clang-cl / icx: no target attribute, so the SpecMoEOff++ pool's AVX2 kernels are their own file (/arch:AVX2) and the AVX-512
+    # kernels the same file as above (/arch:AVX512).  The pool and the CPU checks (cpuid) stay on the baseline ISA (#795).  Contraction off
+    # on all of them (clang-cl / icx: /fp:precise alone allows it), so every tier is the scalar expert bit for bit.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+      set(_q4_fp "/fp:precise;/clang:-ffp-contract=off")
+      set(_q4_avx512_defs "Q4LITE_HAVE_RDNA23_AVX512=1")
+    else()
+      set(_q4_fp "/fp:precise")
+      set(_q4_avx512_defs "Q4LITE_HAVE_RDNA23_AVX512=1;__restrict__=__restrict")   # (cl.exe: that file spells restrict the GCC way)
+    endif()
+    target_sources(q4lite_core PRIVATE q4_moe_cpu_avx2.cpp)
+    set_source_files_properties(q4_moe_cpu_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;${_q4_fp}")
+    set_source_files_properties(q4_moe_cpu.cpp q4_moe_cpu_rdna23.cpp PROPERTIES COMPILE_OPTIONS "${_q4_fp}")
+    set_property(SOURCE q4_moe_cpu.cpp APPEND PROPERTY COMPILE_DEFINITIONS Q4LITE_HAVE_SPEC_AVX2_TU=1)
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512;/clang:-mavx512vnni;/clang:-ffp-contract=off")
+    else()
+      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+    endif()
+    if(Q4LITE_RDNA23_AVX512)
+      target_sources(q4lite_core PRIVATE q4_moe_cpu_rdna23_avx512.cpp)
+      set_source_files_properties(q4_moe_cpu_rdna23_avx512.cpp PROPERTIES
+        COMPILE_OPTIONS "/arch:AVX512;${_q4_fp}" COMPILE_DEFINITIONS "${_q4_avx512_defs}")
+      set_property(SOURCE q4_moe_cpu_rdna23.cpp q4_moe_cpu.cpp APPEND PROPERTY COMPILE_DEFINITIONS Q4LITE_HAVE_RDNA23_AVX512=1)
+    endif()
   endif()
 endif()
 

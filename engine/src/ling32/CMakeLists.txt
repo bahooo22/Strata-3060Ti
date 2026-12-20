@@ -59,9 +59,23 @@ else()
 endif()
 
 # --- the shared CPU core ---
+# The S_K / SF4 / MX8 codecs on x86 are the run-time ISA tiers of cmake/backends/quant.cmake (sk_dispatch.cpp + sk_codecs_base.cpp +
+# x86/sk_codecs_avx2.cpp + x86/sk_codecs_avx512.cpp, picked from caps() in isa.cpp): a CPU without AVX2 never executes an AVX2
+# instruction and a -march=native host cannot leak wider code into the base tier.  Everywhere else sk_codecs.cpp stays the one
+# compile-time-selected TU (its NEON dotprod is checked at run time inside it).
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  set(_l32_sk_srcs
+    ${engine_root}/src/quant/sk_dispatch.cpp
+    ${engine_root}/src/quant/sk_codecs_base.cpp
+    ${engine_root}/src/quant/x86/sk_codecs_avx2.cpp
+    ${engine_root}/src/quant/x86/sk_codecs_avx512.cpp
+    ${engine_root}/src/quant/isa.cpp)
+else()
+  set(_l32_sk_srcs ${engine_root}/src/quant/sk_codecs.cpp)
+endif()
 add_library(ling32_core STATIC
   ${engine_root}/src/artifact/strata_reader.cpp
-  ${engine_root}/src/quant/sk_codecs.cpp
+  ${_l32_sk_srcs}
   ${engine_root}/src/platform/direct_file.cpp
   ling32_file.cpp
   ling32_selfcheck.cpp
@@ -69,21 +83,35 @@ add_library(ling32_core STATIC
   ling32_vision.cpp)
 target_include_directories(ling32_core PUBLIC ${engine_root}/include ${_zstd_inc})
 target_link_libraries(ling32_core PUBLIC ${_zstd_link} Threads::Threads)
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT MSVC)
-  set_source_files_properties(${engine_root}/src/quant/sk_codecs.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c")
-  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND MSVC)
-  # cl.exe / clang-cl / icx: no target attribute, so the AVX2 kernels of ling32_cpu_expert.cpp are their own file (/arch:AVX2) and the CPU
-  # check stays on the baseline ISA (the #795 pattern of src/q4lite). Contraction off on all of them, so the AVX2 tier is the scalar expert
-  # bit for bit.
-  if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
-    set(_l32_fp "/fp:precise;/clang:-ffp-contract=off")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  target_compile_definitions(ling32_core PRIVATE STRATA_SK_X86_TIERS=1)
+  if(NOT MSVC)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
+    # the tier files are -ffp-contract=off: the float steps are the base tier's in the base tier's order and the integer sums are
+    # exact, so the S_K dots are bit-identical per tier (the contract of cmake/backends/quant.cmake)
+    set_source_files_properties(${engine_root}/src/quant/sk_codecs_base.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS
+                                "-mavx512f;-mavx512bw;-mavx512vl;-mavx512dq;-mavx512vnni;-mavx2;-mfma;-mf16c;-ffp-contract=off")
   else()
-    set(_l32_fp "/fp:precise")
+    # cl.exe / clang-cl / icx: no target attribute, so the AVX2 kernels of ling32_cpu_expert.cpp are their own file (/arch:AVX2) and the CPU
+    # check stays on the baseline ISA (the #795 pattern of src/q4lite). Contraction off on all of them, so the AVX2 tier is the scalar expert
+    # bit for bit.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+      set(_l32_fp "/fp:precise;/clang:-ffp-contract=off")
+    else()
+      set(_l32_fp "/fp:precise")
+    endif()
+    target_sources(ling32_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;${_l32_fp}")
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "${_l32_fp}" COMPILE_DEFINITIONS "LING32_CPU_HAVE_AVX2_TU=1")
+    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
+      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512;/clang:-mavx512vnni;/clang:-ffp-contract=off")
+    else()
+      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+    endif()
   endif()
-  target_sources(ling32_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp)
-  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;${_l32_fp}")
-  set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ling32_cpu_expert.cpp PROPERTIES COMPILE_OPTIONS "${_l32_fp}" COMPILE_DEFINITIONS "LING32_CPU_HAVE_AVX2_TU=1")
 endif()
 
 add_executable(strata-ling32 ling32_main.cpp)
