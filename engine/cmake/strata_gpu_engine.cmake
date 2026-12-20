@@ -466,6 +466,15 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     add_test(NAME block_stats_log_test COMMAND block_stats_log_test)
     set_tests_properties(block_stats_log_test PROPERTIES TIMEOUT 60)
   endif()
+  # S4 step 2 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): logistic scorer unit test -
+  # header-only, pure host, no GPU and no model files.
+  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/block_scorer_test.cpp")
+    add_executable(block_scorer_test tests/core/block_scorer_test.cpp)
+    target_include_directories(block_scorer_test PRIVATE include)
+    target_link_libraries(block_scorer_test PRIVATE Threads::Threads)
+    add_test(NAME block_scorer_test COMMAND block_scorer_test)
+    set_tests_properties(block_scorer_test PROPERTIES TIMEOUT 60)
+  endif()
 
   # available_host_bytes(): MemAvailable, cgroup limits and the operator's --memory-limit-mib cap on fixture directories
   # - no GPU, no CUDA
