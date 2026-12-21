@@ -914,3 +914,6 @@
 {"time": "2026-12-21T22:41:08+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "artifact", "actor": "H", "name": "ALGORITHM", "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/algorithm.json", "status": null}
 {"time": "2026-12-21T22:41:09+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "artifact", "actor": "H", "name": "ALGORITHM_DIAGRAM", "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/algorithm-flow.mmd", "status": null}
 {"time": "2026-12-21T22:41:20+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
+{"time": "2026-12-21T23:00:23+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\SYCL-TIERS-2026-12-22\\metrics.json"}
+{"time": "2026-12-21T23:00:23+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/FAST_RUN_REPORT.md", "status": null}
+{"time": "2026-12-21T23:00:23+00:00", "taskId": "SYCL-TIERS-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}

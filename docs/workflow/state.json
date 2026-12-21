@@ -9899,7 +9899,7 @@
     },
     "SYCL-TIERS-2026-12-22": {
       "taskId": "SYCL-TIERS-2026-12-22",
-      "gate": "G3",
+      "gate": "G4",
       "baseSha": "c83444d63dfb595096a4de760087f462b1313d58",
       "branch": "task/SYCL-TIERS-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9959,9 +9959,112 @@
           "sha256": "6d4c8362d8a9b6d800b8d9874826301b6b3bf9dc4a33969b5431d384dc973bf6",
           "status": null,
           "recordedAt": "2026-12-21T22:41:08+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "dbd5dd866df5da1bbbcf9e67afde02c1a7beed9e40f4a8611910a8d52490d3ea",
+          "status": null,
+          "recordedAt": "2026-12-21T23:00:23+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "q36-fast32k-katcoder",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-fast32k-katcoder",
+            "source": "W6 S3-LEFT fast-32k (off side; якорь унаследован от W12 Q36-F16LO)",
+            "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+            "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b",
+            "note": "qwen35-путь не менялся с 066520ac4 (W12) через base W6 (2079053ff) до base W7 (c83444d63): W6 трогала q36 только под строгим env-гейтом STRATA_Q36_SCORER_INDEXER (default OFF байт-идентичен, проверен off-прогонами 3/3 самой W6)"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "01",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39916,
+              "decode_ms": 2812,
+              "pp_toks": 801.7,
+              "tg_toks": 22.8,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "f911dbf09736eba3fc6cff459e24ee9f11dd0be0a549d7eb132c043098393b3d"
+            },
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "02",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39910,
+              "decode_ms": 2813,
+              "pp_toks": 801.8,
+              "tg_toks": 22.7,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "f911dbf09736eba3fc6cff459e24ee9f11dd0be0a549d7eb132c043098393b3d"
+            },
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "03",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39905,
+              "decode_ms": 2877,
+              "pp_toks": 801.9,
+              "tg_toks": 22.2,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "f911dbf09736eba3fc6cff459e24ee9f11dd0be0a549d7eb132c043098393b3d"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "KAT-Coder-V2.5 IQ4_XS q36 (default path; W7-дифф только CMakeLists SYCL-порта)",
+          "baseline": {
+            "window": "160k",
+            "profile": "KAT-Coder-V2.5 IQ4_XS q36 (default path; W7-дифф только CMakeLists SYCL-порта)"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "full not run: default path unchanged — W7-дифф трогает только engine/src/q4lite/sycl/port/CMakeLists.txt (порт не входит в default-сборку основного движка; src/quant/* не менялся); per-tier бит-идентичность порта держится контрактом quant.cmake (-ffp-contract=off, float-шаги в порядке базового тира); fast-32k q36 3/3 == якорь W12/W6; sk_tier_test PASS (хост: AVX2 есть, AVX-512+VNNI нет — диспетчер выбрал avx2)",
+              "note": "решение progress: W7 — порт получает те же run-time ISA-тиры, что основной движок и standalone src/q4lite; LLM-окна — паритет by construction; ON-плечо у W7 отсутствует: целевая сборка порта неисполнима на хосте (oneAPI отсутствует; CUDA-ветка порта неполна — предсуществующий дефект base, LNK1120 26 symbols)"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "KAT-Coder-V2.5 IQ4_XS q36 (default path; W7-дифф только CMakeLists SYCL-порта)",
+          "baseline": {
+            "window": "200k",
+            "profile": "KAT-Coder-V2.5 IQ4_XS q36 (default path; W7-дифф только CMakeLists SYCL-порта)"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "full not run: default path unchanged — тот же аргумент, что и для 160k (identity 3/3 == якорь W12/W6; путь основного движка диффом W7 не затронут)",
+              "note": "решение progress: W7 — тир-набор порта; 200k-окно замерялось на main в предыдущих волнах (W3/W4/W12); патч W7 на него не влияет"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
         "verdict": "pending",
         "criteria": {}
@@ -9973,7 +10076,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T22:03:09+00:00",
-      "updatedAt": "2026-12-21T22:41:20+00:00"
+      "updatedAt": "2026-12-21T23:00:23+00:00"
     }
   }
 }
