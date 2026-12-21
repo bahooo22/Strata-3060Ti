@@ -1,0 +1,172 @@
+{
+  "taskId": "STAGE-V2-2026-12-21",
+  "metrics": {
+    "32k": {
+      "profile": "fast32k-greedy-maxnew64 (run_fast32k.py, ThinkingCap, prompt32k.txt 32000 ids, --max-ctx 32768 --max-new 64 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1)",
+      "baseline": {
+        "window": "32k",
+        "profile": "off-arm: тот же exe, env STRATA_NEMO_STAGE_V2 отсутствует (дефолтный slot_finish-путь)"
+      },
+      "runs": [
+        {
+          "side": "off",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 91.16,
+          "pp_tok_s": 351.0,
+          "tg_step_median_s": 0.02,
+          "wall_s": 99.7,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-off-1.log",
+          "note": "cold start (первый прогон после загрузки модели)"
+        },
+        {
+          "side": "off",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.91,
+          "pp_tok_s": 1284.8,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.3,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-off-2.log"
+        },
+        {
+          "side": "off",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.97,
+          "pp_tok_s": 1281.5,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.4,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-off-3.log"
+        },
+        {
+          "side": "on",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.99,
+          "pp_tok_s": 1280.6,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.3,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-on-1.log"
+        },
+        {
+          "side": "on",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.93,
+          "pp_tok_s": 1283.7,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.2,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-on-2.log"
+        },
+        {
+          "side": "on",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.87,
+          "pp_tok_s": 1286.6,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.2,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "log": "32k-on-3.log"
+        }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 167.65,
+          "pp_tok_s": 977.3,
+          "tg_step_median_s": 0.09,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "note": "gen-ids идентичны ON-руке; gpu stats hits 1163 misses 57449 slots 834"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-stagev2",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 167.02,
+          "pp_tok_s": 980.9,
+          "tg_step_median_s": 0.08,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "note": "pp +0.4% vs OFF (980.9 vs 977.3) — нейтрально в шуме; ожидаемый +5–20% НЕ реализован (host-loop 116.6 мс/батч < GPU span 141.5 мс — хост-ожидание staging уже перекрывалось GPU-работой); gpu stats идентичны OFF (hits 1163 misses 57449 slots 834)"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 224.41,
+          "pp_tok_s": 912.6,
+          "tg_step_median_s": 0.04,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "note": "gen-ids идентичны ON-руке; gpu stats hits 1416 misses 71301 slots 790"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-stagev2",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 224.87,
+          "pp_tok_s": 910.8,
+          "tg_step_median_s": 0.04,
+          "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+          "note": "pp -0.2% vs OFF (910.8 vs 912.6) — нейтрально в шуме; gpu stats идентичны OFF (hits 1416 misses 71301 slots 790)"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

@@ -8736,6 +8736,301 @@
       },
       "createdAt": "2026-12-21T06:53:24+00:00",
       "updatedAt": "2026-12-21T09:25:04+00:00"
+    },
+    "STAGE-V2-2026-12-21": {
+      "taskId": "STAGE-V2-2026-12-21",
+      "gate": "MERGED",
+      "baseSha": "bc1483e972f81d89e213511c29f2da50e0bbdc5d",
+      "branch": "task/STAGE-V2-2026-12-21",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/idea.json",
+          "author": "A",
+          "sha256": "b8b212a58b8dd06a5b0e1fa8e28b60245f5a5dacd552202f50a79a75b0410270",
+          "status": "generated",
+          "recordedAt": "2026-12-21T09:34:29+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/idea-flow.mmd",
+          "author": "A",
+          "sha256": "2e6e83dca87016b618b4b10a65ff2050cc1d65afee7f210e231eedb6c4935651",
+          "status": "generated",
+          "recordedAt": "2026-12-21T09:34:29+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "692ba478aa57db45a9b35e3415a46befad116b25929b7a7873052901df6dd90a",
+          "status": null,
+          "recordedAt": "2026-12-21T09:34:29+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "7e6bd3b81cefa4694541e5cccdda2338ab3991fbc6cd637cb133d5ba76e4a0d9",
+          "status": null,
+          "recordedAt": "2026-12-21T09:36:23+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/algorithm.json",
+          "author": "H",
+          "sha256": "ece5fefd33d55b8104d98ab370e43027612bb2976fab2f8b7d3ab0e087d6fe59",
+          "status": "generated",
+          "recordedAt": "2026-12-21T10:23:41+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "3c754cdef47a34b8966bfd4f2c6c6be455009225c408e2c5f9e01695e3164477",
+          "status": "generated",
+          "recordedAt": "2026-12-21T10:23:41+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/PATCH.diff",
+          "author": "H",
+          "sha256": "97d750b10de218fef82d496d4d7070758d396a6473bf73af006ddff785af6d6d",
+          "status": null,
+          "recordedAt": "2026-12-21T10:23:47+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "c25038f0add976df3b7ff88034fee7f5c0cec387d0d51d0578b491db2aa88731",
+          "status": null,
+          "recordedAt": "2026-12-21T10:23:47+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "1986a0ba40bb430777096ab65f8fa580bf95822dfc02cd1979142fdfe9cda7ee",
+          "status": "pass",
+          "recordedAt": "2026-12-21T11:15:42+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "c4330343e1654165e540571f16da55d2ef36baa65d619adfd923937acfc09b60",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-21T11:16:44+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "ae8dd2ef17afe903df66c7a309ae3a381e60baac83eb30301ed1f5efa383d758",
+          "status": null,
+          "recordedAt": "2026-12-21T11:18:16+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "13e1369b8339eca2342577765ee148ee61119a053e0593001fb345e423c7582f",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-21T11:18:50+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/STAGE-V2-2026-12-21/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "5d2daee679e5f64377d7f82c14758e4b8b26cad1bf78b7acfa22fab3eb28e996",
+          "status": "pass",
+          "recordedAt": "2026-12-21T11:18:50+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "fast32k-greedy-maxnew64 (run_fast32k.py, ThinkingCap, prompt32k.txt 32000 ids, --max-ctx 32768 --max-new 64 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1)",
+          "baseline": {
+            "window": "32k",
+            "profile": "off-arm: тот же exe, env STRATA_NEMO_STAGE_V2 отсутствует (дефолтный slot_finish-путь)"
+          },
+          "runs": [
+            {
+              "side": "off",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 91.16,
+              "pp_tok_s": 351.0,
+              "tg_step_median_s": 0.02,
+              "wall_s": 99.7,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-off-1.log",
+              "note": "cold start (первый прогон после загрузки модели)"
+            },
+            {
+              "side": "off",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.91,
+              "pp_tok_s": 1284.8,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.3,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-off-2.log"
+            },
+            {
+              "side": "off",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.97,
+              "pp_tok_s": 1281.5,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.4,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-off-3.log"
+            },
+            {
+              "side": "on",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.99,
+              "pp_tok_s": 1280.6,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.3,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-on-1.log"
+            },
+            {
+              "side": "on",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.93,
+              "pp_tok_s": 1283.7,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.2,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-on-2.log"
+            },
+            {
+              "side": "on",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.87,
+              "pp_tok_s": 1286.6,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.2,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "log": "32k-on-3.log"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+          "baseline": {
+            "window": "160k",
+            "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+              "prompt_total_s": 167.65,
+              "pp_tok_s": 977.3,
+              "tg_step_median_s": 0.09,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "note": "gen-ids идентичны ON-руке; gpu stats hits 1163 misses 57449 slots 834"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-stagev2",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+              "prompt_total_s": 167.02,
+              "pp_tok_s": 980.9,
+              "tg_step_median_s": 0.08,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "note": "pp +0.4% vs OFF (980.9 vs 977.3) — нейтрально в шуме; ожидаемый +5–20% НЕ реализован (host-loop 116.6 мс/батч < GPU span 141.5 мс — хост-ожидание staging уже перекрывалось GPU-работой); gpu stats идентичны OFF (hits 1163 misses 57449 slots 834)"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+          "baseline": {
+            "window": "200k",
+            "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-stagev2-1221/strata.exe, руки env STRATA_NEMO_STAGE_V2 Absent/1, same-day 21.12)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+              "prompt_total_s": 224.41,
+              "pp_tok_s": 912.6,
+              "tg_step_median_s": 0.04,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "note": "gen-ids идентичны ON-руке; gpu stats hits 1416 misses 71301 slots 790"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-stagev2",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+              "prompt_total_s": 224.87,
+              "pp_tok_s": 910.8,
+              "tg_step_median_s": 0.04,
+              "exe": "F:/tmp/build-stagev2-1221/strata.exe",
+              "note": "pp -0.2% vs OFF (910.8 vs 912.6) — нейтрально в шуме; gpu stats идентичны OFF (hits 1416 misses 71301 slots 790)"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/STAGE-V2-2026-12-21/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-21T11:18:16+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-21T09:30:07+00:00",
+      "updatedAt": "2026-12-21T11:18:50+00:00"
     }
   }
 }

@@ -1,0 +1,21 @@
+flowchart TD
+  start(["Старт: main bc1483e97 (W12 закрыта)"])
+  a_env["(a) env STRATA_NEMO_STAGE_V2, строгое «1» (env.hpp; дефолт OFF — путь байт-идентичен)"]
+  b_arm["(b) slot_arm: job_cur[w]&gt;job у всех 4 воркеров (non-blocking, copy_mu) → H2D на st_copy + stage_ev[k]/slot_ev[s] (stage.cu:84-106 split)"]
+  c_commit["(c) slot_commit: cudaEventQuery(slot_ev[s]) — готов → cudaStreamWaitEvent(st, slot_ev[s]), хост свободен"]
+  d_fallback["(d) копия не готова на потребление → фолбэк прежнего блокирующего пути (семантика и вывод сохраняются)"]
+  e_round["(e) Round.begin/eligible в цикле prefetch (internal.hpp:139, core live_cache.hpp:110-121) — copy-возможности по слоям"]
+  f_h2["(f) H2: три int-массива → один packed pinned буфер → один H2D в смежный device-буфер (prefill_moe.cu:258-260)"]
+  g_limit["(g) ограничитель prefill_moe.cu:294-303 сохранён (prefetch_depth, kStage-2, n_slots&lt;n_exp → depth=0)"]
+  gates["гейты: OFF fast 32k &gt;=3 bit-exact; ON needle 4/4 + профиль slot_host_ms + fast 32k &gt;=3 + full 160k/200k same-day; cuda-compile + cmake-cpu + hip-configure"]
+  merge(["ff-only в main + ритуальный коммит + CLEANUP"])
+
+  start --> a_env
+  a_env --> b_arm
+  b_arm --> c_commit
+  c_commit --> d_fallback
+  d_fallback --> e_round
+  e_round --> f_h2
+  f_h2 --> g_limit
+  g_limit --> gates
+  gates --> merge

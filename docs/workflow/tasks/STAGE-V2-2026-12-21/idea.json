@@ -1,0 +1,27 @@
+{
+  "taskId": "STAGE-V2-2026-12-21",
+  "title": "Идея W3 STAGE-V2: arm/commit стейджинга nemotron без блокировки хоста",
+  "nodes": [
+    {"id": "start", "label": "Старт: main bc1483e97 (W12 закрыта)", "shape": "start"},
+    {"id": "a_env", "label": "(a) env STRATA_NEMO_STAGE_V2, строгое «1» (env.hpp; дефолт OFF — путь байт-идентичен)", "shape": "process"},
+    {"id": "b_arm", "label": "(b) slot_arm: job_cur[w]>job у всех 4 воркеров (non-blocking, copy_mu) → H2D на st_copy + stage_ev[k]/slot_ev[s] (stage.cu:84-106 split)", "shape": "process"},
+    {"id": "c_commit", "label": "(c) slot_commit: cudaEventQuery(slot_ev[s]) — готов → cudaStreamWaitEvent(st, slot_ev[s]), хост свободен", "shape": "process"},
+    {"id": "d_fallback", "label": "(d) копия не готова на потребление → фолбэк прежнего блокирующего пути (семантика и вывод сохраняются)", "shape": "process"},
+    {"id": "e_round", "label": "(e) Round.begin/eligible в цикле prefetch (internal.hpp:139, core live_cache.hpp:110-121) — copy-возможности по слоям", "shape": "process"},
+    {"id": "f_h2", "label": "(f) H2: три int-массива → один packed pinned буфер → один H2D в смежный device-буфер (prefill_moe.cu:258-260)", "shape": "process"},
+    {"id": "g_limit", "label": "(g) ограничитель prefill_moe.cu:294-303 сохранён (prefetch_depth, kStage-2, n_slots<n_exp → depth=0)", "shape": "process"},
+    {"id": "gates", "label": "гейты: OFF fast 32k >=3 bit-exact; ON needle 4/4 + профиль slot_host_ms + fast 32k >=3 + full 160k/200k same-day; cuda-compile + cmake-cpu + hip-configure", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит + CLEANUP", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "a_env"},
+    {"from": "a_env", "to": "b_arm"},
+    {"from": "b_arm", "to": "c_commit"},
+    {"from": "c_commit", "to": "d_fallback"},
+    {"from": "d_fallback", "to": "e_round"},
+    {"from": "e_round", "to": "f_h2"},
+    {"from": "f_h2", "to": "g_limit"},
+    {"from": "g_limit", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}

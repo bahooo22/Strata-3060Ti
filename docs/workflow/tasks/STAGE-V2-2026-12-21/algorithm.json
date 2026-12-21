@@ -1,0 +1,85 @@
+{
+  "taskId": "STAGE-V2-2026-12-21",
+  "title": "W3 STAGE-V2: non-blocking arm/commit expert staging + packed single H2D grouping block за env STRATA_NEMO_STAGE_V2",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт: база bc1483e97 (== main), worktree wt-stage-v2-1221; env STRATA_NEMO_STAGE_V2 дефолт OFF — путь байт-идентичен",
+      "shape": "start"
+    },
+    {
+      "id": "a_env",
+      "label": "(a) env.hpp: stage_v2_on() — getenv строго «1», cached static (образец prefetch_depth)",
+      "shape": "process"
+    },
+    {
+      "id": "b_pack",
+      "label": "(b) H2-pack: три массива в один pinned route_pack_pin (+0/+pairs/+2*pairs), один H2D в d_route3; ядра берут d_route3 и d_route3+2*pairs",
+      "shape": "process"
+    },
+    {
+      "id": "c_round",
+      "label": "(c) Round: begin(min(depth, ngroups)) на слой; eligible() гейтит slot_publish; ineligible fresh -> g_pend -> serial publish+finish на потреблении",
+      "shape": "process"
+    },
+    {
+      "id": "d_arm",
+      "label": "(d) slot_arm non-blocking: job_cur[w]>job под copy_mu, та же enqueue что slot_finish, job_armed; slot_commit: успех -> stream wait, иначе фолбэк slot_finish",
+      "shape": "process"
+    },
+    {
+      "id": "e_alloc",
+      "label": "(e) batch_set: при ON один cudaMalloc(3*pairs) -> d_route3, три члена - views; route_pack_pin - cudaMallocHost; free-guard освобождает только базу",
+      "shape": "process"
+    },
+    {
+      "id": "f_build",
+      "label": "сборка: ninja strata, arch 86, nvcc 13.3, vcvars64 → strata.exe RC=0",
+      "shape": "decision"
+    },
+    {
+      "id": "g_gates",
+      "label": "гейты: OFF fast 32k ≥3 bit-exact; ON fast 32k ≥3 + needle (W4-harness, 3 позиции 200k) + профиль PROF_MOE slot_host + full 160k/200k ON vs OFF same-day",
+      "shape": "process"
+    },
+    {
+      "id": "merge",
+      "label": "ревью N (C1-C10), ритуальный коммит, ff-only merge в main, push, уборка",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "a_env"
+    },
+    {
+      "from": "a_env",
+      "to": "b_pack"
+    },
+    {
+      "from": "b_pack",
+      "to": "c_round"
+    },
+    {
+      "from": "c_round",
+      "to": "d_arm"
+    },
+    {
+      "from": "d_arm",
+      "to": "e_alloc"
+    },
+    {
+      "from": "e_alloc",
+      "to": "f_build"
+    },
+    {
+      "from": "f_build",
+      "to": "g_gates"
+    },
+    {
+      "from": "g_gates",
+      "to": "merge"
+    }
+  ]
+}

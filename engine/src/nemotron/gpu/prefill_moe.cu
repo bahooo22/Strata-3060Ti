@@ -101,6 +101,7 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     k_moe_topk<<<(unsigned)n, 256, 0, st>>>(d_routerb, L.gbias, d_idxb, d_wb, (int)n_exp, (int)used,
                                             (float)g->expert_weights_scale, (int)g->expert_weights_norm);
     const int64_t pairs = (int64_t)n * used;
+    const bool v2 = stage_v2_on();   // STRATA_NEMO_STAGE_V2=1: packed single H2D of the grouping block + arm/commit staging
     const size_t colq = (size_t)(e / 32) * 36;
     const size_t colq2 = (size_t)(ff / 32) * 36;
     static const bool prof_mo = std::getenv("STRATA_NEMOTRON_PROF_MOE") != nullptr &&
@@ -244,10 +245,11 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     for (int64_t p = 0; p < pairs; ++p) cnt[(size_t)idx_host_b[(size_t)p] + 1]++;
     for (int64_t ex = 0; ex < n_exp; ++ex) cnt[(size_t)ex + 1] += cnt[(size_t)ex];
     // the grouped rows are runs of equal expert ids, and the pins are reused one layer later: the routing wait of
-    // that layer happens before this sort writes them again, so no in-flight H2D can be overwritten
-    int* lt = route_async ? list_pin : list_tok.data();
-    int* op = route_async ? old_pin : old_pos.data();
-    int* ip = route_async ? inv_pin : inv_pair.data();
+    // that layer happens before this sort writes them again, so no in-flight H2D can be overwritten. STAGE-V2
+    // writes all three arrays into one pinned buffer and uploads them with a single H2D.
+    int* lt = v2 ? route_pack_pin : (route_async ? list_pin : list_tok.data());
+    int* op = v2 ? route_pack_pin + pairs : (route_async ? old_pin : old_pos.data());
+    int* ip = v2 ? route_pack_pin + 2 * pairs : (route_async ? inv_pin : inv_pair.data());
     for (int64_t p = 0; p < pairs; ++p) {
         const int ex = idx_host_b[(size_t)p];
         const int r = cnt[(size_t)ex]++;
@@ -255,14 +257,20 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         op[(size_t)r] = (int)p;
         ip[(size_t)p] = r;
     }
-    cu(cudaMemcpyAsync(d_list_tok, lt, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
-    cu(cudaMemcpyAsync(d_old_pos, op, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
-    cu(cudaMemcpyAsync(d_inv_pair, ip, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "inv pair");
+    if (v2) {
+        cu(cudaMemcpyAsync(d_route3, route_pack_pin, (size_t)pairs * 3 * sizeof(int), cudaMemcpyHostToDevice, st),
+           "route pack h2d");
+    } else {
+        cu(cudaMemcpyAsync(d_list_tok, lt, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "list tok");
+        cu(cudaMemcpyAsync(d_old_pos, op, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "old pos");
+        cu(cudaMemcpyAsync(d_inv_pair, ip, (size_t)pairs * sizeof(int), cudaMemcpyHostToDevice, st), "inv pair");
+    }
 
     const double loop_t0 = prof_mo ? EvProf::now_ms() : 0.0;
     long ngrp = 0;
     const int gather_bpr = (int)((colq + 255) / 256);
-    k_gather_cols<<<(unsigned)((size_t)pairs * (size_t)gather_bpr), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq, d_list_tok,
+    k_gather_cols<<<(unsigned)((size_t)pairs * (size_t)gather_bpr), 256, 0, st>>>((const uint8_t*)d_xqb, d_gxq,
+                                                                                 v2 ? d_route3 : d_list_tok,
                                                                                  (int)pairs, (int)colq, gather_bpr);
     // a rejected launch used to be invisible here: the gather is the first kernel after the routing sort, so an
     // oversized grid left the previous group's columns in d_gxq and the layer produced plausible-looking garbage
@@ -303,12 +311,20 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     }
     std::vector<int> g_slot((size_t)ngroups, -1);
     std::vector<int64_t> g_job((size_t)ngroups, -1);
+    std::vector<uint8_t> g_pend;   // STAGE-V2: fresh groups whose copy Round deferred - serialized at consumption
+    if (v2 && depth > 0) {
+        round.begin(std::min(depth, ngroups));
+        g_pend.assign((size_t)ngroups, 0);
+    }
     int pf = 0;
     for (int gi = 0; gi < ngroups; ++gi) {
         while (pf < ngroups && pf <= gi + depth) {
             bool fresh = false;
             g_slot[(size_t)pf] = slot_reserve(il, g_ex[(size_t)pf], &fresh);
-            if (fresh) g_job[(size_t)pf] = slot_publish(il, g_ex[(size_t)pf], g_slot[(size_t)pf]);
+            if (fresh) {
+                if (!g_pend.empty() && !round.eligible()) g_pend[(size_t)pf] = 1;
+                else g_job[(size_t)pf] = slot_publish(il, g_ex[(size_t)pf], g_slot[(size_t)pf]);
+            }
             ++pf;
         }
         const int64_t r0 = g_r0[(size_t)gi];
@@ -327,7 +343,13 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
         }
         const int64_t off = r0;
         const int sl = g_slot[(size_t)gi];
-        if (g_job[(size_t)gi] >= 0) slot_finish(sl, g_job[(size_t)gi]);
+        if (!g_pend.empty() && g_pend[(size_t)gi]) {
+            g_job[(size_t)gi] = slot_publish(il, g_ex[(size_t)gi], sl);
+            slot_finish(sl, g_job[(size_t)gi]);
+        } else if (g_job[(size_t)gi] >= 0) {
+            if (v2) slot_commit(sl, g_job[(size_t)gi]);
+            else slot_finish(sl, g_job[(size_t)gi]);
+        }
         const uint8_t* slot = d_slots + (size_t)sl * (size_t)slot_bytes;
         const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
         const auto st_up = strata::kernels::dense_i8_tc_prefill_from_q8(
@@ -364,8 +386,8 @@ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
                                 // the grouped rows go back into the original (token, top-k) pair order, so the proven accumulation
     // (shared expert + weighted expert rows) can be reused unchanged
     mm(5);
-    k_moe_group_accum<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_ge, d_inv_pair, d_wb, d_xb,
-                                                                                     (int)used, (int)e);
+    k_moe_group_accum<<<dim3((unsigned)((e + 255) / 256), (unsigned)n), 256, 0, st>>>(d_ge, v2 ? d_route3 + 2 * pairs : d_inv_pair,
+                                                                                     d_wb, d_xb, (int)used, (int)e);
     if (const char* dd = std::getenv("STRATA_NEMOTRON_LAYERDUMP")) {
         if (*dd) {
             sync();

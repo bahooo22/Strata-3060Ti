@@ -98,6 +98,7 @@ struct GpuForward::Impl {
     int* d_list_tok = nullptr;
     int* d_old_pos = nullptr;
     int* d_inv_pair = nullptr;     // n_pairs: the original (token, top-k) pair index of every grouped row
+    int* d_route3 = nullptr;       // STAGE-V2: one packed buffer [list_tok | old_pos | inv_pair]; the three above are views into it
     float *d_projb = nullptr, *d_ynormb = nullptr, *d_yb = nullptr, *d_xbcm = nullptr;
     float *d_qb = nullptr, *d_kb = nullptr, *d_vb = nullptr, *d_attnb = nullptr;
     float *d_routerb = nullptr, *d_wb = nullptr;
@@ -109,6 +110,7 @@ struct GpuForward::Impl {
     // the host, so the GPU has nothing queued while the counting sort runs. The side stream lets the host wait for
     // the routing alone, not for the compute stream behind it.
     int *idx_pin = nullptr, *list_pin = nullptr, *old_pin = nullptr, *inv_pin = nullptr;
+    int* route_pack_pin = nullptr;   // STAGE-V2: one pinned buffer holding all three grouping arrays for a single H2D
     size_t pin_pairs = 0;
     cudaStream_t st_route = nullptr;
     cudaEvent_t route_ev = nullptr, route_d2h = nullptr;
@@ -120,15 +122,18 @@ struct GpuForward::Impl {
         if (!route_ev) cu(cudaEventCreateWithFlags(&route_ev, cudaEventDisableTiming), "route_ev");
         if (!route_d2h) cu(cudaEventCreateWithFlags(&route_d2h, cudaEventDisableTiming), "route_d2h");
         int *ip = nullptr, *lp = nullptr, *op = nullptr, *vp = nullptr;
+        int* pk = nullptr;
         cu(cudaMallocHost((void**)&ip, want * sizeof(int)), "idx_pin");
         cu(cudaMallocHost((void**)&lp, want * sizeof(int)), "list_pin");
         cu(cudaMallocHost((void**)&op, want * sizeof(int)), "old_pin");
         cu(cudaMallocHost((void**)&vp, want * sizeof(int)), "inv_pin");
+        if (stage_v2_on()) cu(cudaMallocHost((void**)&pk, want * 3 * sizeof(int)), "route_pack_pin");
         if (idx_pin) cudaFreeHost(idx_pin);
         if (list_pin) cudaFreeHost(list_pin);
         if (old_pin) cudaFreeHost(old_pin);
         if (inv_pin) cudaFreeHost(inv_pin);
-        idx_pin = ip; list_pin = lp; old_pin = op; inv_pin = vp; pin_pairs = want;
+        if (route_pack_pin) cudaFreeHost(route_pack_pin);
+        idx_pin = ip; list_pin = lp; old_pin = op; inv_pin = vp; route_pack_pin = pk; pin_pairs = want;
     }
     bool route_ready() const { return route_async_on() && idx_pin != nullptr && st_route != nullptr; }
 
@@ -150,6 +155,7 @@ struct GpuForward::Impl {
     struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; };
     static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
     StageJob stage_jobs[kStageJobs];
+    uint8_t job_armed[kStageJobs] = {};   // STAGE-V2: slot_arm already enqueued this job ring slot's H2D
     int64_t job_pub = 0;                     // next job id handed to the workers
     int64_t job_cur[kCopyWorkers] = {};      // per worker: first job id whose segment is not copied yet
     bool copy_stop = false;
@@ -322,6 +328,10 @@ struct GpuForward::Impl {
     int slot_reserve(uint64_t il, int ex, bool* fresh);
     int64_t slot_publish(uint64_t il, int ex, int s);
     void slot_finish(int s, int64_t job);
+    // STAGE-V2: arm enqueues the upload without blocking when the workers already passed the job; commit puts the
+    // stream-side wait (or falls back to the blocking slot_finish)
+    bool slot_arm(int s, int64_t job);
+    void slot_commit(int s, int64_t job);
     void mamba(uint64_t il);
     void attn(uint64_t il);
     void moe(uint64_t il);

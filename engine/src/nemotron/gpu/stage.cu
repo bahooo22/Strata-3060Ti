@@ -73,6 +73,7 @@ int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
     jb.ring = k;
     {
         std::lock_guard<std::mutex> lk(copy_mu);
+        job_armed[(size_t)(job_pub % kStageJobs)] = 0;   // ring-slot reuse: this job starts unarmed (STAGE-V2)
         ++job_pub;
     }
     copy_cv.notify_all();
@@ -103,6 +104,43 @@ void GpuForward::Impl::slot_finish(int s, int64_t job) {
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
     cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
     if (sp) { stream_wait_ms += tm.stop(); slot_host_ms += tm.total(); }
+}
+
+/// STAGE-V2: enqueues the slot upload when all four workers already passed this job - the host never waits for the
+/// copy here. Returns false without enqueueing while the workers lag; the caller then falls back to the blocking
+/// slot_finish. Same enqueue sequence as slot_finish, same ring-slot (job % kStageJobs) assumption.
+bool GpuForward::Impl::slot_arm(int s, int64_t job) {
+    const size_t j = (size_t)(job % kStageJobs);
+    if (job_armed[j]) return true;   // already enqueued: commit only needs the stream-side wait
+    {
+        std::lock_guard<std::mutex> lk(copy_mu);
+        for (int w = 0; w < kCopyWorkers; ++w)
+            if (job_cur[w] <= job) return false;
+    }
+    const bool sp = stage_prof_on();
+    SpanTimer tm(sp);
+    const int k = stage_jobs[j].ring;
+    uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
+    cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
+    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
+    cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+    job_armed[j] = 1;
+    if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
+    return true;
+}
+
+/// STAGE-V2: makes the compute stream wait for the slot upload without blocking the host - the upload is armed
+/// now if the workers already passed the job, otherwise the old blocking slot_finish runs unchanged.
+void GpuForward::Impl::slot_commit(int s, int64_t job) {
+    if (slot_arm(s, job)) {
+        const bool sp = stage_prof_on();
+        SpanTimer tm(sp);
+        cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
+        if (sp) stream_wait_ms += tm.stop();
+        return;
+    }
+    slot_finish(s, job);
 }
 
 int GpuForward::Impl::expert_slot(uint64_t il, int ex) {

@@ -19,6 +19,7 @@ GpuForward::~GpuForward() {
             if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
         }
         for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
+        if (I.route_pack_pin) cudaFreeHost(I.route_pack_pin);
         if (I.st_route) cudaStreamDestroy(I.st_route);
         if (I.route_ev) cudaEventDestroy(I.route_ev);
         if (I.route_d2h) cudaEventDestroy(I.route_d2h);
@@ -69,9 +70,12 @@ GpuForward::~GpuForward() {
         if (I.d_gxq2) cudaFree(I.d_gxq2);
         if (I.d_gff) cudaFree(I.d_gff);
         if (I.d_ge) cudaFree(I.d_ge);
-        if (I.d_list_tok) cudaFree(I.d_list_tok);
-        if (I.d_old_pos) cudaFree(I.d_old_pos);
-        if (I.d_inv_pair) cudaFree(I.d_inv_pair);
+        if (I.d_route3) cudaFree(I.d_route3);   // STAGE-V2: the three members are views into it, free the base only
+        else {
+            if (I.d_list_tok) cudaFree(I.d_list_tok);
+            if (I.d_old_pos) cudaFree(I.d_old_pos);
+            if (I.d_inv_pair) cudaFree(I.d_inv_pair);
+        }
         if (I.d_yb) cudaFree(I.d_yb);
         if (I.d_qb) cudaFree(I.d_qb);
         if (I.d_kb) cudaFree(I.d_kb);
@@ -108,7 +112,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
         sync();
         auto fv = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
         fv(d_xb); fv(d_xnb); fv(d_xqb); fv(d_xq2b); fv(d_projb); fv(d_ynormb); fv(d_xbcm);
-        fv(d_gxq); fv(d_gxq2); fv(d_gff); fv(d_ge); fv(d_list_tok); fv(d_old_pos); fv(d_inv_pair);
+        fv(d_gxq); fv(d_gxq2); fv(d_gff); fv(d_ge);
+        if (d_route3) {   // STAGE-V2: free the packed base, the three members are views into it
+            cudaFree(d_route3);
+            d_route3 = nullptr;
+            d_list_tok = d_old_pos = d_inv_pair = nullptr;
+        } else {
+            fv(d_list_tok); fv(d_old_pos); fv(d_inv_pair);
+        }
         fv(d_yb); fv(d_qb); fv(d_kb); fv(d_vb); fv(d_attnb); fv(d_routerb); fv(d_wb); fv(d_idxb); fv(d_ffb); fv(d_moesb);
         fv(d_qh);
         // the TC attention pack buffers (kv_max * max_ctx * head_dim halfs each, ~252 MiB at the 200k window) are
@@ -151,9 +162,16 @@ void GpuForward::Impl::batch_set(int nb_new) {
         cu(cudaMalloc((void**)&d_gxq2, pairs * colq2), "d_gxq2");
         cu(cudaMalloc((void**)&d_gff, pairs * (size_t)g->expert_ff * sizeof(float)), "d_gff");
         cu(cudaMalloc((void**)&d_ge, pairs * (size_t)g->n_embd * sizeof(float)), "d_ge");
-        cu(cudaMalloc((void**)&d_list_tok, pairs * sizeof(int)), "d_list_tok");
-        cu(cudaMalloc((void**)&d_old_pos, pairs * sizeof(int)), "d_old_pos");
-        cu(cudaMalloc((void**)&d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
+        if (stage_v2_on()) {
+            cu(cudaMalloc((void**)&d_route3, pairs * 3 * sizeof(int)), "d_route3");
+            d_list_tok = d_route3;
+            d_old_pos = d_route3 + pairs;
+            d_inv_pair = d_route3 + 2 * pairs;
+        } else {
+            cu(cudaMalloc((void**)&d_list_tok, pairs * sizeof(int)), "d_list_tok");
+            cu(cudaMalloc((void**)&d_old_pos, pairs * sizeof(int)), "d_old_pos");
+            cu(cudaMalloc((void**)&d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
+        }
         idx_host_b.assign(pairs, 0);
         list_tok.assign(pairs, 0);
         old_pos.assign(pairs, 0);
@@ -339,9 +357,16 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_gxq2, pairs * colq2), "d_gxq2");
             cu(cudaMalloc((void**)&I.d_gff, pairs * (size_t)g.expert_ff * sizeof(float)), "d_gff");
             cu(cudaMalloc((void**)&I.d_ge, pairs * (size_t)g.n_embd * sizeof(float)), "d_ge");
-            cu(cudaMalloc((void**)&I.d_list_tok, pairs * sizeof(int)), "d_list_tok");
-            cu(cudaMalloc((void**)&I.d_old_pos, pairs * sizeof(int)), "d_old_pos");
-            cu(cudaMalloc((void**)&I.d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
+            if (stage_v2_on()) {
+                cu(cudaMalloc((void**)&I.d_route3, pairs * 3 * sizeof(int)), "d_route3");
+                I.d_list_tok = I.d_route3;
+                I.d_old_pos = I.d_route3 + pairs;
+                I.d_inv_pair = I.d_route3 + 2 * pairs;
+            } else {
+                cu(cudaMalloc((void**)&I.d_list_tok, pairs * sizeof(int)), "d_list_tok");
+                cu(cudaMalloc((void**)&I.d_old_pos, pairs * sizeof(int)), "d_old_pos");
+                cu(cudaMalloc((void**)&I.d_inv_pair, pairs * sizeof(int)), "d_inv_pair");
+            }
             I.idx_host_b.assign(pairs, 0);
             I.list_tok.assign(pairs, 0);
             I.old_pos.assign(pairs, 0);

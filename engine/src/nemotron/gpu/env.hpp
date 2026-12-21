@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 
 namespace strata::nemotron {
 namespace {
@@ -38,6 +39,16 @@ static int band_chunks() {
     static const int v = [] {
         const char* s = std::getenv("STRATA_NEMOTRON_BAND");
         return s ? std::max(0, std::atoi(s)) : 0;
+    }();
+    return v;
+}
+
+// STRATA_NEMO_STAGE_V2=1 (strict) switches the moe_batch expert staging to the non-blocking arm/commit path and
+// the packed single H2D of the grouping block; the default OFF path stays byte-for-byte the blocking one
+static bool stage_v2_on() {
+    static const bool v = [] {
+        const char* s = std::getenv("STRATA_NEMO_STAGE_V2");
+        return s && std::strcmp(s, "1") == 0;
     }();
     return v;
 }
