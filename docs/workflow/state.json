@@ -9348,7 +9348,7 @@
     },
     "NEMO-RESUME-2026-12-21": {
       "taskId": "NEMO-RESUME-2026-12-21",
-      "gate": "UPSTREAM_PR_CHECK",
+      "gate": "CLEANUP",
       "baseSha": "72660181b5cab123a39c1a27464fa34cdf105f17",
       "branch": "task/NEMO-RESUME-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9450,6 +9450,13 @@
           "sha256": "098d78bd77eb8b4b95d321e35fb9525242311d91f1c774a055721cb601823917",
           "status": null,
           "recordedAt": "2026-12-21T19:14:55+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "dedc40d8c9cdb0a30bc036717ca763809d8d823acc4fce51f64b5c32d75a78fb",
+          "status": "PASS",
+          "recordedAt": "2026-12-21T19:19:58+00:00"
         }
       },
       "metrics": {
@@ -9601,7 +9608,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T16:56:18+00:00",
-      "updatedAt": "2026-12-21T19:14:59+00:00"
+      "updatedAt": "2026-12-21T19:19:58+00:00"
     }
   }
 }
