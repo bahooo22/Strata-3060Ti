@@ -1,0 +1,127 @@
+{
+  "taskId": "NEMO-RESUME-2026-12-21",
+  "metrics": {
+    "32k": {
+      "profile": "serve protocol IQ4_XS max-ctx 32768 GEN2 resume (rev2: invalidate_reuse fix)",
+      "side": "on",
+      "runs": [
+        {
+          "window": "32k",
+          "side": "on",
+          "run": 1,
+          "gen1_prompt_ms": 531.2,
+          "gen2_prompt_ms": 0.0,
+          "pp_upper_tok_s": null,
+          "tg_tok_s": 23.8,
+          "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+          "rc": 0
+        },
+        {
+          "window": "32k",
+          "side": "on",
+          "run": 2,
+          "gen1_prompt_ms": 498.2,
+          "gen2_prompt_ms": 0.0,
+          "pp_upper_tok_s": null,
+          "tg_tok_s": 23.5,
+          "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+          "rc": 0
+        },
+        {
+          "window": "32k",
+          "side": "on",
+          "run": 3,
+          "gen1_prompt_ms": 486.7,
+          "gen2_prompt_ms": 0.0,
+          "pp_upper_tok_s": null,
+          "tg_tok_s": 24.0,
+          "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+          "rc": 0
+        }
+      ],
+      "internal_bitexact": true,
+      "decision": "pass",
+      "gen2_prompt_ms": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full14.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse14-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full14.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse14-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 183.53,
+          "pp_tok_s": 892.7,
+          "tg_step_median_s": 0.08,
+          "wall_s": 188.9,
+          "exe": "F:/tmp/build-nemoruse14-1221/strata.exe",
+          "note": "gen-ids == якорь W3 (b1f6230d…); gpu stats hits 1163 misses 57449 slots_init 351 slots_decode 834"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-nemoruse",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 165.18,
+          "pp_tok_s": 991.9,
+          "tg_step_median_s": 0.08,
+          "wall_s": 170.6,
+          "exe": "F:/tmp/build-nemoruse14-1221/strata.exe",
+          "note": "gen-ids идентичны OFF и == якорь W3; pp +11.1% vs OFF (991.9 vs 892.7); TG медиана 0.08 vs 0.08; CLI-путь resume не активирует (правка только в serve-ветке при env ON); VRAM-цена кольца: slots_init 333 (-18), slots_decode 817 (-17); hits/misses идентичны (1163/57449 vs 1163/57449)"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full14.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse14-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full14.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse14-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 222.37,
+          "pp_tok_s": 921.0,
+          "tg_step_median_s": 0.04,
+          "wall_s": 227.4,
+          "exe": "F:/tmp/build-nemoruse14-1221/strata.exe",
+          "note": "gen-ids == якорь W3 (1d2f3f32…); gpu stats hits 1416 misses 71301 slots_init 300 slots_decode 790"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-nemoruse",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 223.28,
+          "pp_tok_s": 917.2,
+          "tg_step_median_s": 0.04,
+          "wall_s": 228.3,
+          "exe": "F:/tmp/build-nemoruse14-1221/strata.exe",
+          "note": "gen-ids идентичны OFF и == якорь W3; pp -0.4% vs OFF (917.2 vs 921.0); TG медиана 0.04 vs 0.04; CLI-путь resume не активирует (правка только в serve-ветке при env ON); VRAM-цена кольца: slots_init 282 (-18), slots_decode 773 (-17); hits/misses идентичны (1416/71301 vs 1416/71301)"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}
