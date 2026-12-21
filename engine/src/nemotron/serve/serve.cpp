@@ -136,6 +136,9 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
                 // save_chat_slot snapshots the live device state: on a "length" finish the last
                 // generated token was never fed back, so step it to keep state == saved row.
                 if (std::strcmp(finish, "length") == 0 && !gen_ids.empty()) fw.step(gen_ids.back());
+                // the request wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
+                // before the new save - a stale slot resumed later would read corrupted KV.
+                fw.invalidate_reuse(prompt, reused);
                 std::vector<int32_t> full_row = prompt;
                 full_row.insert(full_row.end(), gen_ids.begin(), gen_ids.end());
                 fw.save_chat_slot(full_row.data(), (int64_t)full_row.size());
