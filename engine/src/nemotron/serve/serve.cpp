@@ -133,6 +133,9 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
             }
             const double decode_ms = std::chrono::duration<double, std::milli>(clk::now() - td).count();
             if (reuse_v2) {
+                // save_chat_slot snapshots the live device state: on a "length" finish the last
+                // generated token was never fed back, so step it to keep state == saved row.
+                if (std::strcmp(finish, "length") == 0 && !gen_ids.empty()) fw.step(gen_ids.back());
                 std::vector<int32_t> full_row = prompt;
                 full_row.insert(full_row.end(), gen_ids.begin(), gen_ids.end());
                 fw.save_chat_slot(full_row.data(), (int64_t)full_row.size());
