@@ -54,6 +54,10 @@ GpuForward::~GpuForward() {
         if (I.d_ynorm) cudaFree(I.d_ynorm);
         if (I.d_conv_st) cudaFree(I.d_conv_st);
         if (I.d_ssm_st) cudaFree(I.d_ssm_st);
+        for (auto& S : I.reuse_slots) {
+            if (S.d_conv) cudaFree(S.d_conv);
+            if (S.d_ssm) cudaFree(S.d_ssm);
+        }
         if (I.d_xn) cudaFree(I.d_xn);
         if (I.d_outnorm) cudaFree(I.d_outnorm);
         if (I.d_router) cudaFree(I.d_router);
@@ -389,11 +393,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
         cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
 
+        // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
+        const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
+        const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
+        I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
+        I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
+
         // expert slots from the free VRAM
         size_t free_b = 0, total_b = 0;
         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
         const size_t reserve = (size_t)(64ull << 20);
-        const size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
+        size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
+        if (reuse_v2_on()) {
+            // NEMO-REUSE: the snapshot ring is allocated after the slot budget, so carve its bytes out of it
+            const size_t reuse_b =
+                (size_t)Impl::kReuseSlots * (size_t)mamba_slot * ((size_t)I.conv_state_per + (size_t)I.ssm_state_per) *
+                sizeof(float);
+            budget = budget > reuse_b ? budget - reuse_b : 0;
+        }
         I.n_slots = slot_bytes ? (int64_t)(budget / slot_bytes) : 0;
         cu(cudaStreamCreate(&I.st_copy), "copy stream");
         I.slot_ev.resize((size_t)I.n_slots);
@@ -435,10 +452,6 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
 
         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
         {
-            const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
-            const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
-            I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
-            I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
             if (mamba_slot > 0) {
                 cu(cudaMalloc((void**)&I.d_conv_st, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "d_conv_st");
                 cu(cudaMalloc((void**)&I.d_ssm_st, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "d_ssm_st");
@@ -449,6 +462,14 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                     if (ms >= 0) {
                         I.layers[(size_t)il].conv_st = I.d_conv_st + (size_t)ms * (size_t)I.conv_state_per;
                         I.layers[(size_t)il].ssm_st = I.d_ssm_st + (size_t)ms * (size_t)I.ssm_state_per;
+                    }
+                }
+                if (reuse_v2_on()) {
+                    // NEMO-REUSE: one device copy of the whole conv/ssm state per ring slot (no host snapshot)
+                    I.reuse_slots.resize(Impl::kReuseSlots);
+                    for (auto& S : I.reuse_slots) {
+                        cu(cudaMalloc((void**)&S.d_conv, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "reuse conv");
+                        cu(cudaMalloc((void**)&S.d_ssm, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "reuse ssm");
                     }
                 }
             }

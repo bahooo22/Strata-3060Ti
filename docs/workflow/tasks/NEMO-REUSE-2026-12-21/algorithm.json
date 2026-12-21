@@ -1,0 +1,36 @@
+{
+  "taskId": "NEMO-REUSE-2026-12-21",
+  "title": "W11 NEMO-REUSE: device-снапшоты conv/ssm (K=2), LCP-резюме чата, BCOK-ноль-чтение, KV-инвалидация",
+  "nodes": [
+    { "id": "start", "label": "Запрос /v1/chat/completions", "shape": "start" },
+    { "id": "env_gate", "label": "STRATA_NEMO_REUSE_V2 == «1»? (дефолт OFF)", "shape": "decision" },
+    { "id": "legacy", "label": "Сегодняшний путь: граница prompt_pre, memcmp, host-снапшот", "shape": "process" },
+    { "id": "lcp_scan", "label": "LCP(prompt, row_k) по валидным слотам кольца K=2", "shape": "process" },
+    { "id": "slot_hit", "label": "Есть слот с LCP == slot.pos?", "shape": "decision" },
+    { "id": "zero_read", "label": "BCOK-ноль: slot.seq == I.seq → logits_ = slot.logits, pos = slot.pos", "shape": "process" },
+    { "id": "restore", "label": "D2D restore conv+ssm из слот-буфера, pos = slot.pos", "shape": "process" },
+    { "id": "full_reload", "label": "reset() + invalidate_reuse(prompt) + чтение всего промпта", "shape": "process" },
+    { "id": "tail_read", "label": "step_many(prompt[reused..n)) — дочитка хвоста", "shape": "process" },
+    { "id": "gen_loop", "label": "Генерация (argmax, eos/im_end), сбор fed = prompt + gen", "shape": "process" },
+    { "id": "save_slot", "label": "save_chat_slot(fed): D2D live→слот, row/pos/logits/seq, valid", "shape": "process" },
+    { "id": "kv_inv", "label": "Инвалидация чужих слотов: prompt.size() > LCP(prompt, row_k) → valid = false", "shape": "process" },
+    { "id": "emit", "label": "Engine-строка «prompt N tokens = X reused + Y read …», RESUME-отчёт", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "env_gate", "label": "reuse_on (NO_REUSE unset)" },
+    { "from": "env_gate", "to": "legacy", "label": "V2 выключен" },
+    { "from": "env_gate", "to": "lcp_scan", "label": "V2 = 1" },
+    { "from": "lcp_scan", "to": "slot_hit" },
+    { "from": "slot_hit", "to": "zero_read", "label": "LCP == pos, seq свеж" },
+    { "from": "slot_hit", "to": "restore", "label": "LCP == pos, состояние ушло" },
+    { "from": "slot_hit", "to": "full_reload", "label": "ни один слот не подошёл" },
+    { "from": "restore", "to": "tail_read" },
+    { "from": "full_reload", "to": "kv_inv", "label": "чтение перезаписало KV" },
+    { "from": "kv_inv", "to": "tail_read", "label": "reused = 0" },
+    { "from": "zero_read", "to": "gen_loop", "label": "ничего не читается" },
+    { "from": "tail_read", "to": "gen_loop" },
+    { "from": "gen_loop", "to": "save_slot" },
+    { "from": "save_slot", "to": "emit" },
+    { "from": "legacy", "to": "emit" }
+  ]
+}

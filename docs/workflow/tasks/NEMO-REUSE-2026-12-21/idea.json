@@ -1,0 +1,32 @@
+{
+  "taskId": "NEMO-REUSE-2026-12-21",
+  "title": "Идея W11 NEMO-REUSE: device-resident снапшоты conv/ssm, LCP + BCOK-ноль, мульти слот",
+  "nodes": [
+    {"id": "start", "label": "Старт: main d2d5950be (W3 закрыта); chat-запрос на ThinkingCap", "shape": "start"},
+    {"id": "a_env", "label": "(a) env STRATA_NEMO_REUSE_V2, строгое «1» (env.hpp; дефолт OFF — путь байт-идентичен; NO_REUSE сохраняется)", "shape": "process"},
+    {"id": "b_slots", "label": "(b) кольцо K=2 device-слотов снапшота (state.cu): у каждого свой conv/ssm-буфер ≈93 МиБ (45 слоёв × 2.07 МиБ)", "shape": "process"},
+    {"id": "c_lcp", "label": "(c) memcmp всего префикса → LCP(P, R_k) по строкам слотов; R_k = конец ВСЕГО прошлого запроса (промпт+генерация)", "shape": "process"},
+    {"id": "d_zero", "label": "(d) BCOK-читка-ноль: LCP == |R| и логиты/состояние не сдвинуты → RESUME |R|−1, первый токен из сохранённых логитов", "shape": "process"},
+    {"id": "e_restore", "label": "(e) restore D2D из снапшота слота + дочитка хвоста P[|R|:] (rollback: состояние отматывается, даже если ушло вперёд)", "shape": "process"},
+    {"id": "f_reload", "label": "(f) LCP < |R| (расхождение диалога) → reset + полный перечит (как сегодня при не-совпадении memcmp)", "shape": "process"},
+    {"id": "g_save", "label": "(g) после запроса: save D2D live-состояние → слот кольца, R = промпт+генерация-ids, логиты последнего шага", "shape": "process"},
+    {"id": "h_off", "label": "(h) OFF-путь нетронут: host-снапшот snap_conv/snap_ssm, граница «промпт без генссуффикса» (server.cpp:210-252)", "shape": "process"},
+    {"id": "gates", "label": "гейты: fast 32k ≥3 OFF bit-exact; reuse-позитив ≥2 диалога (RESUME server.py:639); TG@200k ON vs OFF; host-RAM до/после; full 160k/200k same-day", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит + CLEANUP", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "a_env"},
+    {"from": "a_env", "to": "b_slots", "label": "V2=1"},
+    {"from": "a_env", "to": "h_off", "label": "V2 выключен"},
+    {"from": "b_slots", "to": "c_lcp"},
+    {"from": "c_lcp", "to": "d_zero", "label": "LCP == |R|, логиты свежи"},
+    {"from": "c_lcp", "to": "e_restore", "label": "LCP == |R|, состояние ушло"},
+    {"from": "c_lcp", "to": "f_reload", "label": "LCP < |R|"},
+    {"from": "d_zero", "to": "g_save"},
+    {"from": "e_restore", "to": "g_save"},
+    {"from": "f_reload", "to": "g_save"},
+    {"from": "g_save", "to": "gates"},
+    {"from": "h_off", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}

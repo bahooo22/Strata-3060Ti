@@ -1,0 +1,177 @@
+{
+  "taskId": "NEMO-REUSE-2026-12-21",
+  "metrics": {
+    "32k": {
+      "profile": "fast32k-greedy-maxnew64 (run_fast32k.py, ThinkingCap, prompt32k.txt 32000 ids, --max-ctx 32768 --max-new 64 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe (финальная инкрементальная пересборка после boundary-переработки, 90 710 016 B), руки env STRATA_NEMO_REUSE_V2 Absent/1)",
+      "baseline": {
+        "window": "32k",
+        "profile": "якорь W1 «LCM» / W3 «STAGE-V2»: gen_sha256 da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02, pp ~1281-1285, tg_step_median 0.02"
+      },
+      "runs": [
+        {
+          "side": "off",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 25.0,
+          "pp_tok_s": 1280.2,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.4,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-off-1.log",
+          "note": "slots 517"
+        },
+        {
+          "side": "off",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.96,
+          "pp_tok_s": 1282.1,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.3,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-off-2.log"
+        },
+        {
+          "side": "off",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.94,
+          "pp_tok_s": 1283.3,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.3,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-off-3.log"
+        },
+        {
+          "side": "on",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 25.02,
+          "pp_tok_s": 1279.1,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.5,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-on-1.log",
+          "note": "V2-аллокация кольца K=2: slots 499 (-18 expert-слотов ~96 MiB из budget); CLI-путь не активирует resume"
+        },
+        {
+          "side": "on",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 24.89,
+          "pp_tok_s": 1285.5,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.4,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-on-2.log"
+        },
+        {
+          "side": "on",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 25.01,
+          "pp_tok_s": 1279.3,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.4,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "log": "fast32k/32k-on-3.log"
+        }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 165.61,
+          "pp_tok_s": 989.3,
+          "tg_step_median_s": 0.08,
+          "wall_s": 171.0,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "note": "gen-ids == якорь W3 (b1f6230d…); gpu stats hits 1163 misses 57449 slots_init 351 slots_decode 834"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-nemoruse",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 165.99,
+          "pp_tok_s": 987.1,
+          "tg_step_median_s": 0.08,
+          "wall_s": 171.4,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "note": "gen-ids идентичны OFF (якорь W3 держится); pp -0.2% vs OFF (987.1 vs 989.3) — шум; TG нейтральна (0.08 обе руки); CLI-путь resume не активирует — V2 здесь только VRAM-бюджет: slots_init 333 (-18), slots_decode 817 (-17); hits/misses идентичны (1163/57449) — арифметика стейджинга не тронута"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 224.85,
+          "pp_tok_s": 910.8,
+          "tg_step_median_s": 0.04,
+          "wall_s": 230.1,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "note": "gen-ids == якорь W3 (1d2f3f32…); gpu stats hits 1416 misses 71301 slots_init 300 slots_decode 790"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-nemoruse",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 225.39,
+          "pp_tok_s": 908.6,
+          "tg_step_median_s": 0.04,
+          "wall_s": 230.6,
+          "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+          "note": "gen-ids идентичны OFF (якорь W3 держится); pp -0.2% vs OFF (908.6 vs 910.8) — шум; TG нейтральна (0.04 обе руки); slots_init 282 (-18), slots_decode 773 (-17) — цена V2-бюджета предсказана; hits/misses идентичны (1416/71301)"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

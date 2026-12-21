@@ -28,7 +28,7 @@ static bool route_async_on() {
 static int prefetch_depth() {
     static const int v = [] {
         const char* s = std::getenv("STRATA_NEMOTRON_PREFETCH");
-        return s ? std::max(0, std::atoi(s)) : 8;
+        return s ? (std::max)(0, std::atoi(s)) : 8;
     }();
     return v;
 }
@@ -38,7 +38,7 @@ static int prefetch_depth() {
 static int band_chunks() {
     static const int v = [] {
         const char* s = std::getenv("STRATA_NEMOTRON_BAND");
-        return s ? std::max(0, std::atoi(s)) : 0;
+        return s ? (std::max)(0, std::atoi(s)) : 0;
     }();
     return v;
 }
@@ -48,6 +48,17 @@ static int band_chunks() {
 static bool stage_v2_on() {
     static const bool v = [] {
         const char* s = std::getenv("STRATA_NEMO_STAGE_V2");
+        return s && std::strcmp(s, "1") == 0;
+    }();
+    return v;
+}
+
+// STRATA_NEMO_REUSE_V2=1 (strict) keeps the chat reuse snapshots in device memory (a K-slot ring of conv/ssm D2D
+// copies plus each boundary's id row) and resumes a chat request at the longest user-turn boundary row that is an
+// exact prefix of the new prompt; the default OFF path stays byte-for-byte the host-snapshot memcmp one
+static bool reuse_v2_on() {
+    static const bool v = [] {
+        const char* s = std::getenv("STRATA_NEMO_REUSE_V2");
         return s && std::strcmp(s, "1") == 0;
     }();
     return v;

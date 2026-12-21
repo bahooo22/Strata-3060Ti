@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 #include "gpu/gpu.hpp"
+#include "gpu/env.hpp"
 #include "geometry/geometry.hpp"
 #include "tokenizer/tokenizer.hpp"
 #include "weights/weights.hpp"
@@ -208,8 +209,29 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 const long long created = (long long)std::time(nullptr);
                 const auto t_pre0 = std::chrono::steady_clock::now();
                 const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
+                const bool reuse_v2 = reuse_on && reuse_v2_on();
                 int64_t bound = 0, reused = 0;
-                if (reuse_on) {
+                if (reuse_v2) {
+                    // NEMO-REUSE: a slot holds the device conv/ssm state at the render's user-turn boundary plus
+                    // that boundary's id row; resume at the longest row that is an exact prefix of this prompt and
+                    // save this request's boundary before the generation suffix is read. -1 = no slot matched:
+                    // reset and reload the whole prompt. A full-request row cannot be the junction: the chat
+                    // template rewrites history assistant content (truncate_history_thinking), so the next prompt
+                    // never extends the previous request's tokens past its last user turn
+                    const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
+                    while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
+                           prompt_pre[(size_t)bound] == prompt[(size_t)bound])
+                        ++bound;
+                    fw.resize_batch(http_batch);
+                    reused = fw.try_resume_chat(prompt);
+                    if (reused < 0) {
+                        fw.reset();
+                        reused = 0;
+                    }
+                    if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
+                    fw.save_chat_slot(prompt.data(), bound);
+                    if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
+                } else if (reuse_on) {
                     // the reuse boundary is the prompt without the generation suffix (the last user turn): the mamba
                     // state there is snapshotted and the next turn, whose prompt extends that prefix, resumes from it
                     const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
@@ -306,6 +328,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     emit_stats("stream");
                     std::printf("chat stream: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
                     std::fflush(stdout);
+                    if (reuse_v2) {
+                        // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
+                        fw.invalidate_reuse(prompt, reused);
+                    }
                     continue;
                 }
                 std::vector<int32_t> out_ids;
@@ -361,6 +387,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 emit_stats("chat");
                 std::printf("chat: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
                 std::fflush(stdout);
+                if (reuse_v2) {
+                    // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
+                    fw.invalidate_reuse(prompt, reused);
+                }
                 continue;
             }
             respond(cs, 400, "application/json", "{\"error\":{\"message\":\"unknown endpoint\"}}");

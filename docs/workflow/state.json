@@ -9038,6 +9038,306 @@
       },
       "createdAt": "2026-12-21T09:30:07+00:00",
       "updatedAt": "2026-12-21T11:26:08+00:00"
+    },
+    "NEMO-REUSE-2026-12-21": {
+      "taskId": "NEMO-REUSE-2026-12-21",
+      "gate": "UPSTREAM_PR_CHECK",
+      "baseSha": "d2d5950be9819912868c3bc9b63e8809f9f2309f",
+      "branch": "task/NEMO-REUSE-2026-12-21",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/idea.json",
+          "author": "A",
+          "sha256": "6d6635ff38294f15739363a5168ed595564e0d24233cef569db3fb9ff8f7c4b6",
+          "status": null,
+          "recordedAt": "2026-12-21T11:33:42+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/idea-flow.mmd",
+          "author": "A",
+          "sha256": "8d22d00832893fdea5b6db6eee0174371760d6dd6986f5303a073dbc7023bd24",
+          "status": "generated",
+          "recordedAt": "2026-12-21T11:33:42+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "19dff536756aeb9925fda68b29fbad6d99891c2610c32fcbb44ebd6a0117bc99",
+          "status": null,
+          "recordedAt": "2026-12-21T11:33:42+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/algorithm.json",
+          "author": "H",
+          "sha256": "33e2ec1186d317144364de6418d0c2eab1a3f709fdbc4db30ed95f3355fae17a",
+          "status": "generated",
+          "recordedAt": "2026-12-21T11:38:29+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "3116fad37e9ebf81b946eceff3db8ccb315d3b4a9efc4503f63f5ad791e81aeb",
+          "status": "generated",
+          "recordedAt": "2026-12-21T11:38:29+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "8aaca41f3f2795c38c8e8922a763a28bd65bec1255497f15b66242ee32e7da56",
+          "status": null,
+          "recordedAt": "2026-12-21T14:16:25+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/PATCH.diff",
+          "author": "H",
+          "sha256": "c9bef9d6776e73583379ae6d3cb58058942f2fc3ae6554465c9c9eb12950290a",
+          "status": null,
+          "recordedAt": "2026-12-21T14:13:00+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "1703602a0d3858251fd0fb42f374eba20d4d20c4c912d56c0e3b48ac2c4f4baa",
+          "status": null,
+          "recordedAt": "2026-12-21T14:16:25+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "93e6236768d26046b1a3417ff87d522c1262ebb298a576899f4ca5ee6c4cec61",
+          "status": null,
+          "recordedAt": "2026-12-21T14:16:25+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "fc7e4b5247beccb97d8e02d679cf16cc4b6be761ec4b7a46d8ea01c7090705b4",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-21T14:18:54+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "833ce967d0497d5f2ac0294d254ef4a7f9d5d1bace3fab09a8a10e83add20805",
+          "status": null,
+          "recordedAt": "2026-12-21T14:20:32+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "b557acc4076beb548700c63520b7fe5643504991d93e4b49b50b2c312cdef590",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-21T14:20:32+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "1c38708aadd440f1999542bfb89c642cde5a734d8698489967e1f4c27464813c",
+          "status": "pass",
+          "recordedAt": "2026-12-21T14:20:32+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "fast32k-greedy-maxnew64 (run_fast32k.py, ThinkingCap, prompt32k.txt 32000 ids, --max-ctx 32768 --max-new 64 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe (финальная инкрементальная пересборка после boundary-переработки, 90 710 016 B), руки env STRATA_NEMO_REUSE_V2 Absent/1)",
+          "baseline": {
+            "window": "32k",
+            "profile": "якорь W1 «LCM» / W3 «STAGE-V2»: gen_sha256 da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02, pp ~1281-1285, tg_step_median 0.02"
+          },
+          "runs": [
+            {
+              "side": "off",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 25.0,
+              "pp_tok_s": 1280.2,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.4,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-off-1.log",
+              "note": "slots 517"
+            },
+            {
+              "side": "off",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.96,
+              "pp_tok_s": 1282.1,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.3,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-off-2.log"
+            },
+            {
+              "side": "off",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.94,
+              "pp_tok_s": 1283.3,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.3,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-off-3.log"
+            },
+            {
+              "side": "on",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 25.02,
+              "pp_tok_s": 1279.1,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.5,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-on-1.log",
+              "note": "V2-аллокация кольца K=2: slots 499 (-18 expert-слотов ~96 MiB из budget); CLI-путь не активирует resume"
+            },
+            {
+              "side": "on",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 24.89,
+              "pp_tok_s": 1285.5,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.4,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-on-2.log"
+            },
+            {
+              "side": "on",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 25.01,
+              "pp_tok_s": 1279.3,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.4,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "log": "fast32k/32k-on-3.log"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "full160k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+          "baseline": {
+            "window": "160k",
+            "profile": "full160k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+              "prompt_total_s": 165.61,
+              "pp_tok_s": 989.3,
+              "tg_step_median_s": 0.08,
+              "wall_s": 171.0,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "note": "gen-ids == якорь W3 (b1f6230d…); gpu stats hits 1163 misses 57449 slots_init 351 slots_decode 834"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-nemoruse",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+              "prompt_total_s": 165.99,
+              "pp_tok_s": 987.1,
+              "tg_step_median_s": 0.08,
+              "wall_s": 171.4,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "note": "gen-ids идентичны OFF (якорь W3 держится); pp -0.2% vs OFF (987.1 vs 989.3) — шум; TG нейтральна (0.08 обе руки); CLI-путь resume не активирует — V2 здесь только VRAM-бюджет: slots_init 333 (-18), slots_decode 817 (-17); hits/misses идентичны (1163/57449) — арифметика стейджинга не тронута"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "full200k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+          "baseline": {
+            "window": "200k",
+            "profile": "full200k-greedy-maxnew16 (run_full11.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-nemoruse-1221/strata.exe, руки env STRATA_NEMO_REUSE_V2 Absent/1, same-day 21.12)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+              "prompt_total_s": 224.85,
+              "pp_tok_s": 910.8,
+              "tg_step_median_s": 0.04,
+              "wall_s": 230.1,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "note": "gen-ids == якорь W3 (1d2f3f32…); gpu stats hits 1416 misses 71301 slots_init 300 slots_decode 790"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-nemoruse",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+              "prompt_total_s": 225.39,
+              "pp_tok_s": 908.6,
+              "tg_step_median_s": 0.04,
+              "wall_s": 230.6,
+              "exe": "F:/tmp/build-nemoruse-1221/strata.exe",
+              "note": "gen-ids идентичны OFF (якорь W3 держится); pp -0.2% vs OFF (908.6 vs 910.8) — шум; TG нейтральна (0.04 обе руки); slots_init 282 (-18), slots_decode 773 (-17) — цена V2-бюджета предсказана; hits/misses идентичны (1416/71301)"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-21T14:20:32+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-21T11:30:04+00:00",
+      "updatedAt": "2026-12-21T14:20:32+00:00"
     }
   }
 }

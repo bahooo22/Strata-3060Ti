@@ -1,0 +1,26 @@
+flowchart TD
+  start(["Старт: main d2d5950be (W3 закрыта); chat-запрос на ThinkingCap"])
+  a_env["(a) env STRATA_NEMO_REUSE_V2, строгое «1» (env.hpp; дефолт OFF — путь байт-идентичен; NO_REUSE сохраняется)"]
+  b_slots["(b) кольцо K=2 device-слотов снапшота (state.cu): у каждого свой conv/ssm-буфер ≈93 МиБ (45 слоёв × 2.07 МиБ)"]
+  c_lcp["(c) memcmp всего префикса → LCP(P, R_k) по строкам слотов; R_k = конец ВСЕГО прошлого запроса (промпт+генерация)"]
+  d_zero["(d) BCOK-читка-ноль: LCP == |R| и логиты/состояние не сдвинуты → RESUME |R|−1, первый токен из сохранённых логитов"]
+  e_restore["(e) restore D2D из снапшота слота + дочитка хвоста P[|R|:] (rollback: состояние отматывается, даже если ушло вперёд)"]
+  f_reload["(f) LCP &lt; |R| (расхождение диалога) → reset + полный перечит (как сегодня при не-совпадении memcmp)"]
+  g_save["(g) после запроса: save D2D live-состояние → слот кольца, R = промпт+генерация-ids, логиты последнего шага"]
+  h_off["(h) OFF-путь нетронут: host-снапшот snap_conv/snap_ssm, граница «промпт без генссуффикса» (server.cpp:210-252)"]
+  gates["гейты: fast 32k ≥3 OFF bit-exact; reuse-позитив ≥2 диалога (RESUME server.py:639); TG@200k ON vs OFF; host-RAM до/после; full 160k/200k same-day"]
+  merge(["ff-only в main + ритуальный коммит + CLEANUP"])
+
+  start --> a_env
+  a_env -- "V2=1" --> b_slots
+  a_env -- "V2 выключен" --> h_off
+  b_slots --> c_lcp
+  c_lcp -- "LCP == |R|, логиты свежи" --> d_zero
+  c_lcp -- "LCP == |R|, состояние ушло" --> e_restore
+  c_lcp -- "LCP &lt; |R|" --> f_reload
+  d_zero --> g_save
+  e_restore --> g_save
+  f_reload --> g_save
+  g_save --> gates
+  h_off --> gates
+  gates --> merge

@@ -1,0 +1,30 @@
+flowchart TD
+  start(["Запрос /v1/chat/completions"])
+  env_gate{"STRATA_NEMO_REUSE_V2 == «1»? (дефолт OFF)"}
+  legacy["Сегодняшний путь: граница prompt_pre, memcmp, host-снапшот"]
+  lcp_scan["LCP(prompt, row_k) по валидным слотам кольца K=2"]
+  slot_hit{"Есть слот с LCP == slot.pos?"}
+  zero_read["BCOK-ноль: slot.seq == I.seq → logits_ = slot.logits, pos = slot.pos"]
+  restore["D2D restore conv+ssm из слот-буфера, pos = slot.pos"]
+  full_reload["reset() + invalidate_reuse(prompt) + чтение всего промпта"]
+  tail_read["step_many(prompt[reused..n)) — дочитка хвоста"]
+  gen_loop["Генерация (argmax, eos/im_end), сбор fed = prompt + gen"]
+  save_slot["save_chat_slot(fed): D2D live→слот, row/pos/logits/seq, valid"]
+  kv_inv["Инвалидация чужих слотов: prompt.size() &gt; LCP(prompt, row_k) → valid = false"]
+  emit(["Engine-строка «prompt N tokens = X reused + Y read …», RESUME-отчёт"])
+
+  start -- "reuse_on (NO_REUSE unset)" --> env_gate
+  env_gate -- "V2 выключен" --> legacy
+  env_gate -- "V2 = 1" --> lcp_scan
+  lcp_scan --> slot_hit
+  slot_hit -- "LCP == pos, seq свеж" --> zero_read
+  slot_hit -- "LCP == pos, состояние ушло" --> restore
+  slot_hit -- "ни один слот не подошёл" --> full_reload
+  restore --> tail_read
+  full_reload -- "чтение перезаписало KV" --> kv_inv
+  kv_inv -- "reused = 0" --> tail_read
+  zero_read -- "ничего не читается" --> gen_loop
+  tail_read --> gen_loop
+  gen_loop --> save_slot
+  save_slot --> emit
+  legacy --> emit

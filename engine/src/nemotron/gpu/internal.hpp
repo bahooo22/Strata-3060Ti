@@ -206,6 +206,23 @@ struct GpuForward::Impl {
     std::vector<int32_t> snap_tokens;
     std::vector<float> snap_conv, snap_ssm;
 
+    // NEMO-REUSE (STRATA_NEMO_REUSE_V2): device-resident chat snapshots - a ring of kReuseSlots slots, each a D2D
+    // copy of the live conv/ssm state at the request's user-turn boundary plus that boundary's id row (the render
+    // up to the last user turn), its position and the engine step counter it was saved at. seq bumps on every state
+    // change (step, step_many, prefill band, reset, D2D restore): a slot is fresh only when slot.seq == seq.
+    static constexpr int kReuseSlots = 2;
+    struct ReuseSlot {
+        float* d_conv = nullptr;            // mamba_slots * conv_state_per
+        float* d_ssm = nullptr;             // mamba_slots * ssm_state_per
+        std::vector<int32_t> row;           // the boundary: ids[0..pos) of the saved request
+        int64_t pos = 0;                    // the state stands at row.size()
+        int64_t seq = -1;
+        bool valid = false;
+    };
+    std::vector<ReuseSlot> reuse_slots;
+    int64_t seq = 0;
+    int64_t reuse_next = 0;    // ring cursor: the slot save_chat_slot writes next
+
 
     size_t dense_bytes = 0;
     size_t kv_bytes = 0;

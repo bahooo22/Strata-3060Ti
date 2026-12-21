@@ -170,6 +170,7 @@ void GpuForward::reset() {
     I.hits = 0;
     I.misses = 0;
     hits_ = misses_ = 0;
+    ++I.seq;   // NEMO-REUSE: the state changed, every saved slot goes stale
 }
 
 void GpuForward::step(int32_t token) {
@@ -207,6 +208,7 @@ void GpuForward::step(int32_t token) {
     I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
     I.sync();
     ++pos_;
+    ++I.seq;
     hits_ = I.hits;
     misses_ = I.misses;
     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -330,6 +332,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     }
     pos_ += n;
     I.pos = pos_;
+    ++I.seq;
     hits_ = I.hits;
     misses_ = I.misses;
     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

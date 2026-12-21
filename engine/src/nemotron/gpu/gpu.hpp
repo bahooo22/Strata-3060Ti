@@ -34,6 +34,16 @@ public:
     void save_prefix_snapshot(const int32_t* tokens, int64_t n);
     /// Restores the snapshot when tokens[0..n) equals the saved prefix; returns n (the new pos) or 0.
     int64_t try_resume_prefix(const int32_t* tokens, int64_t n);
+    /// NEMO-REUSE (STRATA_NEMO_REUSE_V2): resume a chat request from a device-resident slot at the longest
+    /// user-turn boundary row that is an exact prefix of the new prompt. Returns the position to continue reading
+    /// from, or -1 when no slot matches and the caller reloads everything.
+    int64_t try_resume_chat(const std::vector<int32_t>& prompt);
+    /// Saves the live conv/ssm state (device-to-device) plus ids[0..n) - the request rendered up to its last user
+    /// turn - into the ring's next slot; n must be the position the saved state stands at.
+    void save_chat_slot(const int32_t* ids, int64_t n);
+    /// After a request wrote KV rows [start, fw.pos()): drop every other slot whose boundary row reaches past
+    /// start and diverges from prompt - their KV prefix was overwritten with different tokens.
+    void invalidate_reuse(const std::vector<int32_t>& prompt, int64_t start);
     /// One token through the trunk; fills logits() [n_vocab].
     void step(int32_t token);
     /// Batched prefill: up to 8 tokens at a time through the trunk (logits() is the last token's).

@@ -1,0 +1,343 @@
+diff --git a/engine/src/nemotron/gpu/decode.cu b/engine/src/nemotron/gpu/decode.cu
+index 78c3ba764..e4ee2a0b9 100644
+--- a/engine/src/nemotron/gpu/decode.cu
++++ b/engine/src/nemotron/gpu/decode.cu
+@@ -170,6 +170,7 @@ void GpuForward::reset() {
+     I.hits = 0;
+     I.misses = 0;
+     hits_ = misses_ = 0;
++    ++I.seq;   // NEMO-REUSE: the state changed, every saved slot goes stale
+ }
+ 
+ void GpuForward::step(int32_t token) {
+@@ -207,6 +208,7 @@ void GpuForward::step(int32_t token) {
+     I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
+     I.sync();
+     ++pos_;
++    ++I.seq;
+     hits_ = I.hits;
+     misses_ = I.misses;
+     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+@@ -330,6 +332,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
+     }
+     pos_ += n;
+     I.pos = pos_;
++    ++I.seq;
+     hits_ = I.hits;
+     misses_ = I.misses;
+     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+diff --git a/engine/src/nemotron/gpu/env.hpp b/engine/src/nemotron/gpu/env.hpp
+index c44fc8178..82c320c26 100644
+--- a/engine/src/nemotron/gpu/env.hpp
++++ b/engine/src/nemotron/gpu/env.hpp
+@@ -28,7 +28,7 @@ static bool route_async_on() {
+ static int prefetch_depth() {
+     static const int v = [] {
+         const char* s = std::getenv("STRATA_NEMOTRON_PREFETCH");
+-        return s ? std::max(0, std::atoi(s)) : 8;
++        return s ? (std::max)(0, std::atoi(s)) : 8;
+     }();
+     return v;
+ }
+@@ -38,7 +38,7 @@ static int prefetch_depth() {
+ static int band_chunks() {
+     static const int v = [] {
+         const char* s = std::getenv("STRATA_NEMOTRON_BAND");
+-        return s ? std::max(0, std::atoi(s)) : 0;
++        return s ? (std::max)(0, std::atoi(s)) : 0;
+     }();
+     return v;
+ }
+@@ -53,5 +53,16 @@ static bool stage_v2_on() {
+     return v;
+ }
+ 
++// STRATA_NEMO_REUSE_V2=1 (strict) keeps the chat reuse snapshots in device memory (a K-slot ring of conv/ssm D2D
++// copies plus each boundary's id row) and resumes a chat request at the longest user-turn boundary row that is an
++// exact prefix of the new prompt; the default OFF path stays byte-for-byte the host-snapshot memcmp one
++static bool reuse_v2_on() {
++    static const bool v = [] {
++        const char* s = std::getenv("STRATA_NEMO_REUSE_V2");
++        return s && std::strcmp(s, "1") == 0;
++    }();
++    return v;
++}
++
+ }  // namespace
+ }  // namespace strata::nemotron
+diff --git a/engine/src/nemotron/gpu/gpu.hpp b/engine/src/nemotron/gpu/gpu.hpp
+index 15ce4bb5d..0a9fadd4a 100644
+--- a/engine/src/nemotron/gpu/gpu.hpp
++++ b/engine/src/nemotron/gpu/gpu.hpp
+@@ -34,6 +34,16 @@ public:
+     void save_prefix_snapshot(const int32_t* tokens, int64_t n);
+     /// Restores the snapshot when tokens[0..n) equals the saved prefix; returns n (the new pos) or 0.
+     int64_t try_resume_prefix(const int32_t* tokens, int64_t n);
++    /// NEMO-REUSE (STRATA_NEMO_REUSE_V2): resume a chat request from a device-resident slot at the longest
++    /// user-turn boundary row that is an exact prefix of the new prompt. Returns the position to continue reading
++    /// from, or -1 when no slot matches and the caller reloads everything.
++    int64_t try_resume_chat(const std::vector<int32_t>& prompt);
++    /// Saves the live conv/ssm state (device-to-device) plus ids[0..n) - the request rendered up to its last user
++    /// turn - into the ring's next slot; n must be the position the saved state stands at.
++    void save_chat_slot(const int32_t* ids, int64_t n);
++    /// After a request wrote KV rows [start, fw.pos()): drop every other slot whose boundary row reaches past
++    /// start and diverges from prompt - their KV prefix was overwritten with different tokens.
++    void invalidate_reuse(const std::vector<int32_t>& prompt, int64_t start);
+     /// One token through the trunk; fills logits() [n_vocab].
+     void step(int32_t token);
+     /// Batched prefill: up to 8 tokens at a time through the trunk (logits() is the last token's).
+diff --git a/engine/src/nemotron/gpu/init.cu b/engine/src/nemotron/gpu/init.cu
+index ba366f245..b4a1b8599 100644
+--- a/engine/src/nemotron/gpu/init.cu
++++ b/engine/src/nemotron/gpu/init.cu
+@@ -54,6 +54,10 @@ GpuForward::~GpuForward() {
+         if (I.d_ynorm) cudaFree(I.d_ynorm);
+         if (I.d_conv_st) cudaFree(I.d_conv_st);
+         if (I.d_ssm_st) cudaFree(I.d_ssm_st);
++        for (auto& S : I.reuse_slots) {
++            if (S.d_conv) cudaFree(S.d_conv);
++            if (S.d_ssm) cudaFree(S.d_ssm);
++        }
+         if (I.d_xn) cudaFree(I.d_xn);
+         if (I.d_outnorm) cudaFree(I.d_outnorm);
+         if (I.d_router) cudaFree(I.d_router);
+@@ -389,11 +393,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
+         cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
+ 
++        // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
++        const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
++        const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
++        I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
++        I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
++
+         // expert slots from the free VRAM
+         size_t free_b = 0, total_b = 0;
+         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
+         const size_t reserve = (size_t)(64ull << 20);
+-        const size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
++        size_t budget = free_b > reserve ? (size_t)(vram_fraction * (double)(free_b - reserve)) : 0;
++        if (reuse_v2_on()) {
++            // NEMO-REUSE: the snapshot ring is allocated after the slot budget, so carve its bytes out of it
++            const size_t reuse_b =
++                (size_t)Impl::kReuseSlots * (size_t)mamba_slot * ((size_t)I.conv_state_per + (size_t)I.ssm_state_per) *
++                sizeof(float);
++            budget = budget > reuse_b ? budget - reuse_b : 0;
++        }
+         I.n_slots = slot_bytes ? (int64_t)(budget / slot_bytes) : 0;
+         cu(cudaStreamCreate(&I.st_copy), "copy stream");
+         I.slot_ev.resize((size_t)I.n_slots);
+@@ -435,10 +452,6 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+ 
+         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
+         {
+-            const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
+-            const int64_t head_dim = (int64_t)g.ssm_inner / (int64_t)g.ssm_dt_rank;
+-            I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
+-            I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
+             if (mamba_slot > 0) {
+                 cu(cudaMalloc((void**)&I.d_conv_st, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "d_conv_st");
+                 cu(cudaMalloc((void**)&I.d_ssm_st, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "d_ssm_st");
+@@ -451,6 +464,14 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+                         I.layers[(size_t)il].ssm_st = I.d_ssm_st + (size_t)ms * (size_t)I.ssm_state_per;
+                     }
+                 }
++                if (reuse_v2_on()) {
++                    // NEMO-REUSE: one device copy of the whole conv/ssm state per ring slot (no host snapshot)
++                    I.reuse_slots.resize(Impl::kReuseSlots);
++                    for (auto& S : I.reuse_slots) {
++                        cu(cudaMalloc((void**)&S.d_conv, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "reuse conv");
++                        cu(cudaMalloc((void**)&S.d_ssm, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "reuse ssm");
++                    }
++                }
+             }
+         }
+         // host state
+diff --git a/engine/src/nemotron/gpu/internal.hpp b/engine/src/nemotron/gpu/internal.hpp
+index a917b51d9..d643318f3 100644
+--- a/engine/src/nemotron/gpu/internal.hpp
++++ b/engine/src/nemotron/gpu/internal.hpp
+@@ -206,6 +206,23 @@ struct GpuForward::Impl {
+     std::vector<int32_t> snap_tokens;
+     std::vector<float> snap_conv, snap_ssm;
+ 
++    // NEMO-REUSE (STRATA_NEMO_REUSE_V2): device-resident chat snapshots - a ring of kReuseSlots slots, each a D2D
++    // copy of the live conv/ssm state at the request's user-turn boundary plus that boundary's id row (the render
++    // up to the last user turn), its position and the engine step counter it was saved at. seq bumps on every state
++    // change (step, step_many, prefill band, reset, D2D restore): a slot is fresh only when slot.seq == seq.
++    static constexpr int kReuseSlots = 2;
++    struct ReuseSlot {
++        float* d_conv = nullptr;            // mamba_slots * conv_state_per
++        float* d_ssm = nullptr;             // mamba_slots * ssm_state_per
++        std::vector<int32_t> row;           // the boundary: ids[0..pos) of the saved request
++        int64_t pos = 0;                    // the state stands at row.size()
++        int64_t seq = -1;
++        bool valid = false;
++    };
++    std::vector<ReuseSlot> reuse_slots;
++    int64_t seq = 0;
++    int64_t reuse_next = 0;    // ring cursor: the slot save_chat_slot writes next
++
+ 
+     size_t dense_bytes = 0;
+     size_t kv_bytes = 0;
+diff --git a/engine/src/nemotron/gpu/prefill.cu b/engine/src/nemotron/gpu/prefill.cu
+index 39e8192c5..b23efd56e 100644
+--- a/engine/src/nemotron/gpu/prefill.cu
++++ b/engine/src/nemotron/gpu/prefill.cu
+@@ -157,6 +157,7 @@ bool GpuForward::prefill_band(const int32_t* tokens, int64_t n, int band, bool t
+     }
+     hits_ = I.hits;
+     misses_ = I.misses;
++    ++I.seq;   // NEMO-REUSE: the band loop changed the state once per band, the counter only needs to move
+     if (timing) {
+         const double dt = std::chrono::duration<double>(clk::now() - t_all).count();
+         std::printf("band prefill total: %.2fs (%lld tokens, %.1f tok/s)\n", dt, (long long)n, (double)n / (dt > 0.0 ? dt : 1.0));
+diff --git a/engine/src/nemotron/gpu/state.cu b/engine/src/nemotron/gpu/state.cu
+index f08d5c75e..01b615cd4 100644
+--- a/engine/src/nemotron/gpu/state.cu
++++ b/engine/src/nemotron/gpu/state.cu
+@@ -38,6 +38,78 @@ int64_t GpuForward::try_resume_prefix(const int32_t* tokens, int64_t n) {
+     return m;
+ }
+ 
++namespace {
++
++// the longest common prefix of two id rows
++int64_t row_lcp(const std::vector<int32_t>& a, const std::vector<int32_t>& b) {
++    const size_t m = std::min(a.size(), b.size());
++    size_t i = 0;
++    while (i < m && a[i] == b[i]) ++i;
++    return (int64_t)i;
++}
++
++}  // namespace
++
++int64_t GpuForward::try_resume_chat(const std::vector<int32_t>& prompt) {
++    if (!impl_ || prompt.empty() || impl_->reuse_slots.empty()) return -1;
++    Impl& I = *impl_;
++    // the slot row is the previous request rendered up to its last user turn: it is resumable when it is exactly
++    // a prefix of the new prompt, the longest such row wins
++    int best = -1;
++    int64_t best_pos = 0;
++    for (size_t k = 0; k < I.reuse_slots.size(); ++k) {
++        const Impl::ReuseSlot& S = I.reuse_slots[k];
++        if (!S.valid || S.pos <= 0) continue;
++        if (row_lcp(prompt, S.row) == S.pos && S.pos > best_pos) {
++            best = (int)k;
++            best_pos = S.pos;
++        }
++    }
++    if (best < 0) return -1;
++    Impl::ReuseSlot& S = I.reuse_slots[(size_t)best];
++    if (S.seq != I.seq) {
++        // the live state moved since this slot was saved: put it back device-to-device, no host round trip
++        const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
++        const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
++        if (nc) cu(cudaMemcpyAsync(I.d_conv_st, S.d_conv, nc * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "reuse conv d2d");
++        if (ns) cu(cudaMemcpyAsync(I.d_ssm_st, S.d_ssm, ns * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "reuse ssm d2d");
++        S.seq = I.seq;   // the slot's state is live again
++    }
++    pos_ = S.pos;
++    I.pos = S.pos;
++    return S.pos;
++}
++
++void GpuForward::save_chat_slot(const int32_t* ids, int64_t n) {
++    if (!impl_ || n <= 0 || impl_->reuse_slots.empty()) return;
++    Impl& I = *impl_;
++    I.sync();
++    const int64_t nk = (int64_t)I.reuse_slots.size();
++    Impl::ReuseSlot& S = I.reuse_slots[(size_t)(I.reuse_next % nk)];
++    I.reuse_next = (I.reuse_next + 1) % nk;
++    const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
++    const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
++    if (nc) cu(cudaMemcpyAsync(S.d_conv, I.d_conv_st, nc * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "reuse save conv");
++    if (ns) cu(cudaMemcpyAsync(S.d_ssm, I.d_ssm_st, ns * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "reuse save ssm");
++    S.row.assign(ids, ids + n);
++    S.pos = n;
++    S.seq = I.seq;
++    S.valid = true;
++}
++
++void GpuForward::invalidate_reuse(const std::vector<int32_t>& prompt, int64_t start) {
++    if (!impl_ || prompt.empty()) return;
++    Impl& I = *impl_;
++    // the request wrote KV rows [start, fw.pos()): a slot dies when its boundary row reaches past start and the
++    // overwritten rows no longer carry its tokens (LCP < pos) - reset() never touches KV, so this is the only
++    // thing guarding the cross-slot KV cache; the resumed slot has pos == start and keeps its rows below it.
++    for (size_t k = 0; k < I.reuse_slots.size(); ++k) {
++        Impl::ReuseSlot& S = I.reuse_slots[k];
++        if (!S.valid) continue;
++        if (S.pos > start && row_lcp(prompt, S.row) < S.pos) S.valid = false;
++    }
++}
++
+ std::string GpuForward::vram_report() const {    if (!impl_) return "";
+     const Impl& I = *impl_;
+     char buf[512];
+diff --git a/engine/src/nemotron/http/server.cpp b/engine/src/nemotron/http/server.cpp
+index 15d2f72c7..427c5acd3 100644
+--- a/engine/src/nemotron/http/server.cpp
++++ b/engine/src/nemotron/http/server.cpp
+@@ -27,6 +27,7 @@
+ #include <utility>
+ #include <vector>
+ #include "gpu/gpu.hpp"
++#include "gpu/env.hpp"
+ #include "geometry/geometry.hpp"
+ #include "tokenizer/tokenizer.hpp"
+ #include "weights/weights.hpp"
+@@ -208,8 +209,29 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
+                 const long long created = (long long)std::time(nullptr);
+                 const auto t_pre0 = std::chrono::steady_clock::now();
+                 const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
++                const bool reuse_v2 = reuse_on && reuse_v2_on();
+                 int64_t bound = 0, reused = 0;
+-                if (reuse_on) {
++                if (reuse_v2) {
++                    // NEMO-REUSE: a slot holds the device conv/ssm state at the render's user-turn boundary plus
++                    // that boundary's id row; resume at the longest row that is an exact prefix of this prompt and
++                    // save this request's boundary before the generation suffix is read. -1 = no slot matched:
++                    // reset and reload the whole prompt. A full-request row cannot be the junction: the chat
++                    // template rewrites history assistant content (truncate_history_thinking), so the next prompt
++                    // never extends the previous request's tokens past its last user turn
++                    const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
++                    while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
++                           prompt_pre[(size_t)bound] == prompt[(size_t)bound])
++                        ++bound;
++                    fw.resize_batch(http_batch);
++                    reused = fw.try_resume_chat(prompt);
++                    if (reused < 0) {
++                        fw.reset();
++                        reused = 0;
++                    }
++                    if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
++                    fw.save_chat_slot(prompt.data(), bound);
++                    if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
++                } else if (reuse_on) {
+                     // the reuse boundary is the prompt without the generation suffix (the last user turn): the mamba
+                     // state there is snapshotted and the next turn, whose prompt extends that prefix, resumes from it
+                     const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
+@@ -306,6 +328,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
+                     emit_stats("stream");
+                     std::printf("chat stream: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
+                     std::fflush(stdout);
++                    if (reuse_v2) {
++                        // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
++                        fw.invalidate_reuse(prompt, reused);
++                    }
+                     continue;
+                 }
+                 std::vector<int32_t> out_ids;
+@@ -361,6 +387,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
+                 emit_stats("chat");
+                 std::printf("chat: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
+                 std::fflush(stdout);
++                if (reuse_v2) {
++                    // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
++                    fw.invalidate_reuse(prompt, reused);
++                }
+                 continue;
+             }
+             respond(cs, 400, "application/json", "{\"error\":{\"message\":\"unknown endpoint\"}}");

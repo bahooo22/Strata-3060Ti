@@ -157,6 +157,7 @@ bool GpuForward::prefill_band(const int32_t* tokens, int64_t n, int band, bool t
     }
     hits_ = I.hits;
     misses_ = I.misses;
+    ++I.seq;   // NEMO-REUSE: the band loop changed the state once per band, the counter only needs to move
     if (timing) {
         const double dt = std::chrono::duration<double>(clk::now() - t_all).count();
         std::printf("band prefill total: %.2fs (%lld tokens, %.1f tok/s)\n", dt, (long long)n, (double)n / (dt > 0.0 ? dt : 1.0));
