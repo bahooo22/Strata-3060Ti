@@ -1,0 +1,382 @@
+diff --git a/engine/include/strata/qwen35/engine.hpp b/engine/include/strata/qwen35/engine.hpp
+index 89368e10a..bb02178a5 100644
+--- a/engine/include/strata/qwen35/engine.hpp
++++ b/engine/include/strata/qwen35/engine.hpp
+@@ -3,6 +3,8 @@
+ // around the same entry point.  See src/qwen35/q36_engine.cu.
+ #pragma once
+ 
++#include <vector>
++
+ namespace strata::qwen35 {
+ 
+ /// The engine's command line (strata's own flag names where they mean the same thing: --native / --model,
+@@ -10,4 +12,10 @@ namespace strata::qwen35 {
+ /// family's own: --expert-vram, --expert-slots, --hybrid-rows, --cpu-threads).  Returns the process exit code.
+ int run(int argc, char** argv);
+ 
++/// W6 S3-LEFT (S3 step 8): copies the engine's per-layer routing scores into out (out[l][e] = routing count of
++/// expert e in layer l, halved at each rebalance).  False when the engine never registered its hy (the
++/// scorer-indexer gate STRATA_Q36_SCORER_INDEXER=1 is off, or the engine is not initialised).  The face
++/// server-level reuse/indexer consumers read; the engine attaches Qwen35StatsProvider itself under the same gate.
++bool fill_score_snapshot(std::vector<std::vector<double>>& out);
++
+ }  // namespace strata::qwen35
+diff --git a/engine/src/inkling2/cuda/ink_cuda_backend.cu b/engine/src/inkling2/cuda/ink_cuda_backend.cu
+index cbec2f805..773230e2e 100644
+--- a/engine/src/inkling2/cuda/ink_cuda_backend.cu
++++ b/engine/src/inkling2/cuda/ink_cuda_backend.cu
+@@ -20,6 +20,8 @@
+ #include "strata/core/ink_draft_rule.hpp"
+ #include "strata/core/ink_kv_rule.hpp"
+ #include "strata/core/volta_forever.hpp"
++#include "strata/core/scorer_indexer.hpp"   // W6 S3-LEFT (S3 step 9): ScorerIndexer over the per-key adapter
++#include "ink2_block_stats_adapter.hpp"
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -425,6 +427,21 @@ public:
+             st.active_slots = act;
+             st.kv_dtype = kv_dtype_;
+             model_.hybrid.stats_total(&st.expert_selections, &st.expert_misses);   // M = 1 (device counters) + batched path
++            // W6 S3-LEFT (S3 step 9): lazy attach of the per-key StatsProvider indexer (env gate; off -> nothing, stats path unchanged)
++            if (!stat_idx_tried_) {
++                stat_idx_tried_ = true;
++                const char* ev = std::getenv("STRATA_INK_SCORER_INDEXER");
++                if (ev != nullptr && std::strcmp(ev, "1") == 0) {
++                    const int64_t nl = model_.hybrid.n_layers, ne = model_.hybrid.n_experts;
++                    stat_sel_keys_.assign((size_t) nl * (size_t) ne, 0);
++                    stat_miss_keys_.assign((size_t) nl * (size_t) ne, 0);
++                    stat_idx_prov_ = std::make_unique<strata::inkling2::Ink2StatsProvider>(strata::inkling2::Ink2PerKeyTag{}, &stat_sel_keys_, &stat_miss_keys_, nl, ne);
++                    stat_idx_ = std::make_unique<strata::core::ScorerIndexer>();
++                    stat_idx_->attach(stat_idx_prov_.get(), nl, ne, 0);
++                    std::fprintf(stderr, "[InkCUDA] scorer indexer attached (STRATA_INK_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)\n");
++                }
++            }
++            if (stat_idx_) model_.hybrid.stats_per_key(stat_sel_keys_, stat_miss_keys_);   // refresh the provider mirror
+         }
+         return st;
+     }
+@@ -2999,6 +3016,12 @@ private:
+     };
+ 
+     bool initialized_ = false;
++    // W6 S3-LEFT: per-key StatsProvider indexer, lazily attached under STRATA_INK_SCORER_INDEXER=1 (off -> untouched)
++    mutable bool stat_idx_tried_ = false;
++    mutable std::unique_ptr<strata::inkling2::Ink2StatsProvider> stat_idx_prov_;
++    mutable std::unique_ptr<strata::core::ScorerIndexer> stat_idx_;
++    mutable std::vector<uint64_t> stat_sel_keys_;
++    mutable std::vector<uint64_t> stat_miss_keys_;
+     int gpu_id_ = 0;
+     int max_slots_ = 1;
+     int eff_max_ctx_ = 4096;
+diff --git a/engine/src/inkling2/cuda/ink_hybrid.cuh b/engine/src/inkling2/cuda/ink_hybrid.cuh
+index 94e0b9a31..ac7da530e 100644
+--- a/engine/src/inkling2/cuda/ink_hybrid.cuh
++++ b/engine/src/inkling2/cuda/ink_hybrid.cuh
+@@ -1291,6 +1291,7 @@ __global__ void __launch_bounds__(256) k_ink_doorbell_ring(
+     uint32_t* __restrict__ seq_dev,           // [1]
+     uint32_t* __restrict__ cur_seq,           // [1]
+     unsigned long long* __restrict__ stat,    // [2] routed experts / of those not in the card (hit-rate counters of the M = 1 path)
++    unsigned long long* __restrict__ stat_keys, // W6 S3-LEFT: [n_layers*kInkExperts*2] per-key sel/miss pairs (nullptr = off)
+     InkTraceRec* __restrict__ trace,          // optional ring of routing records (nullptr = off)
+     uint32_t* __restrict__ trace_n,           // [1] records written so far (ring index = value % trace_cap)
+     uint32_t trace_cap) {
+@@ -1312,7 +1313,9 @@ __global__ void __launch_bounds__(256) k_ink_doorbell_ring(
+             if (e < 0) continue;   // a slot dropped by the opt-in tail skip: nothing to fetch or compute
+             const int key = layer * kInkExperts + e;
+             if (use_cnt) use_cnt[key] += 1.0f;
++            if (stat_keys) stat_keys[(size_t)key * 2] += 1;   // W6 S3-LEFT: per-key selection (single thread, tid == 0)
+             if (experts[e].tier == 2) {
++                if (stat_keys) stat_keys[(size_t)key * 2 + 1] += 1;   // W6 S3-LEFT: per-key miss (not on the card)
+                 bell->slot_k[nj] = k;
+                 bell->expert_id[nj] = e;
+                 ++nj;
+@@ -1397,7 +1400,8 @@ __global__ void __launch_bounds__(32) k_ink_stage_plan(
+     const uint8_t* __restrict__ sec4_base,
+     InkStageState* __restrict__ ss,
+     float* __restrict__ use_cnt,
+-    unsigned long long* __restrict__ stat) {
++    unsigned long long* __restrict__ stat,
++    unsigned long long* __restrict__ stat_keys) {   // W6 S3-LEFT: per-key sel/miss pairs (nullptr = off)
+     const int k = threadIdx.x;
+     int miss = 0;
+     if (k < kInkTopK && topk_idx[k] < 0) {   // a slot dropped by the opt-in tail skip: not a miss, nothing to restore
+@@ -1410,6 +1414,10 @@ __global__ void __launch_bounds__(32) k_ink_stage_plan(
+         if (use_cnt) atomicAdd(&use_cnt[key], 1.0f);
+         InkExpertDev ed = experts[e];
+         miss = (ed.tier == 2) ? 1 : 0;
++        if (stat_keys) {   // W6 S3-LEFT: per-key sel/miss pairs
++            atomicAdd(&stat_keys[(size_t)key * 2], 1ULL);
++            if (miss) atomicAdd(&stat_keys[(size_t)key * 2 + 1], 1ULL);
++        }
+         ss->eid[k] = e;
+         ss->miss[k] = miss;
+         ss->saved[k] = ed;
+@@ -1590,6 +1598,11 @@ struct InkHybridEngine {
+     uint64_t stat_misses = 0;
+     // The same two counters for the M = 1 (doorbell) path live on the device (written inside the CUDA graph); stats_total() adds them.
+     unsigned long long* d_stat = nullptr;   // [2]
++    // W6 S3-LEFT (S3 step 9): per-key sel/miss pairs [n_layers*n_experts*2] for the StatsProvider indexer
++    // (env STRATA_INK_SCORER_INDEXER=1; nullptr when off -> kernels skip, h_stat_keys stays empty).
++    unsigned long long* d_stat_keys = nullptr;
++    std::vector<uint64_t> h_stat_keys;   // host mirror of the batched path (M 2..16)
++    bool stat_keys_on = false;
+     // CPU-pool profile of the M = 1 doorbell path (printed by STATS when STRATA_INK_CPU_PROF is set)
+     std::atomic<uint64_t> prof_ns{0}, prof_visits{0}, prof_jobs{0}, prof_bytes{0};
+     std::atomic<uint64_t> prof_plan_ns{0}, prof_own_ns{0}, prof_wait_ns{0}, prof_wbusy_ns{0}, prof_wtask_n{0};   // where a visit's wall time goes (row-shared path)
+@@ -1666,6 +1679,21 @@ struct InkHybridEngine {
+             const_cast<InkHybridEngine*>(this)->trace_flush(true);   // the file is complete up to this request even if the engine is killed
+         }
+     }
++    // W6 S3-LEFT (S3 step 9): per-key sel/miss snapshot for the StatsProvider indexer - device counters of the
++    // M = 1 paths + the host mirror of the batched path. Zero outputs when the gate is off (d_stat_keys null).
++    void stats_per_key(std::vector<uint64_t>& sel, std::vector<uint64_t>& miss) const {
++        const size_t n_keys = (size_t)n_layers * (size_t)n_experts;
++        sel.assign(n_keys, 0);
++        miss.assign(n_keys, 0);
++        if (d_stat_keys) {
++            std::vector<unsigned long long> d(n_keys * 2);
++            INK_CK(cudaDeviceSynchronize());
++            INK_CK(cudaMemcpy(d.data(), d_stat_keys, n_keys * 2 * sizeof(unsigned long long), cudaMemcpyDeviceToHost));
++            for (size_t k = 0; k < n_keys; ++k) { sel[k] += d[2 * k]; miss[k] += d[2 * k + 1]; }
++        }
++        if (stat_keys_on)
++            for (size_t k = 0; k < n_keys; ++k) { sel[k] += h_stat_keys[2 * k]; miss[k] += h_stat_keys[2 * k + 1]; }
++    }
+     bool rtx5060ti_opt = false;        // opt-in STRATA_INK_RTX5060TI=1: 24-core pool + single-sync balanced verify + row-sharded P/E balancing
+     float rtx5060ti_pcie_share = 0.28f;
+     bool l3_pf_enabled = true;    // STRATA_L3_PF: idle-worker next-layer L3 prefetch
+@@ -2206,6 +2234,17 @@ struct InkHybridEngine {
+         INK_CK(cudaMemset(d_n_want, 0, 4));
+         d_stat = dalloc<unsigned long long>(2);
+         INK_CK(cudaMemset(d_stat, 0, 2 * sizeof(unsigned long long)));
++        // W6 S3-LEFT: per-key stats for the indexer, allocated before graph capture (the pointer goes into the graph nodes)
++        if (!stat_keys_on) {
++            const char* ev = std::getenv("STRATA_INK_SCORER_INDEXER");
++            if (ev != nullptr && std::strcmp(ev, "1") == 0) {
++                stat_keys_on = true;
++                d_stat_keys = dalloc<unsigned long long>((size_t)n_layers * (size_t)n_experts * 2);
++                INK_CK(cudaMemset(d_stat_keys, 0, (size_t)n_layers * (size_t)n_experts * 2 * sizeof(unsigned long long)));
++                h_stat_keys.assign((size_t)n_layers * (size_t)n_experts * 2, 0);
++                std::fprintf(stderr, "[InkHybrid] per-key stats on (STRATA_INK_SCORER_INDEXER=1): %d keys x sel/miss\n", n_layers * n_experts);
++            }
++        }
+         trace_open();
+         INK_CK(cudaStreamCreateWithFlags(&promo_st, cudaStreamNonBlocking));
+         INK_CK(cudaStreamCreateWithFlags(&pf_dma_st, cudaStreamNonBlocking));
+@@ -2889,7 +2928,7 @@ struct InkHybridEngine {
+             hot_tick = 0;
+         }
+         auto fr = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
+-        fr(d_seq); fr(d_cur_seq); fr(d_use_cnt); fr(d_want_keys); fr(d_n_want); fr(d_stat); fr(d_trace); fr(d_trace_n);
++        fr(d_seq); fr(d_cur_seq); fr(d_use_cnt); fr(d_want_keys); fr(d_n_want); fr(d_stat); fr(d_stat_keys); fr(d_trace); fr(d_trace_n);
+         if (tier_vmm) d_promo_pool = nullptr;   // the pool's virtual range belongs to the elastic pool, which the model releases
+         fr(d_promo_pool); fr(d_pf_stage[0]); fr(d_pf_stage[1]);
+         fr(d_pf_exp_tmp[0]); fr(d_pf_exp_tmp[1]);
+@@ -2986,7 +3025,7 @@ inline void launch_ink_moe_hybrid(
+     if (M == 1 && hyb.exact_mode && hyb.exact_graph) {
+         // exact mode: the card copies the cold experts in and computes them itself (see k_ink_stage_plan)
+         k_ink_stage_plan<<<1, 32, 0, st>>>(ip, const_cast<InkExpertDev*>(experts), ws.topk_idx, hyb.d_key_bytes, hyb.d_stage, hyb.stage_slot_bytes,
+-                                            sec4_base, hyb.d_stage_state, hyb.d_use_cnt, hyb.d_stat);
++                                            sec4_base, hyb.d_stage_state, hyb.d_use_cnt, hyb.d_stat, hyb.d_stat_keys);
+         k_ink_stage_copy<<<dim3((unsigned)((hyb.stage_slot_bytes + 65535u) / 65536u), kInkTopK), 256, 0, st>>>(hyb.d_stage_state, hyb.h_sec4_pinned, hyb.d_stage, hyb.stage_slot_bytes);
+         launch_ink_moe_dispatch_only(st, sec4_base, experts, info, x_f32, 1, ws, force_exact_dec, false);
+         k_ink_stage_restore<<<1, 32, 0, st>>>(const_cast<InkExpertDev*>(experts), hyb.d_stage_state);
+@@ -2996,7 +3035,7 @@ inline void launch_ink_moe_hybrid(
+             ip, experts, ws.topk_idx, x_f32,
+             hyb.d_use_cnt, hyb.d_want_keys, hyb.d_n_want,
+             hyb.d_bell, hyb.d_seq, hyb.d_cur_seq,
+-            hyb.d_stat, hyb.d_trace, hyb.d_trace_n, hyb.trace_cap);
++            hyb.d_stat, hyb.d_stat_keys, hyb.d_trace, hyb.d_trace_n, hyb.trace_cap);
+         launch_ink_moe_dispatch_only(st, sec4_base, experts, info, x_f32, 1, ws, force_exact_dec, false);
+         k_ink_doorbell_wait_collect<<<kInkTopK, 256, 0, st>>>(hyb.d_bell, hyb.d_cur_seq, ws.topk_w, ws.y_pair);
+     } else {
+@@ -3039,6 +3078,7 @@ inline void launch_ink_moe_hybrid(
+                 const int key = ip * kInkExperts + e;
+                 if (e >= 0 && e < kInkExperts) {
+                     ++hyb.stat_selections;
++                    if (hyb.stat_keys_on) ++hyb.h_stat_keys[(size_t)key * 2];   // W6 S3-LEFT: per-key selection (batched path host mirror)
+                     if (hyb.tier_on) hyb.h_use_batch[(size_t)key] += 1.0f;   // the tier learns from the batched steps too (verify, short chunks)
+                 }
+                 if (e >= 0 && e < kInkExperts && hyb.host_meta[key].body != nullptr &&
+@@ -3046,6 +3086,7 @@ inline void launch_ink_moe_hybrid(
+                     if (ecnt[e] == 0) host_list.push_back(e);
+                     ++ecnt[e];
+                     ++hyb.stat_misses;
++                    if (hyb.stat_keys_on) ++hyb.h_stat_keys[(size_t)key * 2 + 1];   // W6 S3-LEFT: per-key miss (batched path host mirror)
+                 }
+             }
+             // Zero-cliff small-spill fast path: when <= 6 cold experts miss (~2-6 MB) and PCIe staging is ready,
+diff --git a/engine/src/inkling2/cuda/ink_runner.cuh b/engine/src/inkling2/cuda/ink_runner.cuh
+index be6b72e6d..952165f7a 100644
+--- a/engine/src/inkling2/cuda/ink_runner.cuh
++++ b/engine/src/inkling2/cuda/ink_runner.cuh
+@@ -7512,7 +7512,9 @@ struct InkCudaRunner {
+         drop_all_graphs();
+         if (h.d_use_cnt) INK_CK(cudaMemsetAsync(h.d_use_cnt, 0, (size_t)h.n_layers * h.n_experts * sizeof(float), st));
+         if (h.d_stat) INK_CK(cudaMemsetAsync(h.d_stat, 0, 2 * sizeof(unsigned long long), st));
++        if (h.d_stat_keys) INK_CK(cudaMemsetAsync(h.d_stat_keys, 0, (size_t)h.n_layers * h.n_experts * 2 * sizeof(unsigned long long), st));   // W6 S3-LEFT
+         std::fill(h.h_use_batch.begin(), h.h_use_batch.end(), 0.0f);   // the eager copy lane counted its routing here
++        std::fill(h.h_stat_keys.begin(), h.h_stat_keys.end(), 0);   // W6 S3-LEFT: per-key sel/miss host mirror (batched path)
+         if (h.d_trace_n) { INK_CK(cudaMemsetAsync(h.d_trace_n, 0, 4, st)); h.trace_flushed = 0; }
+         INK_CK(cudaStreamSynchronize(st));
+         if (!old_rule) {
+diff --git a/engine/src/inkling2/ink2_block_stats_adapter.hpp b/engine/src/inkling2/ink2_block_stats_adapter.hpp
+index 3495f3ce1..67b3a7e63 100644
+--- a/engine/src/inkling2/ink2_block_stats_adapter.hpp
++++ b/engine/src/inkling2/ink2_block_stats_adapter.hpp
+@@ -6,7 +6,9 @@
+ //
+ // NOTE: inkling2 is the S3 canon — it already uses strata::core::StreamExpertReq (ssd_stream_scheduler.hpp)
+ // with the same global key format. BackendStats are aggregate (not per-key); this adapter distributes
+-// them evenly across all keys. Per-key stats would require engine modifications (accepted remainder).
++// them evenly across all keys. W6 S3-LEFT (S3 step 9) added the per-key mode: the engine keeps real
++// per-key sel/miss counters (InkHybridEngine::stats_per_key, env STRATA_INK_SCORER_INDEXER=1); when the
++// per-key vectors are set they win over the even distribution below (the aggregate mode stays for tests).
+ #pragma once
+ 
+ #include <cstdint>
+@@ -19,9 +21,16 @@ namespace strata::inkling2 {
+ // Forward declaration of BackendStats (defined in ink_backend.h, not exposed publicly).
+ struct BackendStats;
+ 
+-/// Adapter: converts inkling2 aggregate BackendStats to core::StatsProvider.
++/// Tag for the per-key constructor (W6 S3-LEFT): without it, integer-literal calls like
++/// Ink2StatsProvider(0, 0, 32, 8) in the adapter unit test would be ambiguous between
++/// (uint64_t, uint64_t, int64_t, int64_t) and (const std::vector<uint64_t>*, ...) - a literal 0
++/// converts to a null pointer as well as to an integer.
++struct Ink2PerKeyTag {};
++
++/// Adapter: converts inkling2 aggregate BackendStats (or W6 per-key counters) to core::StatsProvider.
+ /// Key mapping: (layer, expert) -> global key layer*n_expert+expert.
+-/// Aggregate expert_selections/expert_misses distributed evenly across all keys.
++/// Aggregate expert_selections/expert_misses distributed evenly across all keys; per-key mode (W6 S3-LEFT)
++/// reads the engine's real per-key sel/miss vectors when set.
+ /// heat = 0 (inkling2 tracks LRU tick per slot, not per-key heat).
+ class Ink2StatsProvider : public strata::core::StatsProvider {
+ public:
+@@ -29,16 +38,30 @@ public:
+     uint64_t expert_misses = 0;
+     int64_t n_layers = 0;
+     int64_t n_expert = 0;
++    const std::vector<uint64_t>* per_key_sel = nullptr;   // W6 S3-LEFT: real per-key selections (n_layers*n_expert)
++    const std::vector<uint64_t>* per_key_miss = nullptr;  // W6 S3-LEFT: real per-key misses (n_layers*n_expert)
+ 
+     Ink2StatsProvider() = default;
+     Ink2StatsProvider(uint64_t selections, uint64_t misses, int64_t layers, int64_t experts)
+         : expert_selections(selections), expert_misses(misses), n_layers(layers), n_expert(experts) {}
++    Ink2StatsProvider(Ink2PerKeyTag, const std::vector<uint64_t>* sel, const std::vector<uint64_t>* miss,
++                      int64_t layers, int64_t experts)
++        : n_layers(layers), n_expert(experts), per_key_sel(sel), per_key_miss(miss) {}
+ 
+     bool get_stats(int64_t key, strata::core::BlockStats& out) const override {
+         out.key = key;
+-        // Distribute aggregate stats evenly across all keys
+         const int64_t total_keys = n_layers * n_expert;
+-        if (total_keys > 0) {
++        if (per_key_sel && per_key_miss) {
++            // W6 S3-LEFT: real per-key counters from the engine
++            if (total_keys > 0 && key >= 0 && key < total_keys) {
++                out.hits = (*per_key_sel)[static_cast<size_t>(key)];
++                out.misses = (*per_key_miss)[static_cast<size_t>(key)];
++            } else {
++                out.hits = 0;
++                out.misses = 0;
++            }
++        } else if (total_keys > 0) {
++            // Distribute aggregate stats evenly across all keys
+             out.hits = expert_selections / static_cast<uint64_t>(total_keys);
+             out.misses = expert_misses / static_cast<uint64_t>(total_keys);
+         } else {
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index 5e1343cbd..248695373 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -42,6 +42,8 @@
+ #include "q36_fdec_decode.cuh"   // the code unpackers, also checked by tests/cuda/fdec_decode_golden.cu
+ #include "q36_route_adapter.cuh"
+ #include "q36_divergence_trace.cuh"
++#include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
++#include "strata/core/scorer_indexer.hpp"
+ #if defined(STRATA_Q36_CPU_POOL)
+ #include "strata/kernels/cpu/native_expert.hpp"
+ #include "strata/kernels/cpu/pool.hpp"
+@@ -1963,6 +1965,13 @@ struct Engine {
+ #endif
+     };
+     std::vector<Hy> hy;
++    // W6 S3-LEFT (S3 step 8): scorer-indexer plumbing under STRATA_Q36_SCORER_INDEXER=1 (default off: nothing
++    // attached, routing and eviction unchanged). scorer_scores mirrors hy[li].score for Qwen35StatsProvider and
++    // is refreshed at the rebalance entry, where the eviction sort consumes the scores anyway.
++    std::vector<std::vector<double>> scorer_scores;
++    std::unique_ptr<strata::qwen35::Qwen35StatsProvider> scorer_prov;
++    std::unique_ptr<strata::core::ScorerIndexer> scorer_idx;
++    bool scorer_gate = false;
+     int hybrid_t = 32;
+     bool main_hybrid = false;   // some main layer is hybrid (else only the MTP block is: the decode graph stays)
+     bool use_pf = false;        // 0.2.18: the streamed prompt path runs (hybrid_fit.hpp; our P0 streams without MMQ too)
+@@ -4067,6 +4076,10 @@ struct Engine {
+         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
+         if (!m->hybrid || off || warming) return;
+         const int64_t ne = m->g.n_expert;
++        if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
++            if (scorer_scores.size() != hy.size()) scorer_scores.resize(hy.size());
++            for (size_t li = 0; li < hy.size(); ++li) scorer_scores[li] = hy[li].score;
++        }
+         int left = max_swaps;
+         for (size_t li = 0; li < hy.size() && left > 0; ++li) {
+             Hy& H = hy[li];
+@@ -4639,6 +4652,10 @@ struct Engine {
+     }
+ };
+ 
++// W6 S3-LEFT (S3 step 8): place_experts registers the engine's hy here; fill_score_snapshot (exported after the
++// anonymous namespace) is the public face of Hy::score for server-level reuse/indexer consumers.
++static const std::vector<Engine::Hy>* g_score_hy = nullptr;
++
+ // ------------------------------------------------------------------------------------------------ expert placement
+ /// The routed experts after the engine's buffers: all in VRAM when they fit in `vram_gib` (< 0: the free VRAM less a
+ /// reserve), else the hybrid mode - every expert in host memory, the same number of VRAM slots per layer, a decode
+@@ -4802,6 +4819,19 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+         return false;
+     };
+     E.hy.resize(all.size());
++    // W6 S3-LEFT: attach the StatsProvider indexer under the env gate (strict "1"; default off -> byte-identical path)
++    if (!E.scorer_gate) {
++        const char* ev = std::getenv("STRATA_Q36_SCORER_INDEXER");
++        if (ev != nullptr && std::strcmp(ev, "1") == 0) {
++            E.scorer_gate = true;
++            g_score_hy = &E.hy;
++            E.scorer_scores.assign(E.hy.size(), std::vector<double>((size_t) ne, 0.0));
++            E.scorer_prov = std::make_unique<strata::qwen35::Qwen35StatsProvider>(&E.scorer_scores, (int64_t) E.hy.size(), ne);
++            E.scorer_idx = std::make_unique<strata::core::ScorerIndexer>();
++            E.scorer_idx->attach(E.scorer_prov.get(), (int64_t) E.hy.size(), ne, E.ctx);
++            std::fprintf(stderr, "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)\n");
++        }
++    }
+     for (size_t li = 0; li < all.size(); ++li) {
+         Layer& L = *all[li];
+         if (mtp_only && &L != &m.mtp) {   // a main layer: every expert in VRAM, as in the all-in-VRAM placement
+@@ -5693,6 +5723,21 @@ int serve(Engine& E) {
+ 
+ }  // namespace
+ 
++namespace strata::qwen35 {
++
++// W6 S3-LEFT (S3 step 8): the public face of the engine-internal per-layer routing scores (Hy::score, anonymous
++// namespace above): out[l][e] = routing count of expert e in layer l, halved at each rebalance. False when the
++// engine never registered its hy (gate off or engine not initialised) - for server-level reuse/indexer consumers.
++bool fill_score_snapshot(std::vector<std::vector<double>>& out) {
++    if (!g_score_hy) return false;
++    out.clear();
++    out.reserve(g_score_hy->size());
++    for (const Engine::Hy& H : *g_score_hy) out.push_back(H.score);
++    return true;
++}
++
++}  // namespace strata::qwen35
++
+ int strata::qwen35::run(int argc, char** argv) {
+     std::string model, tokens, force, dump_full, emb_file;
+     int ctx = 32768, chunk = 0, n_gen = 64, bench_pp = 0, bench_tg = 0, mtp_d = 0, cpu_threads = 0, hybrid_rows = 128;

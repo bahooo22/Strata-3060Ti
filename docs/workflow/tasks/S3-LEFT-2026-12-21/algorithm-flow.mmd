@@ -1,0 +1,27 @@
+flowchart TD
+  start(["W6 S3-LEFT: per-key StatsProvider для server-level reuse/indexer"])
+  gate{"env строгий &quot;1&quot;?"}
+  off["дефолт-путь: ничего не attaches, байт-идентично"]
+  q36_env["q36 place_experts: attach Qwen35StatsProvider + ScorerIndexer (зеркало Hy::score)"]
+  q36_sync["q36 rebalance: sync зеркала scorer_scores из hy[li].score"]
+  q36_snap["q36 fill_score_snapshot: публичное лицо Hy::score"]
+  ink_alloc["inkling2 start_workers: аллокация d_stat_keys (до graph capture)"]
+  ink_kern["inkling2 kernels: atomicAdd stat_keys[key*2] sel / [key*2+1] miss"]
+  ink_batch["inkling2 batch-путь M 2..16: host-зеркало h_stat_keys"]
+  ink_merge["inkling2 stats_per_key: слияние device + host счётчиков"]
+  ink_prov["inkling2 backend stats(): lazy attach Ink2StatsProvider(per-key) + ScorerIndexer"]
+  done(["DONE: дефолт не изменён; ON-плечо даёт per-key sel/miss"])
+
+  start --> gate
+  gate -- "OFF" --> off
+  gate -- "ON qwen35" --> q36_env
+  gate -- "ON inkling2" --> ink_alloc
+  q36_env --> q36_sync
+  q36_sync --> q36_snap
+  q36_snap --> done
+  ink_alloc --> ink_kern
+  ink_kern --> ink_merge
+  ink_batch --> ink_merge
+  ink_merge --> ink_prov
+  ink_prov --> done
+  off --> done

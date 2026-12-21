@@ -1,0 +1,105 @@
+{
+  "taskId": "S3-LEFT-2026-12-21",
+  "title": "S3-LEFT: qwen35 и inkling2 как StatsProvider — per-key статистика под env-гейтом, дефолт байт-идентичен",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт движка (qwen35 q36_engine.cu / inkling2 InkHybridEngine)",
+      "shape": "start"
+    },
+    {
+      "id": "gate",
+      "label": "env STRATA_Q36 / STRATA_INK SCORER_INDEXER строгое == 1?",
+      "shape": "decision"
+    },
+    {
+      "id": "off",
+      "label": "Дефолт OFF: stat_keys == nullptr, дефолтный путь байт-идентичен",
+      "shape": "process"
+    },
+    {
+      "id": "q36_reg",
+      "label": "qwen35: file-static указатель на hy регистрируется в init Engine",
+      "shape": "process"
+    },
+    {
+      "id": "q36_acc",
+      "label": "fill_score_snapshot экспортируется после anon-ns (q36_engine.cu:5688)",
+      "shape": "process"
+    },
+    {
+      "id": "q36_prov",
+      "label": "Зеркало scorer_scores + Qwen35StatsProvider + ScorerIndexer::attach",
+      "shape": "process"
+    },
+    {
+      "id": "ink_alloc",
+      "label": "inkling2: d_stat_keys[n_layers*kInkExperts*2] до graph capture (:2207)",
+      "shape": "process"
+    },
+    {
+      "id": "ink_kern",
+      "label": "Записи в тех же нодах: k_ink_stage_plan / k_ink_doorbell_ring + batch host-зеркало",
+      "shape": "process"
+    },
+    {
+      "id": "ink_prov",
+      "label": "stats_per_key зеркало + Ink2StatsProvider per-key + ScorerIndexer::attach",
+      "shape": "process"
+    },
+    {
+      "id": "done",
+      "label": "Движки пригодны как StatsProvider для обученного скорера (шаг 4 S4)",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "gate"
+    },
+    {
+      "from": "gate",
+      "to": "q36_reg",
+      "label": "ON qwen35"
+    },
+    {
+      "from": "q36_reg",
+      "to": "q36_acc"
+    },
+    {
+      "from": "q36_acc",
+      "to": "q36_prov"
+    },
+    {
+      "from": "gate",
+      "to": "ink_alloc",
+      "label": "ON inkling2"
+    },
+    {
+      "from": "ink_alloc",
+      "to": "ink_kern"
+    },
+    {
+      "from": "ink_kern",
+      "to": "ink_prov"
+    },
+    {
+      "from": "gate",
+      "to": "off",
+      "label": "OFF"
+    },
+    {
+      "from": "q36_prov",
+      "to": "done"
+    },
+    {
+      "from": "ink_prov",
+      "to": "done"
+    },
+    {
+      "from": "off",
+      "to": "done"
+    }
+  ]
+}

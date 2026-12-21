@@ -1,0 +1,23 @@
+flowchart TD
+  start(["Старт движка (qwen35 q36_engine.cu / inkling2 InkHybridEngine)"])
+  gate{"env STRATA_Q36 / STRATA_INK SCORER_INDEXER строгое == 1?"}
+  off["Дефолт OFF: stat_keys == nullptr, дефолтный путь байт-идентичен"]
+  q36_reg["qwen35: file-static указатель на hy регистрируется в init Engine"]
+  q36_acc["fill_score_snapshot экспортируется после anon-ns (q36_engine.cu:5688)"]
+  q36_prov["Зеркало scorer_scores + Qwen35StatsProvider + ScorerIndexer::attach"]
+  ink_alloc["inkling2: d_stat_keys[n_layers*kInkExperts*2] до graph capture (:2207)"]
+  ink_kern["Записи в тех же нодах: k_ink_stage_plan / k_ink_doorbell_ring + batch host-зеркало"]
+  ink_prov["stats_per_key зеркало + Ink2StatsProvider per-key + ScorerIndexer::attach"]
+  done(["Движки пригодны как StatsProvider для обученного скорера (шаг 4 S4)"])
+
+  start --> gate
+  gate -- "ON qwen35" --> q36_reg
+  q36_reg --> q36_acc
+  q36_acc --> q36_prov
+  gate -- "ON inkling2" --> ink_alloc
+  ink_alloc --> ink_kern
+  ink_kern --> ink_prov
+  gate -- "OFF" --> off
+  q36_prov --> done
+  ink_prov --> done
+  off --> done

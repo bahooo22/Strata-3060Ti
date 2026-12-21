@@ -1,0 +1,33 @@
+{
+  "taskId": "S3-LEFT-2026-12-21",
+  "title": "ALGORITHM: S3-LEFT реализация — qwen35 и inkling2 как StatsProvider (per-key под env-гейтом)",
+  "nodes": [
+    {"id": "start", "label": "W6 S3-LEFT: per-key StatsProvider для server-level reuse/indexer", "shape": "start"},
+    {"id": "gate", "label": "env строгий \"1\"?", "shape": "decision"},
+    {"id": "off", "label": "дефолт-путь: ничего не attaches, байт-идентично", "shape": "process"},
+    {"id": "q36_env", "label": "q36 place_experts: attach Qwen35StatsProvider + ScorerIndexer (зеркало Hy::score)", "shape": "process"},
+    {"id": "q36_sync", "label": "q36 rebalance: sync зеркала scorer_scores из hy[li].score", "shape": "process"},
+    {"id": "q36_snap", "label": "q36 fill_score_snapshot: публичное лицо Hy::score", "shape": "process"},
+    {"id": "ink_alloc", "label": "inkling2 start_workers: аллокация d_stat_keys (до graph capture)", "shape": "process"},
+    {"id": "ink_kern", "label": "inkling2 kernels: atomicAdd stat_keys[key*2] sel / [key*2+1] miss", "shape": "process"},
+    {"id": "ink_batch", "label": "inkling2 batch-путь M 2..16: host-зеркало h_stat_keys", "shape": "process"},
+    {"id": "ink_merge", "label": "inkling2 stats_per_key: слияние device + host счётчиков", "shape": "process"},
+    {"id": "ink_prov", "label": "inkling2 backend stats(): lazy attach Ink2StatsProvider(per-key) + ScorerIndexer", "shape": "process"},
+    {"id": "done", "label": "DONE: дефолт не изменён; ON-плечо даёт per-key sel/miss", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "gate"},
+    {"from": "gate", "to": "off", "label": "OFF"},
+    {"from": "gate", "to": "q36_env", "label": "ON qwen35"},
+    {"from": "gate", "to": "ink_alloc", "label": "ON inkling2"},
+    {"from": "q36_env", "to": "q36_sync"},
+    {"from": "q36_sync", "to": "q36_snap"},
+    {"from": "q36_snap", "to": "done"},
+    {"from": "ink_alloc", "to": "ink_kern"},
+    {"from": "ink_kern", "to": "ink_merge"},
+    {"from": "ink_batch", "to": "ink_merge"},
+    {"from": "ink_merge", "to": "ink_prov"},
+    {"from": "ink_prov", "to": "done"},
+    {"from": "off", "to": "done"}
+  ]
+}
