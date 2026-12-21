@@ -8095,7 +8095,7 @@
     },
     "F16LO-2026-12-21": {
       "taskId": "F16LO-2026-12-21",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "a757950840db7a72303f6a3b441cff5f2a0e9d21",
       "branch": "task/F16LO-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -8145,9 +8145,9 @@
         "PATCH": {
           "path": "docs/workflow/tasks/F16LO-2026-12-21/PATCH.diff",
           "author": "H",
-          "sha256": "c897afd2d790d45f15d21461922ebf5f17ebba485195f83e4078d8865a514f8e",
+          "sha256": "680350c0da4fc3475528469cd83fe91984f08615053c5bb6c8baff868965d802",
           "status": null,
-          "recordedAt": "2026-12-21T03:56:04+00:00"
+          "recordedAt": "2026-12-21T06:50:03+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/F16LO-2026-12-21/DOC_IMPL.md",
@@ -8190,6 +8190,13 @@
           "sha256": "4ab07baef9a4c49dda44c4a72a00523c71e7f0731e6c2c4fc72de6bbc95a7b76",
           "status": "pass",
           "recordedAt": "2026-12-21T06:40:07+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "eb1bc0dc06dc4d87aaeede900b10f14e36c52ab2ca67e16ba1cb6763dd87f1c6",
+          "status": "PASS",
+          "recordedAt": "2026-12-21T06:49:21+00:00"
         }
       },
       "metrics": {
@@ -8377,7 +8384,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T03:39:30+00:00",
-      "updatedAt": "2026-12-21T06:40:07+00:00"
+      "updatedAt": "2026-12-21T06:50:03+00:00"
     }
   }
 }
