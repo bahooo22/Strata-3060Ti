@@ -9041,7 +9041,7 @@
     },
     "NEMO-REUSE-2026-12-21": {
       "taskId": "NEMO-REUSE-2026-12-21",
-      "gate": "UPSTREAM_PR_CHECK",
+      "gate": "CLEANUP",
       "baseSha": "d2d5950be9819912868c3bc9b63e8809f9f2309f",
       "branch": "task/NEMO-REUSE-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9136,6 +9136,13 @@
           "sha256": "1c38708aadd440f1999542bfb89c642cde5a734d8698489967e1f4c27464813c",
           "status": "pass",
           "recordedAt": "2026-12-21T14:20:32+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-REUSE-2026-12-21/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "a5e27dc975bd89667a71266d9b0dee4da709b4bde666b324259b45457f62dc96",
+          "status": "PASS",
+          "recordedAt": "2026-12-21T14:34:22+00:00"
         }
       },
       "metrics": {
@@ -9337,7 +9344,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T11:30:04+00:00",
-      "updatedAt": "2026-12-21T14:20:32+00:00"
+      "updatedAt": "2026-12-21T14:34:22+00:00"
     }
   }
 }
