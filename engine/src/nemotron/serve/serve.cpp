@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "gpu/env.hpp"
 #include "gpu/gpu.hpp"
 #include "tokenizer/tokenizer.hpp"
 
@@ -54,6 +55,10 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
         std::printf("READY %lld\n", (long long)max_ctx);
         std::fflush(stdout);
 
+        // V2 reuse: the last full row (prompt + generated) for cross-request resume
+        std::vector<int32_t> prev_row;
+        const bool reuse_v2 = (std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr) && reuse_v2_on();
+
         std::string line;
         while (std::getline(std::cin, line)) {
             while (!line.empty() && (line.back() == '\r' || line.back() == '\n' || line.back() == ' ')) line.pop_back();
@@ -93,8 +98,17 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
             }
             using clk = std::chrono::steady_clock;
             const auto t0 = clk::now();
-            fw.reset();
-            for (size_t i = 0; i < prompt.size();) {
+            int64_t reused = 0;
+            if (reuse_v2 && !prev_row.empty()) {
+                reused = fw.try_resume_chat(prompt);
+                if (reused < 0) {
+                    fw.reset();
+                    reused = 0;
+                }
+            } else {
+                fw.reset();
+            }
+            for (size_t i = (size_t)reused; i < prompt.size();) {
                 const size_t bn = std::min<size_t>(8, prompt.size() - i);
                 fw.step_many(prompt.data() + i, (int)bn);
                 i += bn;
@@ -103,6 +117,7 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
             const auto td = clk::now();
             int gen = 0;
             const char* finish = "length";
+            std::vector<int32_t> gen_ids;
             for (int k = 0; k < max_new; ++k) {
                 const std::vector<float>& lg = fw.logits();
                 const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
@@ -113,9 +128,16 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
                 std::printf("T %d\n", (int)best);
                 std::fflush(stdout);
                 ++gen;
+                gen_ids.push_back(best);
                 if (k + 1 < max_new) fw.step(best);
             }
             const double decode_ms = std::chrono::duration<double, std::milli>(clk::now() - td).count();
+            if (reuse_v2) {
+                std::vector<int32_t> full_row = prompt;
+                full_row.insert(full_row.end(), gen_ids.begin(), gen_ids.end());
+                fw.save_chat_slot(full_row.data(), (int64_t)full_row.size());
+                prev_row = std::move(full_row);
+            }
             std::printf("DONE %d %d %.1f %.1f %s\n", gen, (int)prompt.size(), prompt_ms, decode_ms, finish);
             std::fflush(stdout);
         }
