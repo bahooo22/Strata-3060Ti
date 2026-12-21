@@ -9612,7 +9612,7 @@
     },
     "S3-LEFT-2026-12-21": {
       "taskId": "S3-LEFT-2026-12-21",
-      "gate": "G5",
+      "gate": "MERGED",
       "baseSha": "2079053ff0276afbf2dab4a2b14b7d213ea6f929",
       "branch": "task/S3-LEFT-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9686,6 +9686,27 @@
           "sha256": "51396593f97e9ec85c5f9ab60912a39a83cd48b9956e66c3e60a4e718078165c",
           "status": "CODE_APPROVED",
           "recordedAt": "2026-12-21T21:48:36+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/S3-LEFT-2026-12-21/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "4e98b694e5f4976e7e99c374ae5ab1032d88dc01ef2e413abdc689dcfac2d8bb",
+          "status": null,
+          "recordedAt": "2026-12-21T21:52:33+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/S3-LEFT-2026-12-21/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "7984fab9d071562e03ffce36e1b6a791a6614a54c2cfcf508a73a2773fdf6a63",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-21T21:52:33+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/S3-LEFT-2026-12-21/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "74b6f67018b9b5983ba1d5d22289ec980b6336436c6d243b95bafa4f92438fd3",
+          "status": "pass",
+          "recordedAt": "2026-12-21T21:52:59+00:00"
         }
       },
       "metrics": {
@@ -9810,6 +9831,36 @@
             }
           ],
           "decision": "pass"
+        },
+        "160k": {
+          "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)",
+          "baseline": {
+            "window": "160k",
+            "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 435b2f52… identical на 6/6 прогонов и с якорем W12); W6-патч не трогает default-путь: env STRATA_Q36_SCORER_INDEXER/STRATA_INK_SCORER_INDEXER строгие, при OFF ядрам передаётся stat_keys==nullptr, g_score_hy не регистрируется",
+              "note": "решение progress: W6 — plumbing per-key StatsProvider для обученного скорера (шаги 8/9 S3), LLM-окна — паритет by construction (ON-плечо пустое: без весов скорера все 0.5 -> FIFO)"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)",
+          "baseline": {
+            "window": "200k",
+            "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "source": "full not run: default path unchanged — тот же аргумент, что и для 160k (identity 6/6 == якорь W12; OFF-путь байт-идентичен by construction)",
+              "note": "решение progress: W6 — контур обучения скорера; 200k-окно замерялось на main в предыдущих волнах (W3/W4/W12), патч на него при env-OFF не влияет"
+            }
+          ],
+          "decision": "progress"
         }
       },
       "review": {
@@ -9830,13 +9881,14 @@
         "report": "docs/workflow/tasks/S3-LEFT-2026-12-21/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-21T21:52:33+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-21T20:36:20+00:00",
-      "updatedAt": "2026-12-21T21:48:36+00:00"
+      "updatedAt": "2026-12-21T21:52:59+00:00"
     }
   }
 }

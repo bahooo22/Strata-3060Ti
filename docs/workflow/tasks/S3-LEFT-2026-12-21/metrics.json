@@ -20,6 +20,30 @@
         {"window": "32k", "side": "on", "run_id": "03", "finish": "length", "produced": 64, "prompt_tokens": 32000, "prompt_ms": 39935, "decode_ms": 2806, "pp_toks": 801.3, "tg_toks": 22.8, "tiles": [0], "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce", "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b", "env": "STRATA_Q36_SCORER_INDEXER=1", "stderr_attach_line": "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)"}
       ],
       "decision": "pass"
+    },
+    "160k": {
+      "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)",
+      "baseline": {"window": "160k", "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)"},
+      "runs": [
+        {
+          "window": "160k",
+          "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 435b2f52… identical на 6/6 прогонов и с якорем W12); W6-патч не трогает default-путь: env STRATA_Q36_SCORER_INDEXER/STRATA_INK_SCORER_INDEXER строгие, при OFF ядрам передаётся stat_keys==nullptr, g_score_hy не регистрируется",
+          "note": "решение progress: W6 — plumbing per-key StatsProvider для обученного скорера (шаги 8/9 S3), LLM-окна — паритет by construction (ON-плечо пустое: без весов скорера все 0.5 -> FIFO)"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)",
+      "baseline": {"window": "200k", "profile": "KAT-Coder-V2.5 IQ4_XS qwen35/inkling2 (default path, env-OFF)"},
+      "runs": [
+        {
+          "window": "200k",
+          "source": "full not run: default path unchanged — тот же аргумент, что и для 160k (identity 6/6 == якорь W12; OFF-путь байт-идентичен by construction)",
+          "note": "решение progress: W6 — контур обучения скорера; 200k-окно замерялось на main в предыдущих волнах (W3/W4/W12), патч на него при env-OFF не влияет"
+        }
+      ],
+      "decision": "progress"
     }
   }
 }
