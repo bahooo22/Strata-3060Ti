@@ -1,0 +1,27 @@
+{
+  "taskId": "Q36-F16LO-2026-12-21",
+  "title": "Идея W12 Q36-F16LO: residual-softmax hi/lo в q36fa",
+  "nodes": [
+    {"id": "start", "label": "Старт: main f50df236b (W4 закрыта)", "shape": "start"},
+    {"id": "a_cfg", "label": "(a) Cfg<Qs,Slice,F16LO_=false> (q36_fa.cuh:68-89)", "shape": "process"},
+    {"id": "a_smem", "label": "(b) SmemLoT: зеркальная плитка S.p_lo за SmemT (:125-134, kPad)", "shape": "process"},
+    {"id": "a_lo", "label": "(c) score-цикл: lo = pv − float(hi) в S.p_lo (:298-311)", "shape": "process"},
+    {"id": "a_mma", "label": "(d) второй PV mma по S.p_lo в тот же acc (:329-339, аддитивный)", "shape": "process"},
+    {"id": "b_variant", "label": "(e) Variant k4x32lo=7, kVariantCount=8 (:373, :382-392, :409-422, :429-453, :477-485)", "shape": "process"},
+    {"id": "b_env", "label": "(f) env STRATA_Q36_F16LO=1 перекрывает fa_tile (q36_engine.cu:2217, :3012)", "shape": "process"},
+    {"id": "d_budget", "label": "(g) бюджет: 36864 + 2560 = 39424 B; occupancy/spill-замер (check_cuda_spills.py)", "shape": "process"},
+    {"id": "gates", "label": "гейты: OFF fast 32k >=3 bit-exact; ON delta/needle 196k+/fast/full 160k+200k same-day; cuda-compile + cmake-cpu + hip-configure", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит + CLEANUP", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "a_cfg"},
+    {"from": "a_cfg", "to": "a_smem"},
+    {"from": "a_smem", "to": "a_lo"},
+    {"from": "a_lo", "to": "a_mma"},
+    {"from": "a_mma", "to": "b_variant"},
+    {"from": "b_variant", "to": "b_env"},
+    {"from": "b_env", "to": "d_budget"},
+    {"from": "d_budget", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}

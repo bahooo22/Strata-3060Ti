@@ -1759,7 +1759,8 @@ struct Engine {
     int super_n = 1;
     // STRATA_Q36_FA_LAYER: -1 = the cuBLAS attention branch (default), >= 0 = that layer only, -2 = every layer
     int fa_layer = -1;
-    // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant)
+    // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant);
+    // 7 = 4x32 lo is reached only through STRATA_Q36_F16LO=1, never through the knob (range 0..6)
     int fa_tile = 0;
     int fdec = 0;   // A14: decode-attention FDEC (KV_Q8); --fdec / STRATA_Q36_FDEC
     // STRATA_Q36_FA_CHECK: rerun the cuBLAS branch on the FA layer and print per-head max abs / cos
@@ -2215,6 +2216,11 @@ struct Engine {
         super_n = knob("--super-chunk", "STRATA_Q36_SUPER_CHUNK", cli_super_chunk, 1, 64, 1, knob_lines).value;
         fa_layer = knob("--fa", "STRATA_Q36_FA_LAYER", cli_fa_layer, -2, 4096, -1, knob_lines, "all").value;
         fa_tile = knob("--fa-tile", "STRATA_Q36_FA_TILE", cli_fa_tile, 0, 6, 0, knob_lines).value;
+        // STRATA_Q36_F16LO wins over STRATA_Q36_FA_TILE: the residual-softmax tile is the only variant that
+        // carries a lo mirror, and it is off unless this is set to 1
+        if (const char* fl = std::getenv("STRATA_Q36_F16LO")) {
+            if (std::strcmp(fl, "1") == 0) fa_tile = (int) q36fa::k4x32lo;
+        }
         fdec = knob("--fdec", "STRATA_Q36_FDEC", cli_fdec, 0, 1, 0, knob_lines).value;
         pinned_layers = knob("--pinned-layers", "STRATA_Q36_PINNED_LAYERS", cli_pinned_layers, -1, 4096, 0, knob_lines).value;
         read_windows = knob("--read-windows", "STRATA_Q36_READ_WINDOWS", cli_read_windows, 0, 64, 1, knob_lines).value;

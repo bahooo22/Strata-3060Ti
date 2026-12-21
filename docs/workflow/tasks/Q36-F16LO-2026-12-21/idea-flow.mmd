@@ -1,0 +1,21 @@
+flowchart TD
+  start(["Старт: main f50df236b (W4 закрыта)"])
+  a_cfg["(a) Cfg&lt;Qs,Slice,F16LO_=false&gt; (q36_fa.cuh:68-89)"]
+  a_smem["(b) SmemLoT: зеркальная плитка S.p_lo за SmemT (:125-134, kPad)"]
+  a_lo["(c) score-цикл: lo = pv − float(hi) в S.p_lo (:298-311)"]
+  a_mma["(d) второй PV mma по S.p_lo в тот же acc (:329-339, аддитивный)"]
+  b_variant["(e) Variant k4x32lo=7, kVariantCount=8 (:373, :382-392, :409-422, :429-453, :477-485)"]
+  b_env["(f) env STRATA_Q36_F16LO=1 перекрывает fa_tile (q36_engine.cu:2217, :3012)"]
+  d_budget["(g) бюджет: 36864 + 2560 = 39424 B; occupancy/spill-замер (check_cuda_spills.py)"]
+  gates["гейты: OFF fast 32k &gt;=3 bit-exact; ON delta/needle 196k+/fast/full 160k+200k same-day; cuda-compile + cmake-cpu + hip-configure"]
+  merge(["ff-only в main + ритуальный коммит + CLEANUP"])
+
+  start --> a_cfg
+  a_cfg --> a_smem
+  a_smem --> a_lo
+  a_lo --> a_mma
+  a_mma --> b_variant
+  b_variant --> b_env
+  b_env --> d_budget
+  d_budget --> gates
+  gates --> merge

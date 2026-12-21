@@ -1,0 +1,221 @@
+{
+  "taskId": "Q36-F16LO-2026-12-21",
+  "metrics": {
+    "32k": {
+      "profile": "fast32k-greedy-maxnew64 (run_q36_fast32k_side.py, serve-протокол, prompt 32000 id из W1 prompt32k.txt, GEN deterministic=1, --fa all, KV q4_0, expert-offload 17.9 GiB / 8 GiB VRAM)",
+      "baseline": {
+        "window": "32k",
+        "profile": "off-branch: сборка F:/tmp/build-w12-off-1221 (worktree wt-q36off-1221, база f50df236b), env STRATA_Q36_F16LO отсутствует (дефолтный tile 0)"
+      },
+      "runs": [
+        {
+          "side": "off-branch",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 40.32,
+          "pp_tok_s": 793.6,
+          "tg_step_avg_s": 0.0507,
+          "tg_toks": 19.7,
+          "wall_s": 123.9,
+          "fa_tiles": [
+            0
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "94e949661361594d390c20dca84306483d8747ba603bc8cbf6ad3175c0574a5b"
+        },
+        {
+          "side": "off-branch",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 40.22,
+          "pp_tok_s": 795.7,
+          "tg_step_avg_s": 0.0524,
+          "tg_toks": 19.1,
+          "wall_s": 123.9,
+          "fa_tiles": [
+            0
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "94e949661361594d390c20dca84306483d8747ba603bc8cbf6ad3175c0574a5b"
+        },
+        {
+          "side": "off-branch",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 40.02,
+          "pp_tok_s": 799.6,
+          "tg_step_avg_s": 0.0505,
+          "tg_toks": 19.8,
+          "wall_s": 123.9,
+          "fa_tiles": [
+            0
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "94e949661361594d390c20dca84306483d8747ba603bc8cbf6ad3175c0574a5b"
+        },
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 41.24,
+          "pp_tok_s": 776.0,
+          "tg_step_avg_s": 0.0519,
+          "tg_toks": 19.3,
+          "wall_s": 124.0,
+          "fa_tiles": [
+            7
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "385446eadab34aec08ba78815911a536618b28f65e8304ecd158eb17c4d3faf0"
+        },
+        {
+          "side": "on-f16lo",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 40.56,
+          "pp_tok_s": 788.9,
+          "tg_step_avg_s": 0.0466,
+          "tg_toks": 21.5,
+          "wall_s": 119.4,
+          "fa_tiles": [
+            7
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "385446eadab34aec08ba78815911a536618b28f65e8304ecd158eb17c4d3faf0"
+        },
+        {
+          "side": "on-f16lo",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+          "prompt_total_s": 40.56,
+          "pp_tok_s": 789.0,
+          "tg_step_avg_s": 0.0471,
+          "tg_toks": 21.2,
+          "wall_s": 123.5,
+          "fa_tiles": [
+            7
+          ],
+          "finish": "length",
+          "reuse": 0,
+          "exe_sha256": "385446eadab34aec08ba78815911a536618b28f65e8304ecd158eb17c4d3faf0"
+        }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_q36_fast32k_side.py, serve-протокол, prompt163840.txt 163840 id, ctx 165000, GEN deterministic=1, --fa all, KV q4_0; same-day builds)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_q36_fast32k_side.py, serve-протокол, prompt163840.txt 163840 id, ctx 165000, GEN deterministic=1, --fa all, KV q4_0; same-day builds)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "26a0fa94af577f3c8bfd838a40ed73f572f76d9aa28042fbef15afb7e59e57fe",
+          "prompt_total_s": 294.46,
+          "pp_tok_s": 556.4,
+          "tg_step_avg_s": 0.0671,
+          "tg_toks": 14.9,
+          "wall_s": 369.5,
+          "fa_tiles": [
+            0
+          ],
+          "exe": "F:/tmp/build-w12-off-1221/strata-q36.exe (база f50df236b, exe sha256 94e94966…)",
+          "note": "gen-ids identical to ON-arm; ctx 165000"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "26a0fa94af577f3c8bfd838a40ed73f572f76d9aa28042fbef15afb7e59e57fe",
+          "prompt_total_s": 309.68,
+          "pp_tok_s": 529.1,
+          "tg_step_avg_s": 0.0665,
+          "tg_toks": 15.0,
+          "wall_s": 389.4,
+          "fa_tiles": [
+            7
+          ],
+          "exe": "F:/tmp/build-w12-q36lo-1221/strata-q36.exe (ветка задачи, STRATA_Q36_F16LO=1, tile 7)",
+          "note": "pp -4.9% vs OFF; occupancy сохранён (2 блока/SM обе руки); gen-ids identical"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_q36_fast32k_side.py, serve-протокол, prompt204800.txt 204800 id, ctx 206000, GEN deterministic=1, --fa all, KV q4_0; same-day builds)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_q36_fast32k_side.py, serve-протокол, prompt204800.txt 204800 id, ctx 206000, GEN deterministic=1, --fa all, KV q4_0; same-day builds)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+          "prompt_total_s": 404.93,
+          "pp_tok_s": 505.8,
+          "tg_step_avg_s": 0.0739,
+          "tg_toks": 13.5,
+          "wall_s": 487.5,
+          "fa_tiles": [
+            0
+          ],
+          "exe": "F:/tmp/build-w12-off-1221/strata-q36.exe (база f50df236b, exe sha256 94e94966…)",
+          "note": "gen-ids identical to ON-arm; ctx 206000"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+          "prompt_total_s": 427.59,
+          "pp_tok_s": 479.0,
+          "tg_step_avg_s": 0.0743,
+          "tg_toks": 13.5,
+          "wall_s": 506.0,
+          "fa_tiles": [
+            7
+          ],
+          "exe": "F:/tmp/build-w12-q36lo-1221/strata-q36.exe (ветка задачи, STRATA_Q36_F16LO=1, tile 7)",
+          "note": "pp -5.3% vs OFF; occupancy сохранён (2 блока/SM обе руки); gen-ids identical"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

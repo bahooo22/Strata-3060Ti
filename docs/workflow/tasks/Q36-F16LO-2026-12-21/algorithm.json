@@ -1,0 +1,27 @@
+{
+  "taskId": "Q36-F16LO-2026-12-21",
+  "title": "W12 Q36-F16LO: residual-softmax (hi+lo) в q36fa k_fa_prefill, вариант k4x32lo за env STRATA_Q36_F16LO",
+  "nodes": [
+    { "id": "start", "label": "Старт: база f50df236b (== main), worktree wt-q36f16lo-1221; OFF-рука — wt-q36off-1221 (detached f50df236b)", "shape": "start" },
+    { "id": "a_cfg", "label": "(a) Cfg<Qs,Slice,F16LO> + SmemLoT: зеркало p_lo[Rows][Slice+kPad] сразу за SmemT в shared (2560 B для 4x32)", "shape": "process" },
+    { "id": "a_kernel", "label": "(a) k_fa_prefill<Qs,Slice,Threads,F16LO>: Sl-указатель через if constexpr — F16LO=false-путь байт-в-байт база", "shape": "process" },
+    { "id": "a_lo_store", "label": "(a) score-цикл: hi в S.p как сегодня; lo = half(pv - float(hi)) из записанного half, два half2-store в Sl->p_lo", "shape": "process" },
+    { "id": "a_pv2", "label": "(a) второй PV-проход по p_lo: тот же ldmatrix-адрессинг, аддитивный mma16816 в тот же acc — lsum и acc/lsum не меняются", "shape": "process" },
+    { "id": "b_variant", "label": "(b) Variant k4x32lo=7/kVariantCount=8; shared_bytes_of/shape/launch_one/switch с bool F16LO; decode-путь не тронут", "shape": "process" },
+    { "id": "c_env", "label": "(c) q36_engine.cu: STRATA_Q36_F16LO=1 после knob-валидации перекрывает STRATA_Q36_FA_TILE; knob-диапазон 0..6 не тронут; дефолт OFF", "shape": "process" },
+    { "id": "g_gates", "label": "гейты: cuda-compile RC=0; spills: новая инстанция REG=127 STACK=0 LOCAL=0, те же 2 унаследованных k_fdec_part; sizeof 39424 B; occupancy 2->2", "shape": "decision" },
+    { "id": "runs", "label": "прогоны: OFF fast 32k >=3 bit-exact (с собой и main-сборкой), ON fast 32k >=3 + delta-логиты + needle 196k+, full 160k/200k ON vs OFF same-day", "shape": "process" },
+    { "id": "merge", "label": "ритуальный коммит, ff-only merge в main, push, уборка", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "a_cfg" },
+    { "from": "a_cfg", "to": "a_kernel" },
+    { "from": "a_kernel", "to": "a_lo_store" },
+    { "from": "a_lo_store", "to": "a_pv2" },
+    { "from": "a_pv2", "to": "b_variant" },
+    { "from": "b_variant", "to": "c_env" },
+    { "from": "c_env", "to": "g_gates" },
+    { "from": "g_gates", "to": "runs" },
+    { "from": "runs", "to": "merge" }
+  ]
+}

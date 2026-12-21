@@ -1,0 +1,21 @@
+flowchart TD
+  start(["Старт: база f50df236b (== main), worktree wt-q36f16lo-1221; OFF-рука — wt-q36off-1221 (detached f50df236b)"])
+  a_cfg["(a) Cfg&lt;Qs,Slice,F16LO&gt; + SmemLoT: зеркало p_lo[Rows][Slice+kPad] сразу за SmemT в shared (2560 B для 4x32)"]
+  a_kernel["(a) k_fa_prefill&lt;Qs,Slice,Threads,F16LO&gt;: Sl-указатель через if constexpr — F16LO=false-путь байт-в-байт база"]
+  a_lo_store["(a) score-цикл: hi в S.p как сегодня; lo = half(pv - float(hi)) из записанного half, два half2-store в Sl-&gt;p_lo"]
+  a_pv2["(a) второй PV-проход по p_lo: тот же ldmatrix-адрессинг, аддитивный mma16816 в тот же acc — lsum и acc/lsum не меняются"]
+  b_variant["(b) Variant k4x32lo=7/kVariantCount=8; shared_bytes_of/shape/launch_one/switch с bool F16LO; decode-путь не тронут"]
+  c_env["(c) q36_engine.cu: STRATA_Q36_F16LO=1 после knob-валидации перекрывает STRATA_Q36_FA_TILE; knob-диапазон 0..6 не тронут; дефолт OFF"]
+  g_gates{"гейты: cuda-compile RC=0; spills: новая инстанция REG=127 STACK=0 LOCAL=0, те же 2 унаследованных k_fdec_part; sizeof 39424 B; occupancy 2-&gt;2"}
+  runs["прогоны: OFF fast 32k &gt;=3 bit-exact (с собой и main-сборкой), ON fast 32k &gt;=3 + delta-логиты + needle 196k+, full 160k/200k ON vs OFF same-day"]
+  merge(["ритуальный коммит, ff-only merge в main, push, уборка"])
+
+  start --> a_cfg
+  a_cfg --> a_kernel
+  a_kernel --> a_lo_store
+  a_lo_store --> a_pv2
+  a_pv2 --> b_variant
+  b_variant --> c_env
+  c_env --> g_gates
+  g_gates --> runs
+  runs --> merge
