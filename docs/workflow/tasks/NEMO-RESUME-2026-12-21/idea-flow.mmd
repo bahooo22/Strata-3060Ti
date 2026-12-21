@@ -1,0 +1,25 @@
+flowchart TD
+  start(["GEN команда"])
+  parse["Парсинг max_new + ids"]
+  check_reuse{"reuse_v2 ON и prev_row не пуст?"}
+  resume["try_resume_chat(prompt)"]
+  resume_ok{"reused &gt;= 0?"}
+  reset["fw.reset()"]
+  read_tail["step_many хвоста prompt[reused..]"]
+  read_full["step_many полный промпт"]
+  generate["цикл генерации (T + step)"]
+  save_slot["save_chat_slot(full_row)"]
+  done(["DONE"])
+
+  start --> parse
+  parse --> check_reuse
+  check_reuse --> resume
+  check_reuse --> reset
+  resume --> resume_ok
+  resume_ok --> read_tail
+  resume_ok --> reset
+  reset --> read_full
+  read_tail --> generate
+  read_full --> generate
+  generate --> save_slot
+  save_slot --> done

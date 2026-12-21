@@ -1,0 +1,36 @@
+{
+  "taskId": "NEMO-RESUME-2026-12-21",
+  "title": "ALGORITHM: serve.cpp V2 resume — реализация (cb6c0fbac)",
+  "nodes": [
+    { "id": "gen_line", "label": "GEN <max_new> <ids>", "shape": "start" },
+    { "id": "parse", "label": "parse_ids_csv + проверка max_ctx", "shape": "process" },
+    { "id": "flag", "label": "reuse_v2 && !prev_row.empty()?", "shape": "decision" },
+    { "id": "resume", "label": "try_resume_chat(prompt)", "shape": "process" },
+    { "id": "resume_ok", "label": "reused >= 0?", "shape": "decision" },
+    { "id": "reset", "label": "fw.reset(); reused = 0", "shape": "process" },
+    { "id": "tail", "label": "step_many(prompt[reused..], батчи по 8)", "shape": "process" },
+    { "id": "full_read", "label": "step_many(prompt, батчи по 8)", "shape": "process" },
+    { "id": "gen_loop", "label": "greedy цикл: logits → argmax → T + step", "shape": "process" },
+    { "id": "gen_ids", "label": "gen_ids.push_back(best)", "shape": "process" },
+    { "id": "save", "label": "save_chat_slot(prompt + gen_ids)", "shape": "process" },
+    { "id": "prev_row", "label": "prev_row = move(full_row)", "shape": "process" },
+    { "id": "done", "label": "DONE <gen> <len> <ms> <finish>", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "gen_line", "to": "parse" },
+    { "from": "parse", "to": "flag" },
+    { "from": "flag", "to": "resume", "label": "ON" },
+    { "from": "flag", "to": "reset", "label": "OFF или пусто" },
+    { "from": "resume", "to": "resume_ok" },
+    { "from": "resume_ok", "to": "tail", "label": "успех" },
+    { "from": "resume_ok", "to": "reset", "label": "-1" },
+    { "from": "reset", "to": "full_read" },
+    { "from": "tail", "to": "gen_loop" },
+    { "from": "full_read", "to": "gen_loop" },
+    { "from": "gen_loop", "to": "gen_ids" },
+    { "from": "gen_ids", "to": "save", "label": "reuse_v2" },
+    { "from": "gen_ids", "to": "done", "label": "OFF" },
+    { "from": "save", "to": "prev_row" },
+    { "from": "prev_row", "to": "done" }
+  ]
+}

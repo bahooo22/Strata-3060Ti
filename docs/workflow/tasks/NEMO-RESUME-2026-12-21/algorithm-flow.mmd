@@ -1,0 +1,30 @@
+flowchart TD
+  gen_line(["GEN &lt;max_new&gt; &lt;ids&gt;"])
+  parse["parse_ids_csv + проверка max_ctx"]
+  flag{"reuse_v2 &amp;&amp; !prev_row.empty()?"}
+  resume["try_resume_chat(prompt)"]
+  resume_ok{"reused &gt;= 0?"}
+  reset["fw.reset(); reused = 0"]
+  tail["step_many(prompt[reused..], батчи по 8)"]
+  full_read["step_many(prompt, батчи по 8)"]
+  gen_loop["greedy цикл: logits → argmax → T + step"]
+  gen_ids["gen_ids.push_back(best)"]
+  save["save_chat_slot(prompt + gen_ids)"]
+  prev_row["prev_row = move(full_row)"]
+  done(["DONE &lt;gen&gt; &lt;len&gt; &lt;ms&gt; &lt;finish&gt;"])
+
+  gen_line --> parse
+  parse --> flag
+  flag -- "ON" --> resume
+  flag -- "OFF или пусто" --> reset
+  resume --> resume_ok
+  resume_ok -- "успех" --> tail
+  resume_ok -- "-1" --> reset
+  reset --> full_read
+  tail --> gen_loop
+  full_read --> gen_loop
+  gen_loop --> gen_ids
+  gen_ids -- "reuse_v2" --> save
+  gen_ids -- "OFF" --> done
+  save --> prev_row
+  prev_row --> done

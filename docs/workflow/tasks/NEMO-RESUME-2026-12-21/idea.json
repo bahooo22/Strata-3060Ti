@@ -1,0 +1,31 @@
+{
+  "taskId": "NEMO-RESUME-2026-12-21",
+  "title": "NEMO-RESUME: serve.cpp V2 reuse",
+  "nodes": [
+    { "id": "start", "label": "GEN команда", "shape": "start" },
+    { "id": "parse", "label": "Парсинг max_new + ids", "shape": "process" },
+    { "id": "check_reuse", "label": "reuse_v2 ON и prev_row не пуст?", "shape": "decision" },
+    { "id": "resume", "label": "try_resume_chat(prompt)", "shape": "process" },
+    { "id": "resume_ok", "label": "reused >= 0?", "shape": "decision" },
+    { "id": "reset", "label": "fw.reset()", "shape": "process" },
+    { "id": "read_tail", "label": "step_many хвоста prompt[reused..]", "shape": "process" },
+    { "id": "read_full", "label": "step_many полный промпт", "shape": "process" },
+    { "id": "generate", "label": "цикл генерации (T + step)", "shape": "process" },
+    { "id": "save_slot", "label": "save_chat_slot(full_row)", "shape": "process" },
+    { "id": "done", "label": "DONE", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "parse" },
+    { "from": "parse", "to": "check_reuse" },
+    { "from": "check_reuse", "to": "resume" },
+    { "from": "check_reuse", "to": "reset" },
+    { "from": "resume", "to": "resume_ok" },
+    { "from": "resume_ok", "to": "read_tail" },
+    { "from": "resume_ok", "to": "reset" },
+    { "from": "reset", "to": "read_full" },
+    { "from": "read_tail", "to": "generate" },
+    { "from": "read_full", "to": "generate" },
+    { "from": "generate", "to": "save_slot" },
+    { "from": "save_slot", "to": "done" }
+  ]
+}

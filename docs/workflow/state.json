@@ -9345,6 +9345,158 @@
       },
       "createdAt": "2026-12-21T11:30:04+00:00",
       "updatedAt": "2026-12-21T14:34:22+00:00"
+    },
+    "NEMO-RESUME-2026-12-21": {
+      "taskId": "NEMO-RESUME-2026-12-21",
+      "gate": "G5",
+      "baseSha": "72660181b5cab123a39c1a27464fa34cdf105f17",
+      "branch": "task/NEMO-RESUME-2026-12-21",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "3f0adebfb41b9ea5e833539962143c9d6a7c45a3fe354af92c59907a94c051c2",
+          "status": null,
+          "recordedAt": "2026-12-21T17:09:32+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/idea.json",
+          "author": "A",
+          "sha256": "ab74e96db434071d137d861231f1df6bf74965c913ac9cc2b3d14c595152957e",
+          "status": "generated",
+          "recordedAt": "2026-12-21T17:08:16+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/idea-flow.mmd",
+          "author": "A",
+          "sha256": "882e0ec1c6de79fa0a70a66bebd144704871dca497f775c0cba59eae9dac1107",
+          "status": "generated",
+          "recordedAt": "2026-12-21T17:08:16+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "9dfa8d50e709a8c1a88f15ad4bb298da6edf6f7e99115d5b9f38fd34d520c65a",
+          "status": null,
+          "recordedAt": "2026-12-21T17:50:05+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/PATCH.diff",
+          "author": "H",
+          "sha256": "c783147befc355ec30b12befca83b2d363c0bf7101a9423f233f04f1af71466d",
+          "status": null,
+          "recordedAt": "2026-12-21T17:50:04+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "61d52241ae09144b0ec7d7f8a6760a0d26056db354eb7dc303cb61b1cae8c9ed",
+          "status": null,
+          "recordedAt": "2026-12-21T17:50:05+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/algorithm.json",
+          "author": "H",
+          "sha256": "bb91706df1bf2029258368b470365e09b4a77a91f324ef9ec8fff6a23fc4729d",
+          "status": "generated",
+          "recordedAt": "2026-12-21T17:10:45+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "e76f8ca39085322c0f867cc263377b32a58d254349d6ea2560ec48390dd61f49",
+          "status": "generated",
+          "recordedAt": "2026-12-21T17:10:45+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "d40240a9ccd4528bd9b046577f517115b2746e38e72796910e013a9c1b92a970",
+          "status": null,
+          "recordedAt": "2026-12-21T17:50:05+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "d05b8b377ef19f9538580e1ed2eac2cef2d6c4eb461cafc465f1f3535f1d7483",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-21T17:50:34+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "serve protocol IQ4_XS max-ctx 32768 GEN2 resume (rev2: invalidate_reuse fix)",
+          "side": "on",
+          "runs": [
+            {
+              "window": "32k",
+              "side": "on",
+              "run": 1,
+              "gen1_prompt_ms": 531.2,
+              "gen2_prompt_ms": 0.0,
+              "pp_upper_tok_s": null,
+              "tg_tok_s": 23.8,
+              "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+              "rc": 0
+            },
+            {
+              "window": "32k",
+              "side": "on",
+              "run": 2,
+              "gen1_prompt_ms": 498.2,
+              "gen2_prompt_ms": 0.0,
+              "pp_upper_tok_s": null,
+              "tg_tok_s": 23.5,
+              "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+              "rc": 0
+            },
+            {
+              "window": "32k",
+              "side": "on",
+              "run": 3,
+              "gen1_prompt_ms": 486.7,
+              "gen2_prompt_ms": 0.0,
+              "pp_upper_tok_s": null,
+              "tg_tok_s": 24.0,
+              "gen2_gen_ids": "6d9459cdaa9af3a227cdf6a85f2d51a388f184ba40fa04b06c604cd624863406",
+              "rc": 0
+            }
+          ],
+          "internal_bitexact": true,
+          "decision": "pass",
+          "gen2_prompt_ms": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/NEMO-RESUME-2026-12-21/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-21T16:56:18+00:00",
+      "updatedAt": "2026-12-21T17:50:34+00:00"
     }
   }
 }
