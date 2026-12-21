@@ -9612,7 +9612,7 @@
     },
     "S3-LEFT-2026-12-21": {
       "taskId": "S3-LEFT-2026-12-21",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "2079053ff0276afbf2dab4a2b14b7d213ea6f929",
       "branch": "task/S3-LEFT-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9707,6 +9707,13 @@
           "sha256": "74b6f67018b9b5983ba1d5d22289ec980b6336436c6d243b95bafa4f92438fd3",
           "status": "pass",
           "recordedAt": "2026-12-21T21:52:59+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/S3-LEFT-2026-12-21/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "e52388dea69f48c50bad1fc3d1b84f100d01a3f2afd7b29c419d33382e315409",
+          "status": null,
+          "recordedAt": "2026-12-21T21:55:40+00:00"
         }
       },
       "metrics": {
@@ -9888,7 +9895,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T20:36:20+00:00",
-      "updatedAt": "2026-12-21T21:52:59+00:00"
+      "updatedAt": "2026-12-21T21:55:40+00:00"
     }
   }
 }
