@@ -9612,7 +9612,7 @@
     },
     "S3-LEFT-2026-12-21": {
       "taskId": "S3-LEFT-2026-12-21",
-      "gate": "G3",
+      "gate": "G4",
       "baseSha": "2079053ff0276afbf2dab4a2b14b7d213ea6f929",
       "branch": "task/S3-LEFT-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9672,9 +9672,139 @@
           "sha256": "5ecb6fb19408b442822b8c98778225557afbe81047d68fd1ea19d4b8c84d671a",
           "status": null,
           "recordedAt": "2026-12-21T21:26:04+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/S3-LEFT-2026-12-21/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "fa16130dec2361e5244217a3375973e801ef506adedf0db93fb08ef43e0a8b24",
+          "status": null,
+          "recordedAt": "2026-12-21T21:46:06+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "q36-fast32k-katcoder",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-fast32k-katcoder",
+            "source": "W12 Q36-F16LO fast32k-summary.json (off side)",
+            "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+            "exe_sha256": "94e949661361594d390c20dca84306483d8747ba603bc8cbf6ad3175c0574a5b",
+            "note": "qwen35-путь не менялся с 066520ac4 (W12) до base 2079053ff: STAGE-V2/NEMO-REUSE/NEMO-RESUME трогали только engine/src/nemotron"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "01",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39950,
+              "decode_ms": 2848,
+              "pp_toks": 801.0,
+              "tg_toks": 22.5,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b"
+            },
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "02",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39942,
+              "decode_ms": 2780,
+              "pp_toks": 801.2,
+              "tg_toks": 23.0,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b"
+            },
+            {
+              "window": "32k",
+              "side": "off",
+              "run_id": "03",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39973,
+              "decode_ms": 2756,
+              "pp_toks": 800.5,
+              "tg_toks": 23.2,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b"
+            },
+            {
+              "window": "32k",
+              "side": "on",
+              "run_id": "01",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39959,
+              "decode_ms": 2772,
+              "pp_toks": 800.8,
+              "tg_toks": 23.1,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b",
+              "env": "STRATA_Q36_SCORER_INDEXER=1",
+              "stderr_attach_line": "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)"
+            },
+            {
+              "window": "32k",
+              "side": "on",
+              "run_id": "02",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39924,
+              "decode_ms": 2814,
+              "pp_toks": 801.5,
+              "tg_toks": 22.7,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b",
+              "env": "STRATA_Q36_SCORER_INDEXER=1",
+              "stderr_attach_line": "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)"
+            },
+            {
+              "window": "32k",
+              "side": "on",
+              "run_id": "03",
+              "finish": "length",
+              "produced": 64,
+              "prompt_tokens": 32000,
+              "prompt_ms": 39935,
+              "decode_ms": 2806,
+              "pp_toks": 801.3,
+              "tg_toks": 22.8,
+              "tiles": [
+                0
+              ],
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "exe_sha256": "46de3a68ecd52705f838c1c91eb3cdafee48c8c9cc2283717c5e128f27b3823b",
+              "env": "STRATA_Q36_SCORER_INDEXER=1",
+              "stderr_attach_line": "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)"
+            }
+          ],
+          "decision": "pass"
+        }
+      },
       "review": {
         "verdict": "pending",
         "criteria": {}
@@ -9686,7 +9816,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T20:36:20+00:00",
-      "updatedAt": "2026-12-21T21:26:09+00:00"
+      "updatedAt": "2026-12-21T21:46:26+00:00"
     }
   }
 }
