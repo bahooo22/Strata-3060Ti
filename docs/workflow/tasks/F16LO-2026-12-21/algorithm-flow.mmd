@@ -1,0 +1,24 @@
+flowchart TD
+  start(["Старт: база a75795084 (мини-фикс C2131), worktree wt-f16lo-1221"])
+  a_cfg["(a) Cfg&lt;Qs,Slice,F16LO&gt; + SmemLoT: зеркало p_lo[Rows][Slice+PPad] за SmemT в shared"]
+  a_kernel["(a) k_fa_prefill&lt;Qs,Slice,Threads,F16LO&gt;: Sl-указатель через if constexpr (false-путь байт-в-байт прежний)"]
+  a_lo_store["(a) score-цикл: hi в S.p как сегодня; lo = half(pv - float(hi)) из записанного half в Sl-&gt;p_lo"]
+  a_pv2["(a) второй PV-цикл по p_lo: тот же ldmatrix-адрессинг, аддитивный mma16816 в тот же acc (lsum и acc/lsum не меняются)"]
+  b_variant["(b) Variant k4x32lo=11/kVariantCount=12; shared_bytes_of/shape/launch_one/switch с bool F16LO; decode k1x64 не тронут"]
+  c_env["(c) prefill_layers.cu: STRATA_NEMO_F16LO=1 первым условием fa_tile lambda, перекрывает STRATA_NEMOTRON_FA_TILE; дефолт OFF"]
+  d_q4lite{"(d) q4lite-решение: hi+lo Ozaki уже есть (STRATA_QSA_PA_V3=1, v3_fp16 :303-312/:336-344) — новый код не нужен, принятый остаток"}
+  g_gates{"гейты: cuda-compile OBJ_RC=0; spills: новая инстанция REG=80 STACK=0 LOCAL=0, те же 6 унаследованных; sizeof 37376 B; occupancy 3-&gt;2"}
+  runs["прогоны: OFF fast 32k &gt;=3 (якорь da2814...), ON fast 32k &gt;=3 + delta-логиты + needle, full 160k/200k ON vs OFF same-day"]
+  merge(["ритуальный коммит, ff-only merge в main, push, уборка"])
+
+  start --> a_cfg
+  a_cfg --> a_kernel
+  a_kernel --> a_lo_store
+  a_lo_store --> a_pv2
+  a_pv2 --> b_variant
+  b_variant --> c_env
+  c_env --> g_gates
+  start --> d_q4lite
+  d_q4lite --> g_gates
+  g_gates --> runs
+  runs --> merge

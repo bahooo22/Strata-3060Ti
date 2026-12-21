@@ -1,0 +1,163 @@
+{
+  "taskId": "F16LO-2026-12-21",
+  "metrics": {
+    "32k": {
+      "profile": "fast32k-greedy-maxnew64 (run_fast32k_side.py, ThinkingCap, prompt 32000 ids)",
+      "baseline": {
+        "window": "32k",
+        "profile": "off-branch: та же сборка F:/tmp/build-w4-f16lo-1221, env STRATA_NEMO_F16LO отсутствует (дефолтный k4x32)"
+      },
+      "runs": [
+        {
+          "side": "off-branch",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 27.91,
+          "pp_tok_s": 1146.5,
+          "tg_step_median_s": 0.02,
+          "wall_s": 34.3
+        },
+        {
+          "side": "off-branch",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 25.12,
+          "pp_tok_s": 1274.0,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.8
+        },
+        {
+          "side": "off-branch",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 25.37,
+          "pp_tok_s": 1261.1,
+          "tg_step_median_s": 0.02,
+          "wall_s": 30.8
+        },
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 26.45,
+          "pp_tok_s": 1209.9,
+          "tg_step_median_s": 0.02,
+          "wall_s": 31.9
+        },
+        {
+          "side": "on-f16lo",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 26.68,
+          "pp_tok_s": 1199.3,
+          "tg_step_median_s": 0.02,
+          "wall_s": 32.2
+        },
+        {
+          "side": "on-f16lo",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "prompt_total_s": 26.41,
+          "pp_tok_s": 1211.6,
+          "tg_step_median_s": 0.02,
+          "wall_s": 31.9
+        }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000, --vram-frac 0.96, --timing; same-day builds)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000, --vram-frac 0.96, --timing; same-day builds)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "c6d8c266ec92f9570b28661de4cf6b510da4c6f6b9cc6ca433b13cda987cdc64",
+          "prompt_total_s": 168.32,
+          "pp_tok_s": 973.4,
+          "tg_step_median_s": 0.035,
+          "wall_s": 173.8,
+          "exe": "F:/tmp/build-w4-off-1221/strata.exe (a75795084, Dec 21 08:57)",
+          "note": "gen-ids identical to ON-arm; max_ctx 165000"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "c6d8c266ec92f9570b28661de4cf6b510da4c6f6b9cc6ca433b13cda987cdc64",
+          "prompt_total_s": 192.83,
+          "pp_tok_s": 849.7,
+          "tg_step_median_s": 0.035,
+          "wall_s": 198.2,
+          "exe": "F:/tmp/build-w4-f16lo-1221/strata.exe (task branch, STRATA_NEMO_F16LO=1)",
+          "note": "pp -12.7% vs OFF; occupancy 3->2 price at 160k prefill"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000, --vram-frac 0.96, --timing; same-day builds)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000, --vram-frac 0.96, --timing; same-day builds)",
+        "run": {
+          "side": "off-branch",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "5f4c60d7522567e7227888442137152a4964f2ce1fddaf844cf8664f13b3a7cd",
+          "prompt_total_s": 223.76,
+          "pp_tok_s": 915.3,
+          "tg_step_median_s": 0.02,
+          "wall_s": 229.2,
+          "exe": "F:/tmp/build-w4-off-1221/strata.exe (a75795084, Dec 21 08:57)",
+          "note": "gen-ids identical to ON-arm; max_ctx 206000, kv 1207 MiB"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-f16lo",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "5f4c60d7522567e7227888442137152a4964f2ce1fddaf844cf8664f13b3a7cd",
+          "prompt_total_s": 263.96,
+          "pp_tok_s": 775.9,
+          "tg_step_median_s": 0.02,
+          "wall_s": 269.0,
+          "exe": "F:/tmp/build-w4-f16lo-1221/strata.exe (task branch, STRATA_NEMO_F16LO=1)",
+          "note": "pp -15.2% vs OFF; occupancy 3->2 price at 200k prefill"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

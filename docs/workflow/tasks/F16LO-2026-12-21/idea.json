@@ -1,0 +1,26 @@
+{
+  "taskId": "F16LO-2026-12-21",
+  "title": "Идея W4 F16LO: residual-softmax hi/lo в nemofa",
+  "nodes": [
+    {"id": "start", "label": "Старт: main a75795084", "shape": "start"},
+    {"id": "a_smem", "label": "(a) SmemT: зеркальная плитка S.p_lo (fa.cuh:139-147)", "shape": "process"},
+    {"id": "a_lo", "label": "(b) score-цикл: lo = pv − float(hi) в S.p_lo (fa.cuh:313-327)", "shape": "process"},
+    {"id": "a_mma", "label": "(c) второй PV mma по S.p_lo в тот же acc (fa.cuh:342-355)", "shape": "process"},
+    {"id": "b_variant", "label": "(d) новый Variant + env STRATA_NEMO_F16LO OFF (:410, :419-433, :450-467, :529-541)", "shape": "process"},
+    {"id": "d_budget", "label": "(e) бюджет smem sizeof(SmemT)-компиляцией, occupancy + check_cuda_spills.py", "shape": "process"},
+    {"id": "c_q4", "label": "(f) q4lite: qsa_prompt_attn.cu sm_80-путь + позитивный прогон qwen4-abiray", "shape": "process"},
+    {"id": "gates", "label": "гейты: OFF fast 32k >=3 bit-exact; ON delta/needle/fast/full 160k+200k same-day; hip-compile; standalone q4lite", "shape": "process"},
+    {"id": "merge", "label": "ff-only в main + ритуальный коммит", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "a_smem"},
+    {"from": "a_smem", "to": "a_lo"},
+    {"from": "a_lo", "to": "a_mma"},
+    {"from": "a_mma", "to": "b_variant"},
+    {"from": "b_variant", "to": "d_budget"},
+    {"from": "start", "to": "c_q4"},
+    {"from": "d_budget", "to": "gates"},
+    {"from": "c_q4", "to": "gates"},
+    {"from": "gates", "to": "merge"}
+  ]
+}

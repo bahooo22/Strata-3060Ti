@@ -8092,6 +8092,292 @@
       },
       "createdAt": "2026-12-12T07:17:50+00:00",
       "updatedAt": "2026-12-12T07:17:50+00:00"
+    },
+    "F16LO-2026-12-21": {
+      "taskId": "F16LO-2026-12-21",
+      "gate": "MERGED",
+      "baseSha": "a757950840db7a72303f6a3b441cff5f2a0e9d21",
+      "branch": "task/F16LO-2026-12-21",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/idea.json",
+          "author": "A",
+          "sha256": "08e287c8d2b330b58c7f58ced8389b165ea9d54b21cfdd3ac2405ebb6b1e4983",
+          "status": null,
+          "recordedAt": "2026-12-21T03:41:15+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/idea-flow.mmd",
+          "author": "A",
+          "sha256": "1dd502efeae340a528a800ac76954e96fd7f7d5ee3fdfde23c97c66c9910d935",
+          "status": null,
+          "recordedAt": "2026-12-21T03:41:15+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "12b1b76777bc22dfcc157d2cd98c86d5a7bb6e08191535fb4434a2595986767a",
+          "status": null,
+          "recordedAt": "2026-12-21T03:41:14+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "7bd7d2ed1a871be585e8a659c311eda25e0b3408927338199ff3b0f9b1a4e861",
+          "status": null,
+          "recordedAt": "2026-12-21T03:43:28+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/algorithm.json",
+          "author": "H",
+          "sha256": "7ec81ae51b1427215de93c604153463dab72589ab9d6646c87bf6ebc8e48c47f",
+          "status": "generated",
+          "recordedAt": "2026-12-21T03:55:59+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "a813c415b7487c15f6843df7a9b34bb64690bb769507d6efbf3ef0e77f3b5fdc",
+          "status": "generated",
+          "recordedAt": "2026-12-21T03:55:59+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/PATCH.diff",
+          "author": "H",
+          "sha256": "c897afd2d790d45f15d21461922ebf5f17ebba485195f83e4078d8865a514f8e",
+          "status": null,
+          "recordedAt": "2026-12-21T03:56:04+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "493947d2455e43ae3b54113e95452e8a35df72a68313a1e1a3741cbc692fed14",
+          "status": null,
+          "recordedAt": "2026-12-21T03:56:04+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "12e2ec39cf7fa2274620fe81345cd451cd50078a52f4ebf36316adb18e7ba585",
+          "status": null,
+          "recordedAt": "2026-12-21T05:26:36+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "fa544f42ad8b7ab35006d999b4f146fb112c8be4a88695ed8c9b7808ab05f1b5",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-21T05:28:34+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "bcd75bb71bb72e287b0e75bc12745e1371f52b3c0d78d546d61dfdd3eba2a885",
+          "status": "done",
+          "recordedAt": "2026-12-21T06:39:50+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "ece7791d58c47cd41e472b206c2e6febe05fa28e9b669ea0144d639a52078791",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-21T06:39:50+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/F16LO-2026-12-21/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "4ab07baef9a4c49dda44c4a72a00523c71e7f0731e6c2c4fc72de6bbc95a7b76",
+          "status": "pass",
+          "recordedAt": "2026-12-21T06:40:07+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "fast32k-greedy-maxnew64 (run_fast32k_side.py, ThinkingCap, prompt 32000 ids)",
+          "baseline": {
+            "window": "32k",
+            "profile": "off-branch: та же сборка F:/tmp/build-w4-f16lo-1221, env STRATA_NEMO_F16LO отсутствует (дефолтный k4x32)"
+          },
+          "runs": [
+            {
+              "side": "off-branch",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 27.91,
+              "pp_tok_s": 1146.5,
+              "tg_step_median_s": 0.02,
+              "wall_s": 34.3
+            },
+            {
+              "side": "off-branch",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 25.12,
+              "pp_tok_s": 1274.0,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.8
+            },
+            {
+              "side": "off-branch",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 25.37,
+              "pp_tok_s": 1261.1,
+              "tg_step_median_s": 0.02,
+              "wall_s": 30.8
+            },
+            {
+              "side": "on-f16lo",
+              "run": 1,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 26.45,
+              "pp_tok_s": 1209.9,
+              "tg_step_median_s": 0.02,
+              "wall_s": 31.9
+            },
+            {
+              "side": "on-f16lo",
+              "run": 2,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 26.68,
+              "pp_tok_s": 1199.3,
+              "tg_step_median_s": 0.02,
+              "wall_s": 32.2
+            },
+            {
+              "side": "on-f16lo",
+              "run": 3,
+              "window": "32k",
+              "rc": 0,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "prompt_total_s": 26.41,
+              "pp_tok_s": 1211.6,
+              "tg_step_median_s": 0.02,
+              "wall_s": 31.9
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000, --vram-frac 0.96, --timing; same-day builds)",
+          "baseline": {
+            "window": "160k",
+            "profile": "full160k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000, --vram-frac 0.96, --timing; same-day builds)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "c6d8c266ec92f9570b28661de4cf6b510da4c6f6b9cc6ca433b13cda987cdc64",
+              "prompt_total_s": 168.32,
+              "pp_tok_s": 973.4,
+              "tg_step_median_s": 0.035,
+              "wall_s": 173.8,
+              "exe": "F:/tmp/build-w4-off-1221/strata.exe (a75795084, Dec 21 08:57)",
+              "note": "gen-ids identical to ON-arm; max_ctx 165000"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-f16lo",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "c6d8c266ec92f9570b28661de4cf6b510da4c6f6b9cc6ca433b13cda987cdc64",
+              "prompt_total_s": 192.83,
+              "pp_tok_s": 849.7,
+              "tg_step_median_s": 0.035,
+              "wall_s": 198.2,
+              "exe": "F:/tmp/build-w4-f16lo-1221/strata.exe (task branch, STRATA_NEMO_F16LO=1)",
+              "note": "pp -12.7% vs OFF; occupancy 3->2 price at 160k prefill"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000, --vram-frac 0.96, --timing; same-day builds)",
+          "baseline": {
+            "window": "200k",
+            "profile": "full200k-greedy-maxnew16 (run_full.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000, --vram-frac 0.96, --timing; same-day builds)",
+            "run": {
+              "side": "off-branch",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "5f4c60d7522567e7227888442137152a4964f2ce1fddaf844cf8664f13b3a7cd",
+              "prompt_total_s": 223.76,
+              "pp_tok_s": 915.3,
+              "tg_step_median_s": 0.02,
+              "wall_s": 229.2,
+              "exe": "F:/tmp/build-w4-off-1221/strata.exe (a75795084, Dec 21 08:57)",
+              "note": "gen-ids identical to ON-arm; max_ctx 206000, kv 1207 MiB"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-f16lo",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "5f4c60d7522567e7227888442137152a4964f2ce1fddaf844cf8664f13b3a7cd",
+              "prompt_total_s": 263.96,
+              "pp_tok_s": 775.9,
+              "tg_step_median_s": 0.02,
+              "wall_s": 269.0,
+              "exe": "F:/tmp/build-w4-f16lo-1221/strata.exe (task branch, STRATA_NEMO_F16LO=1)",
+              "note": "pp -15.2% vs OFF; occupancy 3->2 price at 200k prefill"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/F16LO-2026-12-21/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-21T06:39:51+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-21T03:39:30+00:00",
+      "updatedAt": "2026-12-21T06:40:07+00:00"
     }
   }
 }

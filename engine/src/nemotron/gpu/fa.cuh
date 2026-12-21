@@ -69,9 +69,10 @@ constexpr int kThreadsPerRow = 4;   // a softmax row belongs to a quad: two shfl
 
 // The tile geometry. Every constant the kernel uses is derived here, so a new (kQs, kSlice) pair is one more
 // instantiation as long as the asserts below hold; the asserts are the contract the launcher relies on.
-template <int Qs_, int Slice_>
+template <int Qs_, int Slice_, bool F16LO_ = false>
 struct Cfg {
     static constexpr int Qs = Qs_, Slice = Slice_;
+    static constexpr bool F16LO = F16LO_;   // residual-softmax: a p_lo mirror tile follows SmemT in shared
     static constexpr int Rows = kG * Qs;                        // MMA rows of the block: 32 or 64
     static constexpr int MT = Rows / 16;                        // 16-row tiles: 2 or 4
     static constexpr int NW = Slice / 8;                        // 8-column score tiles of a slice: 4 or 8
@@ -146,6 +147,14 @@ struct SmemT {
     float lsum[C::Rows][2];                 // per-half running sum of exp
 };
 
+// The residual mirror of the p tile (F16LO only): lo = pv - float(hi) of the fp32 exp2 result, so the second
+// PV mma adds back what the half store of p rounded away. Lives right after SmemT in shared (sizeof is a
+// multiple of 16 for every tile), same row/column layout as p, so the ldmatrix addressing is identical.
+template <typename C>
+struct SmemLoT {
+    __half p_lo[C::Rows][C::Slice + C::PPad];
+};
+
 __device__ __forceinline__ void ldm_x4(uint32_t* r, const void* addr) {
 #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
     const uint32_t s = (uint32_t) __cvta_generic_to_shared(addr);
@@ -178,15 +187,18 @@ __device__ __forceinline__ uint32_t pack2(const __half lo, const __half hi) {
 }
 
 // grid = (ceil(T / Qs), HKV), block = Cfg<Qs, Slice>::Threads.
-template <int Qs, int Slice, int Threads = Cfg<Qs, Slice>::Threads>
+template <int Qs, int Slice, int Threads = Cfg<Qs, Slice>::Threads, bool F16LO = false>
 __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
-    using C = Cfg<Qs, Slice>;
+    using C = Cfg<Qs, Slice, F16LO>;
     constexpr int kQs = C::Qs, kSlice = C::Slice, kRows = C::Rows, kThreads = C::Threads;
     constexpr int kScoreTiles = C::ScoreTiles, kPvTiles = C::PvTiles, kPvCols = C::PvCols;
     constexpr int kWarpPerM = C::WarpPerM;
 
     extern __shared__ __align__(16) unsigned char raw[];
     SmemT<C>& S = *reinterpret_cast<SmemT<C>*>(raw);
+    SmemLoT<C>* Sl = nullptr;
+    if constexpr (C::F16LO)
+        Sl = reinterpret_cast<SmemLoT<C>*>(raw + sizeof(SmemT<C>));
     const int t = (int) threadIdx.x;
     const int warp = t >> 5, lane = t & 31;
     const int gid = lane >> 2, tig = lane & 3;
@@ -318,10 +330,20 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
                 for (int e = 0; e < 4; ++e)
                     pv[e] = sv[nn][e] == -INFINITY ? 0.f : exp2f(sv[nn][e] - (e >= 2 ? mn8 : mn0));
                 // the two columns of a quad are adjacent: one half2 store a row instead of two half stores
-                *reinterpret_cast<__half2*>(&S.p[row0][n * 8 + 2 * tig]) =
-                    __floats2half2_rn(pv[0], pv[1]);
-                *reinterpret_cast<__half2*>(&S.p[row0 + 8][n * 8 + 2 * tig]) =
-                    __floats2half2_rn(pv[2], pv[3]);
+                __half2 h01 = __floats2half2_rn(pv[0], pv[1]);
+                __half2 h23 = __floats2half2_rn(pv[2], pv[3]);
+                *reinterpret_cast<__half2*>(&S.p[row0][n * 8 + 2 * tig]) = h01;
+                *reinterpret_cast<__half2*>(&S.p[row0 + 8][n * 8 + 2 * tig]) = h23;
+                if constexpr (C::F16LO) {
+                    // residual: lo is taken back out of the STORED half, so hi + lo reconstructs pv up to the
+                    // half ulp of lo itself; below ~1e-4 pv it underflows the half subnormals (same as today)
+                    const float l0 = pv[0] - __half2float(__low2half(h01));
+                    const float l1 = pv[1] - __half2float(__high2half(h01));
+                    const float l2 = pv[2] - __half2float(__low2half(h23));
+                    const float l3 = pv[3] - __half2float(__high2half(h23));
+                    *reinterpret_cast<__half2*>(&Sl->p_lo[row0][n * 8 + 2 * tig]) = __floats2half2_rn(l0, l1);
+                    *reinterpret_cast<__half2*>(&Sl->p_lo[row0 + 8][n * 8 + 2 * tig]) = __floats2half2_rn(l2, l3);
+                }
                 ps0 += pv[0] + pv[1];
                 ps8 += pv[2] + pv[3];
             }
@@ -351,6 +373,21 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
                 uint32_t vb[2];
                 ldm_x2t(vb, &S.kv[k0 + (lane & 15)][d]);
                 mma16816(acc[nn], pa, vb);
+            }
+        }
+        if constexpr (C::F16LO) {
+            // the lo residual accumulates into the same acc: mma16816 is additive, so no second accumulator
+            // and no second lsum - the output division acc/lsum below is unchanged
+            for (int k0 = 0; k0 < kSlice; k0 += 16) {
+                uint32_t pa[4];
+                ldm_x4(pa, &Sl->p_lo[m * 16 + (lane & 15)][k0 + ((lane >> 4) << 3)]);
+#pragma unroll
+                for (int nn = 0; nn < kPvTiles; ++nn) {
+                    const int d = nhalf * kPvCols + nn * 8;
+                    uint32_t vb[2];
+                    ldm_x2t(vb, &S.kv[k0 + (lane & 15)][d]);
+                    mma16816(acc[nn], pa, vb);
+                }
             }
         }
         __syncthreads();                                        // the next slice rewrites kv/p/s
@@ -407,11 +444,12 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
 //  16 x 32: 67584 + 16896 + 10240 + 2048 = 96 768 B (94.5 KiB) -> 1 block / SM (512 threads)
 //   4 x 16: 16896 +  8448 +  3072 +  512 = 28 928 B (28.3 KiB) -> 3 blocks / SM (128 threads)
 //   8 x 16: 33792 +  8448 +  6144 + 1024 = 49 408 B (48.3 KiB) -> 2 blocks / SM (256 threads)
-enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k16x16 = 4, k4x16 = 5, k8x16 = 6, k16x32 = 7, k1x64 = 8, k12x64 = 9, k2x32 = 10, kVariantCount = 11 };
+enum Variant { k4x32 = 0, k8x32 = 1, k4x64 = 2, k8x64 = 3, k16x16 = 4, k4x16 = 5, k8x16 = 6, k16x32 = 7, k1x64 = 8, k12x64 = 9, k2x32 = 10, k4x32lo = 11, kVariantCount = 12 };
 
-template <int Qs, int Slice>
+template <int Qs, int Slice, bool F16LO = false>
 constexpr size_t shared_bytes_of() {
-    const size_t n = sizeof(SmemT<Cfg<Qs, Slice>>);
+    const size_t n = sizeof(SmemT<Cfg<Qs, Slice, F16LO>>) +
+                     (F16LO ? sizeof(SmemLoT<Cfg<Qs, Slice, F16LO>>) : size_t(0));
     static_assert(n <= 101376, "the tile needs more shared than sm_80 allows per block");
     return n;
 }
@@ -428,6 +466,7 @@ inline size_t nemofa_shared(Variant v) {
     case k4x16: return shared_bytes_of<4, 16>();
     case k8x16: return shared_bytes_of<8, 16>();
     case k2x32: return shared_bytes_of<2, 32>();
+    case k4x32lo: return shared_bytes_of<4, 32, true>();
     default: return shared_bytes_of<4, 32>();
     }
 }
@@ -460,6 +499,7 @@ inline bool nemofa_shape(Variant v, int T, int HKV, Shape* out) {
     case k4x16: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 16>::Threads); break;
     case k8x16: out->grid = dim3((unsigned) ((T + 7) / 8), (unsigned) HKV); out->block = dim3(Cfg<8, 16>::Threads); break;
     case k2x32: out->grid = dim3((unsigned) ((T + 1) / 2), (unsigned) HKV); out->block = dim3(Cfg<2, 32>::Threads); break;
+    case k4x32lo: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 32>::Threads); break;
     default: out->grid = dim3((unsigned) ((T + 3) / 4), (unsigned) HKV); out->block = dim3(Cfg<4, 32>::Threads); break;
     }
     out->shared = nemofa_shared(v);
@@ -471,21 +511,22 @@ inline bool nemofa_geometry(int H, int HKV, int HD) {
     return HD == kHD && H == 32 && HKV == 2 && (H / HKV) == kG;
 }
 
-template <int Qs, int Slice>
+template <int Qs, int Slice, bool F16LO = false>
 inline bool launch_one(const Shape& sh, cudaStream_t st, const Args& a, int T, int HKV) {
-    using C = Cfg<Qs, Slice>;
+    using C = Cfg<Qs, Slice, F16LO>;
+    constexpr size_t kShared = sizeof(SmemT<C>) + (F16LO ? sizeof(SmemLoT<C>) : size_t(0));
     static bool raised = false;
     if ((int) sh.block.x != C::Threads || (C::Qs > 1 && (int) sh.grid.x != (T + C::Qs - 1) / C::Qs) || (int) sh.grid.y != HKV)
         return false;
-    if (sh.shared != sizeof(SmemT<C>)) return false;
+    if (sh.shared != kShared) return false;
     if (!raised) {
         // Best-effort: the 4x32 tile (40.4 KiB) wants two blocks per SM, which needs the SM's shared carveout at its
         // maximum. The driver picks the carveout itself, so ask for it; if the attribute is refused the kernel still
         // launches, just with one block per SM.
-        cudaFuncSetAttribute((const void*) &k_fa_prefill<Qs, Slice>, cudaFuncAttributePreferredSharedMemoryCarveout,
-                             100);
-        if (cudaFuncSetAttribute((const void*) &k_fa_prefill<Qs, Slice>, cudaFuncAttributeMaxDynamicSharedMemorySize,
-                                 (int) sizeof(SmemT<C>)) != cudaSuccess)
+        cudaFuncSetAttribute((const void*) &k_fa_prefill<Qs, Slice, C::Threads, F16LO>,
+                             cudaFuncAttributePreferredSharedMemoryCarveout, 100);
+        if (cudaFuncSetAttribute((const void*) &k_fa_prefill<Qs, Slice, C::Threads, F16LO>,
+                                 cudaFuncAttributeMaxDynamicSharedMemorySize, (int) kShared) != cudaSuccess)
             return false;
         raised = true;
     }
@@ -493,7 +534,7 @@ inline bool launch_one(const Shape& sh, cudaStream_t st, const Args& a, int T, i
     // unrelated runtime call earlier in this thread would make this launch look failed (and the caller would
     // silently keep the cuBLAS branch). Clear it first; the carveout attribute above is best effort and may set it.
     (void) cudaGetLastError();
-    k_fa_prefill<Qs, Slice><<<sh.grid, sh.block, sh.shared, st>>>(a);
+    k_fa_prefill<Qs, Slice, C::Threads, F16LO><<<sh.grid, sh.block, sh.shared, st>>>(a);
     return cudaGetLastError() == cudaSuccess;
 }
 
@@ -537,6 +578,7 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* 
     case k4x16: return launch_one<4, 16>(sh, st, a, T, HKV);
     case k8x16: return launch_one<8, 16>(sh, st, a, T, HKV);
     case k2x32: return launch_one<2, 32>(sh, st, a, T, HKV);
+    case k4x32lo: return launch_one<4, 32, true>(sh, st, a, T, HKV);
     default: return launch_one<4, 32>(sh, st, a, T, HKV);
     }
 }

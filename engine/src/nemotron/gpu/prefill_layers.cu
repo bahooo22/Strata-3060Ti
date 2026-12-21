@@ -137,6 +137,11 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
         }
         static const nemofa::Variant fa_tile = [] {
+            // STRATA_NEMO_F16LO wins over STRATA_NEMOTRON_FA_TILE: the residual-softmax tile is the only variant
+            // that carries a lo mirror, and it is off unless this is set to 1
+            if (const char* fl = std::getenv("STRATA_NEMO_F16LO")) {
+                if (std::strcmp(fl, "1") == 0) return nemofa::k4x32lo;
+            }
             const char* fv = std::getenv("STRATA_NEMOTRON_FA_TILE");
             // 4x32 over 16x32, measured 2026-12-18 on two rounds each: 200k prefill 895.8 vs 831.9 tok/s, 32k plain
             // 1265.7 vs 1232.9. 4x32 takes 41 216 B of shared per 256-thread block against 98 816 B for the single

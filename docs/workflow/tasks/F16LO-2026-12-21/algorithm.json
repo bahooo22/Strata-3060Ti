@@ -1,0 +1,30 @@
+{
+  "taskId": "F16LO-2026-12-21",
+  "title": "W4 F16LO: residual-softmax (hi+lo) в nemofa k_fa_prefill, вариант k4x32lo за env STRATA_NEMO_F16LO",
+  "nodes": [
+    { "id": "start", "label": "Старт: база a75795084 (мини-фикс C2131), worktree wt-f16lo-1221", "shape": "start" },
+    { "id": "a_cfg", "label": "(a) Cfg<Qs,Slice,F16LO> + SmemLoT: зеркало p_lo[Rows][Slice+PPad] за SmemT в shared", "shape": "process" },
+    { "id": "a_kernel", "label": "(a) k_fa_prefill<Qs,Slice,Threads,F16LO>: Sl-указатель через if constexpr (false-путь байт-в-байт прежний)", "shape": "process" },
+    { "id": "a_lo_store", "label": "(a) score-цикл: hi в S.p как сегодня; lo = half(pv - float(hi)) из записанного half в Sl->p_lo", "shape": "process" },
+    { "id": "a_pv2", "label": "(a) второй PV-цикл по p_lo: тот же ldmatrix-адрессинг, аддитивный mma16816 в тот же acc (lsum и acc/lsum не меняются)", "shape": "process" },
+    { "id": "b_variant", "label": "(b) Variant k4x32lo=11/kVariantCount=12; shared_bytes_of/shape/launch_one/switch с bool F16LO; decode k1x64 не тронут", "shape": "process" },
+    { "id": "c_env", "label": "(c) prefill_layers.cu: STRATA_NEMO_F16LO=1 первым условием fa_tile lambda, перекрывает STRATA_NEMOTRON_FA_TILE; дефолт OFF", "shape": "process" },
+    { "id": "d_q4lite", "label": "(d) q4lite-решение: hi+lo Ozaki уже есть (STRATA_QSA_PA_V3=1, v3_fp16 :303-312/:336-344) — новый код не нужен, принятый остаток", "shape": "decision" },
+    { "id": "g_gates", "label": "гейты: cuda-compile OBJ_RC=0; spills: новая инстанция REG=80 STACK=0 LOCAL=0, те же 6 унаследованных; sizeof 37376 B; occupancy 3->2", "shape": "decision" },
+    { "id": "runs", "label": "прогоны: OFF fast 32k >=3 (якорь da2814...), ON fast 32k >=3 + delta-логиты + needle, full 160k/200k ON vs OFF same-day", "shape": "process" },
+    { "id": "merge", "label": "ритуальный коммит, ff-only merge в main, push, уборка", "shape": "end" }
+  ],
+  "edges": [
+    { "from": "start", "to": "a_cfg" },
+    { "from": "a_cfg", "to": "a_kernel" },
+    { "from": "a_kernel", "to": "a_lo_store" },
+    { "from": "a_lo_store", "to": "a_pv2" },
+    { "from": "a_pv2", "to": "b_variant" },
+    { "from": "b_variant", "to": "c_env" },
+    { "from": "c_env", "to": "g_gates" },
+    { "from": "start", "to": "d_q4lite" },
+    { "from": "d_q4lite", "to": "g_gates" },
+    { "from": "g_gates", "to": "runs" },
+    { "from": "runs", "to": "merge" }
+  ]
+}

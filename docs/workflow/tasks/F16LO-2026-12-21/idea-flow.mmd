@@ -1,0 +1,20 @@
+flowchart TD
+  start(["Старт: main a75795084"])
+  a_smem["(a) SmemT: зеркальная плитка S.p_lo (fa.cuh:139-147)"]
+  a_lo["(b) score-цикл: lo = pv − float(hi) в S.p_lo (fa.cuh:313-327)"]
+  a_mma["(c) второй PV mma по S.p_lo в тот же acc (fa.cuh:342-355)"]
+  b_variant["(d) новый Variant + env STRATA_NEMO_F16LO OFF (:410, :419-433, :450-467, :529-541)"]
+  d_budget["(e) бюджет smem sizeof(SmemT)-компиляцией, occupancy + check_cuda_spills.py"]
+  c_q4["(f) q4lite: qsa_prompt_attn.cu sm_80-путь + позитивный прогон qwen4-abiray"]
+  gates["гейты: OFF fast 32k &gt;=3 bit-exact; ON delta/needle/fast/full 160k+200k same-day; hip-compile; standalone q4lite"]
+  merge(["ff-only в main + ритуальный коммит"])
+
+  start --> a_smem
+  a_smem --> a_lo
+  a_lo --> a_mma
+  a_mma --> b_variant
+  b_variant --> d_budget
+  start --> c_q4
+  d_budget --> gates
+  c_q4 --> gates
+  gates --> merge
