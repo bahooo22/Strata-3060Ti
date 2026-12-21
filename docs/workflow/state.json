@@ -9896,6 +9896,84 @@
       },
       "createdAt": "2026-12-21T20:36:20+00:00",
       "updatedAt": "2026-12-21T21:55:40+00:00"
+    },
+    "SYCL-TIERS-2026-12-22": {
+      "taskId": "SYCL-TIERS-2026-12-22",
+      "gate": "G3",
+      "baseSha": "c83444d63dfb595096a4de760087f462b1313d58",
+      "branch": "task/SYCL-TIERS-2026-12-22",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/IDEA.json",
+          "author": "A",
+          "sha256": "3e91933e9f85a4d98ca6b900c1f014f90a0014213c52225d0f62bdb262cbd5e8",
+          "status": "generated",
+          "recordedAt": "2026-12-21T22:04:19+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/idea-flow.mmd",
+          "author": "A",
+          "sha256": "438d59468f4523279805dc91b62ff5da268eec0a4bf438fb009143e910230850",
+          "status": "generated",
+          "recordedAt": "2026-12-21T22:04:19+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "6f4c6a523971e94b3f1b7facef0568433eb9b62edaa26a5160f732b31abe8e6b",
+          "status": null,
+          "recordedAt": "2026-12-21T22:04:19+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "b902a865c8c5749945170faad976b0857ff0299aab02a904393aea5e1d9ac46f",
+          "status": null,
+          "recordedAt": "2026-12-21T22:04:51+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/algorithm.json",
+          "author": "H",
+          "sha256": "cb6a69fd90a8951aa33dc9e1a7b57dafa1934342ffe8d1c5964e48473f1c37b3",
+          "status": null,
+          "recordedAt": "2026-12-21T22:41:08+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "0aaa036a76461c3a874dde05485d1854dbda251de30c6dab59ae57764165bc6c",
+          "status": null,
+          "recordedAt": "2026-12-21T22:41:09+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/PATCH.diff",
+          "author": "H",
+          "sha256": "b40f6416bce64004f1712478d10bf68aeef3b34350ea2aa39c53f54dc2669b05",
+          "status": null,
+          "recordedAt": "2026-12-21T22:41:08+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "6d4c8362d8a9b6d800b8d9874826301b6b3bf9dc4a33969b5431d384dc973bf6",
+          "status": null,
+          "recordedAt": "2026-12-21T22:41:08+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-21T22:03:09+00:00",
+      "updatedAt": "2026-12-21T22:41:20+00:00"
     }
   }
 }

@@ -1,0 +1,69 @@
+diff --git a/engine/src/q4lite/sycl/port/CMakeLists.txt b/engine/src/q4lite/sycl/port/CMakeLists.txt
+index 3ceec2241..3478ad159 100644
+--- a/engine/src/q4lite/sycl/port/CMakeLists.txt
++++ b/engine/src/q4lite/sycl/port/CMakeLists.txt
+@@ -47,11 +47,25 @@ endif()
+ set(_ling ${engine_root}/src/ling32)
+ 
+ # --- the CPU core: container reader, S_K codecs, manifest, PLE hash and table reader, Vision preprocessing & CPU encoder ---
++# The S_K / SF4 / MX8 codecs on x86 are the run-time ISA tiers of cmake/backends/quant.cmake (sk_dispatch.cpp + sk_codecs_base.cpp +
++# x86/sk_codecs_avx2.cpp + x86/sk_codecs_avx512.cpp, picked from caps() in isa.cpp): a CPU without AVX2 never executes an AVX2
++# instruction and a -march=native host cannot leak wider code into the base tier.  Everywhere else sk_codecs.cpp stays the one
++# compile-time-selected TU (its NEON dotprod is checked at run time inside it).  The same set as src/q4lite/CMakeLists.txt.
++if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
++  set(_q4_sk_srcs
++    ${engine_root}/src/quant/sk_dispatch.cpp
++    ${engine_root}/src/quant/sk_codecs_base.cpp
++    ${engine_root}/src/quant/x86/sk_codecs_avx2.cpp
++    ${engine_root}/src/quant/x86/sk_codecs_avx512.cpp
++    ${engine_root}/src/quant/isa.cpp)
++else()
++  set(_q4_sk_srcs ${engine_root}/src/quant/sk_codecs.cpp)
++endif()
+ add_library(q4lite_core STATIC
+   ${engine_root}/src/artifact/strata_reader.cpp
+   ${engine_root}/src/artifact/gguf_reader.cpp
+   ${engine_root}/src/artifact/dequant.cpp
+-  ${engine_root}/src/quant/sk_codecs.cpp
++  ${_q4_sk_srcs}
+   ${engine_root}/src/platform/direct_file.cpp
+   ${engine_root}/src/platform/memory.cpp
+   ${engine_root}/src/kernels/ngram.cpp
+@@ -62,15 +76,34 @@ add_library(q4lite_core STATIC
+   q4_moe_cpu.cpp)
+ target_include_directories(q4lite_core PUBLIC ${engine_root}/include ${_zstd_inc})
+ target_link_libraries(q4lite_core PUBLIC ${_zstd_link} Threads::Threads)
++if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
++  target_compile_definitions(q4lite_core PRIVATE STRATA_SK_X86_TIERS=1)
++  if(MSVC)
++    # cl.exe does not contract the intrinsics (the quant.cmake contract); clang-cl / icx: the AVX-512 tier needs VNNI and contraction off
++    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
++    if(CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|IntelLLVM)$")
++      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512;/clang:-mavx512vnni;/clang:-ffp-contract=off")
++    else()
++      set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
++    endif()
++  else()
++    # the tier files are -ffp-contract=off: the float steps are the base tier's in the base tier's order and the integer sums are
++    # exact, so the S_K dots are bit-identical per tier (the contract of cmake/backends/quant.cmake)
++    set_source_files_properties(${engine_root}/src/quant/sk_codecs_base.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off;-mno-avx;-mno-avx2;-mno-fma;-mno-f16c")
++    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c;-ffp-contract=off")
++    set_source_files_properties(${engine_root}/src/quant/x86/sk_codecs_avx512.cpp PROPERTIES COMPILE_OPTIONS
++                                "-mavx512f;-mavx512bw;-mavx512vl;-mavx512dq;-mavx512vnni;-mavx2;-mfma;-mf16c;-ffp-contract=off")
++  endif()
++endif()
+ if(Q4LITE_SYCL)
+   if(WIN32)
+     target_compile_definitions(q4lite_core PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+     target_compile_options(q4lite_core PRIVATE /fp:precise)
+   else()
+-    target_compile_options(q4lite_core PRIVATE -ffp-model=precise -ffp-contract=off -mavx2 -mfma -mf16c)
++    # no global -mavx2 -mfma -mf16c here: the codecs' ISA is the tier files' own now — a CPU without AVX2 must not execute
++    # AVX2 code of the base tier, and a -march=native host must not leak wider code into it
++    target_compile_options(q4lite_core PRIVATE -ffp-model=precise -ffp-contract=off)
+   endif()
+-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT MSVC)
+-  set_source_files_properties(${engine_root}/src/quant/sk_codecs.cpp ${_ling}/ling32_vision.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c")
+ endif()
+ 
+ # --- the GPU part ---

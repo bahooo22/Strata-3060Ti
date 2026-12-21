@@ -1,0 +1,73 @@
+{
+  "taskId": "SYCL-TIERS-2026-12-22",
+  "title": "SYCL-TIERS: x86 ISA-тиры кодеков S_K/SF4/MX8 в SYCL-порте q4lite вместо единого TU с глобальным -mavx2",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "CMake configure SYCL-порта q4lite (src/q4lite/sycl/port/CMakeLists.txt)",
+      "shape": "start"
+    },
+    {
+      "id": "arch",
+      "label": "CMAKE_SYSTEM_PROCESSOR x86_64?",
+      "shape": "decision"
+    },
+    {
+      "id": "tiers",
+      "label": "Тир-набор: sk_dispatch + sk_codecs_base + x86/avx2 + x86/avx512 + isa (STRATA_SK_X86_TIERS=1)",
+      "shape": "process"
+    },
+    {
+      "id": "flags",
+      "label": "Per-file флаги: base — baseline (-mno-avx*), avx2 — -mavx2, avx512 — /arch:AVX512 (+vnni)",
+      "shape": "process"
+    },
+    {
+      "id": "global_off",
+      "label": "Глобальный -mavx2 -mfma -mf16c из q4lite_core (:70) снят; блок :72-74 удалён",
+      "shape": "process"
+    },
+    {
+      "id": "single",
+      "label": "Прочие архитектуры: единый TU sk_codecs.cpp (NEON-dotprod проверяется в run-time)",
+      "shape": "process"
+    },
+    {
+      "id": "done",
+      "label": "Run-time выбор тира через caps(): CPU без AVX2 не исполняет AVX2-инструкции кодеков",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "arch"
+    },
+    {
+      "from": "arch",
+      "to": "tiers",
+      "label": "да (x86_64)"
+    },
+    {
+      "from": "tiers",
+      "to": "flags"
+    },
+    {
+      "from": "flags",
+      "to": "global_off"
+    },
+    {
+      "from": "arch",
+      "to": "single",
+      "label": "нет"
+    },
+    {
+      "from": "global_off",
+      "to": "done"
+    },
+    {
+      "from": "single",
+      "to": "done"
+    }
+  ]
+}

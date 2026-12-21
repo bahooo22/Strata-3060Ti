@@ -1,0 +1,16 @@
+flowchart TD
+  start(["CMake configure SYCL-порта q4lite (src/q4lite/sycl/port/CMakeLists.txt)"])
+  arch{"CMAKE_SYSTEM_PROCESSOR x86_64?"}
+  tiers["Тир-набор: sk_dispatch + sk_codecs_base + x86/avx2 + x86/avx512 + isa (STRATA_SK_X86_TIERS=1)"]
+  flags["Per-file флаги: base — baseline (-mno-avx*), avx2 — -mavx2, avx512 — /arch:AVX512 (+vnni)"]
+  global_off["Глобальный -mavx2 -mfma -mf16c из q4lite_core (:70) снят; блок :72-74 удалён"]
+  single["Прочие архитектуры: единый TU sk_codecs.cpp (NEON-dotprod проверяется в run-time)"]
+  done(["Run-time выбор тира через caps(): CPU без AVX2 не исполняет AVX2-инструкции кодеков"])
+
+  start --> arch
+  arch -- "да (x86_64)" --> tiers
+  tiers --> flags
+  flags --> global_off
+  arch -- "нет" --> single
+  global_off --> done
+  single --> done
