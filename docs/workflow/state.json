@@ -9899,7 +9899,7 @@
     },
     "SYCL-TIERS-2026-12-22": {
       "taskId": "SYCL-TIERS-2026-12-22",
-      "gate": "G5",
+      "gate": "MERGED",
       "baseSha": "c83444d63dfb595096a4de760087f462b1313d58",
       "branch": "task/SYCL-TIERS-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9973,6 +9973,27 @@
           "sha256": "cab3f6511a9fb5518e1f13de212e7f551ebbf669c68afcc22e9ca61a232a48df",
           "status": null,
           "recordedAt": "2026-12-21T23:03:37+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "d9fed98d1a7cf0beb3f598ace88da63d36182cd2077fa8dc544bff06653e6d86",
+          "status": null,
+          "recordedAt": "2026-12-21T23:05:00+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "b2a8ee77581e43ab6632cdc2e834076dcd140d027084eaa6257f26abce01f65c",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-21T23:05:00+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "537764ca99c65515499e698594c881ceecde9aae3f08f2d71b40989d0ac22bd5",
+          "status": "pass",
+          "recordedAt": "2026-12-21T23:05:21+00:00"
         }
       },
       "metrics": {
@@ -10090,13 +10111,14 @@
         "report": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-21T23:05:01+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-21T22:03:09+00:00",
-      "updatedAt": "2026-12-21T23:03:39+00:00"
+      "updatedAt": "2026-12-21T23:05:21+00:00"
     }
   }
 }

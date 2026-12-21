@@ -1,5 +1,39 @@
-# FULL_RUN_REPORT
+# FULL_RUN_REPORT SYCL-TIERS-2026-12-22
 
-- 160k: result / baseline / decision
-- 200k: result / baseline / decision
 - comparison_rule: только одноимённые окна и профили
+
+## 160k
+
+- result: full not run: default path unchanged — W7-дифф (engine/src/q4lite/sycl/port/CMakeLists.txt,
+  +37/-4) не трогает дефолтный путь ни одного движка основного дерева: правка confined
+  к CMake-конфигурации SYCL-порта (отдельный проект strata_q4lite); исходники
+  src/quant/* (контракт, тир-исходники, isa.cpp) не менялись — основной движок и
+  standalone src/q4lite собираются тем же кодом, что и до волны.
+- baseline: W12/W6 Q36-F16LO fast32k-якорь (gen_sha256 435b2f52…) — identity-гейт
+  fast-32k 3/3 бит-идентичен якорю; якорь валиден (qwen35-путь не менялся с
+  066520ac4; W6 трогала q36 только под env-гейтом STRATA_Q36_SCORER_INDEXER,
+  default байт-идентичен — проверено самой W6).
+- decision: progress
+- основание (paid-исключение плана от 2026-12-20, :178; прецеденты W1 LCM и
+  W2 S4-CONTOURS): для волн с байт-идентичным дефолтом достаточно fast 32k ≥3 +
+  пустое ON-плечо + строка «full not run: default path unchanged». ON-плечо пусто:
+  W7 не добавляет env-гейтов и не меняет поведение q36 — fast-32k оформлен как
+  регрессия q36-движка на ОБЩИХ исходниках квантования (src/quant/sk_*), которые
+  W7 заводит в SYCL-порт.
+
+## 200k
+
+- result: full not run: default path unchanged — тот же аргумент, что и для 160k.
+- baseline: тот же identity-гейт (3/3 == якорь W12/W6).
+- decision: progress
+- примечание: 200k-окно замерялось на main в предыдущих волнах (W3 STAGE-V2:
+  915.3/775.9; W4 F16LO: 915.3/775.9; W12 Q36-F16LO: 505.8/479.0 qwen35-руки) —
+  W7-дифф не влияет на эти замеры (правка только в CMake-конфигурации порта).
+
+## Связь с целью скорости хозяина
+
+Перф-мишени (pp 1000–1200, tg 30–60 на 200k+, оба движка) закрывают W8/W9/W10;
+W7 — infrastructure-предпосылка (тир-набор x86 в SYCL-порту: run-time ISA-диспетч
+вместо единого TU с глобальным -mavx2), перф-гейт волны нулевой и эмпирически
+подтверждён: pp 801.7–801.9 / tg 22.2–22.8 tok/s — в пределах межпрогонной
+дисперсии W6 (см. FAST_RUN_REPORT).
