@@ -20,6 +20,8 @@
 #include "strata/core/ink_draft_rule.hpp"
 #include "strata/core/ink_kv_rule.hpp"
 #include "strata/core/volta_forever.hpp"
+#include "strata/core/scorer_indexer.hpp"   // W6 S3-LEFT (S3 step 9): ScorerIndexer over the per-key adapter
+#include "ink2_block_stats_adapter.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -425,6 +427,21 @@ public:
             st.active_slots = act;
             st.kv_dtype = kv_dtype_;
             model_.hybrid.stats_total(&st.expert_selections, &st.expert_misses);   // M = 1 (device counters) + batched path
+            // W6 S3-LEFT (S3 step 9): lazy attach of the per-key StatsProvider indexer (env gate; off -> nothing, stats path unchanged)
+            if (!stat_idx_tried_) {
+                stat_idx_tried_ = true;
+                const char* ev = std::getenv("STRATA_INK_SCORER_INDEXER");
+                if (ev != nullptr && std::strcmp(ev, "1") == 0) {
+                    const int64_t nl = model_.hybrid.n_layers, ne = model_.hybrid.n_experts;
+                    stat_sel_keys_.assign((size_t) nl * (size_t) ne, 0);
+                    stat_miss_keys_.assign((size_t) nl * (size_t) ne, 0);
+                    stat_idx_prov_ = std::make_unique<strata::inkling2::Ink2StatsProvider>(strata::inkling2::Ink2PerKeyTag{}, &stat_sel_keys_, &stat_miss_keys_, nl, ne);
+                    stat_idx_ = std::make_unique<strata::core::ScorerIndexer>();
+                    stat_idx_->attach(stat_idx_prov_.get(), nl, ne, 0);
+                    std::fprintf(stderr, "[InkCUDA] scorer indexer attached (STRATA_INK_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)\n");
+                }
+            }
+            if (stat_idx_) model_.hybrid.stats_per_key(stat_sel_keys_, stat_miss_keys_);   // refresh the provider mirror
         }
         return st;
     }
@@ -2999,6 +3016,12 @@ private:
     };
 
     bool initialized_ = false;
+    // W6 S3-LEFT: per-key StatsProvider indexer, lazily attached under STRATA_INK_SCORER_INDEXER=1 (off -> untouched)
+    mutable bool stat_idx_tried_ = false;
+    mutable std::unique_ptr<strata::inkling2::Ink2StatsProvider> stat_idx_prov_;
+    mutable std::unique_ptr<strata::core::ScorerIndexer> stat_idx_;
+    mutable std::vector<uint64_t> stat_sel_keys_;
+    mutable std::vector<uint64_t> stat_miss_keys_;
     int gpu_id_ = 0;
     int max_slots_ = 1;
     int eff_max_ctx_ = 4096;

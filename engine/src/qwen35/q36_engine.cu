@@ -42,6 +42,8 @@
 #include "q36_fdec_decode.cuh"   // the code unpackers, also checked by tests/cuda/fdec_decode_golden.cu
 #include "q36_route_adapter.cuh"
 #include "q36_divergence_trace.cuh"
+#include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
+#include "strata/core/scorer_indexer.hpp"
 #if defined(STRATA_Q36_CPU_POOL)
 #include "strata/kernels/cpu/native_expert.hpp"
 #include "strata/kernels/cpu/pool.hpp"
@@ -1963,6 +1965,13 @@ struct Engine {
 #endif
     };
     std::vector<Hy> hy;
+    // W6 S3-LEFT (S3 step 8): scorer-indexer plumbing under STRATA_Q36_SCORER_INDEXER=1 (default off: nothing
+    // attached, routing and eviction unchanged). scorer_scores mirrors hy[li].score for Qwen35StatsProvider and
+    // is refreshed at the rebalance entry, where the eviction sort consumes the scores anyway.
+    std::vector<std::vector<double>> scorer_scores;
+    std::unique_ptr<strata::qwen35::Qwen35StatsProvider> scorer_prov;
+    std::unique_ptr<strata::core::ScorerIndexer> scorer_idx;
+    bool scorer_gate = false;
     int hybrid_t = 32;
     bool main_hybrid = false;   // some main layer is hybrid (else only the MTP block is: the decode graph stays)
     bool use_pf = false;        // 0.2.18: the streamed prompt path runs (hybrid_fit.hpp; our P0 streams without MMQ too)
@@ -4067,6 +4076,10 @@ struct Engine {
         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
         if (!m->hybrid || off || warming) return;
         const int64_t ne = m->g.n_expert;
+        if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
+            if (scorer_scores.size() != hy.size()) scorer_scores.resize(hy.size());
+            for (size_t li = 0; li < hy.size(); ++li) scorer_scores[li] = hy[li].score;
+        }
         int left = max_swaps;
         for (size_t li = 0; li < hy.size() && left > 0; ++li) {
             Hy& H = hy[li];
@@ -4639,6 +4652,10 @@ struct Engine {
     }
 };
 
+// W6 S3-LEFT (S3 step 8): place_experts registers the engine's hy here; fill_score_snapshot (exported after the
+// anonymous namespace) is the public face of Hy::score for server-level reuse/indexer consumers.
+static const std::vector<Engine::Hy>* g_score_hy = nullptr;
+
 // ------------------------------------------------------------------------------------------------ expert placement
 /// The routed experts after the engine's buffers: all in VRAM when they fit in `vram_gib` (< 0: the free VRAM less a
 /// reserve), else the hybrid mode - every expert in host memory, the same number of VRAM slots per layer, a decode
@@ -4802,6 +4819,19 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
         return false;
     };
     E.hy.resize(all.size());
+    // W6 S3-LEFT: attach the StatsProvider indexer under the env gate (strict "1"; default off -> byte-identical path)
+    if (!E.scorer_gate) {
+        const char* ev = std::getenv("STRATA_Q36_SCORER_INDEXER");
+        if (ev != nullptr && std::strcmp(ev, "1") == 0) {
+            E.scorer_gate = true;
+            g_score_hy = &E.hy;
+            E.scorer_scores.assign(E.hy.size(), std::vector<double>((size_t) ne, 0.0));
+            E.scorer_prov = std::make_unique<strata::qwen35::Qwen35StatsProvider>(&E.scorer_scores, (int64_t) E.hy.size(), ne);
+            E.scorer_idx = std::make_unique<strata::core::ScorerIndexer>();
+            E.scorer_idx->attach(E.scorer_prov.get(), (int64_t) E.hy.size(), ne, E.ctx);
+            std::fprintf(stderr, "[q36] scorer indexer attached (STRATA_Q36_SCORER_INDEXER=1; without weights every score is 0.5 -> FIFO)\n");
+        }
+    }
     for (size_t li = 0; li < all.size(); ++li) {
         Layer& L = *all[li];
         if (mtp_only && &L != &m.mtp) {   // a main layer: every expert in VRAM, as in the all-in-VRAM placement
@@ -5692,6 +5722,21 @@ int serve(Engine& E) {
 }
 
 }  // namespace
+
+namespace strata::qwen35 {
+
+// W6 S3-LEFT (S3 step 8): the public face of the engine-internal per-layer routing scores (Hy::score, anonymous
+// namespace above): out[l][e] = routing count of expert e in layer l, halved at each rebalance. False when the
+// engine never registered its hy (gate off or engine not initialised) - for server-level reuse/indexer consumers.
+bool fill_score_snapshot(std::vector<std::vector<double>>& out) {
+    if (!g_score_hy) return false;
+    out.clear();
+    out.reserve(g_score_hy->size());
+    for (const Engine::Hy& H : *g_score_hy) out.push_back(H.score);
+    return true;
+}
+
+}  // namespace strata::qwen35
 
 int strata::qwen35::run(int argc, char** argv) {
     std::string model, tokens, force, dump_full, emb_file;

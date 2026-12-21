@@ -1291,6 +1291,7 @@ __global__ void __launch_bounds__(256) k_ink_doorbell_ring(
     uint32_t* __restrict__ seq_dev,           // [1]
     uint32_t* __restrict__ cur_seq,           // [1]
     unsigned long long* __restrict__ stat,    // [2] routed experts / of those not in the card (hit-rate counters of the M = 1 path)
+    unsigned long long* __restrict__ stat_keys, // W6 S3-LEFT: [n_layers*kInkExperts*2] per-key sel/miss pairs (nullptr = off)
     InkTraceRec* __restrict__ trace,          // optional ring of routing records (nullptr = off)
     uint32_t* __restrict__ trace_n,           // [1] records written so far (ring index = value % trace_cap)
     uint32_t trace_cap) {
@@ -1312,7 +1313,9 @@ __global__ void __launch_bounds__(256) k_ink_doorbell_ring(
             if (e < 0) continue;   // a slot dropped by the opt-in tail skip: nothing to fetch or compute
             const int key = layer * kInkExperts + e;
             if (use_cnt) use_cnt[key] += 1.0f;
+            if (stat_keys) stat_keys[(size_t)key * 2] += 1;   // W6 S3-LEFT: per-key selection (single thread, tid == 0)
             if (experts[e].tier == 2) {
+                if (stat_keys) stat_keys[(size_t)key * 2 + 1] += 1;   // W6 S3-LEFT: per-key miss (not on the card)
                 bell->slot_k[nj] = k;
                 bell->expert_id[nj] = e;
                 ++nj;
@@ -1397,7 +1400,8 @@ __global__ void __launch_bounds__(32) k_ink_stage_plan(
     const uint8_t* __restrict__ sec4_base,
     InkStageState* __restrict__ ss,
     float* __restrict__ use_cnt,
-    unsigned long long* __restrict__ stat) {
+    unsigned long long* __restrict__ stat,
+    unsigned long long* __restrict__ stat_keys) {   // W6 S3-LEFT: per-key sel/miss pairs (nullptr = off)
     const int k = threadIdx.x;
     int miss = 0;
     if (k < kInkTopK && topk_idx[k] < 0) {   // a slot dropped by the opt-in tail skip: not a miss, nothing to restore
@@ -1410,6 +1414,10 @@ __global__ void __launch_bounds__(32) k_ink_stage_plan(
         if (use_cnt) atomicAdd(&use_cnt[key], 1.0f);
         InkExpertDev ed = experts[e];
         miss = (ed.tier == 2) ? 1 : 0;
+        if (stat_keys) {   // W6 S3-LEFT: per-key sel/miss pairs
+            atomicAdd(&stat_keys[(size_t)key * 2], 1ULL);
+            if (miss) atomicAdd(&stat_keys[(size_t)key * 2 + 1], 1ULL);
+        }
         ss->eid[k] = e;
         ss->miss[k] = miss;
         ss->saved[k] = ed;
@@ -1590,6 +1598,11 @@ struct InkHybridEngine {
     uint64_t stat_misses = 0;
     // The same two counters for the M = 1 (doorbell) path live on the device (written inside the CUDA graph); stats_total() adds them.
     unsigned long long* d_stat = nullptr;   // [2]
+    // W6 S3-LEFT (S3 step 9): per-key sel/miss pairs [n_layers*n_experts*2] for the StatsProvider indexer
+    // (env STRATA_INK_SCORER_INDEXER=1; nullptr when off -> kernels skip, h_stat_keys stays empty).
+    unsigned long long* d_stat_keys = nullptr;
+    std::vector<uint64_t> h_stat_keys;   // host mirror of the batched path (M 2..16)
+    bool stat_keys_on = false;
     // CPU-pool profile of the M = 1 doorbell path (printed by STATS when STRATA_INK_CPU_PROF is set)
     std::atomic<uint64_t> prof_ns{0}, prof_visits{0}, prof_jobs{0}, prof_bytes{0};
     std::atomic<uint64_t> prof_plan_ns{0}, prof_own_ns{0}, prof_wait_ns{0}, prof_wbusy_ns{0}, prof_wtask_n{0};   // where a visit's wall time goes (row-shared path)
@@ -1665,6 +1678,21 @@ struct InkHybridEngine {
             trace_host.push_back(r);
             const_cast<InkHybridEngine*>(this)->trace_flush(true);   // the file is complete up to this request even if the engine is killed
         }
+    }
+    // W6 S3-LEFT (S3 step 9): per-key sel/miss snapshot for the StatsProvider indexer - device counters of the
+    // M = 1 paths + the host mirror of the batched path. Zero outputs when the gate is off (d_stat_keys null).
+    void stats_per_key(std::vector<uint64_t>& sel, std::vector<uint64_t>& miss) const {
+        const size_t n_keys = (size_t)n_layers * (size_t)n_experts;
+        sel.assign(n_keys, 0);
+        miss.assign(n_keys, 0);
+        if (d_stat_keys) {
+            std::vector<unsigned long long> d(n_keys * 2);
+            INK_CK(cudaDeviceSynchronize());
+            INK_CK(cudaMemcpy(d.data(), d_stat_keys, n_keys * 2 * sizeof(unsigned long long), cudaMemcpyDeviceToHost));
+            for (size_t k = 0; k < n_keys; ++k) { sel[k] += d[2 * k]; miss[k] += d[2 * k + 1]; }
+        }
+        if (stat_keys_on)
+            for (size_t k = 0; k < n_keys; ++k) { sel[k] += h_stat_keys[2 * k]; miss[k] += h_stat_keys[2 * k + 1]; }
     }
     bool rtx5060ti_opt = false;        // opt-in STRATA_INK_RTX5060TI=1: 24-core pool + single-sync balanced verify + row-sharded P/E balancing
     float rtx5060ti_pcie_share = 0.28f;
@@ -2206,6 +2234,17 @@ struct InkHybridEngine {
         INK_CK(cudaMemset(d_n_want, 0, 4));
         d_stat = dalloc<unsigned long long>(2);
         INK_CK(cudaMemset(d_stat, 0, 2 * sizeof(unsigned long long)));
+        // W6 S3-LEFT: per-key stats for the indexer, allocated before graph capture (the pointer goes into the graph nodes)
+        if (!stat_keys_on) {
+            const char* ev = std::getenv("STRATA_INK_SCORER_INDEXER");
+            if (ev != nullptr && std::strcmp(ev, "1") == 0) {
+                stat_keys_on = true;
+                d_stat_keys = dalloc<unsigned long long>((size_t)n_layers * (size_t)n_experts * 2);
+                INK_CK(cudaMemset(d_stat_keys, 0, (size_t)n_layers * (size_t)n_experts * 2 * sizeof(unsigned long long)));
+                h_stat_keys.assign((size_t)n_layers * (size_t)n_experts * 2, 0);
+                std::fprintf(stderr, "[InkHybrid] per-key stats on (STRATA_INK_SCORER_INDEXER=1): %d keys x sel/miss\n", n_layers * n_experts);
+            }
+        }
         trace_open();
         INK_CK(cudaStreamCreateWithFlags(&promo_st, cudaStreamNonBlocking));
         INK_CK(cudaStreamCreateWithFlags(&pf_dma_st, cudaStreamNonBlocking));
@@ -2889,7 +2928,7 @@ struct InkHybridEngine {
             hot_tick = 0;
         }
         auto fr = [](auto*& p) { if (p) { cudaFree(p); p = nullptr; } };
-        fr(d_seq); fr(d_cur_seq); fr(d_use_cnt); fr(d_want_keys); fr(d_n_want); fr(d_stat); fr(d_trace); fr(d_trace_n);
+        fr(d_seq); fr(d_cur_seq); fr(d_use_cnt); fr(d_want_keys); fr(d_n_want); fr(d_stat); fr(d_stat_keys); fr(d_trace); fr(d_trace_n);
         if (tier_vmm) d_promo_pool = nullptr;   // the pool's virtual range belongs to the elastic pool, which the model releases
         fr(d_promo_pool); fr(d_pf_stage[0]); fr(d_pf_stage[1]);
         fr(d_pf_exp_tmp[0]); fr(d_pf_exp_tmp[1]);
@@ -2986,7 +3025,7 @@ inline void launch_ink_moe_hybrid(
     if (M == 1 && hyb.exact_mode && hyb.exact_graph) {
         // exact mode: the card copies the cold experts in and computes them itself (see k_ink_stage_plan)
         k_ink_stage_plan<<<1, 32, 0, st>>>(ip, const_cast<InkExpertDev*>(experts), ws.topk_idx, hyb.d_key_bytes, hyb.d_stage, hyb.stage_slot_bytes,
-                                            sec4_base, hyb.d_stage_state, hyb.d_use_cnt, hyb.d_stat);
+                                            sec4_base, hyb.d_stage_state, hyb.d_use_cnt, hyb.d_stat, hyb.d_stat_keys);
         k_ink_stage_copy<<<dim3((unsigned)((hyb.stage_slot_bytes + 65535u) / 65536u), kInkTopK), 256, 0, st>>>(hyb.d_stage_state, hyb.h_sec4_pinned, hyb.d_stage, hyb.stage_slot_bytes);
         launch_ink_moe_dispatch_only(st, sec4_base, experts, info, x_f32, 1, ws, force_exact_dec, false);
         k_ink_stage_restore<<<1, 32, 0, st>>>(const_cast<InkExpertDev*>(experts), hyb.d_stage_state);
@@ -2996,7 +3035,7 @@ inline void launch_ink_moe_hybrid(
             ip, experts, ws.topk_idx, x_f32,
             hyb.d_use_cnt, hyb.d_want_keys, hyb.d_n_want,
             hyb.d_bell, hyb.d_seq, hyb.d_cur_seq,
-            hyb.d_stat, hyb.d_trace, hyb.d_trace_n, hyb.trace_cap);
+            hyb.d_stat, hyb.d_stat_keys, hyb.d_trace, hyb.d_trace_n, hyb.trace_cap);
         launch_ink_moe_dispatch_only(st, sec4_base, experts, info, x_f32, 1, ws, force_exact_dec, false);
         k_ink_doorbell_wait_collect<<<kInkTopK, 256, 0, st>>>(hyb.d_bell, hyb.d_cur_seq, ws.topk_w, ws.y_pair);
     } else {
@@ -3039,6 +3078,7 @@ inline void launch_ink_moe_hybrid(
                 const int key = ip * kInkExperts + e;
                 if (e >= 0 && e < kInkExperts) {
                     ++hyb.stat_selections;
+                    if (hyb.stat_keys_on) ++hyb.h_stat_keys[(size_t)key * 2];   // W6 S3-LEFT: per-key selection (batched path host mirror)
                     if (hyb.tier_on) hyb.h_use_batch[(size_t)key] += 1.0f;   // the tier learns from the batched steps too (verify, short chunks)
                 }
                 if (e >= 0 && e < kInkExperts && hyb.host_meta[key].body != nullptr &&
@@ -3046,6 +3086,7 @@ inline void launch_ink_moe_hybrid(
                     if (ecnt[e] == 0) host_list.push_back(e);
                     ++ecnt[e];
                     ++hyb.stat_misses;
+                    if (hyb.stat_keys_on) ++hyb.h_stat_keys[(size_t)key * 2 + 1];   // W6 S3-LEFT: per-key miss (batched path host mirror)
                 }
             }
             // Zero-cliff small-spill fast path: when <= 6 cold experts miss (~2-6 MB) and PCIe staging is ready,

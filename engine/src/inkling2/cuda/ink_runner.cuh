@@ -7512,7 +7512,9 @@ struct InkCudaRunner {
         drop_all_graphs();
         if (h.d_use_cnt) INK_CK(cudaMemsetAsync(h.d_use_cnt, 0, (size_t)h.n_layers * h.n_experts * sizeof(float), st));
         if (h.d_stat) INK_CK(cudaMemsetAsync(h.d_stat, 0, 2 * sizeof(unsigned long long), st));
+        if (h.d_stat_keys) INK_CK(cudaMemsetAsync(h.d_stat_keys, 0, (size_t)h.n_layers * h.n_experts * 2 * sizeof(unsigned long long), st));   // W6 S3-LEFT
         std::fill(h.h_use_batch.begin(), h.h_use_batch.end(), 0.0f);   // the eager copy lane counted its routing here
+        std::fill(h.h_stat_keys.begin(), h.h_stat_keys.end(), 0);   // W6 S3-LEFT: per-key sel/miss host mirror (batched path)
         if (h.d_trace_n) { INK_CK(cudaMemsetAsync(h.d_trace_n, 0, 4, st)); h.trace_flushed = 0; }
         INK_CK(cudaStreamSynchronize(st));
         if (!old_rule) {
