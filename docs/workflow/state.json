@@ -9899,7 +9899,7 @@
     },
     "SYCL-TIERS-2026-12-22": {
       "taskId": "SYCL-TIERS-2026-12-22",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "c83444d63dfb595096a4de760087f462b1313d58",
       "branch": "task/SYCL-TIERS-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -9994,6 +9994,13 @@
           "sha256": "537764ca99c65515499e698594c881ceecde9aae3f08f2d71b40989d0ac22bd5",
           "status": "pass",
           "recordedAt": "2026-12-21T23:05:21+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/SYCL-TIERS-2026-12-22/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "1287722591e07e19a18d0d9c7e5981071963d006d16d42a5e035b42fc29eb2b8",
+          "status": null,
+          "recordedAt": "2026-12-21T23:08:29+00:00"
         }
       },
       "metrics": {
@@ -10118,7 +10125,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T22:03:09+00:00",
-      "updatedAt": "2026-12-21T23:05:21+00:00"
+      "updatedAt": "2026-12-21T23:08:29+00:00"
     }
   }
 }
