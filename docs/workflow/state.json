@@ -8388,7 +8388,7 @@
     },
     "Q36-F16LO-2026-12-21": {
       "taskId": "Q36-F16LO-2026-12-21",
-      "gate": "UPSTREAM_PR_CHECK",
+      "gate": "CLEANUP",
       "baseSha": "f50df236be034a7683672f596367a3b60fdf06ff",
       "branch": "task/Q36-F16LO-2026-12-21",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -8424,9 +8424,9 @@
         "PATCH": {
           "path": "docs/workflow/tasks/Q36-F16LO-2026-12-21/PATCH.diff",
           "author": "H",
-          "sha256": "88909416baf9f62657d043e4bb4d9d3a1ede4e63c9d86a86f5c3c5919d24d908",
+          "sha256": "01eb52552b0d98c3c481cb6ae0435b4e323617074a63633650baf9b359324b1a",
           "status": null,
-          "recordedAt": "2026-12-21T07:54:54+00:00"
+          "recordedAt": "2026-12-21T09:23:21+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/Q36-F16LO-2026-12-21/DOC_IMPL.md",
@@ -8476,6 +8476,20 @@
           "sha256": "5697ee3fb1ccae37ab9e63e9084903f68d0cfe04488b55ca355ac4a74480840b",
           "status": "INTEGRATION_APPROVED",
           "recordedAt": "2026-12-21T09:08:19+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/Q36-F16LO-2026-12-21/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "100e3a8ef6b20ed50f957d4ab83319660fdeca83df1c185d407980167995be0f",
+          "status": "pass",
+          "recordedAt": "2026-12-21T09:22:19+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/Q36-F16LO-2026-12-21/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "45d5005bed2c6bf3ae71c9df0c7a1df281e515bd251887fd185eca4ce072c833",
+          "status": "PASS",
+          "recordedAt": "2026-12-21T09:25:04+00:00"
         }
       },
       "metrics": {
@@ -8721,7 +8735,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-21T06:53:24+00:00",
-      "updatedAt": "2026-12-21T09:08:20+00:00"
+      "updatedAt": "2026-12-21T09:25:04+00:00"
     }
   }
 }
