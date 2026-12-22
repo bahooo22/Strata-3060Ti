@@ -1,0 +1,148 @@
+{
+  "taskId": "SPARSE-NEMO-2026-12-22",
+  "metrics": {
+    "32k": {
+      "profile": "ThinkingCap IQ4_XS nemotron FA tile k4x32; candidate arm STRATA_NEMO_SPARSE=32",
+      "baseline": {
+        "window": "32k",
+        "profile": "ThinkingCap IQ4_XS nemotron FA tile k4x32; OFF (dense)",
+        "medianPpWarm": 1290.9
+      },
+      "runs": [
+        {
+          "window": "32k",
+          "name": "off-1",
+          "rc": 0,
+          "pp": 350.4,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "note": "cold start, wall 99.8s",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-1.log"
+        },
+        {
+          "window": "32k",
+          "name": "off-2",
+          "rc": 0,
+          "pp": 1291.8,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-2.log"
+        },
+        {
+          "window": "32k",
+          "name": "off-3",
+          "rc": 0,
+          "pp": 1290.0,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-3.log"
+        },
+        {
+          "window": "32k",
+          "name": "on-1",
+          "rc": 0,
+          "pp": 1356.2,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-1.log"
+        },
+        {
+          "window": "32k",
+          "name": "on-2",
+          "rc": 0,
+          "pp": 1354.0,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-2.log"
+        },
+        {
+          "window": "32k",
+          "name": "on-3",
+          "rc": 0,
+          "pp": 1353.9,
+          "tg": 50.0,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-3.log"
+        }
+      ],
+      "decision": "pass",
+      "notes": "Warm-run pp median off 1290.9 vs on 1354.0 (+4.9%); gen_sha256 identical across arms (da28141494...); all rc=0; internal bit-exact per arm; off-1 is cold-start outlier (350.4 tok/s, wall 99.8s)."
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+        "run": {
+          "side": "off-dense",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+          "prompt_total_s": 167.21,
+          "pp_tok_s": 979.8,
+          "tg_step_median_s": 0.08,
+          "wall_s": 172.8,
+          "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+          "note": "gen-ids == якорь W14 (b1f6230d…) — детерминизм dense-ветки сохранён; pp 979.8 tok/s, prompt_total 167.21s, wall 172.8s, tg-медиана 0.08s; kv-ring: slots_init 351, slots_decode 834, hits 1163 misses 57449"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-sparse",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "005a03d8ca0eb50578a0800749cad22453ec4e2af3ebd6d1b2aec1c301308c03",
+          "prompt_total_s": 122.84,
+          "pp_tok_s": 1333.8,
+          "tg_step_median_s": 0.04,
+          "wall_s": 127.7,
+          "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+          "note": "gen-ids отличаются от OFF (005a03d8… vs b1f6230d…) — ожидаемо для разреженного внимания; pp +36.1% vs OFF (1333.8 vs 979.8); prompt_total 122.84s, wall 127.7s, tg-медиана 0.04s; kv-ring: slots_init 351, slots_decode 834, hits 1485 misses 57408; качество верифицировано needle-гейтом на 32k (hit=true)"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+        "run": {
+          "side": "off-dense",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+          "prompt_total_s": 224.48,
+          "pp_tok_s": 912.3,
+          "tg_step_median_s": 0.04,
+          "wall_s": 229.5,
+          "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+          "note": "gen-ids == якорь W14 (1d2f3f32…) — детерминизм dense-ветки сохранён; pp 912.3 tok/s, prompt_total 224.48s, wall 229.5s, tg-медиана 0.04s; kv-ring: slots_init 300, slots_decode 790, hits 1416 misses 71301"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-sparse",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "4a604e14d60970fb06cfb6da3b1874a1d36935d2db4ab79f82e131178d42bea2",
+          "prompt_total_s": 154.42,
+          "pp_tok_s": 1326.3,
+          "tg_step_median_s": 0.08,
+          "wall_s": 159.8,
+          "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+          "note": "gen-ids отличаются от OFF (4a604e14… vs 1d2f3f32…) — ожидаемо для разреженного внимания; pp +45.4% vs OFF (1326.3 vs 912.3); prompt_total 154.42s, wall 159.8s, tg-медиана 0.08s; kv-ring: slots_init 300, slots_decode 790, hits 1154 misses 71920; качество верифицировано needle-гейтом на 32k (hit=true)"
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

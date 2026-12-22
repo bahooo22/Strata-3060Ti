@@ -84,10 +84,10 @@ index 77173768d..6b8ba4d5f 100644
              cu(cudaEventRecord(fa_ev, st), "fa prof ev");
 diff --git a/engine/src/nemotron/gpu/sparse_fa.cuh b/engine/src/nemotron/gpu/sparse_fa.cuh
 new file mode 100644
-index 000000000..7d566d32c
+index 000000000..474eb62bd
 --- /dev/null
 +++ b/engine/src/nemotron/gpu/sparse_fa.cuh
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,495 @@
 +// gpu: block-sparse flash-attention prefill (W9 SPARSE-NEMO, STRATA_NEMO_SPARSE) - fork-only logic, kept out of
 +// fa.cuh so the dense kernel and the decode path stay byte-for-byte the ones they were.
 +//
@@ -576,6 +576,7 @@ index 000000000..7d566d32c
 +    case nemofa::k4x16: return launch_one_sparse<4, 16>(sh, st, a, blist, blist_stride, T, HKV);
 +    case nemofa::k8x16: return launch_one_sparse<8, 16>(sh, st, a, blist, blist_stride, T, HKV);
 +    case nemofa::k2x32: return launch_one_sparse<2, 32>(sh, st, a, blist, blist_stride, T, HKV);
++    case nemofa::k1x64: return launch_one_sparse<1, 64>(sh, st, a, blist, blist_stride, T, HKV);
 +    case nemofa::k4x32lo: return launch_one_sparse<4, 32, true>(sh, st, a, blist, blist_stride, T, HKV);
 +    default: return launch_one_sparse<4, 32>(sh, st, a, blist, blist_stride, T, HKV);
 +    }

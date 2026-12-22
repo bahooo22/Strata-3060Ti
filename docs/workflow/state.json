@@ -10129,7 +10129,7 @@
     },
     "SPARSE-NEMO-2026-12-22": {
       "taskId": "SPARSE-NEMO-2026-12-22",
-      "gate": "G3",
+      "gate": "MERGED",
       "baseSha": "6a79926cee3658ce8a204b534a1ca0ad1bd4e9cd",
       "branch": "task/SPARSE-NEMO-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -10186,24 +10186,217 @@
         "PATCH": {
           "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/PATCH.diff",
           "author": "H",
-          "sha256": "f15b9f1cbeb9928357b01ac67e6541195ed2de52ddbf1a20acab3c291586e2e1",
+          "sha256": "6bb0a639ba50308fca711ca7a418941c41b8b8a8b24b741bd8b8aebdea512d44",
           "status": null,
-          "recordedAt": "2026-12-22T01:48:33+00:00"
+          "recordedAt": "2026-12-22T02:23:26+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "691e3802d4c7bcb170c9be88b90b52711c8dcdb2e1223b34e96469593c33844e",
+          "status": null,
+          "recordedAt": "2026-12-22T02:23:26+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "53af779d3177671eb30daa5abd0cd245cd88e6adbc919860eb43004d750753a8",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-22T02:24:25+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "8a7842c939f190b8e93ba7c781a8ce9d9c1c9a03d9d4165743c64b448d17f47f",
+          "status": "progress",
+          "recordedAt": "2026-12-22T02:41:12+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "71c8787ea702f03a16b3c187f490ee4019f8242809413e8b1a25cf163bfed17b",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-22T02:41:13+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "969c18e743044db9cb7a717e77aa0ecc81a96d33fc8eaf16a279a9ab9a69b9d9",
+          "status": "pass",
+          "recordedAt": "2026-12-22T02:42:45+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "ThinkingCap IQ4_XS nemotron FA tile k4x32; candidate arm STRATA_NEMO_SPARSE=32",
+          "baseline": {
+            "window": "32k",
+            "profile": "ThinkingCap IQ4_XS nemotron FA tile k4x32; OFF (dense)",
+            "medianPpWarm": 1290.9
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "name": "off-1",
+              "rc": 0,
+              "pp": 350.4,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "note": "cold start, wall 99.8s",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-1.log"
+            },
+            {
+              "window": "32k",
+              "name": "off-2",
+              "rc": 0,
+              "pp": 1291.8,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-2.log"
+            },
+            {
+              "window": "32k",
+              "name": "off-3",
+              "rc": 0,
+              "pp": 1290.0,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-off-3.log"
+            },
+            {
+              "window": "32k",
+              "name": "on-1",
+              "rc": 0,
+              "pp": 1356.2,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-1.log"
+            },
+            {
+              "window": "32k",
+              "name": "on-2",
+              "rc": 0,
+              "pp": 1354.0,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-2.log"
+            },
+            {
+              "window": "32k",
+              "name": "on-3",
+              "rc": 0,
+              "pp": 1353.9,
+              "tg": 50.0,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "log": "E:\\eXample\\Documents\\Source\\Github\\_work_with_llm\\glm\\2026-12-22_session\\sparse-nemo-1222\\fast32k\\32k-on-3.log"
+            }
+          ],
+          "decision": "pass",
+          "notes": "Warm-run pp median off 1290.9 vs on 1354.0 (+4.9%); gen_sha256 identical across arms (da28141494...); all rc=0; internal bit-exact per arm; off-1 is cold-start outlier (350.4 tok/s, wall 99.8s)."
+        },
+        "160k": {
+          "profile": "full160k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+          "baseline": {
+            "window": "160k",
+            "profile": "full160k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt163840.txt 163840 ids, --max-ctx 165000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+            "run": {
+              "side": "off-dense",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "b1f6230d80bda0aadfff0d026d7420b5f930b27c0d376cb89cbce4337cfdccfd",
+              "prompt_total_s": 167.21,
+              "pp_tok_s": 979.8,
+              "tg_step_median_s": 0.08,
+              "wall_s": 172.8,
+              "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+              "note": "gen-ids == якорь W14 (b1f6230d…) — детерминизм dense-ветки сохранён; pp 979.8 tok/s, prompt_total 167.21s, wall 172.8s, tg-медиана 0.08s; kv-ring: slots_init 351, slots_decode 834, hits 1163 misses 57449"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-sparse",
+              "run": 1,
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "005a03d8ca0eb50578a0800749cad22453ec4e2af3ebd6d1b2aec1c301308c03",
+              "prompt_total_s": 122.84,
+              "pp_tok_s": 1333.8,
+              "tg_step_median_s": 0.04,
+              "wall_s": 127.7,
+              "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+              "note": "gen-ids отличаются от OFF (005a03d8… vs b1f6230d…) — ожидаемо для разреженного внимания; pp +36.1% vs OFF (1333.8 vs 979.8); prompt_total 122.84s, wall 127.7s, tg-медиана 0.04s; kv-ring: slots_init 351, slots_decode 834, hits 1485 misses 57408; качество верифицировано needle-гейтом на 32k (hit=true)"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "full200k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+          "baseline": {
+            "window": "200k",
+            "profile": "full200k-greedy-maxnew16 (run_full9.py, ThinkingCap, prompt204800.txt 204800 ids, --max-ctx 206000 --max-new 16 --vram-frac 0.96 --timing; один exe F:/tmp/build-sparse-nemo-1222/strata.exe, руки env STRATA_NEMO_SPARSE Absent/32, same-day 22.12)",
+            "run": {
+              "side": "off-dense",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "1d2f3f3267a1975f6c452f3c81b05d87a71c9758bb169e3514de404f185277ae",
+              "prompt_total_s": 224.48,
+              "pp_tok_s": 912.3,
+              "tg_step_median_s": 0.04,
+              "wall_s": 229.5,
+              "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+              "note": "gen-ids == якорь W14 (1d2f3f32…) — детерминизм dense-ветки сохранён; pp 912.3 tok/s, prompt_total 224.48s, wall 229.5s, tg-медиана 0.04s; kv-ring: slots_init 300, slots_decode 790, hits 1416 misses 71301"
+            }
+          },
+          "runs": [
+            {
+              "side": "on-sparse",
+              "run": 1,
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "4a604e14d60970fb06cfb6da3b1874a1d36935d2db4ab79f82e131178d42bea2",
+              "prompt_total_s": 154.42,
+              "pp_tok_s": 1326.3,
+              "tg_step_median_s": 0.08,
+              "wall_s": 159.8,
+              "exe": "F:/tmp/build-sparse-nemo-1222/strata.exe",
+              "note": "gen-ids отличаются от OFF (4a604e14… vs 1d2f3f32…) — ожидаемо для разреженного внимания; pp +45.4% vs OFF (1326.3 vs 912.3); prompt_total 154.42s, wall 159.8s, tg-медиана 0.08s; kv-ring: slots_init 300, slots_decode 790, hits 1154 misses 71920; качество верифицировано needle-гейтом на 32k (hit=true)"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-22T02:41:13+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-22T01:28:15+00:00",
-      "updatedAt": "2026-12-22T02:08:37+00:00"
+      "updatedAt": "2026-12-22T02:42:45+00:00"
     }
   }
 }
