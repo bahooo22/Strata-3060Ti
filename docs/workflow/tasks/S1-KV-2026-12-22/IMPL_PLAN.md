@@ -38,10 +38,12 @@ KV один на весь прогон (g_kv_fmt, q4_attn.cu:207), хотя по
    - арена q4_mixers_fn.cu: uniform `per_attn` (:102-113), elastic-пулы uniform
      (n_attn + x_a) × np с индексом `n_attn_seen * np + j` (:170-183, :214-222),
      carve-цикл (:193-281); q4_mtp.cu:1124-1136.
-4. Эластичный путь — дефолт на дискретных GPU: `el_mode = auto: vmm_available() ? 1 : 0`
+4. Эластичный путь q4lite — дефолт на дискретных GPU: `el_mode = auto: vmm_available() ? 1 : 0`
    (q4_main.cpp:577), пулы KvElastic плоским списком, per_cell из attn_kv_pool_specs_ext.
-   Прогон хозяина qwen4-abiray @200k на 3060 Ti идёт ЭТИМ путём — послойный план обязан
-   его покрывать, иначе волна не даст эффекта на целевом прогоне.
+   ПРАВКА 22.12 (см. §8): утверждение «прогон хозяина qwen4-abiray @200k идёт ЭТИМ путём»
+   НЕВЕРНО — q4_main.cpp это standalone-движок strata-q4-lite.exe, а прогон хозяина (и APP-флоу
+   0.2.34) идёт через main strata engine (generate.cpp, путь qwen4exp). Послойный план обязан
+   покрывать целевой прогон — см. §8 (main-engine рука).
 5. Radix paged-арена (use_radix_: halo && S >= 2 && !elastic, q4_mixers_fn.cu:66/:116-117):
    `pick_kv_format_for_budget` уже выбирает ОДИН формат под бюджет (q4_radix_arena.hpp:49),
    n_pools_per_layer uniform (:88).
@@ -169,3 +171,58 @@ G2 (этот план) → реализация 3.1-3.4 → алгоритм-д�
 fast32k OFF/ON + delta + needle (G4) → review N≠H (G5) → full-окна 160k/200k
 qwen4-abiray по dtype (UPSTREAM_PR_CHECK) → MERGED/CLEANUP по прецеденту W9.
 Пункт (b) UI-флаг и пункт (c) замеры — в том же прогоне волны, до G4-метрик.
+
+## 8. Правка 22.12: целевой движок — main strata engine, не q4lite (автор H)
+
+Находка (доказательства: glm/2026-12-22_session/s1-kv-main-engine-finding.md): прогон хозяина
+qwen4-abiray (и APP-флоу Control 0.2.34) исполняет main strata engine (terminal/engine/strata.exe,
+путь qwen4exp в generate.cpp), а НЕ standalone strata-q4-lite.exe:
+решение хозяина 14-16.12.2026 (qwen4_family.py:52-59: «remove the lite engine, transition all
+from lite engine to the main one», Q4LITE_BACKENDS = ()); эталон хозяина ref_qwen4_16k_1217.py:19;
+fork_setup.py:38; позитивный прогон W4 (build-w4-q4lite-1221/strata.exe, в build.ninja 0
+q4lite-источников); бенчмарк 200k U4 (build-q4lite-merge028/strata.exe — main). Правки q4lite-руки
+W10 (engine/src/q4lite/*) компилируются только в strata-q4-lite.exe и attn_tests — в флоу хозяина
+не попадают. §2.4 в исходной редакции неверен (исправлен).
+
+Следствие — волна получает вторую руку (main-engine), иначе цель хозяина (TG@200k на его прогоне)
+не достигается:
+
+### 8.1 Дизайн main-engine руки (наблюдения 22.12, якоря в finding.md)
+
+- Новый core-заголовок `engine/src/core/kv_mix_plan.hpp` (новая логика форка — в новом файле):
+  env `STRATA_Q4_KV_MIX`, та же граматика что §3.1, fmt fp16|int8|fp8|q4_0|k8v4 (seal в main
+  engine отсутствует), fp8 под `STRATA_KV_FP8`; валидация полного покрытия QSA-слоёв сессии
+  (n_qsa_layers = n_layers / qsa_interval, geometry.hpp:66); пустой env / "0" / "off" / ошибка
+  парсинга → inactive (байт-идентичный прежний путь) либо ошибка старта при непокрытии.
+- `QsaState` (layer.hpp:211): + `bool kv_fp8 = false` (fp8 = int8-пулы, E4M3-байты; размер как
+  int8 — арифметика байтов не меняется).
+- `qsa_state_init` (layer.cpp:1190): + параметр override-fmt (-1 = globals как сегодня);
+  мапплинг fmt→bools (int8/fp8→kv_int8, fp8→+kv_fp8, q4_0→kv_q4, k8v4→kv_hybrid, fp16→все false);
+  MTP-драфтер (mtp.cpp:815/832/841) передаёт -1 — драфтер остаётся uniform (прецедент
+  layer.cpp:1202-1203).
+- Коллеры: подстановка st.kv_fp8 у append-launchers (layer.cpp:1799/1810, mtp.cpp:1812/1823/3570,
+  verify.cpp:3524-3568) — shared-plumbing W10 уже дал fp8-параметр с дефолтом (kv_q8.hpp:55-63);
+  conversation_snapshot.cpp:67 → `st.kv_int8 && st.kv_fp8`; prefill/kernels.cu kv_append (:4910)
+  + явный fp8-параметр с дефолтом; kv_q8.cu:352 gather-ветка — по стейту.
+- `kv_pool_bytes` (layer.cpp:994): g_kv_q4-хвост → параметр (иначе план с q4_0-слоями при
+  process-wide fp16 считает размер неверно).
+- Арена/elastic: session.cpp:258-278 uniform first/rest — при активном плане с разными размерами
+  нужна по-послойная раскладка (накопительные офсеты); slot_vmm-путь (layer.cpp:1227-1260) уже
+  per-state. Допустим явный отказ «план несовместим с не-эластичной ареной» при проверке на старте
+  (образец §3.4 conversation_snapshot), если по-послойная арена окажется риской — решить по факту.
+- generate.cpp: парсер env на старте (:5806-5829 рядом с --kv), валидация покрытия, подача
+  override в qsa_state_init через session; chunk_bytes fake-state (:8392-8402) + kv_fp8.
+- bytes_needed (prefill) читает per-state kv_int8/kv_q4/kv_hybrid — fp8 того же размера, правок
+  не требует (проверить при реализации).
+
+### 8.2 Порядок и гейты (обновление §7)
+
+G2 (этот план, с правкой) → q4lite-рука (реализована, гейты зелёные: attn_tests PASS 27/27,
+q4lite BUILD_RC=0, main engine CUDA BUILD_RC=0) → main-engine рука 8.1 → UI-флаг §3.5 →
+алгоритм-диаграмма → PATCH/DOC_IMPL (G3) → G4-замеры НА MAIN ENGINE (флоу хозяина):
+fast32k-стиль 32k OFF 3/3 bit-exact против baseline-сборки из f249f581c + ON 3/3 + delta-логиты +
+needle, полные окна 160k/200k fp16 vs fp8-ровно vs микс, ThinkingCap TG-бейзлайн справочно →
+review N≠H (G5) → UPSTREAM_PR_CHECK → MERGED/CLEANUP. q4lite-рука G4-прогонов не требует
+(движок выведен из флоу решением хозяина; парсер-тест и сборочные гейты её покрывают).
+Объём волны выходит за бюджет «~400-700 строк» — зафиксировать в отчёте хозяину как следствие
+найденного расхождения целевого движка.

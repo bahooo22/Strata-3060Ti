@@ -1,22 +1,116 @@
 {
   "taskId": "S1-KV-2026-12-22",
-  "title": "Алгоритм реализации",
+  "title": "Алгоритм: S1-KV — послойный KV-dtype (env-план STRATA_Q4_KV_MIX и UI-флаг kv_policy)",
   "nodes": [
     {
       "id": "start",
-      "label": "Старт",
+      "label": "W10 S1-KV: послойный KV-dtype — план из env STRATA_Q4_KV_MIX и UI-флаг kv_policy",
       "shape": "start"
     },
     {
-      "id": "finish",
-      "label": "Завершение",
+      "id": "gate_env",
+      "label": "Env STRATA_Q4_KV_MIX задан и не пусто/0/off?",
+      "shape": "decision"
+    },
+    {
+      "id": "off",
+      "label": "OFF-путь: qsa_state_init(-1) — прежние глобальные значения, байт-идентичный старый путь",
+      "shape": "process"
+    },
+    {
+      "id": "parse",
+      "label": "Парсер плана: fmt fp16|int8|fp8|q4_0|k8v4 по QSA-слоям (q4_kv_plan.hpp / kv_mix_plan.hpp)",
+      "shape": "process"
+    },
+    {
+      "id": "cover",
+      "label": "Полное покрытие QSA-слоёв сессии?",
+      "shape": "decision"
+    },
+    {
+      "id": "err",
+      "label": "Ошибка старта: return 2 с отметкой непокрытых слоёв (generate.cpp)",
+      "shape": "process"
+    },
+    {
+      "id": "arms",
+      "label": "Потребление плана в обеих руках: q4lite (attn_state_bytes, pools_of, миксеры) и main (QsaState.kv_fp8, qsa_state_init, коллеры)",
+      "shape": "process"
+    },
+    {
+      "id": "arena",
+      "label": "Послойная арена qsa_offs (session.cpp), chunk_bytes по порядковым номерам (generate.cpp)",
+      "shape": "process"
+    },
+    {
+      "id": "ui",
+      "label": "UI-флаг: kv_policy — settings() показывает dtype из cfg.kv_policy, save() вливает dtype (above и refuse сохраняются)",
+      "shape": "process"
+    },
+    {
+      "id": "ui_sel",
+      "label": "UI: Select по семейству (Qwen4 шесть значений, q36 четыре, NemoChonk отключён) + подписи и подсказки × 10 локалей",
+      "shape": "process"
+    },
+    {
+      "id": "done",
+      "label": "DONE: ON — послойный KV-dtype в обеих руках движков; UI показывает политику по-модельно",
       "shape": "end"
     }
   ],
   "edges": [
     {
       "from": "start",
-      "to": "finish"
+      "to": "gate_env"
+    },
+    {
+      "from": "start",
+      "to": "ui"
+    },
+    {
+      "from": "gate_env",
+      "to": "off",
+      "label": "пусто/0/off"
+    },
+    {
+      "from": "gate_env",
+      "to": "parse",
+      "label": "ON"
+    },
+    {
+      "from": "parse",
+      "to": "cover"
+    },
+    {
+      "from": "cover",
+      "to": "err",
+      "label": "нет"
+    },
+    {
+      "from": "cover",
+      "to": "arms",
+      "label": "да"
+    },
+    {
+      "from": "err",
+      "to": "done",
+      "label": "после исправления плана"
+    },
+    {
+      "from": "arms",
+      "to": "arena"
+    },
+    {
+      "from": "arena",
+      "to": "done"
+    },
+    {
+      "from": "ui",
+      "to": "ui_sel"
+    },
+    {
+      "from": "ui_sel",
+      "to": "done"
     }
   ]
 }

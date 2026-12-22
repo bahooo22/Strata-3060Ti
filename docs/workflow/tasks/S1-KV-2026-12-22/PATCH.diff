@@ -1,0 +1,1910 @@
+diff --git a/app/host/server/native-control.mjs b/app/host/server/native-control.mjs
+index 1d5906c9c..d4aa7c3c5 100644
+--- a/app/host/server/native-control.mjs
++++ b/app/host/server/native-control.mjs
+@@ -427,10 +427,13 @@ export function createNativeControl({directory,requests=()=>[],changed=()=>{},sp
+  async function openSettingsFile(model,options={}){const info=settingsFile(model);await openTextFile(info.path,options);return info;}
+  /* A mistake in the file holds the start back with the line, instead of an engine that dies on it. Warnings (an unknown key) never do. */
+  function checkedSettingsConfig(text){const check=checkAndParseRunConfig(text);if(!check.ok)throw new Error(`The settings file for this model has a mistake, so the model was not started. ${describeIssues(check.issues,'error').join(' ')}`);return check.config;}
+- function settings(model){const {entry,config}=record(model);const values=Object.fromEntries(NATIVE_FIELDS.map(f=>[f.id,config[f.id]??null]));if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}if(isQwen4(config)){values.q4_mtp=qwen4MtpChoice(config);values.mtp=null;values.effort=qwen4EffortChoice(config);values.q4_loop=qwen4LoopChoice(config);}/* Ling-3.2-Air: the switch shows what the saved model does (its sidecar named and not switched off), and thinking is off unless the file says on */values.sampling=config.sampling??{};values.args=config.args??[];values.env=publicNativeEnv(config.env??{});return {model,values,mcp:publicMcpServers(config.mcp_servers??config.mcpServers??{}),restartNeeded:true,speedSwitches:speedSwitchRows(config.env??{},{deepseek:retiredDeepSeek(config),arch:config.arch??null,vision:!!config.vision,backend:config.backend??entry?.backend??snapshot.installed?.engine?.backend??null,gpus:snapshot.hardware?.gpus??[]})};}
++ /* W10 S1-KV: the KV dtype policy field shows the dtype of the config's "kv_policy" object (the CLI --kv-dtype writes it, strata_control/kv_policy.py reads it at every start and recommends, never forces); a saved alias comes back as its canonical name. */
++ const KV_DTYPE_ALIASES={bf16:'fp16',f16:'fp16',e4m3:'fp8',q8:'int8',q8_0:'int8',q4_0:'q4'};
++ function kvPolicyDtype(config){const p=config?.kv_policy,d=p&&typeof p==='object'&&!Array.isArray(p)&&typeof p.dtype==='string'?p.dtype.trim().toLowerCase():'';return d?(KV_DTYPE_ALIASES[d]??d):null;}
++ function settings(model){const {entry,config}=record(model);const values=Object.fromEntries(NATIVE_FIELDS.map(f=>[f.id,config[f.id]??null]));if(typeof values.aliases==='string')values.aliases=values.aliases.split(',').map(v=>v.trim()).filter(Boolean);if(isNemochonk(config)){values.ling_mtp=nemochonkMtpChoice(config);values.mtp=null;values.nemo_effort=nemochonkEffortChoice(config);}if(isLing32(config)){values.ling_mtp=ling32MtpChoice(config);values.ling_skip=ling32SkipChoice(config);values.mtp=null;values.thinking=config.thinking??'off';}if(isQwen4(config)){values.q4_mtp=qwen4MtpChoice(config);values.mtp=null;values.effort=qwen4EffortChoice(config);values.q4_loop=qwen4LoopChoice(config);}/* W10 S1-KV: the field shows the "kv_policy" object's dtype (a string), not the object itself */values.kv_policy=kvPolicyDtype(config);/* Ling-3.2-Air: the switch shows what the saved model does (its sidecar named and not switched off), and thinking is off unless the file says on */values.sampling=config.sampling??{};values.args=config.args??[];values.env=publicNativeEnv(config.env??{});return {model,values,mcp:publicMcpServers(config.mcp_servers??config.mcpServers??{}),restartNeeded:true,speedSwitches:speedSwitchRows(config.env??{},{deepseek:retiredDeepSeek(config),arch:config.arch??null,vision:!!config.vision,backend:config.backend??entry?.backend??snapshot.installed?.engine?.backend??null,gpus:snapshot.hardware?.gpus??[]})};}
+  /* The Drafting hint of this model's settings: the size of the drafter DFlash2 would fetch for it (Control's plan with the choice DFlash2); the generic hint when Control does not say. */
+  async function settingsHints(model){try{const {path,config}=record(model);if(isHy4(config))return {drafting:'DFly2 is Hy4-Flash’s built-in speculative drafter (on by default). Off disables speculative drafting.'};if(isNemochonk(config))return {ling_mtp:'DMTP5 is NemoChonk-Nano-95B-A7B’s drafter: a 1.00 GB file (NemoChonk-Nano-95B-A7B-DMTP5.strata) that setup downloads beside the model and the engine loads at the start. Auto and On draft with it, Off never loads it.',vram_reserve_mib:'The model gets the card’s memory less this number, for other apps. Empty (the default) gives it all of the card.'};if(isInkling(config))return {drafting:'DFlash 2 is Inkling-2-Mini’s drafter: a 0.55 GB file (dflash2.safetensors) that setup downloads beside the model. Without the file the model runs with no drafter. Off disables speculative drafting.'};if(!packaged||typeof control.draftingPlan!=='function')return {};const d=await control.draftingPlan({configPath:path,mode:'dflash2'});return Number(d?.drafter_gb)>0?{drafting:draftingHint(d.drafter_gb)}:{};}catch{return {};}}
+- function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model);if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base);}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(value===null)delete next[key];else next[key]=value;}if('vram_reserve_mib' in patch&&changed('vram_reserve_mib')&&!isNemochonk(next)){const base=captureUserArgs(next);const mine=setUserFlag(base,'--vram-reserve-mib',patch.vram_reserve_mib);if(mine.length)next[USER_KEY]=mine;else delete next[USER_KEY];next.args=mine.length&&patch.vram_reserve_mib!==null?mergeUserArgs(next.args??[],mine):setUserFlag(next.args??[],'--vram-reserve-mib',null);delete next.ui_reserve_applied;if(Array.isArray(next.args_written))next.args_written=[...next.args];}if(q4Loop!==undefined&&isQwen4(next)&&QWEN4_LOOP_CHOICES.includes(q4Loop)){const path=qwen4LoopPath(next,repo());if(q4Loop==='on'&&!path)throw new Error(QWEN4_LOOP_MISSING);next=qwen4WithLoop(next,q4Loop,path);}if(lingSkip!==undefined&&isLing32(next))next=ling32WithSkip(next,lingSkip);/* Expert skip: the pair `--skip-tau 0.05` in the args and in user_args (ling32.mjs), nothing at all for Off */if(mcp!==undefined){next.mcp_servers=validateMcpServers(mcp,config.mcp_servers??config.mcpServers??{});delete next.mcpServers;}if(isNemochonk(next))next=nemochonkNormalized(next);copyFileSync(path,path+'.bak');chmodSync(path+'.bak',0o600);const temp=path+'.ui-tmp';writeFileSync(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});renameSync(temp,path);return settings(model);}
++ function save(model,{values,mcp,base}){if([...jobs.values()].some(j=>j.state==='running'))throw new Error('Finish the current operation before saving native settings.');const {path,config}=record(model);if(busy(requests().filter(r=>instances.get(r.instanceId)?.model===model)))throw new Error('Finish this model’s requests before saving its settings.');const patch=validateNativeSettings(values??{});let next={...config},lingSkip,q4Loop;/* #6772: the panel sends the values it loaded as `base`: only what the person changed in it is written, and an entry added to the file by hand since (an env flag, an argument) stays. Without a base the whole form is written, as before. */let baseValues=null;try{if(base&&typeof base==='object'&&!Array.isArray(base))baseValues=validateNativeSettings(base);}catch{baseValues=null;}const changed=key=>!baseValues||!(key in baseValues)||JSON.stringify(patch[key])!==JSON.stringify(baseValues[key]);for(const field of nativeFields())if(field.supported===false&&patch[field.id]!=null&&JSON.stringify(patch[field.id])!==JSON.stringify(config[field.id]))throw new Error(`${field.label} needs a newer native Strata installation. Update it in Settings → About.`);for(const [key,value] of Object.entries(patch)){if(!changed(key))continue;if(key==='env')next.env=restoreNativeEnv(baseValues?mergeEnvChanges(value,baseValues.env??{},config.env??{}):value,config.env??{});else if(key==='ling_skip'){lingSkip=value??'off';}else if(key==='q4_loop'){q4Loop=value??'off';}else if(key==='nemo_effort'){if(isNemochonk(next)){for(const [k,v] of Object.entries(nemochonkEffortPatch(value??'high'))){if(v===null)delete next[k];else next[k]=v;}}}else if(key==='ling_mtp'){for(const [k,v] of Object.entries(isNemochonk(next)?nemochonkMtpPatch(value):ling32MtpPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='effort'&&isQwen4(next)){for(const [k,v] of Object.entries(qwen4EffortPatch(value))){if(v===null)delete next[k];else next[k]=v;}}else if(key==='q4_mtp'){if(isQwen4(next)){for(const [k,v] of Object.entries(qwen4MtpPatch(value??'auto'))){if(v===null)delete next[k];else next[k]=v;}if((value??'auto')!=='dflash2'&&next.drafting==='dflash2')next.drafting='off';}}else if(key==='kv_policy'){/* W10 S1-KV: the field's dtype merges into the config's "kv_policy" object the same way the CLI --kv-dtype writes it, so a hand-set above / refuse stays; Default removes just the dtype */const pol={...(next.kv_policy&&typeof next.kv_policy==='object'&&!Array.isArray(next.kv_policy)?next.kv_policy:{})};if(value===null){delete pol.dtype;if(Object.keys(pol).length)next.kv_policy=pol;else delete next.kv_policy;}else{pol.dtype=value;next.kv_policy=pol;}}else if(value===null)delete next[key];else next[key]=value;}if('vram_reserve_mib' in patch&&changed('vram_reserve_mib')&&!isNemochonk(next)){const base=captureUserArgs(next);const mine=setUserFlag(base,'--vram-reserve-mib',patch.vram_reserve_mib);if(mine.length)next[USER_KEY]=mine;else delete next[USER_KEY];next.args=mine.length&&patch.vram_reserve_mib!==null?mergeUserArgs(next.args??[],mine):setUserFlag(next.args??[],'--vram-reserve-mib',null);delete next.ui_reserve_applied;if(Array.isArray(next.args_written))next.args_written=[...next.args];}if(q4Loop!==undefined&&isQwen4(next)&&QWEN4_LOOP_CHOICES.includes(q4Loop)){const path=qwen4LoopPath(next,repo());if(q4Loop==='on'&&!path)throw new Error(QWEN4_LOOP_MISSING);next=qwen4WithLoop(next,q4Loop,path);}if(lingSkip!==undefined&&isLing32(next))next=ling32WithSkip(next,lingSkip);/* Expert skip: the pair `--skip-tau 0.05` in the args and in user_args (ling32.mjs), nothing at all for Off */if(mcp!==undefined){next.mcp_servers=validateMcpServers(mcp,config.mcp_servers??config.mcpServers??{});delete next.mcpServers;}if(isNemochonk(next))next=nemochonkNormalized(next);copyFileSync(path,path+'.bak');chmodSync(path+'.bak',0o600);const temp=path+'.ui-tmp';writeFileSync(temp,JSON.stringify(next,null,2)+'\n',{mode:0o600});renameSync(temp,path);return settings(model);}
+  function previousEngine(){if(packaged)return !!snapshot.engine?.previous;try{const data=snapshot.installed?.data_dir??snapshot.installed?.data_folder;return [join(repo(),'engine/.previous'),data&&join(data,'engine/.previous')].filter(Boolean).some(existsSync)&&readFileSync(join(repo(),'setup.py'),'utf8').includes('--rollback-engine');}catch{return false;}}
+  /* Re-prepare the selected custom build from its original file or folder. The source path is part of Control's run id. */
+  function customModelArgs(args){
+diff --git a/app/host/server/native-settings.mjs b/app/host/server/native-settings.mjs
+index 430f92072..94150a1a1 100644
+--- a/app/host/server/native-settings.mjs
++++ b/app/host/server/native-settings.mjs
+@@ -29,6 +29,8 @@ export const NATIVE_FIELDS=[
+  {id:'split_skip_if_fits',label:'Use one GPU when the model fits',group:'GPU & memory',type:'boolean'},
+  {id:'vram_elastic',label:'Elastic GPU expert cache',group:'GPU & memory',type:'boolean'},
+  {id:'vram_reserve_mib',label:'GPU memory for other apps (MiB)',group:'GPU & memory',type:'number',min:0,max:131072,hint:'Applied as --vram-reserve-mib when loading.'},
++ /* W10 S1-KV: the KV dtype policy of strata_control/kv_policy.py - the value the CLI --kv-dtype writes to the config's "kv_policy" object and every engine start recommends (never forces). The field shows just the dtype; above / refuse stay as the file carries them. The choices are the policy names, not the engine spellings: q36's fp16 / int8 / q4 are its engine's fp32 / q8_0 / q4_0. */
++ {id:'kv_policy',label:'KV dtype policy',group:'GPU & memory',type:'enum',choices:['auto','fp16','fp8','int8','q4','k8v4'],hint:'The KV cache format every start recommends: Auto picks the best quality that fits the card, FP8 and K8 / V4 save the most graphics memory, and a --kv flag the run already carries always wins.'},
+  {id:'prompt_cache_spread',label:'Spread prompt cache checkpoints',group:'GPU & memory',type:'boolean',hint:'Keeps conversation cache checkpoints spaced back through the chat instead of only the latest turns. Uses the same RAM and speeds up agent compaction on hybrid models. Default is on in the desktop app.'},
+  {id:'vision_tokens',label:'Maximum image tokens',group:'Image reading',type:'number',min:1,max:16384},
+  {id:'vision_min_tokens',label:'Minimum image tokens',group:'Image reading',type:'number',min:0,max:16384},
+diff --git a/app/host/src/components/NativeSettings.tsx b/app/host/src/components/NativeSettings.tsx
+index 21bb8bc8a..ace7c9cc3 100644
+--- a/app/host/src/components/NativeSettings.tsx
++++ b/app/host/src/components/NativeSettings.tsx
+@@ -9,7 +9,7 @@ import { Btn, ErrorNotice, Icon, Select } from './ui';
+ import { draftingChoices } from '../lib/drafting';
+ import { NativeMcpEditor } from './NativeMcpEditor';
+ import { choiceOptions, choiceValue, isNumberChoice, withChoice } from '../lib/speed-choice';
+-import { HY4_FAMILY, INKLING_FAMILY, LING_FAMILY, NEMOCHONK_FAMILY, nativeCatalogModels } from '../lib/native-catalog';
++import { HY4_FAMILY, INKLING_FAMILY, LING_FAMILY, NEMOCHONK_FAMILY, ORNITH_FAMILY, nativeCatalogModels } from '../lib/native-catalog';
+ import { QWEN4_FAMILY, QWEN4_EFFORT_CHOICES, QWEN4_PARALLEL_CHOICES, qwen4LoopReady, qwen4MtpReady, qwen4ParallelOffered, nativeFieldShown } from '../lib/qwen4';
+ /** Native engine fields that apply only to the Qwen Flash-Next engine (strata-hy4 ignores them). */
+ const HY4_HIDDEN_FIELDS = new Set(['mtp', 'batchMtp', 'layer_split', 'gpu_order', 'split_skip_if_fits', 'vram_elastic', 'vram_reserve_mib', 'prompt_cache_spread', 'vision_tokens', 'vision_min_tokens', 'parallel', 'effort_position', 'anthropic_thinking']);
+@@ -19,6 +19,10 @@ const INKLING_HIDDEN_FIELDS = new Set(['mtp', 'batchMtp', 'layer_split', 'gpu_or
+ /** NemoChonk-Nano-95B-A7B (strata-nemochonk): the Flash-Next memory options, the drafting choice (its draft layer is the DMTP5 switch) and a thinking budget are not its; Concurrent requests (1 to 8) and the effort by default are. */
+ const NEMO_HIDDEN_FIELDS = new Set(['mtp', 'batchMtp', 'drafting', 'layer_split', 'gpu_order', 'split_skip_if_fits', 'vram_elastic', 'prompt_cache_spread', 'vision_tokens', 'vision_min_tokens', 'reasoning_budget_tokens', 'effort_position', 'anthropic_thinking', 'thinking', 'parallel']);
+ const LING_HIDDEN_FIELDS = new Set(['mtp', 'batchMtp', 'drafting', 'layer_split', 'gpu_order', 'split_skip_if_fits', 'vram_elastic', 'vram_reserve_mib', 'prompt_cache_spread', 'vision_tokens', 'vision_min_tokens', 'parallel', 'reasoning_budget_tokens', 'effort_position', 'anthropic_thinking']);
++/** W10 S1-KV: the KV dtype policy names strata_control/kv_policy.py takes for the config's "kv_policy" dtype (the same value the CLI --kv-dtype writes): Qwen4's strata engine six, Qwen3.6's engine four (its fp16 / int8 / q4 are the engine's fp32 / q8_0 / q4_0). */
++const QWEN4_KV_POLICY_CHOICES: readonly string[] = Object.freeze(['auto', 'fp16', 'fp8', 'int8', 'q4', 'k8v4']);
++const QWEN36_KV_POLICY_CHOICES: readonly string[] = Object.freeze(['auto', 'fp16', 'int8', 'q4']);
++const KV_POLICY_LABELS: Record<string, string> = { auto: 'Auto', fp16: 'FP16', fp8: 'FP8', int8: 'INT8', q4: 'Q4', k8v4: 'K8 / V4' };
+ /** One of the speed features: what it is called, what it does, whether it is on by default, and the engine environment it writes outside its default (server/native-settings.mjs). */
+ interface SpeedSwitch {
+     id: string;
+@@ -138,6 +142,8 @@ export function NativeSettings({ model }: {
+     const isInkling = family === INKLING_FAMILY || /^inkling-2-mini/i.test(model);
+     const isLing = family === LING_FAMILY || /^ling-3\.2-air/i.test(model);
+     const isQwen4 = family === QWEN4_FAMILY || /^qwen4-35b-a3b/i.test(model);
++    /* W10 S1-KV: Qwen3.6-35B-A3B and Ornith-1.5-35B-A3B run the q36 engine path (strata_control/kv_policy.py family_of: arch qwen35moe). */
++    const isQ36 = family === 'qwen3.6' || family === ORNITH_FAMILY;
+     const isNemo = family === NEMOCHONK_FAMILY || /^nemochonk/i.test(model);
+     const withCustom = nativeCatalogModels(native?.catalog?.families ?? [], native?.installed?.models);        // the person's own builds are versions here too (#8588): the raw catalog does not know them
+     const ownQuant4 = isQwen4 && !withCustom.some(f => f.sizes.some(s => s.id === model && s.custom));        // Loop (2 steps) is for Strata's own Qwen4 quantization only
+@@ -146,22 +152,24 @@ export function NativeSettings({ model }: {
+     const q4LoopReady = ownQuant4 && qwen4LoopReady(q4Size?.model, q4Size?.qwen4?.backend);        // Loop (2 steps) per build and backend (qwen4_family.LOOP_READY)
+     const q4ParallelOffered = ownQuant4 && qwen4ParallelOffered(q4Size?.model, q4Size?.qwen4?.backend);        // Concurrent requests: a .strata build on the standalone host, (the engine takes --parallel since 0.2.27)
+     const q4ParallelLocked = q4ParallelOffered && values.q4_loop === 'on';        // Loop (2 steps) runs one request at a time
++    /* W10 S1-KV: the KV dtype policy choices for this model's engine path; null = the engine takes no KV flag (NemoChonk), a disabled select with the row's caption. */
++    const kvChoicesOf = (id: string) => id !== 'kv_policy' ? undefined : isQwen4 ? QWEN4_KV_POLICY_CHOICES : isQ36 ? QWEN36_KV_POLICY_CHOICES : null;
+     // Fields that belong to one family only: Ling's (thinking default, draft layer, expert skip) and Qwen4's (effort, draft layer, loop)
+     const ownField = (id: string) => nativeFieldShown(id, { isLing, isQwen4, ownQuant4, isNemo });
+     const draftingOpts = isHy4 ? ['dfly2', 'off'] : isInkling ? ['dflash2', 'off'] : draftingChoices(family, native?.capabilities?.dflash2);
+     const draftingOffered = !!draftingOpts;
+-    const rows = (native?.fields ?? []).filter(f => (f.id !== 'drafting' || draftingOffered) && (!isHy4 || !HY4_HIDDEN_FIELDS.has(f.id)) && (!isInkling || !INKLING_HIDDEN_FIELDS.has(f.id)) && (!isLing || !LING_HIDDEN_FIELDS.has(f.id)) && (!isNemo || !NEMO_HIDDEN_FIELDS.has(f.id)) && (!isQwen4 || !LING_HIDDEN_FIELDS.has(f.id) || (f.id === 'parallel' && q4ParallelOffered)) && ownField(f.id) && `${tr(f.label)} ${f.id} ${tr(f.group)}`.toLowerCase().includes(query.toLowerCase())).map(f => f.id === 'drafting' && draftingOpts ? { ...f, choices: draftingOpts } : f);
++    const rows = (native?.fields ?? []).filter(f => (f.id !== 'drafting' || draftingOffered) && (!isHy4 || !HY4_HIDDEN_FIELDS.has(f.id)) && (!isInkling || !INKLING_HIDDEN_FIELDS.has(f.id)) && (!isLing || !LING_HIDDEN_FIELDS.has(f.id)) && (!isNemo || !NEMO_HIDDEN_FIELDS.has(f.id)) && (!isQwen4 || !LING_HIDDEN_FIELDS.has(f.id) || (f.id === 'parallel' && q4ParallelOffered)) && (f.id !== 'kv_policy' || isQwen4 || isQ36 || isNemo) && ownField(f.id) && `${tr(f.label)} ${f.id} ${tr(f.group)}`.toLowerCase().includes(query.toLowerCase())).map(f => f.id === 'drafting' && draftingOpts ? { ...f, choices: draftingOpts } : f);
+     const switchRows = switches.filter(sw => `${tr(sw.label)} ${sw.id} ${tr(switchGroup(sw))}`.toLowerCase().includes(query.toLowerCase()));
+     // A choice switch (owner, 0.2.16: STRATA_ROUTE_TAIL_SKIP): the default writes no entry, every other choice writes its value (src/lib/speed-choice.ts). 0.2.17: the default is Off, On is 7.
+     const choiceRow = (sw: SpeedSwitch) => { const known = choiceValue(sw, values.env), numbered = isNumberChoice(sw, known);
+         return <label className="native-setting-row" key={sw.id}><span><strong>{tr(sw.label)}</strong><small>{tr(sw.hint)}</small>{tr(numbered && sw.choiceNote ? <small>{tr(sw.choiceNote)}</small> : null)}</span><Select ariaLabel={tr(sw.label)} value={known} options={choiceOptions(sw)} onChange={v => change('env', withChoice(sw, values.env, v))}/></label>; };
+     const switchRow = (sw: SpeedSwitch) => sw.choices?.length ? choiceRow(sw) : <label className="native-setting-row" key={sw.id}><span><strong>{tr(sw.label)}</strong><small>{tr(sw.hint)}</small></span><Select ariaLabel={tr(sw.label)} value={switchIsOn(sw, values.env) ? 'on' : 'off'} options={sw.words ? [{ value: sw.default, label: sw.words[sw.default] }, { value: sw.default === 'on' ? 'off' : 'on', label: sw.words[sw.default === 'on' ? 'off' : 'on'] }] : sw.default === 'on' ? [{ value: 'on', label: 'On (recommended)' }, { value: 'off', label: 'Off' }] : [{ value: 'off', label: 'Off (recommended)' }, { value: 'on', label: 'On' }]} onChange={v => changeSwitch(sw, v === 'on')}/></label>;
+     return <details className="native-settings"><summary className="native-settings__summary"><span>{tr("Native engine settings")}</span><Icon name="chevron" size={14} className="native-settings__chev"/></summary>{tr(tuned?.changed?.length ? <div className="native-tuned"><p className="small"><strong>{tr("Your tuning '{0}' sets", [tuned.preset?.name ?? ''])}</strong></p><ul>{tuned.changed.map(c => { const d = describeChange(c); return <li key={c.flag}><span>{d.name}</span><b>{d.now || tr('off')}</b>{d.was !== null ? <small className="muted">{tr("was {0}", [d.was])}</small> : null}</li>; })}</ul></div> : null)}<p className="small muted">{tr(!original ? 'Reading saved settings… ' : '')}{tr("Settings for this model. Blank values use Strata\u2019s defaults.")}</p><div className="native-settings__toolbar"><div className="editor-tabs" role="tablist" aria-label={tr("Native settings editor")}>{tr(['fields', 'json', 'tools'].map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => chooseTab(t)}>{tr(t === 'fields' ? 'Parameters' : t === 'json' ? 'JSON' : 'MCP tools')}</button>))}</div>{tr(tab === 'fields' ? <input className="st-input native-settings__search" type="search" aria-label={tr("Search native parameters")} placeholder={tr("Search parameters…")} value={query} onChange={e => setQuery(e.target.value)}/> : null)}</div>
+-  {tr(tab === 'fields' ? <>{tr(['Responses', 'GPU & memory', 'Serving', 'Image reading', 'Tools', 'Recovery'].map(group => rows.some(f => f.group === group) || switchRows.some(sw => switchGroup(sw) === group) ? <section className="native-settings-group" key={group}><h3 className="h4">{tr(group)}</h3>{tr(rows.filter(f => f.group === group).map(f => <label className="native-setting-row" key={f.id}><span><strong>{tr(f.id === 'q4_loop' && !q4LoopReady ? "Loop (2 steps) - coming soon" : f.id === 'q4_mtp' && !q4MtpReady ? "Draft layer (MTP) - coming with the engine" : f.label)}</strong>{tr(f.supported === false ? <small>{tr("Requires a newer Strata installation.")}</small> : f.hint ? <small>{tr(f.id === 'q4_loop' && !q4LoopReady ? "Coming soon: Loop (2 steps) needs engine support that is not in this release yet. It stays off for now." : f.id === 'q4_mtp' && !q4MtpReady ? "Coming with the engine: the draft layer (MTP) and picture reading are not in the engine for this build yet. They stay off for now." : f.id === 'parallel' && q4ParallelLocked ? "Loop (2 steps) runs one request at a time." : hints[f.id] ?? f.hint)}</small> : null)}</span><NativeFieldInput field={f} value={values[f.id]} loopReady={q4LoopReady} mtpReady={q4MtpReady} dflash2Ready={q4Size?.qwen4?.dflash2_ready === true} parallelChoices={q4ParallelOffered && f.id === 'parallel' ? QWEN4_PARALLEL_CHOICES : undefined} parallelLocked={q4ParallelLocked} parallelDefault={q4Size?.qwen4?.parallel_default} onChange={v => change(f.id, v)}/></label>))}{tr(switchRows.filter(sw => switchGroup(sw) === group).map(switchRow))}</section> : null))}{tr(switchRows.some(sw => switchGroup(sw) === 'Speed') ? <section className="native-settings-group"><h3 className="h4">{tr("Speed")}</h3>{tr(switchRows.filter(sw => switchGroup(sw) === 'Speed').map(switchRow))}</section> : null)}<section className="native-settings-group"><h3 className="h4">{tr("Sampling")}</h3>{tr([['temperature', 'Temperature'], ['top_p', 'Top-p'], ['top_k', 'Top-k'], ['min_p', 'Min-p'], ['repetition_penalty', 'Repetition penalty'], ['presence_penalty', 'Presence penalty'], ['frequency_penalty', 'Frequency penalty'], ['penalty_last_n', 'Penalty window'], ['seed', 'Seed']].map(([id, label]) => <label className="native-setting-row" key={id}><span><strong>{tr(label)}</strong></span><DecimalInput ariaLabel={tr("Native {0}", [label])} value={values.sampling?.[id] ?? null} onChange={n => { const sampling = { ...values.sampling }; if (n === null) delete sampling[id]; else sampling[id] = n; change('sampling', sampling); }}/></label>))}</section></> : tab === 'json' ? <><p className="small muted">{tr("Engine arguments and STRATA environment flags are editable here. Program paths and network access remain managed by the host.")}</p><textarea className="st-input native-json" aria-label={tr("Native configuration JSON")} spellCheck={false} value={text} onChange={e => { setText(e.target.value); setNotice(''); }}/></> : <><p className="small muted">{tr("Add local programs or HTTP MCP servers. Connected tools can read or change the resources you give them access to. Enable tools in chat when you want the model to use them.")}</p><NativeMcpEditor text={mcp} onChange={value => { setMcp(value); setNotice(''); }}/><details><summary className="small">{tr("Configuration example")}</summary><pre className="native-example">{'{\n  "files": {\n    "command": "npx",\n    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/your/folder"],\n    "disabled": false\n  }\n}'}</pre><p className="xs muted">{tr("Saved credentials are masked. Keep the mask to preserve an existing value; type a new value to replace it.")}</p></details></>)}
++  {tr(tab === 'fields' ? <>{tr(['Responses', 'GPU & memory', 'Serving', 'Image reading', 'Tools', 'Recovery'].map(group => rows.some(f => f.group === group) || switchRows.some(sw => switchGroup(sw) === group) ? <section className="native-settings-group" key={group}><h3 className="h4">{tr(group)}</h3>{tr(rows.filter(f => f.group === group).map(f => <label className="native-setting-row" key={f.id}><span><strong>{tr(f.id === 'q4_loop' && !q4LoopReady ? "Loop (2 steps) - coming soon" : f.id === 'q4_mtp' && !q4MtpReady ? "Draft layer (MTP) - coming with the engine" : f.label)}</strong>{tr(f.supported === false ? <small>{tr("Requires a newer Strata installation.")}</small> : f.hint ? <small>{tr(f.id === 'q4_loop' && !q4LoopReady ? "Coming soon: Loop (2 steps) needs engine support that is not in this release yet. It stays off for now." : f.id === 'q4_mtp' && !q4MtpReady ? "Coming with the engine: the draft layer (MTP) and picture reading are not in the engine for this build yet. They stay off for now." : f.id === 'parallel' && q4ParallelLocked ? "Loop (2 steps) runs one request at a time." : f.id === 'kv_policy' && kvChoicesOf(f.id) === null ? "This engine keeps its KV cache as it is and takes no KV dtype flag." : hints[f.id] ?? f.hint)}</small> : null)}</span><NativeFieldInput field={f} value={values[f.id]} loopReady={q4LoopReady} mtpReady={q4MtpReady} dflash2Ready={q4Size?.qwen4?.dflash2_ready === true} parallelChoices={q4ParallelOffered && f.id === 'parallel' ? QWEN4_PARALLEL_CHOICES : undefined} parallelLocked={q4ParallelLocked} parallelDefault={q4Size?.qwen4?.parallel_default} kvChoices={kvChoicesOf(f.id)} onChange={v => change(f.id, v)}/></label>))}{tr(switchRows.filter(sw => switchGroup(sw) === group).map(switchRow))}</section> : null))}{tr(switchRows.some(sw => switchGroup(sw) === 'Speed') ? <section className="native-settings-group"><h3 className="h4">{tr("Speed")}</h3>{tr(switchRows.filter(sw => switchGroup(sw) === 'Speed').map(switchRow))}</section> : null)}<section className="native-settings-group"><h3 className="h4">{tr("Sampling")}</h3>{tr([['temperature', 'Temperature'], ['top_p', 'Top-p'], ['top_k', 'Top-k'], ['min_p', 'Min-p'], ['repetition_penalty', 'Repetition penalty'], ['presence_penalty', 'Presence penalty'], ['frequency_penalty', 'Frequency penalty'], ['penalty_last_n', 'Penalty window'], ['seed', 'Seed']].map(([id, label]) => <label className="native-setting-row" key={id}><span><strong>{tr(label)}</strong></span><DecimalInput ariaLabel={tr("Native {0}", [label])} value={values.sampling?.[id] ?? null} onChange={n => { const sampling = { ...values.sampling }; if (n === null) delete sampling[id]; else sampling[id] = n; change('sampling', sampling); }}/></label>))}</section></> : tab === 'json' ? <><p className="small muted">{tr("Engine arguments and STRATA environment flags are editable here. Program paths and network access remain managed by the host.")}</p><textarea className="st-input native-json" aria-label={tr("Native configuration JSON")} spellCheck={false} value={text} onChange={e => { setText(e.target.value); setNotice(''); }}/></> : <><p className="small muted">{tr("Add local programs or HTTP MCP servers. Connected tools can read or change the resources you give them access to. Enable tools in chat when you want the model to use them.")}</p><NativeMcpEditor text={mcp} onChange={value => { setMcp(value); setNotice(''); }}/><details><summary className="small">{tr("Configuration example")}</summary><pre className="native-example">{'{\n  "files": {\n    "command": "npx",\n    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/your/folder"],\n    "disabled": false\n  }\n}'}</pre><p className="xs muted">{tr("Saved credentials are masked. Keep the mask to preserve an existing value; type a new value to replace it.")}</p></details></>)}
+   <div className="native-settings-actions"><Btn disabled={pending || !original || !dirty} variant="primary" onClick={() => void save()}>{tr(pending ? 'Saving…' : 'Save settings')}</Btn><Btn disabled={pending} onClick={() => { const saved = JSON.parse(original || '{"values":{},"mcp":{}}'); setValues(saved.values); setText(JSON.stringify(saved.values, null, 2)); setMcp(JSON.stringify(saved.mcp, null, 2)); setError(''); }}>{tr("Restore saved")}</Btn></div>{tr(notice ? <p role="status" className="small">{tr(notice)}</p> : null)}{tr(error ? <ErrorNotice message={error} onRetry={() => setRevision(value => value + 1)}/> : null)}
+  </details>;
+ }
+-function NativeFieldInput({ field, value, onChange, loopReady, mtpReady, dflash2Ready, parallelChoices, parallelLocked, parallelDefault }: {
++function NativeFieldInput({ field, value, onChange, loopReady, mtpReady, dflash2Ready, parallelChoices, parallelLocked, parallelDefault, kvChoices }: {
+     field: NativeField;
+     value: any;
+     onChange: (v: any) => void;
+@@ -171,6 +179,8 @@ function NativeFieldInput({ field, value, onChange, loopReady, mtpReady, dflash2
+     parallelChoices?: readonly number[];
+     parallelDefault?: number;
+     parallelLocked?: boolean;
++    /** W10 S1-KV: the KV dtype policy choices for this engine path; null = the engine takes no KV flag (disabled). */
++    kvChoices?: readonly string[] | null;
+ }) {
+     if (field.type === 'array')
+         return <NativeAliases field={field} value={value} onChange={onChange}/>;
+@@ -190,6 +200,8 @@ function NativeFieldInput({ field, value, onChange, loopReady, mtpReady, dflash2
+         return <Select disabled={field.supported === false || parallelLocked} ariaLabel={tr(field.label)} value={parallelLocked ? '1' : String(value ?? parallelDefault ?? 1)} options={parallelChoices.map(n => ({ value: String(n), label: String(n) }))} onChange={v => onChange(Number(v))}/>;
+     if (field.id === 'q4_loop')    // Loop (2 steps): Off (the default) or On; disabled ("coming soon") until the engine supports it
+         return <Select disabled={field.supported === false || !loopReady} ariaLabel={tr(field.label)} value={loopReady ? value ?? 'off' : 'off'} options={[{ value: 'off', label: tr("Off") }, { value: 'on', label: tr("On") }]} onChange={v => onChange(String(v))}/>;
++    if (field.id === 'kv_policy')    // W10 S1-KV: the KV dtype policy (the config's "kv_policy" dtype); kvChoices null = an engine that takes no KV flag (disabled, the row's caption says why); a saved value outside the choices (hand-edited) shows as it is
++        return <Select disabled={field.supported === false || kvChoices === null} ariaLabel={tr(field.label)} value={value ?? ''} options={[{ value: '', label: 'Default' }, ...(kvChoices ?? []).map(v => ({ value: v, label: KV_POLICY_LABELS[v] ?? v })), ...(typeof value === 'string' && value !== '' && !(kvChoices ?? []).includes(value) ? [{ value, label: value }] : [])]} onChange={v => onChange(v || null)}/>;
+     if (field.type === 'enum')
+         return <Select disabled={field.supported === false} ariaLabel={tr(field.label)} value={value ?? ''} options={[{ value: '', label: 'Default' }, ...(field.choices ?? []).map(v => ({ value: v, label: v }))]} onChange={v => onChange(v || null)}/>;
+     if (field.type === 'number')
+diff --git a/app/host/src/locales/gtui-de.json b/app/host/src/locales/gtui-de.json
+index bf7d6dc01..9be1bafc1 100644
+--- a/app/host/src/locales/gtui-de.json
++++ b/app/host/src/locales/gtui-de.json
+@@ -151,5 +151,6 @@
+  "nc03": "Bilder: werden auf dem Prozessor gelesen (braucht ca. 1,6 GiB RAM)",
+  "nc04": "Bilder: werden auf der Grafikkarte gelesen (belegt ca. 1,6 GiB Videospeicher)",
+  "nc05": "Hier noch nicht verfügbar",
+- "nc06": "Das Modell bekommt den Speicher der Karte abzüglich dieser Zahl, für andere Apps. Leer (Standard) gibt ihm die ganze Karte."
++ "nc06": "Das Modell bekommt den Speicher der Karte abzüglich dieser Zahl, für andere Apps. Leer (Standard) gibt ihm die ganze Karte.",
++ "kv01": "Diese Engine behält ihren KV-Cache unverändert bei und unterstützt keinen KV-Typ-Flag."
+ }
+diff --git a/app/host/src/locales/gtui-en.json b/app/host/src/locales/gtui-en.json
+index b867f39d3..250869567 100644
+--- a/app/host/src/locales/gtui-en.json
++++ b/app/host/src/locales/gtui-en.json
+@@ -151,5 +151,6 @@
+  "nc03": "Pictures: read on the processor (needs ~1.6 GiB RAM)",
+  "nc04": "Pictures: read on the graphics card (uses ~1.6 GiB of video memory)",
+  "nc05": "Not available here yet",
+- "nc06": "The model gets the card’s memory less this number, for other apps. Empty (the default) gives it all of the card."
++ "nc06": "The model gets the card’s memory less this number, for other apps. Empty (the default) gives it all of the card.",
++ "kv01": "This engine keeps its KV cache as it is and takes no KV dtype flag."
+ }
+diff --git a/app/host/src/locales/gtui-es.json b/app/host/src/locales/gtui-es.json
+index 502b2e0fa..ea74ceab8 100644
+--- a/app/host/src/locales/gtui-es.json
++++ b/app/host/src/locales/gtui-es.json
+@@ -151,5 +151,6 @@
+  "nc03": "Imágenes: se leen en el procesador (necesita ~1,6 GiB de RAM)",
+  "nc04": "Imágenes: se leen en la tarjeta gráfica (usa ~1,6 GiB de memoria de vídeo)",
+  "nc05": "Aún no disponible aquí",
+- "nc06": "El modelo recibe la memoria de la tarjeta menos este número, para otras aplicaciones. Vacío (el valor predeterminado) le da toda la tarjeta."
++ "nc06": "El modelo recibe la memoria de la tarjeta menos este número, para otras aplicaciones. Vacío (el valor predeterminado) le da toda la tarjeta.",
++ "kv01": "Este motor mantiene su caché KV tal cual y no acepta un flag de tipo KV."
+ }
+diff --git a/app/host/src/locales/gtui-fr.json b/app/host/src/locales/gtui-fr.json
+index e3f1336ab..a184bf622 100644
+--- a/app/host/src/locales/gtui-fr.json
++++ b/app/host/src/locales/gtui-fr.json
+@@ -151,5 +151,6 @@
+  "nc03": "Images : lues par le processeur (environ 1,6 Gio de RAM)",
+  "nc04": "Images : lues par la carte graphique (environ 1,6 Gio de mémoire vidéo)",
+  "nc05": "Pas encore disponible ici",
+- "nc06": "Le modèle reçoit la mémoire de la carte moins ce nombre, laissée aux autres applications. Vide (par défaut), il a toute la carte."
++ "nc06": "Le modèle reçoit la mémoire de la carte moins ce nombre, laissée aux autres applications. Vide (par défaut), il a toute la carte.",
++ "kv01": "Ce moteur conserve son cache KV tel quel et n'accepte aucun flag de type KV."
+ }
+diff --git a/app/host/src/locales/gtui-he.json b/app/host/src/locales/gtui-he.json
+index 309a7783c..5d77752fe 100644
+--- a/app/host/src/locales/gtui-he.json
++++ b/app/host/src/locales/gtui-he.json
+@@ -151,5 +151,6 @@
+  "nc03": "תמונות: נקראות במעבד (דורש כ-1.6 GiB זיכרון RAM)",
+  "nc04": "תמונות: נקראות בכרטיס המסך (תופס כ-1.6 GiB זיכרון וידאו)",
+  "nc05": "עדיין לא זמין כאן",
+- "nc06": "המודל מקבל את זיכרון הכרטיס בהחסרת המספר הזה, לאפליקציות אחרות. ריק (ברירת המחדל) נותן לו את הכרטיס כולו."
++ "nc06": "המודל מקבל את זיכרון הכרטיס בהחסרת המספר הזה, לאפליקציות אחרות. ריק (ברירת המחדל) נותן לו את הכרטיס כולו.",
++ "kv01": "מנוע זה שומר את מטמון ה-KV כפי שהוא ולא מקבל דגל של סוג KV."
+ }
+diff --git a/app/host/src/locales/gtui-ja.json b/app/host/src/locales/gtui-ja.json
+index 661c35d1a..22129ad24 100644
+--- a/app/host/src/locales/gtui-ja.json
++++ b/app/host/src/locales/gtui-ja.json
+@@ -151,5 +151,6 @@
+  "nc03": "画像：プロセッサで読み取り（RAM 約 1.6 GiB が必要）",
+  "nc04": "画像：グラフィックスカードで読み取り（ビデオメモリ約 1.6 GiB を使用）",
+  "nc05": "ここではまだ利用できません",
+- "nc06": "モデルはカードのメモリからこの値を引いた分を使い、引いた分は他のアプリのために残します。空（既定）ならカードをすべて使います。"
++ "nc06": "モデルはカードのメモリからこの値を引いた分を使い、引いた分は他のアプリのために残します。空（既定）ならカードをすべて使います。",
++ "kv01": "このエンジンは KV キャッシュをそのまま保持し、KV 形式フラグを受け取りません。"
+ }
+diff --git a/app/host/src/locales/gtui-ko.json b/app/host/src/locales/gtui-ko.json
+index b1fbf7592..66ee19382 100644
+--- a/app/host/src/locales/gtui-ko.json
++++ b/app/host/src/locales/gtui-ko.json
+@@ -151,5 +151,6 @@
+  "nc03": "이미지: 프로세서에서 읽음(RAM 약 1.6 GiB 필요)",
+  "nc04": "이미지: 그래픽 카드에서 읽음(비디오 메모리 약 1.6 GiB 사용)",
+  "nc05": "아직 여기서는 사용할 수 없음",
+- "nc06": "모델은 카드 메모리에서 이 숫자를 뺀 만큼만 사용하고, 뺀 만큼은 다른 앱에 남깁니다. 비워 두면(기본값) 카드 전체를 사용합니다."
++ "nc06": "모델은 카드 메모리에서 이 숫자를 뺀 만큼만 사용하고, 뺀 만큼은 다른 앱에 남깁니다. 비워 두면(기본값) 카드 전체를 사용합니다.",
++ "kv01": "이 엔진은 KV 캐시를 그대로 유지하며 KV 형식 플래그를 받지 않습니다."
+ }
+diff --git a/app/host/src/locales/gtui-pt.json b/app/host/src/locales/gtui-pt.json
+index bfd7437fc..697a308f6 100644
+--- a/app/host/src/locales/gtui-pt.json
++++ b/app/host/src/locales/gtui-pt.json
+@@ -151,5 +151,6 @@
+  "nc03": "Imagens: lidas no processador (precisa de ~1,6 GiB de RAM)",
+  "nc04": "Imagens: lidas na placa de vídeo (usa ~1,6 GiB de memória de vídeo)",
+  "nc05": "Ainda não disponível aqui",
+- "nc06": "O modelo recebe a memória da placa menos este número, para outros aplicativos. Vazio (o padrão) dá a ele a placa toda."
++ "nc06": "O modelo recebe a memória da placa menos este número, para outros aplicativos. Vazio (o padrão) dá a ele a placa toda.",
++ "kv01": "Este motor mantém seu cache KV como está e não aceita uma flag de tipo KV."
+ }
+diff --git a/app/host/src/locales/gtui-ru.json b/app/host/src/locales/gtui-ru.json
+index f81e76384..ee0e1d52b 100644
+--- a/app/host/src/locales/gtui-ru.json
++++ b/app/host/src/locales/gtui-ru.json
+@@ -151,5 +151,6 @@
+  "nc03": "Изображения: читаются на процессоре (нужно ~1,6 ГиБ ОЗУ)",
+  "nc04": "Изображения: читаются на видеокарте (занимает ~1,6 ГиБ видеопамяти)",
+  "nc05": "Пока недоступно здесь",
+- "nc06": "Модель получает память карты за вычетом этого числа — для других приложений. Пусто (по умолчанию) — вся карта."
++ "nc06": "Модель получает память карты за вычетом этого числа — для других приложений. Пусто (по умолчанию) — вся карта.",
++ "kv01": "Этот движок хранит свой KV-кэш без изменений и не принимает флаг формата KV."
+ }
+diff --git a/app/host/src/locales/gtui-zh.json b/app/host/src/locales/gtui-zh.json
+index 34bbe8e4c..6fdb15f84 100644
+--- a/app/host/src/locales/gtui-zh.json
++++ b/app/host/src/locales/gtui-zh.json
+@@ -151,5 +151,6 @@
+  "nc03": "图片：在处理器上读取（需要约 1.6 GiB 内存）",
+  "nc04": "图片：在显卡上读取（占用约 1.6 GiB 显存）",
+  "nc05": "此处暂不可用",
+- "nc06": "模型获得显卡显存减去这个数值后的部分，减去的部分留给其他应用。留空（默认）则整张显卡都给它。"
++ "nc06": "模型获得显卡显存减去这个数值后的部分，减去的部分留给其他应用。留空（默认）则整张显卡都给它。",
++ "kv01": "此引擎按原样保留其 KV 缓存，不接受 KV 数据类型标志。"
+ }
+diff --git a/app/host/src/locales/guic-de.json b/app/host/src/locales/guic-de.json
+index 05da28293..2472943cb 100644
+--- a/app/host/src/locales/guic-de.json
++++ b/app/host/src/locales/guic-de.json
+@@ -121,5 +121,7 @@
+   "guic120": "Erstellen Sie einen neuen Skill oder fügen Sie einen Ordner mit SKILL.md hinzu.",
+   "guic121": "Klicken Sie auf ein Kürzel und drücken Sie die gewünschte Tastenkombination. Änderungen werden auf diesem Gerät gespeichert. Escape bricht ab.",
+   "guic122": "Lokale Dateien",
+-  "guic123": "Diese in den Prozessor eingebaute Intel-Grafik wird unter Windows noch nicht unterstützt. Strata-Engine für Intel unter Windows läuft auf Arc Pro B70 / B65."
++  "guic123": "Diese in den Prozessor eingebaute Intel-Grafik wird unter Windows noch nicht unterstützt. Strata-Engine für Intel unter Windows läuft auf Arc Pro B70 / B65.",
++  "guic124": "KV-Cache-Typ",
++  "guic125": "Das Format des KV-Cache, das jeder Start empfiehlt: Auto wählt die beste Qualität, die auf die Karte passt; FP8 und K8 / V4 sparen am meisten Videospeicher; ein --kv-Flag, das der Start schon mitbringt, gewinnt immer."
+ }
+diff --git a/app/host/src/locales/guic-en.json b/app/host/src/locales/guic-en.json
+index cab79870c..3ace5d212 100644
+--- a/app/host/src/locales/guic-en.json
++++ b/app/host/src/locales/guic-en.json
+@@ -121,5 +121,7 @@
+   "guic120": "Write a new skill or add a folder containing SKILL.md.",
+   "guic121": "Click a shortcut, then press your preferred keys. Changes are saved on this device. Escape cancels recording.",
+   "guic122": "Local files",
+-  "guic123": "This Intel graphics built into the processor isn’t supported on Windows yet. Strata’s Windows Intel engine runs on Arc Pro B70 / B65."
++  "guic123": "This Intel graphics built into the processor isn’t supported on Windows yet. Strata’s Windows Intel engine runs on Arc Pro B70 / B65.",
++  "guic124": "KV dtype policy",
++  "guic125": "The KV cache format every start recommends: Auto picks the best quality that fits the card, FP8 and K8 / V4 save the most graphics memory, and a --kv flag the run already carries always wins."
+ }
+diff --git a/app/host/src/locales/guic-es.json b/app/host/src/locales/guic-es.json
+index 6d09b7fea..df3a8d628 100644
+--- a/app/host/src/locales/guic-es.json
++++ b/app/host/src/locales/guic-es.json
+@@ -121,5 +121,7 @@
+   "guic120": "Escribe una habilidad nueva o añade una carpeta que contenga SKILL.md.",
+   "guic121": "Haz clic en un atajo y pulsa las teclas que prefieras. Los cambios se guardan en este dispositivo. Escape cancela la grabación.",
+   "guic122": "Archivos locales",
+-  "guic123": "Esta gráfica Intel integrada en el procesador aún no es compatible con Windows. El motor de Strata para Intel en Windows funciona con Arc Pro B70 / B65."
++  "guic123": "Esta gráfica Intel integrada en el procesador aún no es compatible con Windows. El motor de Strata para Intel en Windows funciona con Arc Pro B70 / B65.",
++  "guic124": "Tipo de caché KV",
++  "guic125": "El formato de caché KV que recomienda cada inicio: Auto elige la mejor calidad que cabe en la tarjeta; FP8 y K8 / V4 ahorran más memoria gráfica; un flag --kv que la ejecución ya lleva siempre gana."
+ }
+diff --git a/app/host/src/locales/guic-fr.json b/app/host/src/locales/guic-fr.json
+index 3f6786e64..2284d19ec 100644
+--- a/app/host/src/locales/guic-fr.json
++++ b/app/host/src/locales/guic-fr.json
+@@ -121,5 +121,7 @@
+   "guic120": "Rédigez une nouvelle compétence ou ajoutez un dossier contenant SKILL.md.",
+   "guic121": "Cliquez sur un raccourci puis appuyez sur les touches souhaitées. Les modifications sont enregistrées sur cet appareil. Échap annule l’enregistrement.",
+   "guic122": "Fichiers locaux",
+-  "guic123": "Ce circuit graphique Intel intégré au processeur n’est pas encore pris en charge sous Windows. Le moteur Intel de Strata pour Windows fonctionne sur les Arc Pro B70 / B65."
++  "guic123": "Ce circuit graphique Intel intégré au processeur n’est pas encore pris en charge sous Windows. Le moteur Intel de Strata pour Windows fonctionne sur les Arc Pro B70 / B65.",
++  "guic124": "Type de cache KV",
++  "guic125": "Le format de cache KV que chaque démarrage recommande : Auto choisit la meilleure qualité qui tient dans la carte, FP8 et K8 / V4 économisent le plus de mémoire graphique, et un flag --kv déjà porté par le démarrage gagne toujours."
+ }
+diff --git a/app/host/src/locales/guic-he.json b/app/host/src/locales/guic-he.json
+index 771ecdff1..c3696e315 100644
+--- a/app/host/src/locales/guic-he.json
++++ b/app/host/src/locales/guic-he.json
+@@ -121,5 +121,7 @@
+   "guic120": "כתוב מיומנות חדשה או הוסף תיקייה המכילה SKILL.md.",
+   "guic121": "לחץ על קיצור ולאחר מכן הקש את צירוף המקשים הרצוי. השינויים נשמרים במכשיר זה. Escape מבטל הקלטה.",
+   "guic122": "קבצים מקומיים",
+-  "guic123": "כרטיס המסך של Intel המובנה במעבד אינו נתמך עדיין ב-Windows. מנוע Intel של Strata ל-Windows פועל על Arc Pro B70 / B65."
++  "guic123": "כרטיס המסך של Intel המובנה במעבד אינו נתמך עדיין ב-Windows. מנוע Intel של Strata ל-Windows פועל על Arc Pro B70 / B65.",
++  "guic124": "סוג מטמון ה-KV",
++  "guic125": "פורמט מטמון ה-KV שכל אתחל ממליץ עליו: Auto בוחר את האיכות הטובה ביותר שנכנסת לכרטיס, FP8 ו-K8 / V4 חוסכים הכי הרבה זיכרון גרפי, ודגל --kv שההרצה כבר נושאת תמיד מנצח."
+ }
+diff --git a/app/host/src/locales/guic-ja.json b/app/host/src/locales/guic-ja.json
+index 34a25c77a..65cb11cc8 100644
+--- a/app/host/src/locales/guic-ja.json
++++ b/app/host/src/locales/guic-ja.json
+@@ -121,5 +121,7 @@
+   "guic120": "新しいスキルを作成するか、SKILL.md を含むフォルダーを追加してください。",
+   "guic121": "ショートカットをクリックしてから、使いたいキーを押してください。変更はこのデバイスに保存されます。Escape で記録をキャンセルします。",
+   "guic122": "ローカルファイル",
+-  "guic123": "プロセッサ内蔵のこの Intel グラフィックスは、Windows ではまだ対応していません。Strata の Windows 向け Intel エンジンは Arc Pro B70 / B65 で動作します。"
++  "guic123": "プロセッサ内蔵のこの Intel グラフィックスは、Windows ではまだ対応していません。Strata の Windows 向け Intel エンジンは Arc Pro B70 / B65 で動作します。",
++  "guic124": "KVキャッシュ形式",
++  "guic125": "起動ごとに推奨される KV キャッシュ形式：Auto はカードに収まる最高の品質を選び、FP8 と K8 / V4 はグラフィックメモリを最も節約し、実行がすでに持つ --kv フラグが常に優先されます。"
+ }
+diff --git a/app/host/src/locales/guic-ko.json b/app/host/src/locales/guic-ko.json
+index ac8c8fdae..76e5e8bc0 100644
+--- a/app/host/src/locales/guic-ko.json
++++ b/app/host/src/locales/guic-ko.json
+@@ -121,5 +121,7 @@
+   "guic120": "새 스킬을 작성하거나 SKILL.md가 포함된 폴더를 추가하세요.",
+   "guic121": "단축키를 클릭한 다음 원하는 키를 누르세요. 변경 사항은 이 기기에 저장됩니다. Escape를 누르면 기록이 취소됩니다.",
+   "guic122": "로컬 파일",
+-  "guic123": "프로세서에 내장된 이 Intel 그래픽은 아직 Windows에서 지원되지 않습니다. Strata의 Windows용 Intel 엔진은 Arc Pro B70 / B65에서 실행됩니다."
++  "guic123": "프로세서에 내장된 이 Intel 그래픽은 아직 Windows에서 지원되지 않습니다. Strata의 Windows용 Intel 엔진은 Arc Pro B70 / B65에서 실행됩니다.",
++  "guic124": "KV 캐시 형식",
++  "guic125": "모든 시작이 권장하는 KV 캐시 형식: Auto는 카드에 맞는 최고 품질을 고르고, FP8와 K8 / V4는 그래픽 메모리를 가장 많이 절약하며, 실행에 이미 있는 --kv 플래그가 항상 이깁니다."
+ }
+diff --git a/app/host/src/locales/guic-pt.json b/app/host/src/locales/guic-pt.json
+index 31eda65a6..04f9f903a 100644
+--- a/app/host/src/locales/guic-pt.json
++++ b/app/host/src/locales/guic-pt.json
+@@ -121,5 +121,7 @@
+   "guic120": "Crie uma nova habilidade ou adicione uma pasta contendo SKILL.md.",
+   "guic121": "Clique em um atalho e pressione as teclas desejadas. As alterações são salvas neste dispositivo. Escape cancela a gravação.",
+   "guic122": "Arquivos locais",
+-  "guic123": "Esta placa gráfica Intel integrada ao processador ainda não é compatível com o Windows. O motor Intel do Strata para Windows funciona em Arc Pro B70 / B65."
++  "guic123": "Esta placa gráfica Intel integrada ao processador ainda não é compatível com o Windows. O motor Intel do Strata para Windows funciona em Arc Pro B70 / B65.",
++  "guic124": "Tipo de cache KV",
++  "guic125": "O formato de cache KV que cada início recomenda: Auto escolhe a melhor qualidade que cabe na placa; FP8 e K8 / V4 economizam mais memória de vídeo; um flag --kv que a execução já leva sempre ganha."
+ }
+diff --git a/app/host/src/locales/guic-ru.json b/app/host/src/locales/guic-ru.json
+index 4dfe27fe2..22f5dfbe7 100644
+--- a/app/host/src/locales/guic-ru.json
++++ b/app/host/src/locales/guic-ru.json
+@@ -121,5 +121,7 @@
+   "guic120": "Создайте новый навык или добавьте папку с файлом SKILL.md.",
+   "guic121": "Нажмите на сочетание и введите нужные клавиши. Изменения сохраняются на этом устройстве. Escape отменяет запись.",
+   "guic122": "Локальные файлы",
+-  "guic123": "Эта графика Intel, встроенная в процессор, пока не поддерживается в Windows. Движок Strata для Intel в Windows работает на Arc Pro B70 / B65."
++  "guic123": "Эта графика Intel, встроенная в процессор, пока не поддерживается в Windows. Движок Strata для Intel в Windows работает на Arc Pro B70 / B65.",
++  "guic124": "Формат KV-кэша",
++  "guic125": "Формат KV-кэша, который рекомендует каждый запуск: Auto выбирает лучшее качество, которое помещается в карту; FP8 и K8 / V4 экономят больше всего видеопамяти; флаг --kv, который запуск уже несёт, всегда побеждает."
+ }
+diff --git a/app/host/src/locales/guic-zh.json b/app/host/src/locales/guic-zh.json
+index 6be1187d7..1723e90ff 100644
+--- a/app/host/src/locales/guic-zh.json
++++ b/app/host/src/locales/guic-zh.json
+@@ -121,5 +121,7 @@
+   "guic120": "编写新技能，或添加包含 SKILL.md 的文件夹。",
+   "guic121": "点击快捷键后按下您想要的按键组合。更改将保存在此设备上。按 Escape 取消录制。",
+   "guic122": "本地文件",
+-  "guic123": "Windows 暂不支持这款内置于处理器的 Intel 显卡。Strata 的 Windows Intel 引擎可在 Arc Pro B70 / B65 上运行。"
++  "guic123": "Windows 暂不支持这款内置于处理器的 Intel 显卡。Strata 的 Windows Intel 引擎可在 Arc Pro B70 / B65 上运行。",
++  "guic124": "KV 缓存类型",
++  "guic125": "每次启动推荐的 KV 缓存格式：Auto 选择能放入显卡的最佳质量；FP8 和 K8 / V4 节省最多的显存；运行中已携带的 --kv 标志始终优先。"
+ }
+diff --git a/engine/include/strata/core/kv_mix_plan.hpp b/engine/include/strata/core/kv_mix_plan.hpp
+new file mode 100644
+index 000000000..3c7fe04a1
+--- /dev/null
++++ b/engine/include/strata/core/kv_mix_plan.hpp
+@@ -0,0 +1,127 @@
++// include/strata/core/kv_mix_plan.hpp - the per-layer KV format plan of the QSA layers (wave W10 S1-KV, task S1-KV-2026-12-22).
++//
++// --kv sets the g_kv_* globals (layer.cpp) process-wide and every QSA layer carves its pools from them.  This header
++// adds the missing piece: WHICH QSA layer gets WHICH format, from the env gate STRATA_Q4_KV_MIX - the same spec the
++// q4lite engine reads (src/q4lite/q4_kv_plan.hpp), grammar item for item, so one knob drives both engines.
++//
++// Spec grammar (comma-separated items, QSA-layer ordinals 0..n_qsa-1; a QSA layer's ordinal is layer / qsa_interval):
++//     fp8                      every layer fp8
++//     fp8@0-15,int8@16-25      ranges; a bare fmt covers all layers, an item may not overlap an earlier one
++// Allowed fmts: fp16 | int8 | fp8 | k8v4 | q4_0 (the CLI's alias q4).  fp8 needs a build with STRATA_KV_FP8
++// (kKvFp8Built).  Empty env, "0", "off" or a parse failure -> the plan is inactive and the engine keeps the
++// process-wide --kv, byte-identical to the code as it was.
++#pragma once
++
++#include "strata/kernels/kv_fp8.hpp"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace strata::core {
++
++/// What a plan item can name: the QsaState bools (kv_int8 / kv_fp8 / kv_q4 / kv_hybrid, layer.hpp) in one enum.
++/// fp8 is INT8's pool layout with E4M3 bytes (kv_fp8.hpp), so kMixFp8 sets kv_int8 AND kv_fp8; the snapshot's
++/// format code carries fp8 as +32 on top of kKvInt8 (conversation_snapshot.cpp).
++enum MixKvFmt : int {
++    kMixFp16 = 0,
++    kMixInt8,
++    kMixFp8,
++    kMixK8v4,
++    kMixQ4,
++};
++
++struct QsaKvMixPlan {
++    bool active = false;
++    std::string spec;      ///< the env value it was parsed from
++    std::vector<int> fmt;  ///< per QSA-layer ordinal (0..n_qsa-1), MixKvFmt values
++    int n_qsa = 0;
++};
++
++/// The state bools one plan format maps to (the arithmetic qsa_state_init applies from the globals).
++inline void qsa_kv_mix_fmt_bools(int fmt, bool& int8, bool& fp8, bool& q4, bool& hybrid) {
++    int8 = fmt == kMixInt8 || fmt == kMixFp8;
++    fp8 = fmt == kMixFp8;
++    q4 = fmt == kMixQ4;
++    hybrid = fmt == kMixK8v4;
++}
++
++inline bool qsa_kv_mix_parse_item(const std::string& item, int n_qsa, std::vector<int>& fmt, std::string& err) {
++    const size_t at = item.find('@');
++    const std::string name = item.substr(0, at);
++    int f = -1;
++    if (name == "fp16") {
++        f = kMixFp16;
++    } else if (name == "int8") {
++        f = kMixInt8;
++    } else if (name == "fp8") {
++        if (!strata::kernels::kKvFp8Built) { err = "fp8 is not built into this geometry"; return false; }
++        f = kMixFp8;
++    } else if (name == "k8v4") {
++        f = kMixK8v4;
++    } else if (name == "q4_0" || name == "q4") {
++        f = kMixQ4;   // the CLI's alias (generate.cpp: --kv q4)
++    } else {
++        err = "unknown KV format '" + name + "'";
++        return false;
++    }
++    int lo = 0, hi = n_qsa - 1;
++    if (at != std::string::npos) {
++        const std::string rng = item.substr(at + 1);
++        const size_t dash = rng.find('-');
++        if (dash == std::string::npos) { err = "range '" + rng + "' needs lo-hi"; return false; }
++        try {
++            lo = std::stoi(rng.substr(0, dash));
++            hi = std::stoi(rng.substr(dash + 1));
++        } catch (const std::exception&) { err = "range '" + rng + "' is not numeric"; return false; }
++        if (lo < 0 || hi >= n_qsa || lo > hi) {
++            err = "range '" + rng + "' outside 0.." + std::to_string(n_qsa - 1);
++            return false;
++        }
++    }
++    for (int i = lo; i <= hi; ++i) {
++        if (fmt[i] >= 0) { err = "layer " + std::to_string(i) + " is covered twice"; return false; }
++        fmt[i] = f;
++    }
++    return true;
++}
++
++// The lazy env getter: STRATA_Q4_KV_MIX is read once per process; the parse runs on the first apply (n_qsa is known
++// only once the geometry is final).  Returns false with err on a bad spec; an empty / "0" / "off" env leaves the plan
++// inactive.  generate.cpp validates the spec before any sizing runs, so a failure here is unreachable in practice.
++inline bool qsa_kv_mix_apply(int n_qsa, QsaKvMixPlan& out, std::string& err) {
++    static std::string spec;
++    static bool read = false;
++    if (!read) {
++        const char* v = std::getenv("STRATA_Q4_KV_MIX");
++        if (v) spec = v;
++        read = true;
++    }
++    out = QsaKvMixPlan();
++    if (spec.empty() || spec == "0" || strcmp(spec.c_str(), "off") == 0) return true;
++    out.spec = spec;
++    out.n_qsa = n_qsa;
++    out.fmt.assign((size_t) std::max(n_qsa, 0), -1);
++    size_t pos = 0;
++    while (pos <= spec.size()) {
++        const size_t comma = spec.find(',', pos);
++        const std::string item = spec.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
++        size_t a = 0, b = item.size();
++        while (a < b && isspace((unsigned char) item[a])) ++a;
++        while (b > a && isspace((unsigned char) item[b - 1])) --b;
++        const std::string tok = item.substr(a, b - a);
++        if (!tok.empty() && !qsa_kv_mix_parse_item(tok, n_qsa, out.fmt, err)) return false;
++        if (comma == std::string::npos) break;
++        pos = comma + 1;
++    }
++    if (n_qsa > 0)
++        for (int i = 0; i < n_qsa; ++i)
++            if (out.fmt[i] < 0) { err = "QSA layer " + std::to_string(i) + " has no format"; return false; }
++    out.active = n_qsa > 0;
++    return true;
++}
++
++}  // namespace strata::core
+\ No newline at end of file
+diff --git a/engine/include/strata/core/layer.hpp b/engine/include/strata/core/layer.hpp
+index 0321a863c..82cf8f2ec 100644
+--- a/engine/include/strata/core/layer.hpp
++++ b/engine/include/strata/core/layer.hpp
+@@ -225,6 +225,10 @@ struct QsaState {
+     /// Uses k_q/k_scale + v_q4. Mode 0 only (no KV streaming, no ring); under this setting the MTP drafter's
+     /// ring state stays plain INT8, so the block movers never see the hybrid layout.
+     bool kv_hybrid = false;
++    /// W10 S1-KV: E4M3 bytes in the INT8 pools (kv_fp8.hpp) for THIS layer - the per-layer plan's fp8
++    /// (kv_mix_plan.hpp).  False without the plan; the readers get it through the pools (qsa_attn_pools) and the
++    /// append / gather arguments.
++    bool kv_fp8 = false;
+     /// K and V go through kv_q4.hpp's Walsh-Hadamard rotation before they are stored, the queries too, the output
+     /// back: always for Q4_0, for INT8 by qsa_set_kv_int8_rotate (spreads outlier channels over the scale groups)
+     bool kv_rot = false;
+@@ -288,8 +292,10 @@ struct QsaState {
+ /// Plan v0.3 P7: the RoPE cos/sin table (max_cells x n_rot/2 x 2 floats, 64 MiB at 262K) is identical in every
+ /// QSA layer. `with_rope = false` sizes a state that borrows it; `share_rope` points `st` at another state's table
+ /// instead of building a copy (the session builds it once, in the first QSA layer).
++/// W10 S1-KV: `fmt` (kv_mix_plan.hpp's MixKvFmt) overrides the process-wide --kv globals for THIS state's format;
++/// -1 (the default) keeps them.  It must be the fmt the matching qsa_state_init call gets.
+ uint64_t qsa_state_bytes(const ModelGeometry& g, int64_t max_cells, bool with_rope = true, int64_t ring_cells = 0,
+-                         bool external_kv_pool = false, bool with_page_table = true);
++                         bool external_kv_pool = false, bool with_page_table = true, int fmt = -1);
+ int qsa_kv_format_configured();
+ bool qsa_kv_rot_configured();
+ /// KV streaming: keep `cells` cells of each QSA layer in VRAM and the rest in pinned host memory (0: all in VRAM,
+@@ -381,7 +387,7 @@ uint64_t qsa_state_init(const ModelGeometry& g, int64_t max_cells, void* base, Q
+                         const QsaState* share_rope = nullptr, int64_t ring_cells = 0,
+                         const std::shared_ptr<SharedKvArena>& shared_arena = nullptr,
+                         std::shared_ptr<SharedKvBinding>* shared_binding = nullptr,
+-                        int32_t shared_layer_idx = -1);
++                        int32_t shared_layer_idx = -1, int fmt = -1);
+ /// KV streaming: the pools a reader sees (the VRAM slots) and, when streamed, make the selection's blocks resident.
+ strata::kernels::QsaAttnPools qsa_attn_pools(const QsaState& st);
+ void qsa_kv_resolve(const QsaState& st, const ModelGeometry& g, const int32_t* ids, const int32_t* steps, int64_t n_q,
+diff --git a/engine/include/strata/kernels/kv_fp8.hpp b/engine/include/strata/kernels/kv_fp8.hpp
+index 4a5c8447d..3d1719c0f 100644
+--- a/engine/include/strata/kernels/kv_fp8.hpp
++++ b/engine/include/strata/kernels/kv_fp8.hpp
+@@ -9,8 +9,10 @@
+ //
+ // COMPILED ONLY WHERE THE BUILD ASKS FOR IT: STRATA_KV_FP8 is defined by cmake/strata_geometry.cmake for every geometry
+ // except the default flash_next (the q4_lite builds), so the Flash-Next engine's kernels and their parameter lists are the
+-// text they were: the macros below are empty / false there.  The format is a process-wide switch (the engine runs one KV
+-// format): kv_fp8_enabled() is what `QsaAttnPools::fp8` takes at construction and what the INT8 append / gather launchers read.
++// text they were: the macros below are empty / false there.  The switch lives on the state (QsaState::kv_fp8):
++// `QsaAttnPools::fp8` takes the STATE's switch at construction (qsa_attn_pools, layer.cpp) and the INT8 append / gather
++// launchers read it per call; kv_fp8_enabled() stays the process-wide default for callers that pass nothing.  Under the
++// W10 S1-KV plan (core/kv_mix_plan.hpp) each QSA layer's state carries its own.
+ #pragma once
+ 
+ #include <cstdint>
+@@ -90,9 +92,14 @@ STRATA_KVF8_HD uint8_t kv_fp8_from_f32(float x) {
+ #define STRATA_KVF8_ARG , ::strata::kernels::kv_fp8_enabled()
+ #define STRATA_KVF8_ARG3 , 0, 0, ::strata::kernels::kv_fp8_enabled()
+ #define STRATA_KVF8_IS(name) (name)
++// W10 S1-KV: the launch argument from a caller-supplied bool (the per-layer KV plan of q4lite passes st.kv_fmt == kKvFp8)
++#define STRATA_KVF8_ARGV(name) , name
++#define STRATA_KVF8_ARGV3(name) , 0, 0, name
+ #else
+ #define STRATA_KVF8_PARAM(name)
+ #define STRATA_KVF8_ARG
+ #define STRATA_KVF8_ARG3
+ #define STRATA_KVF8_IS(name) false
++#define STRATA_KVF8_ARGV(name)
++#define STRATA_KVF8_ARGV3(name)
+ #endif
+diff --git a/engine/include/strata/kernels/kv_q8.hpp b/engine/include/strata/kernels/kv_q8.hpp
+index a9ad094fb..f991bdb58 100644
+--- a/engine/include/strata/kernels/kv_q8.hpp
++++ b/engine/include/strata/kernels/kv_q8.hpp
+@@ -12,6 +12,7 @@
+ // the FP16 pools: codes `[page][kv_head][page_size][head_dim]`, scales `[page][kv_head][page_size][head_dim/64]`.
+ #pragma once
+ 
++#include "strata/kernels/kv_fp8.hpp"
+ #include "strata/kernels/kv_stream.hpp"
+ #include "strata/kernels/qsa.hpp"
+ 
+@@ -36,9 +37,11 @@ struct KvAppendQ8Groups {
+ };
+ // Leave room for every other kernel argument under the 4 KiB CUDA parameter limit.
+ static_assert(sizeof(KvAppendQ8Groups) + 128 < 4096);
++/// `fp8` (W10 S1-KV): E4M3 codes for every group of the call - the groups of one launch are one layer's states, so
++/// one switch covers them; the default is the process-wide switch, so callers that do not pass it keep their behaviour.
+ void kv_append_q8_groups(const KvAppendQ8Groups& groups, const int32_t* step, int step_stride,
+                          const float* kcur, const float* vcur, int cur_stride, int n_tok,
+-                         const QsaShapes& shapes, void* stream);
++                         const QsaShapes& shapes, void* stream, bool fp8 = kv_fp8_enabled());
+ 
+ inline constexpr int KV_Q8_GROUP = 64;
+ 
+@@ -51,17 +54,21 @@ inline uint64_t kv_q8_bytes_per_cell(const QsaShapes& s) {
+ /// copy (KV streaming, `kv_stream.hpp`) the cell is written there too, and to VRAM only if its block is resident.
+ /// S26 STRATA_LFUSE: n_tok kv_append_q8_step calls (token j: step + j * step_stride, kcur / vcur + j * cur_stride)
+ /// in one launch, bitwise the same stores (the tokens' cells are distinct).
++/// `fp8` (W10 S1-KV): E4M3 codes instead of int8 for THIS layer; the default is the process-wide switch, so every
++/// caller that does not pass it keeps the behaviour it had.
+ void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                         const int32_t* step, int step_stride, const float* kcur, const float* vcur, int cur_stride,
+-                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host);
++                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host,
++                        bool fp8 = kv_fp8_enabled());
+ void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                        const int32_t* step, const float* kcur, const float* vcur, const QsaShapes& s, void* stream,
+-                       const KvHostPools* host = nullptr);
++                       const KvHostPools* host = nullptr, bool fp8 = kv_fp8_enabled());
+ 
+ /// Gather step[kStepWidth] cells named by `ids` into FP16 scratch `[id][kv_head][head_dim]`; the grid is sized by
+ /// `max_ids` (capacity), the kernel reads the real count from `step`.
+ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_scale, const uint16_t* v_scale,
+                        const int32_t* page_table, const int32_t* ids, const int32_t* step, int64_t max_ids,
+-                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream);
++                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream,
++                       bool fp8 = kv_fp8_enabled());
+ 
+ }  // namespace strata::kernels
+diff --git a/engine/include/strata/kernels/qsa_decode_attn.hpp b/engine/include/strata/kernels/qsa_decode_attn.hpp
+index f322b0794..60658d8d6 100644
+--- a/engine/include/strata/kernels/qsa_decode_attn.hpp
++++ b/engine/include/strata/kernels/qsa_decode_attn.hpp
+@@ -32,8 +32,9 @@ struct QsaAttnPools {
+     const uint8_t* k_q4 = nullptr;      ///< q4_0 block_q4_0 [page][kv_head][page_size][head_dim / 32 * 18]
+     const uint8_t* v_q4 = nullptr;
+     const int32_t* page_table = nullptr;
+-    /// `--kv fp8` (kv_fp8.hpp): k_q / v_q hold E4M3 bytes instead of int8 codes (same layout and scales).  Takes the process-wide
+-    /// switch at construction, so every site that builds pools gets it; false (the default) leaves every kernel as it was.
++    /// `--kv fp8` (kv_fp8.hpp): k_q / v_q hold E4M3 bytes instead of int8 codes (same layout and scales).  Takes the
++    /// STATE's switch (QsaState::kv_fp8) at construction, so every site that builds pools gets it; false (the default)
++    /// leaves every kernel as it was.
+ #if defined(STRATA_KV_FP8)
+     bool fp8 = kv_fp8_enabled();
+ #endif
+diff --git a/engine/src/core/conversation_snapshot.cpp b/engine/src/core/conversation_snapshot.cpp
+index cb7988394..12859a959 100644
+--- a/engine/src/core/conversation_snapshot.cpp
++++ b/engine/src/core/conversation_snapshot.cpp
+@@ -63,8 +63,9 @@ bool layout(const QsaState& st, const ModelGeometry& g, int64_t upto, bool index
+     // (Q4_0 is always rotated: nothing to tell apart; without the rotation the format is the one it always was.)
+     const int rotated = st.kv_rot && !st.kv_q4 && !st.kv_hybrid ? 16 : 0;
+ #if defined(STRATA_KV_FP8)
+-    // --kv fp8 (E4M3 bytes in the INT8 layout) is a format of its own (+32): an INT8 state never restores an FP8 image, nor the reverse
+-    const int fp8 = st.kv_int8 && strata::kernels::kv_fp8_enabled() ? 32 : 0;
++    // The layer's fp8 switch (kv_fp8.hpp; per-layer under the W10 S1-KV plan) is a format of its own (+32): an
++    // INT8 state never restores an FP8 image, nor the reverse
++    const int fp8 = st.kv_int8 && st.kv_fp8 ? 32 : 0;
+ #else
+     const int fp8 = 0;
+ #endif
+diff --git a/engine/src/core/layer.cpp b/engine/src/core/layer.cpp
+index 348d8610f..e21ed817c 100644
+--- a/engine/src/core/layer.cpp
++++ b/engine/src/core/layer.cpp
+@@ -3,6 +3,7 @@
+ #include "strata/core/layer.hpp"
+ #include "strata/core/host_ranges.hpp"
+ #include "strata/core/kv_lazy.hpp"
++#include "strata/core/kv_mix_plan.hpp"
+ #include "strata/core/slot_kv_vmm.hpp"
+ #include "strata/core/pin_budget.hpp"
+ #include "strata/core/rope_table_skip.hpp"
+@@ -992,13 +993,13 @@ KvPlan kv_plan(const QsaShapes& s, int64_t max_cells, int64_t ring_cells) {
+     }
+     return p;
+ }
+-uint64_t kv_pool_bytes(const QsaShapes& s, int64_t pages, bool hybrid, bool int8) {
++uint64_t kv_pool_bytes(const QsaShapes& s, int64_t pages, bool hybrid, bool q4, bool int8) {
+     if (hybrid) {   // K8V4: the INT8 K half (codes + scales) plus the Q4_0 V half (kv_q4.hpp's rotation)
+         const uint64_t rows = (uint64_t) pages * s.page_size * s.n_head_kv;
+         return rows * (uint64_t) s.head_dim + rows * (uint64_t) (s.head_dim / strata::kernels::KV_Q8_GROUP) * 2 +
+                rows * strata::kernels::kv_q4_bytes_per_head((int) s.head_dim) + 64;
+     }
+-    if (g_kv_q4) return (uint64_t) pages * s.page_size * strata::kernels::kv_q4_bytes_per_cell(s) + 64;
++    if (q4) return (uint64_t) pages * s.page_size * strata::kernels::kv_q4_bytes_per_cell(s) + 64;
+     return int8 ? (uint64_t) pages * s.page_size * strata::kernels::kv_q8_bytes_per_cell(s) + 64
+                 : (uint64_t) pages * s.n_head_kv * s.page_size * s.head_dim * 2 * 2;
+ }
+@@ -1159,9 +1160,12 @@ bool qsa_kv_rot_configured() {
+ }
+ 
+ uint64_t qsa_state_bytes(const ModelGeometry& g, int64_t max_cells, bool with_rope, int64_t ring_cells,
+-                         bool external_kv_pool, bool with_page_table) {
++                         bool external_kv_pool, bool with_page_table, int fmt) {
+     const QsaShapes s = qsa_shapes(g);
+     const KvPlan p = kv_plan(s, max_cells, ring_cells);
++    // W10 S1-KV: the plan's fmt overrides the process-wide globals for this state; -1 keeps them.
++    bool e_int8 = g_kv_int8, e_q4 = g_kv_q4, e_hybrid = g_kv_hybrid, e_fp8 = false;
++    if (fmt >= 0) strata::core::qsa_kv_mix_fmt_bools(fmt, e_int8, e_fp8, e_q4, e_hybrid);
+     const bool slot_vmm = !external_kv_pool && g_slot_kv_elastic && !g_kv_elastic && p.mode == 0 && ring_cells <= 0;
+     const bool idx_vmm = slot_vmm && strata::core::slot_kv_idx_uses_vmm(p.pooled_rows, s.idx_dim, strata::core::vmm_granularity());
+     uint64_t n = 0;
+@@ -1169,11 +1173,10 @@ uint64_t qsa_state_bytes(const ModelGeometry& g, int64_t max_cells, bool with_ro
+         // STRATA_SLOT_KV_ELASTIC: keep tiny INT8/K8V4 scale arrays in the arena (avoids 2 MiB per-array VMM rounding waste)
+         const uint64_t rows = (uint64_t) p.slots * s.n_head_kv * s.page_size;
+         const uint64_t scale_bytes = rows * (uint64_t) (s.head_dim / strata::kernels::KV_Q8_GROUP) * 2;
+-        if (g_kv_hybrid && ring_cells <= 0) n += scale_bytes + 32;
+-        else if (!g_kv_q4 && g_kv_int8) n += 2 * scale_bytes + 64;
++        if (e_hybrid && ring_cells <= 0) n += scale_bytes + 32;
++        else if (!e_q4 && e_int8) n += 2 * scale_bytes + 64;
+     } else if (!external_kv_pool && !(g_kv_elastic && p.mode == 0)) {   // the elastic/shared K/V's pools live externally
+-        n += kv_pool_bytes(s, p.slots, g_kv_hybrid && ring_cells <= 0,
+-                           g_kv_int8 || g_kv_hybrid) + 4 * 16;   // K/V pools (the VRAM slots)
++        n += kv_pool_bytes(s, p.slots, e_hybrid && ring_cells <= 0, e_q4, e_int8 || e_hybrid) + 4 * 16;   // K/V pools (the VRAM slots)
+     }
+     if (with_page_table) n += (uint64_t) p.pages * 4;                          // page_table
+     if (p.mode == 1) n += strata::kernels::kv_stream_map_bytes(p.slots) + 6 * 16;   // the residency map
+@@ -1191,19 +1194,26 @@ uint64_t qsa_state_init(const ModelGeometry& g, int64_t max_cells, void* base, Q
+                         const QsaState* share_rope, int64_t ring_cells,
+                         const std::shared_ptr<SharedKvArena>& shared_arena,
+                         std::shared_ptr<SharedKvBinding>* shared_binding,
+-                        int32_t shared_layer_idx) {
++                        int32_t shared_layer_idx, int fmt) {
+     const QsaShapes s = qsa_shapes(g);
+     const KvPlan p = kv_plan(s, max_cells, ring_cells);
+     const int64_t pages = p.pages;
+     Cursor c{(uint8_t*) base};
+-    st.kv_int8 = g_kv_int8 && !g_kv_q4;
+-    st.kv_q4 = g_kv_q4;
+-    // Hybrid K8V4, main layers only (the drafter's state is created with the globals toggled to INT8 -
+-    // mtp.cpp). A streamed one keeps its host copy in the same three runs (kv_stream.cu, kKvHybrid).
+-    if (g_kv_hybrid && ring_cells <= 0) {
+-        st.kv_hybrid = true;
+-        st.kv_int8 = false;
+-        st.kv_q4 = false;
++    if (fmt >= 0) {
++        // W10 S1-KV: the per-layer plan names this state's format; the globals play no part.
++        strata::core::qsa_kv_mix_fmt_bools(fmt, st.kv_int8, st.kv_fp8, st.kv_q4, st.kv_hybrid);
++        if (st.kv_hybrid && ring_cells > 0) st.kv_hybrid = false;   // a ring state never runs the hybrid layout
++    } else {
++        st.kv_int8 = g_kv_int8 && !g_kv_q4;
++        st.kv_q4 = g_kv_q4;
++        // Hybrid K8V4, main layers only (the drafter's state is created with the globals toggled to INT8 -
++        // mtp.cpp). A streamed one keeps its host copy in the same three runs (kv_stream.cu, kKvHybrid).
++        if (g_kv_hybrid && ring_cells <= 0) {
++            st.kv_hybrid = true;
++            st.kv_int8 = false;
++            st.kv_q4 = false;
++        }
++        st.kv_fp8 = strata::kernels::kv_fp8_enabled();
+     }
+     st.kv_rot = st.kv_q4 || (st.kv_int8 && g_kv_int8_rot);   // K8V4 rotates only V (below)
+     st.kv_mode = p.mode;
+@@ -1579,6 +1589,9 @@ strata::kernels::QsaAttnPools qsa_attn_pools(const QsaState& st) {
+     else if (st.kv_q4) { pools.k_q4 = st.k_q4; pools.v_q4 = st.v_q4; }
+     else if (st.kv_int8) { pools.k_q = st.k_q; pools.v_q = st.v_q; pools.k_scale = st.k_scale; pools.v_scale = st.v_scale; }
+     else { pools.k_pool = st.k_pool; pools.v_pool = st.v_pool; }
++#if defined(STRATA_KV_FP8)
++    pools.fp8 = st.kv_fp8;   // W10 S1-KV: the state's switch (the per-layer plan), not the process-wide one
++#endif
+     return pools;
+ }
+ 
+@@ -1797,7 +1810,7 @@ if (st.kv_hybrid) {
+                                        hv = strata::kernels::kv_hybrid_v_half(st.host);
+     const bool mirror = st.host.present();
+     kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, st.step, b.kcur, b.kcur, s, stream,
+-                      mirror ? &hk : nullptr);
++                      mirror ? &hk : nullptr, st.kv_fp8);
+     strata::kernels::kv_append_q4_step(st.v_q4, st.v_q4, st.page_table, st.step, b.vcur, b.vcur, s, stream,
+                                        mirror ? &hv : nullptr);
+ } else {
+@@ -1807,7 +1820,7 @@ if (st.kv_rot) {   // rotated K and V (kv_q4.hpp): Q4_0, and INT8 with STRATA_KV
+ }
+ if (st.kv_q4) {
+     strata::kernels::kv_append_q4_step(st.k_q4, st.v_q4, st.page_table, st.step, b.kcur, b.vcur, s, stream, &st.host);
+-} else if (st.kv_int8) kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, st.step, b.kcur, b.vcur, s, stream, &st.host);    else kv_append_step(st.k_pool, st.v_pool, st.page_table, st.step, b.kcur, b.vcur, s, stream, &st.host); } /* not K8V4 */    {        const uint64_t nvk = (uint64_t) g.n_head_kv * g.head_dim;        const uint64_t base = (uint64_t) 2 * g.n_embd + 2 * g.hc + (uint64_t) g.n_head * g.head_dim + 2 * nvk + 8;        if (!st.kv_int8 && !st.kv_hybrid) dump_slot(dump, g, layer, (const float*) st.k_pool, base, nvk / 2, stream);        if (!st.kv_int8 && !st.kv_hybrid) dump_slot(dump, g, layer, (const float*) st.v_pool, base + nvk / 2, nvk / 2, stream);        dump_slot(dump, g, layer, b.vcur, base + nvk, nvk, stream);        dump_slot(dump, g, layer, b.kcur, base + 2 * nvk, nvk, stream);    }    {        const QsaIndexerBuffers ib{st.idx_tail, st.idx_dead, st.idx_pooled, st.idx_block_pos};        if (native_qsa_indexer_enabled()) {
++} else if (st.kv_int8) kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, st.step, b.kcur, b.vcur, s, stream, &st.host, st.kv_fp8);    else kv_append_step(st.k_pool, st.v_pool, st.page_table, st.step, b.kcur, b.vcur, s, stream, &st.host); } /* not K8V4 */    {        const uint64_t nvk = (uint64_t) g.n_head_kv * g.head_dim;        const uint64_t base = (uint64_t) 2 * g.n_embd + 2 * g.hc + (uint64_t) g.n_head * g.head_dim + 2 * nvk + 8;        if (!st.kv_int8 && !st.kv_hybrid) dump_slot(dump, g, layer, (const float*) st.k_pool, base, nvk / 2, stream);        if (!st.kv_int8 && !st.kv_hybrid) dump_slot(dump, g, layer, (const float*) st.v_pool, base + nvk / 2, nvk / 2, stream);        dump_slot(dump, g, layer, b.vcur, base + nvk, nvk, stream);        dump_slot(dump, g, layer, b.kcur, base + 2 * nvk, nvk, stream);    }    {        const QsaIndexerBuffers ib{st.idx_tail, st.idx_dead, st.idx_pooled, st.idx_block_pos};        if (native_qsa_indexer_enabled()) {
+     try {
+         native_qsa_indexer_append(b.idx_raw, st.step + kStepPos, pos_base,
+             (const float*) w_ikn->data, RMS_EPS, ib, s, st.max_cells, rope_scaling(), stream);
+@@ -1856,12 +1869,12 @@ int64_t max_blocks = (st.max_cells / s.idx_block) + 2;
+     } else {
+     if (st.kv_hybrid) {
+         kv_gather_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, b.ids, st.step, cap, s,
+-                          b.k_scratch, b.k_scratch, stream);
++                          b.k_scratch, b.k_scratch, stream, st.kv_fp8);
+         strata::kernels::kv_gather_q4_step(st.v_q4, st.v_q4, st.page_table, b.ids, st.step, cap, s,
+                                            b.v_scratch, b.v_scratch, stream);
+     }
+     else if (st.kv_q4) strata::kernels::kv_gather_q4_step(st.k_q4, st.v_q4, st.page_table, b.ids, st.step, cap, s, b.k_scratch, b.v_scratch, stream);
+-    else if (st.kv_int8) kv_gather_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, b.ids, st.step, cap, s,                                 b.k_scratch, b.v_scratch, stream);
++    else if (st.kv_int8) kv_gather_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, b.ids, st.step, cap, s,                                 b.k_scratch, b.v_scratch, stream, st.kv_fp8);
+     else kv_gather_step(st.k_pool, st.v_pool, st.page_table, b.ids, st.step, cap, s, b.k_scratch, b.v_scratch,                   stream);
+     if (native_flash_attn_short) {
+     if (st.max_cells < 1 || st.max_cells > 256 || !st.attention_status || !st.host_step) {
+diff --git a/engine/src/core/mtp.cpp b/engine/src/core/mtp.cpp
+index 187907fc9..181f6e51a 100644
+--- a/engine/src/core/mtp.cpp
++++ b/engine/src/core/mtp.cpp
+@@ -1810,7 +1810,7 @@ bool MtpDrafter::record_front(int T, int row0, cudaStream_t cs, std::string& err
+             kv_append_q4_steps(st_.k_q4, st_.v_q4, st_.page_table, step, 4, T, kcur_, vcur_, s, kv_cs, &st_.host);
+         else if (!no_batch_kv && st_.kv_int8)
+             kv_append_q8_steps(st_.k_q, st_.v_q, st_.k_scale, st_.v_scale, st_.page_table, step, 4, kcur_, vcur_,
+-                               (int) (NKV * HD), T, s, kv_cs, &st_.host);
++                               (int) (NKV * HD), T, s, kv_cs, &st_.host, st_.kv_fp8);
+         else if (!no_batch_kv)
+             kv_append_steps(st_.k_pool, st_.v_pool, st_.page_table, step, 4, kcur_, vcur_, (int) (NKV * HD), T, s, kv_cs,
+                             &st_.host);
+@@ -1821,7 +1821,7 @@ bool MtpDrafter::record_front(int T, int row0, cudaStream_t cs, std::string& err
+                                       vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
+                 else if (st_.kv_int8)
+                     kv_append_q8_step(st_.k_q, st_.v_q, st_.k_scale, st_.v_scale, st_.page_table, step + t * 4,
+-                                      kcur_ + t * NKV * HD, vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
++                                      kcur_ + t * NKV * HD, vcur_ + t * NKV * HD, s, kv_cs, &st_.host, st_.kv_fp8);
+                 else
+                     kv_append_step(st_.k_pool, st_.v_pool, st_.page_table, step + t * 4, kcur_ + t * NKV * HD,
+                                    vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
+@@ -3546,7 +3546,8 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t*
+         bool all_q8_res = (T >= 2 && (strata::core::r9700_q4_active() || strata::core::kqp_parallel_or_amd_batch()));
+         for (int t = 0; all_q8_res && t < T; ++t) {
+             const QsaState& st = *states[t];
+-            if (st.kv_q4 || !st.kv_int8) all_q8_res = false;
++            // one fp8 argument covers every group of the launch: the states may not mix E4M3 and int8 (W10 S1-KV)
++            if (st.kv_q4 || !st.kv_int8 || st.kv_fp8 != states[0]->kv_fp8) all_q8_res = false;
+         }
+         if (all_q8_res) {
+             for (int t0 = 0; t0 < T; t0 += kKvAppendMaxGroups) {
+@@ -3558,7 +3559,7 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t*
+                     gq.group[i] = {st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, st.host, i, 1};
+                 }
+                 kv_append_q8_groups(gq, step_d + t0 * 4, 4, kcur_ + (size_t) t0 * NKV * HD,
+-                                    vcur_ + (size_t) t0 * NKV * HD, (int) (NKV * HD), m, s, cs);
++                                    vcur_ + (size_t) t0 * NKV * HD, (int) (NKV * HD), m, s, cs, states[t0]->kv_fp8);
+             }
+         } else {
+             for (int t = 0; t < T; ++t) {
+@@ -3568,7 +3569,8 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t*
+                                       vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);
+                 else if (st.kv_int8)
+                     kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_d + t * 4,
+-                                      kcur_ + (size_t) t * NKV * HD, vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);
++                                      kcur_ + (size_t) t * NKV * HD, vcur_ + (size_t) t * NKV * HD, s, cs, &st.host,
++                                      st.kv_fp8);
+                 else
+                     kv_append_step(st.k_pool, st.v_pool, st.page_table, step_d + t * 4, kcur_ + (size_t) t * NKV * HD,
+                                    vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);
+diff --git a/engine/src/core/session.cpp b/engine/src/core/session.cpp
+index 08f2b9d20..878a49fdd 100644
+--- a/engine/src/core/session.cpp
++++ b/engine/src/core/session.cpp
+@@ -1,5 +1,6 @@
+ // src/core/session.cpp - one token through all 48 layers.  See the header for why the graphs are per-layer.
+ #include "strata/core/session.hpp"
++#include "strata/core/kv_mix_plan.hpp"
+ #include "strata/core/pin_budget.hpp"
+ #include "strata/core/vmm.hpp"
+ #include "strata/kernels/mrope.hpp"
+@@ -162,9 +163,19 @@ uint64_t session_bytes(const ModelGeometry& g, int64_t max_cells, int64_t k, int
+     if (!g_slot_gdn_elastic) n += (uint64_t) gdn_n * gdn_state_floats(g) * 4;
+     // One QSA state carries the RoPE table; the others borrow it (P7: 64 MiB per layer at 262K).
+     // Slim/shared batch slots borrow the stage's main session RoPE table and omit single-token scratch.
+-    if (g.n_qsa_layers() > 0)
+-        n += qsa_state_bytes(g, max_cells, !ext_rope, 0, ext_kv, true) +
+-             (uint64_t) (q_n - 1) * qsa_state_bytes(g, max_cells, false, 0, ext_kv, !ext_kv);
++    if (g.n_qsa_layers() > 0) {
++        // W10 S1-KV: under a per-layer plan each ordinal's format differs and so does its size; the arena is the
++        // sum of the individual states.  fmt -1 (no plan, or an ordinal beyond it) keeps the global format, and
++        // then every term below is the value the uniform `first + (q_n - 1) * rest` formula computed.
++        QsaKvMixPlan plan;
++        std::string plan_err;
++        qsa_kv_mix_apply(g.n_qsa_layers(), plan, plan_err);
++        for (int64_t j = 0; j < q_n; ++j) {
++            const int64_t ord = q_lo + j;
++            const int fmt = plan.active && ord < plan.n_qsa ? plan.fmt[(size_t) ord] : -1;
++            n += qsa_state_bytes(g, max_cells, j == 0 ? !ext_rope : false, 0, ext_kv, j == 0 || !ext_kv, fmt);
++        }
++    }
+     if (!omit_scr) {
+         n += qsa_buffers_bytes(g, max_cells);
+         n += moe_buffers_bytes(g, k);
+@@ -253,9 +264,24 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
+     // same way, which is a coupling with nothing to gain.  Only the range's ordinals are initialized; the
+     // rest stay value-initialized nulls.  The FIRST ALLOCATED one (the session's primary, ordinal qsa_ord0)
+     // owns the RoPE table that the others - and the prefill staging identity, and the MTP drafter - borrow.
+-    const uint64_t first = qsa_state_bytes(g, max_cells, ext_rope == nullptr, 0, ext_kv, true);
+-    const uint64_t rest = qsa_state_bytes(g, max_cells, false, 0, ext_kv, !ext_kv);
+-    s.qsa_state_arena = take(g.n_qsa_layers() > 0 ? first + (uint64_t) (s.qsa_alloc - 1) * rest : 0);
++    // W10 S1-KV: the per-ordinal plan can give each state a different format and size, so the arena is carved
++    // state by state (qsa_offs).  Without a plan every fmt is -1 and the offsets are the uniform layout.
++    QsaKvMixPlan kv_plan;
++    std::string kv_plan_err;
++    qsa_kv_mix_apply(g.n_qsa_layers(), kv_plan, kv_plan_err);
++    std::vector<uint64_t> qsa_offs;
++    uint64_t arena_bytes = 0;
++    if (g.n_qsa_layers() > 0) {
++        qsa_offs.resize((size_t) s.qsa_alloc);
++        for (int64_t j = 0; j < s.qsa_alloc; ++j) {
++            const int64_t ord = s.qsa_ord0 + j;
++            const int fmt = kv_plan.active && ord < kv_plan.n_qsa ? kv_plan.fmt[(size_t) ord] : -1;
++            qsa_offs[(size_t) j] = arena_bytes;
++            arena_bytes += qsa_state_bytes(g, max_cells, j == 0 ? ext_rope == nullptr : false, 0, ext_kv,
++                                           j == 0 || !ext_kv, fmt);
++        }
++    }
++    s.qsa_state_arena = take(arena_bytes);
+ #ifdef STRATA_WITH_LOOP
+     const int64_t qsa_arr_n = std::max<int64_t>(g.n_qsa_layers() + extra_q, s.qsa_ord0 + s.qsa_alloc);
+     s.qsa_states = new QsaState[(size_t) qsa_arr_n]();
+@@ -270,10 +296,12 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
+     std::shared_ptr<SharedKvBinding> binding;
+     for (int64_t j = 0; j < s.qsa_alloc; ++j) {
+         const QsaState* rope_src = j == 0 ? ext_rope : &s.qsa_states[s.qsa_ord0];
+-        if (qsa_state_init(g, max_cells, qp + (j == 0 ? 0 : first + (uint64_t) (j - 1) * rest),
+-                           s.qsa_states[s.qsa_ord0 + j], rope_src, 0,
++        const int64_t ord = s.qsa_ord0 + j;
++        const int fmt = kv_plan.active && ord < kv_plan.n_qsa ? kv_plan.fmt[(size_t) ord] : -1;
++        if (qsa_state_init(g, max_cells, qp + qsa_offs[(size_t) j],
++                           s.qsa_states[ord], rope_src, 0,
+                            ext_kv ? shared_kv->arena : nullptr, ext_kv ? &binding : nullptr,
+-                           ext_kv ? (int32_t) j : -1) == 0) {
++                           ext_kv ? (int32_t) j : -1, fmt) == 0) {
+             for (int64_t r = 0; r < j; ++r) qsa_kv_host_release(s.qsa_states[s.qsa_ord0 + r]);
+             return 0;
+         }
+diff --git a/engine/src/core/verify.cpp b/engine/src/core/verify.cpp
+index 83168efdb..72758c31d 100644
+--- a/engine/src/core/verify.cpp
++++ b/engine/src/core/verify.cpp
+@@ -3475,7 +3475,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                         for (int j = 0; j < n_runs; ++j) {
+                             if (brow_[run_first[j]] == brow_[first]) { ok = false; break; }
+                             const auto& prev = slot_ss(run_first[j]).qsa_states[qi];
+-                            if (prev.page_table == sx.page_table ||
++                            // one fp8 argument covers every run of the launch: the runs may not mix E4M3 and int8 (W10 S1-KV)
++                            if (prev.page_table == sx.page_table || prev.kv_fp8 != sx.kv_fp8 ||
+                                 (!shared_pool && (prev.k_q == sx.k_q ||
+                                  prev.v_q == sx.v_q || prev.k_scale == sx.k_scale ||
+                                  prev.v_scale == sx.v_scale)) ||
+@@ -3503,7 +3504,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                 gg.first = run_first[r] - c_tb; gg.ntok = run_ntok[r];
+                             }
+                             kv_append_q8_groups(groups, step_ + c_tb * kStepCount, kStepCount, kcur_ + c_tb * NKV * HD,
+-                                                vcur_ + c_tb * NKV * HD, (int) (NKV * HD), c_te - c_tb, s, cs);
++                                                vcur_ + c_tb * NKV * HD, (int) (NKV * HD), c_te - c_tb, s, cs,
++                                                slot_ss(run_first[r0]).qsa_states[qi].kv_fp8);
+                         }
+                         appended_q8_groups = true;
+                     }
+@@ -3522,7 +3524,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                         const KvHostPools hk = kv_hybrid_k_half(st.host), hv = kv_hybrid_v_half(st.host);
+                         const bool mirror = st.host.present();
+                         kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_b, kStepCount,
+-                                           kc_b, kc_b, (int) (NKV * HD), n, s, cs, mirror ? &hk : nullptr);
++                                           kc_b, kc_b, (int) (NKV * HD), n, s, cs, mirror ? &hk : nullptr, st.kv_fp8);
+                         kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, step_b, kStepCount, n, vc_b, vc_b, s, cs,
+                                            mirror ? &hv : nullptr);
+                     } else if (st.kv_q4)
+@@ -3530,7 +3532,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                                            &st.host);
+                     else if (st.kv_int8)
+                         kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_b, kStepCount,
+-                                           kc_b, vc_b, (int) (NKV * HD), n, s, cs, &st.host);
++                                           kc_b, vc_b, (int) (NKV * HD), n, s, cs, &st.host, st.kv_fp8);
+                     else
+                         kv_append_steps(st.k_pool, st.v_pool, st.page_table, step_b, kStepCount, kc_b, vc_b,
+                                         (int) (NKV * HD), n, s, cs, &st.host);
+@@ -3549,12 +3551,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                         const bool mirror = st.host.present();   // streamed: the host copy too
+                         if (m > 1) {
+                             kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_t, kStepCount,
+-                                               kc, kc, (int) (NKV * HD), m, s, cs, mirror ? &hk : nullptr);
++                                               kc, kc, (int) (NKV * HD), m, s, cs, mirror ? &hk : nullptr, st.kv_fp8);
+                             kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, step_t, kStepCount, m, vc, vc, s, cs,
+                                                mirror ? &hv : nullptr);
+                         } else {
+                             kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_t, kc, kc, s, cs,
+-                                              mirror ? &hk : nullptr);
++                                              mirror ? &hk : nullptr, st.kv_fp8);
+                             kv_append_q4_step(st.v_q4, st.v_q4, st.page_table, step_t, vc, vc, s, cs,
+                                               mirror ? &hv : nullptr);
+                         }
+@@ -3564,8 +3566,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
+                     } else if (st.kv_int8) {
+                         if (m > 1)
+                             kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kStepCount, kc,
+-                                               vc, (int) (NKV * HD), m, s, cs, &st.host);
+-                        else kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kc, vc, s, cs, &st.host);
++                                               vc, (int) (NKV * HD), m, s, cs, &st.host, st.kv_fp8);
++                        else kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kc, vc, s, cs, &st.host, st.kv_fp8);
+                     } else {
+                         if (m > 1)
+                             kv_append_steps(st.k_pool, st.v_pool, st.page_table, step_t, kStepCount, kc, vc,
+diff --git a/engine/src/kernels/cuda/kv_q8.cu b/engine/src/kernels/cuda/kv_q8.cu
+index d9effee11..4dddec3f0 100644
+--- a/engine/src/kernels/cuda/kv_q8.cu
++++ b/engine/src/kernels/cuda/kv_q8.cu
+@@ -308,46 +308,50 @@ bool pre75_q8_gather() {
+ 
+ void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                        const int32_t* step, const float* kcur, const float* vcur, const QsaShapes& s, void* stream,
+-                       const KvHostPools* host) {
++                       const KvHostPools* host, bool fp8) {
+     validate(s, "kv_append_q8");
++    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
+     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), 2);
+     kv_append_q8_kernel<<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
+         k_q, v_q, k_scale, v_scale, page_table, step, kcur, vcur, (int) s.n_head_kv, (int) s.head_dim,
+-        (int) s.page_size, host ? *host : KvHostPools{} STRATA_KVF8_ARG3);
++        (int) s.page_size, host ? *host : KvHostPools{} STRATA_KVF8_ARGV3(fp8));
+     check("kv_append_q8 launch");
+ }
+ 
+ void kv_append_q8_groups(const KvAppendQ8Groups& groups, const int32_t* step, int step_stride,
+                          const float* kcur, const float* vcur, int cur_stride, int n_tok,
+-                         const QsaShapes& s, void* stream) {
++                         const QsaShapes& s, void* stream, bool fp8) {
+     validate(s, "kv_append_q8 (groups)");
+     if (n_tok < 1 || groups.ng < 1 || groups.ng > kKvAppendMaxGroups) return;
++    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
+     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), (unsigned) (2 * n_tok));
+     kv_append_q8_group_kernel<<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
+         groups, step, step_stride, kcur, vcur, cur_stride, (int) s.n_head_kv, (int) s.head_dim,
+-        (int) s.page_size STRATA_KVF8_ARG);
++        (int) s.page_size STRATA_KVF8_ARGV(fp8));
+     check("kv_append_q8 (groups) launch");
+ }
+ 
+ void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                         const int32_t* step, int step_stride, const float* kcur, const float* vcur, int cur_stride,
+-                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host) {
++                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host, bool fp8) {
+     validate(s, "kv_append_q8 (steps)");
+     if (n_tok < 1) return;
++    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
+     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), (unsigned) (2 * n_tok));
+     kv_append_q8_kernel<true><<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
+         k_q, v_q, k_scale, v_scale, page_table, step, kcur, vcur, (int) s.n_head_kv, (int) s.head_dim,
+-        (int) s.page_size, host ? *host : KvHostPools{}, step_stride, cur_stride STRATA_KVF8_ARG);
++        (int) s.page_size, host ? *host : KvHostPools{}, step_stride, cur_stride STRATA_KVF8_ARGV(fp8));
+     check("kv_append_q8 (steps) launch");
+ }
+ 
+ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_scale, const uint16_t* v_scale,
+                        const int32_t* page_table, const int32_t* ids, const int32_t* step, int64_t max_ids,
+-                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream) {
++                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream, bool fp8) {
+     validate(s, "kv_gather_q8");
+     if (max_ids <= 0) return;
++    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
+ #if defined(STRATA_EXPERIMENTAL_SM60)
+-    if (pre75_q8_gather() && !kv_fp8_enabled()) {
++    if (pre75_q8_gather() && !fp8) {
+         const long long total = max_ids * s.n_head_kv * (s.head_dim / 8);
+         const unsigned blocks = (unsigned) ((total + 255) / 256);
+         kv_gather_q8_wide_kernel<<<blocks, 256, 0, (cudaStream_t) stream>>>(
+@@ -361,7 +365,7 @@ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_s
+     const unsigned blocks = (unsigned) ((total + 255) / 256);
+     kv_gather_q8_kernel<<<blocks, 256, 0, (cudaStream_t) stream>>>(
+         k_q, v_q, k_scale, v_scale, page_table, ids, step, (int) s.n_head_kv, (int) s.head_dim, (int) s.page_size,
+-        k_scratch, v_scratch STRATA_KVF8_ARG);
++        k_scratch, v_scratch STRATA_KVF8_ARGV(fp8));
+     check("kv_gather_q8 launch");
+ }
+ 
+diff --git a/engine/src/program/generate.cpp b/engine/src/program/generate.cpp
+index c05ae47ba..1bdf1fa6e 100644
+--- a/engine/src/program/generate.cpp
++++ b/engine/src/program/generate.cpp
+@@ -80,6 +80,7 @@
+ #include "strata/core/peer_autonomous_policy.hpp"
+ #include "strata/core/peer_experts.hpp"
+ #include "strata/core/layer.hpp"
++#include "strata/core/kv_mix_plan.hpp"
+ #include "strata/core/q4_opt.hpp"
+ #include "strata/core/halo_q4.hpp"
+ #include "strata/core/kqp_amd.hpp"
+@@ -6657,6 +6658,17 @@ int main(int argc, char** argv) {
+                              rope_cfg.type == RST::YaRN ? "YaRN" : "--yarn-attn-factor", rope_cfg.mscale());
+         }
+     }
++    // W10 S1-KV: validate the per-layer KV format plan (STRATA_Q4_KV_MIX) once the geometry is final: a bad spec
++    // fails the run here, before any sizing reads it (session.cpp, the split walk and the shared-pool gate all
++    // parse the same env through the cached getter).  An empty / "0" / "off" spec leaves the plan inactive.
++    {
++        strata::core::QsaKvMixPlan mix_plan;
++        std::string mix_err;
++        if (!strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), mix_plan, mix_err)) {
++            std::fprintf(stderr, "strata generate: STRATA_Q4_KV_MIX '%s': %s\n", mix_plan.spec.c_str(), mix_err.c_str());
++            return 2;
++        }
++    }
+     strata::core::NativeEmbed native_embed;
+     if (native_pack) {
+         if (o.native_preset.empty() || o.spec < 2 || o.keep_canonical ||
+@@ -8379,6 +8391,11 @@ int main(int argc, char** argv) {
+         // cudaMemcpy a null page table and kv_stream_reset a null map (CUDA "invalid argument") on a streamed
+         // state.  bytes_needed only reads max_cells and kv_mode/n_pages/kv_int8/kv_q4/kv_hybrid, so we set those
+         // fields directly, replicating kv_plan's arithmetic (layer.cpp:634) with the public getters.
++        // W10 S1-KV: the per-layer plan's formats; validated at startup, so this parse cannot fail here.  The fake
++        // states must carry each ordinal's own format, or the split search would size every layer with --kv.
++        strata::core::QsaKvMixPlan kv_mix;
++        std::string kv_mix_err;
++        strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), kv_mix, kv_mix_err);
+         auto chunk_bytes = [&](int64_t lb, int64_t c) -> uint64_t {
+             strata::core::qsa_set_kv_resident(o.kv_resident);
+             const strata::kernels::QsaShapes s = strata::core::qsa_shapes(g);
+@@ -8397,9 +8414,15 @@ int main(int argc, char** argv) {
+                 qs[(size_t) j].max_cells = o.max_context;
+                 qs[(size_t) j].kv_mode = mode;
+                 qs[(size_t) j].n_pages = pages;
+-                qs[(size_t) j].kv_int8 = i8;
+-                qs[(size_t) j].kv_q4 = q4;
+-                qs[(size_t) j].kv_hybrid = hyb;
++                const int fmt = kv_mix.active && j < kv_mix.n_qsa ? kv_mix.fmt[(size_t) j] : -1;
++                if (fmt >= 0)   // W10 S1-KV: the plan names this ordinal's format
++                    strata::core::qsa_kv_mix_fmt_bools(fmt, qs[(size_t) j].kv_int8, qs[(size_t) j].kv_fp8,
++                                                       qs[(size_t) j].kv_q4, qs[(size_t) j].kv_hybrid);
++                else {
++                    qs[(size_t) j].kv_int8 = i8;
++                    qs[(size_t) j].kv_q4 = q4;
++                    qs[(size_t) j].kv_hybrid = hyb;
++                }
+             }
+             strata::core::SessionState ss{};
+             ss.max_cells = o.max_context;
+@@ -9047,9 +9070,19 @@ int main(int argc, char** argv) {
+                                       !(std::getenv("STRATA_SHARED_KV_POOL") != nullptr &&
+                                         std::getenv("STRATA_SHARED_KV_POOL")[0] == '0')) ||
+                                      kqp_cuda_24gb_skv;
+-        const bool shared_kv_want = (strata::core::shared_kv_pool_enabled() || kqp_skv_default) && o.serve && o.batch >= 2 &&
+-                                    o.kv_resident <= 0 && !strata::core::qsa_kv_elastic() && !split_same &&
+-                                    g.n_qsa_layers() > 0;
++        strata::core::QsaKvMixPlan skv_mix;
++        std::string skv_mix_err;
++        strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), skv_mix, skv_mix_err);
++        const bool skv_base_want = (strata::core::shared_kv_pool_enabled() || kqp_skv_default) && o.serve && o.batch >= 2 &&
++                                   o.kv_resident <= 0 && !strata::core::qsa_kv_elastic() && !split_same &&
++                                   g.n_qsa_layers() > 0;
++        // W10 S1-KV: the shared pool is one arena with one format for every layer; a per-layer plan needs each
++        // layer's own pools, so the plan turns the pool off - said out loud, since it is usually an auto-default.
++        if (skv_base_want && skv_mix.active)
++            std::fprintf(stderr, "strata generate: note: STRATA_Q4_KV_MIX '%s' is active - the shared KV pool is off "
++                                 "for this run (one arena holds one format; the plan needs each layer's own)\n",
++                         skv_mix.spec.c_str());
++        const bool shared_kv_want = skv_base_want && !skv_mix.active;
+         int64_t shared_kv_cells = 0;
+         if (shared_kv_want) {
+             const int64_t env_cells = strata::core::shared_kv_pool_cells_env();
+diff --git a/engine/src/q4lite/attn_tests/CMakeLists.txt b/engine/src/q4lite/attn_tests/CMakeLists.txt
+index 98237ef76..641876cba 100644
+--- a/engine/src/q4lite/attn_tests/CMakeLists.txt
++++ b/engine/src/q4lite/attn_tests/CMakeLists.txt
+@@ -19,3 +19,8 @@ set_source_files_properties(${Q4_MIXER_FASTMATH} PROPERTIES COMPILE_OPTIONS "--u
+ 
+ add_executable(q4_attn_test ${engine_root}/tests/q4lite/q4_attn_test.cu)
+ target_link_libraries(q4_attn_test PRIVATE q4k)
++
++# W10 S1-KV: the per-layer KV plan parser (q4_kv_plan.hpp) - CPU-only checks; the plan header and attn_parse_kv_format
++# are inline, so this test links without q4k (whose q4_attn.cu object pulls the Blackwell / R9700 / SealKV codecs)
++add_executable(q4_kv_plan_test ${engine_root}/tests/q4lite/q4_kv_plan_test.cu)
++target_include_directories(q4_kv_plan_test PRIVATE ${engine_root}/include ${engine_root}/src/q4lite ${engine_root}/third_party/ggml)
+diff --git a/engine/src/q4lite/q4_attn.cu b/engine/src/q4lite/q4_attn.cu
+index 4ce25a2e6..e1dc847cc 100644
+--- a/engine/src/q4lite/q4_attn.cu
++++ b/engine/src/q4lite/q4_attn.cu
+@@ -193,13 +193,16 @@ K::QsaAttnPools pools_of(const AttnState& st) {
+     p.k_pool = st.k_pool;
+     p.v_pool = st.v_pool;
+     p.page_table = st.page_table;
+-    if (st.kv_fmt != kKvFp16) {   // --kv int8 | fp8 | k8v4 (p.fp8 took the process-wide switch when p was built)
++    if (st.kv_fmt != kKvFp16) {   // --kv int8 | fp8 | k8v4 (p.fp8 below is per-state; k8v4's K stays int8)
+         p.k_q = st.k_q;
+         p.v_q = st.v_q;
+         p.k_scale = st.k_scale;
+         p.v_scale = st.v_scale;
+         p.v_q4 = st.v_q4;
+         p.k_q4 = st.k_q4;
++#if defined(STRATA_KV_FP8)
++        p.fp8 = (st.kv_fmt == kKvFp8);   // W10 S1-KV: the per-layer KV plan overrides the process-wide switch
++#endif
+     }
+     return p;
+ }
+@@ -234,8 +237,9 @@ void kv_append_fmt(const AttnShape& s, const AttnState& st, AttnScratch& sc, con
+     const bool one = N == 1;
+     const int32_t* d_steps = steps;
+     if (st.kv_fmt == kKvInt8 || st.kv_fmt == kKvFp8) {
+-        if (one) K::kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, d_steps, k, v, q, stream);
+-        else K::kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, steps, K::kStepCount, k, v, s.kv_width(), N, q, stream, nullptr);
++        const bool fp8 = st.kv_fmt == kKvFp8;   // W10 S1-KV: per-layer, not the process-wide switch
++        if (one) K::kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, d_steps, k, v, q, stream, nullptr, fp8);
++        else K::kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, steps, K::kStepCount, k, v, s.kv_width(), N, q, stream, nullptr, fp8);
+     } else if (st.kv_fmt == kKvQ4) {   // q4_0: K and V rotated (K in place in sc.k, V into sc.v_rot), the queries are rotated by the caller
+         K::fwht256_cuda(k, sc.k, (int64_t) (one ? 1 : N) * s.nkv, stream);
+         K::fwht256_cuda(v, sc.v_rot, (int64_t) (one ? 1 : N) * s.nkv, stream);
+@@ -243,11 +247,11 @@ void kv_append_fmt(const AttnShape& s, const AttnState& st, AttnScratch& sc, con
+         else K::kv_append_q4_steps(st.k_q4, st.v_q4, st.page_table, steps, K::kStepCount, N, sc.k, sc.v_rot, q, stream);
+     } else {   // k8v4: int8 K (unrotated, so the scores stay exact; both halves of the call write K's array) + rotated q4_0 V
+         if (one) {
+-            K::kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, d_steps, k, k, q, stream);
++            K::kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, d_steps, k, k, q, stream, nullptr, false);   // k8v4's K is int8 by design (W10 S1-KV: explicit)
+             K::fwht256_cuda(v, sc.v_rot, (int64_t) s.nkv, stream);
+             K::kv_append_q4_step(st.v_q4, st.v_q4, st.page_table, d_steps, sc.v_rot, sc.v_rot, q, stream);
+         } else {
+-            K::kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, steps, K::kStepCount, k, k, s.kv_width(), N, q, stream, nullptr);
++            K::kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, steps, K::kStepCount, k, k, s.kv_width(), N, q, stream, nullptr, false);   // k8v4's K is int8 by design (W10 S1-KV: explicit, so a mixed per-layer plan cannot leak fp8 here)
+             K::fwht256_cuda(v, sc.v_rot, (int64_t) N * s.nkv, stream);
+             K::kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, steps, K::kStepCount, N, sc.v_rot, sc.v_rot, q, stream);
+         }
+@@ -355,54 +359,45 @@ bool attn_set_kv_format(int fmt) {
+     return true;
+ }
+ int attn_kv_format() { return g_kv_fmt; }
+-bool attn_parse_kv_format(const char* name, int& fmt) {
+-    const std::string n = name ? name : "";
+-    if (n == "fp16") fmt = kKvFp16;
+-    else if (n == "int8") fmt = kKvInt8;
+-    else if (n == "fp8") fmt = kKvFp8;
+-    else if (n == "k8v4") fmt = kKvK8V4;
+-    else if (n == "q4_0" || n == "q4") fmt = kKvQ4;
+-    else if (n == "seal4") fmt = kKvSeal4;
+-    else if (n == "seal2") fmt = kKvSeal2;
+-    else return false;
+-    return true;
+-}
++// W10 S1-KV: attn_parse_kv_format moved to q4_attn.hpp as an inline function (the KV-plan parser and its test link without this object)
+ const char* attn_kv_format_name(int fmt) {
+     return fmt == kKvInt8 ? "int8" : fmt == kKvFp8 ? "fp8" : fmt == kKvK8V4 ? "k8v4" :
+            fmt == kKvQ4 ? "q4_0" : fmt == kKvSeal4 ? "seal4" : fmt == kKvSeal2 ? "seal2" : "fp16";
+ }
+-size_t attn_state_bytes(const AttnShape& s, int max_ctx) {
++size_t attn_state_bytes(const AttnShape& s, int max_ctx) { return attn_state_bytes(s, max_ctx, g_kv_fmt); }
++size_t attn_state_bytes(const AttnShape& s, int max_ctx, int fmt) {   // W10 S1-KV: fmt overload (the per-layer KV plan); the wrapper keeps g_kv_fmt
+     const size_t pages = (size_t) max_ctx / 4;
+-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+-    return kv_pool_bytes(s, pages, g_kv_fmt) + seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 +
++    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
++    return kv_pool_bytes(s, pages, fmt) + seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 +
+            halo_ix_extra_bytes(pages) + ward_ix_extra_bytes(max_ctx);
+ }
+ 
+-bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o) {
++bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o) { return attn_state_assign(s, max_ctx, base, o, g_kv_fmt); }
++bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o, int fmt) {
+     if (!base || max_ctx % 4 != 0 || max_ctx < 8) return false;
+     const size_t pages = (size_t) max_ctx / 4;
+     uint8_t* p = (uint8_t*) base;
+     o.max_ctx = max_ctx;
+-    o.kv_fmt = g_kv_fmt;
++    o.kv_fmt = fmt;
+     {
+         const size_t cells = pages * s.nkv * 4;
+-        if (g_kv_fmt == kKvFp16) {
++        if (fmt == kKvFp16) {
+             o.k_pool = (uint16_t*) p; p += al16(cells * s.hd * 2);
+             o.v_pool = (uint16_t*) p; p += al16(cells * s.hd * 2);
+-        } else if (kv_is_seal(g_kv_fmt)) {
+-            const int bits = kv_seal_bits(g_kv_fmt);
++        } else if (kv_is_seal(fmt)) {
++            const int bits = kv_seal_bits(fmt);
+             const size_t seal_blocks = (pages * 4 + kSealBlockToks - 1) / kSealBlockToks;
+             const size_t one = al16(seal_blocks * s.nkv * (s.hd / 128) * sealkv_block_bytes(bits));
+             uint8_t* kp = p; p += one;
+             uint8_t* vp = p; p += one;
+             sealkv_assign_aux(o.seal, kp, vp, p, s.nkv, s.hd, bits);
+             p += sealkv_aux_bytes(s.nkv, s.hd);
+-        } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
++        } else if (fmt == kKvInt8 || fmt == kKvFp8) {
+             o.k_q = (int8_t*) p;      p += al16(cells * s.hd);
+             o.v_q = (int8_t*) p;      p += al16(cells * s.hd);
+             o.k_scale = (uint16_t*) p; p += al16(cells * (s.hd / 64) * 2);
+             o.v_scale = (uint16_t*) p; p += al16(cells * (s.hd / 64) * 2);
+-        } else if (g_kv_fmt == kKvQ4) {
++        } else if (fmt == kKvQ4) {
+             o.k_q4 = (uint8_t*) p;    p += al16(cells * K::kv_q4_bytes_per_head(s.hd));
+             o.v_q4 = (uint8_t*) p;    p += al16(cells * K::kv_q4_bytes_per_head(s.hd));
+         } else {
+@@ -436,38 +431,44 @@ bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o
+ }
+ 
+ // Q4-ELASTIC: the same state with the K and V pools given from outside (virtual ranges mapped as the context grows, q4_kv_elastic.hpp); the rest is carved from base
+-size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx) {
++size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx) { return attn_state_bytes_ext(s, max_ctx, g_kv_fmt); }
++size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx, int fmt) {
+     const size_t pages = (size_t) max_ctx / 4;
+-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
++    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+     return seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 + halo_ix_extra_bytes(pages) + ward_ix_extra_bytes(max_ctx);
+ }
+ 
+-size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx) {
++size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx) { return attn_state_bytes_ext_ix(s, max_ctx, g_kv_fmt); }
++size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx, int fmt) {
+     const size_t pages = (size_t) max_ctx / 4;
+-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
++    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+     return seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + 16 + ward_ix_extra_bytes(max_ctx);
+ }
+ 
+-int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]) {
++int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]) { return attn_kv_pool_specs(s, max_ctx, out, g_kv_fmt); }
++int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4], int fmt) {
+     const uint64_t pos = (uint64_t) max_ctx;
+     const uint64_t nkv = (uint64_t) s.nkv, hd = (uint64_t) s.hd;
+     auto put = [&](int i, uint64_t per_cell) { out[i].per_cell = per_cell; out[i].full = per_cell * pos; };
+     const uint64_t scale = nkv * (hd / 64) * 2, q4 = nkv * (uint64_t) K::kv_q4_bytes_per_head(s.hd);
+-    if (g_kv_fmt == kKvFp16) { put(0, nkv * hd * 2); put(1, nkv * hd * 2); return 2; }
+-    if (kv_is_seal(g_kv_fmt)) {
+-        const uint64_t per = (uint64_t) sealkv_per_cell_bytes(s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
++    if (fmt == kKvFp16) { put(0, nkv * hd * 2); put(1, nkv * hd * 2); return 2; }
++    if (kv_is_seal(fmt)) {
++        const uint64_t per = (uint64_t) sealkv_per_cell_bytes(s.nkv, s.hd, kv_seal_bits(fmt));
+         const uint64_t pos16 = ((pos + kSealBlockToks - 1) / kSealBlockToks) * kSealBlockToks;
+         out[0].per_cell = per; out[0].full = per * pos16;
+         out[1].per_cell = per; out[1].full = per * pos16;
+         return 2;
+     }
+-    if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) { put(0, nkv * hd); put(1, nkv * hd); put(2, scale); put(3, scale); return 4; }
+-    if (g_kv_fmt == kKvQ4) { put(0, q4); put(1, q4); return 2; }
++    if (fmt == kKvInt8 || fmt == kKvFp8) { put(0, nkv * hd); put(1, nkv * hd); put(2, scale); put(3, scale); return 4; }
++    if (fmt == kKvQ4) { put(0, q4); put(1, q4); return 2; }
+     put(0, nkv * hd); put(1, scale); put(2, q4); return 3;   // k8v4: K int8 + its scales, V q4_0
+ }
+ 
+ int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix) {
+-    const int n = attn_kv_pool_specs(s, max_ctx, out);
++    return attn_kv_pool_specs_ext(s, max_ctx, out, elastic_ix, g_kv_fmt);
++}
++int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix, int fmt) {
++    const int n = attn_kv_pool_specs(s, max_ctx, out, fmt);
+     if (elastic_ix) {
+         // ix_pooled: 1 float[ixd] per 4-token block -> ixd bytes per cell (512 B per 4-token page = 128 B/cell).
+         // Reserve +64 blocks (32 KiB) extra so ix_pooled[n_bid] tail & TC 16-block score tiles never fault on 2 MiB boundaries (e.g. 16384 cells)!
+@@ -480,22 +481,25 @@ int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], b
+ }
+ 
+ bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& o) {
++    return attn_state_assign_ext(s, max_ctx, base, pools, n_pools, o, g_kv_fmt);
++}
++bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& o, int fmt) {
+     KvPoolSpec sp[4];
+-    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs(s, max_ctx, sp)) return false;
++    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs(s, max_ctx, sp, fmt)) return false;
+     const size_t pg = (size_t) max_ctx / 4;
+     uint8_t* p = (uint8_t*) base;
+     o.max_ctx = max_ctx;
+-    o.kv_fmt = g_kv_fmt;
++    o.kv_fmt = fmt;
+     o.ix_elastic = false;
+     o.ix_init_pages = 0;
+-    if (g_kv_fmt == kKvFp16) {
++    if (fmt == kKvFp16) {
+         o.k_pool = (uint16_t*) pools[0]; o.v_pool = (uint16_t*) pools[1];
+-    } else if (kv_is_seal(g_kv_fmt)) {
+-        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
++    } else if (kv_is_seal(fmt)) {
++        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(fmt));
+         p += sealkv_aux_bytes(s.nkv, s.hd);
+-    } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
++    } else if (fmt == kKvInt8 || fmt == kKvFp8) {
+         o.k_q = (int8_t*) pools[0]; o.v_q = (int8_t*) pools[1]; o.k_scale = (uint16_t*) pools[2]; o.v_scale = (uint16_t*) pools[3];
+-    } else if (g_kv_fmt == kKvQ4) {
++    } else if (fmt == kKvQ4) {
+         o.k_q4 = pools[0]; o.v_q4 = pools[1];
+     } else {
+         o.k_q = (int8_t*) pools[0]; o.k_scale = (uint16_t*) pools[1]; o.v_q4 = pools[2];
+@@ -525,22 +529,25 @@ bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t*
+ }
+ 
+ bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& o) {
++    return attn_state_assign_ext_ix(s, max_ctx, base, pools, n_pools, init_cells, o, g_kv_fmt);
++}
++bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& o, int fmt) {
+     KvPoolSpec sp[5];
+-    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs_ext(s, max_ctx, sp, true)) return false;
++    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs_ext(s, max_ctx, sp, true, fmt)) return false;
+     const size_t pg = (size_t) max_ctx / 4;
+     uint8_t* p = (uint8_t*) base;
+     o.max_ctx = max_ctx;
+-    o.kv_fmt = g_kv_fmt;
++    o.kv_fmt = fmt;
+     o.ix_elastic = true;
+     o.ix_init_pages = std::max(1, std::min(max_ctx / 4, (init_cells + 3) / 4));
+-    if (g_kv_fmt == kKvFp16) {
++    if (fmt == kKvFp16) {
+         o.k_pool = (uint16_t*) pools[0]; o.v_pool = (uint16_t*) pools[1];
+-    } else if (kv_is_seal(g_kv_fmt)) {
+-        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
++    } else if (kv_is_seal(fmt)) {
++        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(fmt));
+         p += sealkv_aux_bytes(s.nkv, s.hd);
+-    } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
++    } else if (fmt == kKvInt8 || fmt == kKvFp8) {
+         o.k_q = (int8_t*) pools[0]; o.v_q = (int8_t*) pools[1]; o.k_scale = (uint16_t*) pools[2]; o.v_scale = (uint16_t*) pools[3];
+-    } else if (g_kv_fmt == kKvQ4) {
++    } else if (fmt == kKvQ4) {
+         o.k_q4 = pools[0]; o.v_q4 = pools[1];
+     } else {
+         o.k_q = (int8_t*) pools[0]; o.k_scale = (uint16_t*) pools[1]; o.v_q4 = pools[2];
+diff --git a/engine/src/q4lite/q4_attn.hpp b/engine/src/q4lite/q4_attn.hpp
+index ed085eab6..794e68f91 100644
+--- a/engine/src/q4lite/q4_attn.hpp
++++ b/engine/src/q4lite/q4_attn.hpp
+@@ -74,7 +74,19 @@ enum AttnKvFormat : int { kKvFp16 = 0, kKvInt8 = 1, kKvFp8 = 2, kKvK8V4 = 3, kKv
+ // kernels' E4M3 switch.  Returns false for an unknown value.
+ bool attn_set_kv_format(int fmt);
+ int attn_kv_format();
+-bool attn_parse_kv_format(const char* name, int& fmt);   // fp16 | int8 | fp8 | k8v4 | q4_0
++// W10 S1-KV: inline in the header so the KV-plan parser (q4_kv_plan.hpp) and its test link without the mixer objects
++inline bool attn_parse_kv_format(const char* name, int& fmt) {
++    const std::string n = name ? name : "";
++    if (n == "fp16") fmt = kKvFp16;
++    else if (n == "int8") fmt = kKvInt8;
++    else if (n == "fp8") fmt = kKvFp8;
++    else if (n == "k8v4") fmt = kKvK8V4;
++    else if (n == "q4_0" || n == "q4") fmt = kKvQ4;
++    else if (n == "seal4") fmt = kKvSeal4;
++    else if (n == "seal2") fmt = kKvSeal2;
++    else return false;
++    return true;
++}
+ const char* attn_kv_format_name(int fmt);
+ size_t attn_state_bytes(const AttnShape& s, int max_ctx);               // all of the above (16 B aligned parts)
+ bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& out);   // carve; also fills the page table (needs a stream sync by the caller)
+@@ -86,6 +98,15 @@ int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]);   //
+ int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix);
+ bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& out);
+ bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& out);
++// W10 S1-KV: the same eight with an explicit KV format (the per-layer plan of q4_kv_plan.hpp); the signatures above keep the process-wide g_kv_fmt
++size_t attn_state_bytes(const AttnShape& s, int max_ctx, int fmt);
++bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& out, int fmt);
++size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx, int fmt);
++size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx, int fmt);
++int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4], int fmt);
++int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix, int fmt);
++bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& out, int fmt);
++bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& out, int fmt);
+ // STRATA_HALO_Q4: paged-arena metadata only (reuses external shared KV pools + external slot page_table; paged = true)
+ size_t attn_state_bytes_paged_meta(const AttnShape& s, int max_ctx);
+ bool attn_state_assign_paged(const AttnShape& s, int max_ctx, void* meta_base, uint8_t* const* pools, int n_pools, int32_t* ext_page_table, AttnState& out);
+diff --git a/engine/src/q4lite/q4_kv_plan.hpp b/engine/src/q4lite/q4_kv_plan.hpp
+new file mode 100644
+index 000000000..7b6879250
+--- /dev/null
++++ b/engine/src/q4lite/q4_kv_plan.hpp
+@@ -0,0 +1,134 @@
++// src/q4lite/q4_kv_plan.hpp - the per-layer KV format plan of the q4lite attention layers (wave W10 S1-KV, task S1-KV-2026-12-22).
++//
++// Today the KV dtype is one per run: --kv sets g_kv_fmt process-wide (q4_attn.cu) and every attention layer carves its
++// pools from it.  AttnState.kv_fmt is already a per-layer field and the read launchers already look at it - this header
++// adds the missing piece: WHICH attention layer gets WHICH format, from the env gate STRATA_Q4_KV_MIX.
++//
++// Spec grammar (comma-separated items, attention-layer indices 0..n_attn-1):
++//     fp8                      every layer fp8
++//     fp8@0-15,int8@16-25      ranges; a bare fmt covers all layers, an item may not overlap an earlier one
++// Allowed fmts: fp16 | int8 | fp8 | k8v4 | q4_0 (seal4 / seal2 are refused: their aux state is not per-layer).
++// fp8 needs a build with STRATA_KV_FP8 (kKvFp8Built).  Empty env, "0" or a parse failure -> plan inactive (the caller
++// keeps the process-wide fmt, byte-identical to the code as it was).
++#pragma once
++
++#include "q4_attn.hpp"
++#include "strata/kernels/kv_fp8.hpp"
++#include "strata/kernels/kv_q4.hpp"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace strata::q4lite {
++
++struct Q4KvPlan {
++    bool active = false;
++    std::string spec;      // the env value it was parsed from
++    std::vector<int> fmt;  // per attention layer index (0..n_attn-1), AttnKvFormat values
++    int n_attn = 0;
++};
++
++// KV bytes per token of one attention layer for a format (the elastic pools' per-cell cost, page 4 cells):
++// fp16 2 x nkv x hd x 2 B; int8 / fp8 2 x nkv x hd B of codes + 2 x nkv x (hd / 64) x 2 B of scales; q4_0 2 x per-head
++// q4_0; k8v4 int8 K + its scales + q4_0 V.  Same arithmetic as kv_pool_bytes() per position.
++inline size_t q4_kv_bytes_per_token(const AttnShape& s, int fmt) {
++    const size_t nkv = (size_t) s.nkv, hd = (size_t) s.hd;
++    switch (fmt) {
++        case kKvInt8:
++        case kKvFp8: return 2 * nkv * hd + 2 * nkv * (hd / 64) * 2;
++        case kKvQ4: return 2 * nkv * strata::kernels::kv_q4_bytes_per_head(s.hd);
++        case kKvK8V4: return nkv * hd + nkv * (hd / 64) * 2 + nkv * strata::kernels::kv_q4_bytes_per_head(s.hd);
++        default: return 2 * nkv * hd * 2;   // fp16 (and the seal formats, which the plan refuses anyway)
++    }
++}
++
++inline bool q4_kv_plan_parse_item(const std::string& item, int n_attn, std::vector<int>& fmt, std::string& err) {
++    const size_t at = item.find('@');
++    std::string name = item.substr(0, at);
++    int f = -1;
++    if (!attn_parse_kv_format(name.c_str(), f)) { err = "unknown KV format '" + name + "'"; return false; }
++    if (f == kKvSeal4 || f == kKvSeal2) { err = "seal formats are not per-layer (" + name + ")"; return false; }
++    if (f == kKvFp8 && !strata::kernels::kKvFp8Built) { err = "fp8 is not built into this geometry"; return false; }
++    int lo = 0, hi = n_attn - 1;
++    if (at != std::string::npos) {
++        const std::string rng = item.substr(at + 1);
++        const size_t dash = rng.find('-');
++        if (dash == std::string::npos) { err = "range '" + rng + "' needs lo-hi"; return false; }
++        try {
++            lo = std::stoi(rng.substr(0, dash));
++            hi = std::stoi(rng.substr(dash + 1));
++        } catch (const std::exception&) { err = "range '" + rng + "' is not numeric"; return false; }
++        if (lo < 0 || hi >= n_attn || lo > hi) { err = "range '" + rng + "' outside 0.." + std::to_string(n_attn - 1); return false; }
++    }
++    for (int i = lo; i <= hi; ++i) {
++        if (fmt[i] >= 0) { err = "layer " + std::to_string(i) + " is covered twice"; return false; }
++        fmt[i] = f;
++    }
++    return true;
++}
++
++inline bool q4_kv_plan_parse(const std::string& spec, int n_attn, Q4KvPlan& out, std::string& err) {
++    out = Q4KvPlan();
++    out.spec = spec;
++    out.n_attn = n_attn;
++    if (n_attn <= 0) return true;   // no attention layers: nothing to plan
++    out.fmt.assign((size_t) n_attn, -1);
++    size_t pos = 0;
++    while (pos <= spec.size()) {
++        const size_t comma = spec.find(',', pos);
++        const std::string item = spec.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
++        // trim spaces
++        size_t a = 0, b = item.size();
++        while (a < b && isspace((unsigned char) item[a])) ++a;
++        while (b > a && isspace((unsigned char) item[b - 1])) --b;
++        const std::string tok = item.substr(a, b - a);
++        if (!tok.empty() && !q4_kv_plan_parse_item(tok, n_attn, out.fmt, err)) return false;
++        if (comma == std::string::npos) break;
++        pos = comma + 1;
++    }
++    for (int i = 0; i < n_attn; ++i)
++        if (out.fmt[i] < 0) { err = "attention layer " + std::to_string(i) + " has no format"; return false; }
++    out.active = true;
++    return true;
++}
++
++// the lazy env getter: STRATA_Q4_KV_MIX is read once per process; the parse runs on the first apply (n_attn is known
++// only at engine init).  Returns false with err on a bad spec; an empty / "0" env leaves the plan inactive.
++inline bool q4_kv_plan_apply(int n_attn, Q4KvPlan& out, std::string& err) {
++    static std::string spec;
++    static bool read = false;
++    if (!read) {
++        const char* v = std::getenv("STRATA_Q4_KV_MIX");
++        if (v) spec = v;
++        read = true;
++    }
++    out = Q4KvPlan();
++    if (spec.empty() || spec == "0" || strcmp(spec.c_str(), "off") == 0) return true;
++    out.spec = spec;
++    out.n_attn = n_attn;
++    out.fmt.assign((size_t) std::max(n_attn, 0), -1);
++    size_t pos = 0;
++    while (pos <= spec.size()) {
++        const size_t comma = spec.find(',', pos);
++        const std::string item = spec.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
++        size_t a = 0, b = item.size();
++        while (a < b && isspace((unsigned char) item[a])) ++a;
++        while (b > a && isspace((unsigned char) item[b - 1])) --b;
++        const std::string tok = item.substr(a, b - a);
++        if (!tok.empty() && !q4_kv_plan_parse_item(tok, n_attn, out.fmt, err)) return false;
++        if (comma == std::string::npos) break;
++        pos = comma + 1;
++    }
++    if (n_attn > 0)
++        for (int i = 0; i < n_attn; ++i)
++            if (out.fmt[i] < 0) { err = "attention layer " + std::to_string(i) + " has no format"; return false; }
++    out.active = n_attn > 0;
++    return true;
++}
++
++}  // namespace strata::q4lite
+\ No newline at end of file
+diff --git a/engine/src/q4lite/q4_mixers_fn.cu b/engine/src/q4lite/q4_mixers_fn.cu
+index ea44a52b8..08680f82b 100644
+--- a/engine/src/q4lite/q4_mixers_fn.cu
++++ b/engine/src/q4lite/q4_mixers_fn.cu
+@@ -15,6 +15,7 @@
+ #include "q4_radix_arena.hpp"
+ #include "q4_router.hpp"
+ #include "q4_kv_elastic.hpp"
++#include "q4_kv_plan.hpp"
+ #include "q4_verify_bw.hpp"
+ #include "q4_r9700.hpp"
+ #include "q4_verify_r9700.hpp"
+@@ -22,6 +23,7 @@
+ #include "ling32_kernels.hpp"
+ 
+ #include <algorithm>
++#include <array>
+ #include <condition_variable>
+ #include <cstdio>
+ #include <functional>
+@@ -71,6 +73,24 @@ public:
+             kv_fmt = StrixRadixPagedArena::pick_kv_format_for_budget(as_, n_a, S_, max_ctx_, kv_fmt, opt.device);
+         }
+         if (!attn_set_kv_format(kv_fmt)) { err = "unknown --kv format"; return false; }
++        // W10 S1-KV: the per-layer KV plan (STRATA_Q4_KV_MIX).  Inactive => every layer keeps the process-wide kv_fmt
++        // (byte-identical to the code as it was).  The radix paged arena is process-wide: a plan there is a warning, not an error.
++        Q4KvPlan kv_plan;
++        {
++            std::string perr;
++            if (!q4_kv_plan_apply(n_a, kv_plan, perr)) { err = "STRATA_Q4_KV_MIX: " + perr; return false; }
++            if (kv_plan.active) {
++                if (use_radix_) {
++                    std::fprintf(stderr, "[q4lite] warning: STRATA_Q4_KV_MIX ignored: the radix paged arena is process-wide\n");
++                    kv_plan.active = false;
++                } else {
++                    size_t b0 = 0, b1 = 0;
++                    for (int a = 0; a < n_a; ++a) { b0 += q4_kv_bytes_per_token(as_, kv_fmt); b1 += q4_kv_bytes_per_token(as_, kv_plan.fmt[a]); }
++                    std::fprintf(stderr, "[q4lite] KV plan '%s': %d attention layers, KV pools %zu -> %zu B/token\n",
++                                 kv_plan.spec.c_str(), n_a, b0, b1);
++                }
++            }
++        }
+         if (!attn_global_init(as_, max_ctx_, err)) return false;
+         global_ = true;
+         gdn_.assign(nl * T_ * S_, {});
+@@ -99,18 +119,52 @@ public:
+         device_ = opt.device;
+         elastic_ix_ = (ke_ != nullptr) && (bw::elastic_on(opt.device) || q4_elastic_ix_enabled());
+         const int kv_init_eff = std::min(opt.kv_init_cells, max_ctx_);
+-        const size_t attn_st_b = use_radix_ ? attn_state_bytes_paged_meta(as_, max_ctx_)
+-                                            : (ke_ ? (elastic_ix_ ? attn_state_bytes_ext_ix(as_, max_ctx_) : attn_state_bytes_ext(as_, max_ctx_)) : attn_state_bytes(as_, max_ctx_));
+-        size_t per_attn = al(attn_st_b) + al((size_t) (2 * as_.hd + 2 * as_.ixd) * 4) + al(attn_verify_bytes(as_, max_ver_n_));
+-        int x_g = 0, x_a = 0;   // the Loop's extra slots
++        // W10 S1-KV: per attention slot (take order: slot 0's layers in il order, then the Loop's extras) the size,
++        // the format and the elastic pool specs.  An inactive plan => every entry is the uniform size it was.
++        std::vector<int> attn_ord((size_t) nl, -1);
++        { int o = 0; for (int il = 0; il < nl; ++il) if (c.is_full[il]) attn_ord[il] = o++; }
++        std::vector<size_t> plan_st_b;
++        std::vector<int> plan_np;
++        std::vector<std::array<KvPoolSpec, 5>> plan_sp;
++        std::vector<size_t> plan_base;
++        {
++            std::vector<int> ords;
++            for (int il = 0; il < nl; ++il) if (c.is_full[il]) ords.push_back(attn_ord[il]);
++            for (int p = 1; p < T_; ++p)
++                for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il)
++                    if (c.is_full[il]) ords.push_back(attn_ord[il]);
++            size_t base = 0;
++            for (int ord : ords) {
++                plan_base.push_back(base);
++                const int fmt_a = kv_plan.active ? kv_plan.fmt[ord] : kv_fmt;
++                plan_st_b.push_back(use_radix_ ? attn_state_bytes_paged_meta(as_, max_ctx_)
++                                               : (ke_ ? (elastic_ix_ ? attn_state_bytes_ext_ix(as_, max_ctx_, fmt_a)
++                                                                     : attn_state_bytes_ext(as_, max_ctx_, fmt_a))
++                                                      : attn_state_bytes(as_, max_ctx_, fmt_a)));
++                if (ke_) {
++                    plan_sp.emplace_back();
++                    plan_np.push_back(attn_kv_pool_specs_ext(as_, max_ctx_, plan_sp.back().data(), elastic_ix_, fmt_a));
++                    base += (size_t) plan_np.back();
++                }
++            }
++            plan_base.push_back(base);
++        }
++        const size_t attn_verify_b = al(attn_verify_bytes(as_, max_ver_n_));
++        size_t per_attn_sum = 0, per_attn_nv_sum = 0;
++        for (size_t i = 0; i < plan_st_b.size(); ++i) {
++            const size_t one = al(plan_st_b[i]) + al((size_t) (2 * as_.hd + 2 * as_.ixd) * 4) + attn_verify_b;
++            per_attn_sum += one;
++            if (i < (size_t) n_a) per_attn_nv_sum += one - attn_verify_b;
++        }
++        int x_g = 0;   // the Loop's extra GDN slots (the extra attention slots are inside per_attn_sum via the plan lists)
+         for (int p = 1; p < T_; ++p)
+-            for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il) (c.is_full[il] ? x_a : x_g)++;
++            for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il) if (!c.is_full[il]) x_g++;
+         // slots 1.. need no verify buffers (MTP runs in slot 0 only)
+-        const size_t per_gdn_nv = per_gdn - al(gdn_verify_bytes(gs_, max_ver_n_)), per_attn_nv = per_attn - al(attn_verify_bytes(as_, max_ver_n_));
++        const size_t per_gdn_nv = per_gdn - al(gdn_verify_bytes(gs_, max_ver_n_));
+         KW_ = (S_ > 1 && !use_batched_) ? std::min(8, S_) : 0;   // worker streams of the batched recurrences (0 when STRATA_HALO_Q4 single-stream batched path is active)
+         const size_t wscr = static_cast<size_t>(KW_) * (al(gdn_scratch_bytes(gs_, 1)) + al(attn_scratch_bytes(as_, 1, max_ctx_)) + al(attn_decode_dev_bytes()));
+-        total = (alias_mix ? mix_union : (proj + gsc + asc)) + al(attn_decode_dev_bytes()) + al(attn_win_dev_bytes(as_)) + per_gdn * (n_g + x_g) + per_attn * (n_a + x_a) +
+-                static_cast<size_t>(S_ - 1) * (per_gdn_nv * n_g + per_attn_nv * n_a) + wscr;
++        total = (alias_mix ? mix_union : (proj + gsc + asc)) + al(attn_decode_dev_bytes()) + al(attn_win_dev_bytes(as_)) + per_gdn * (n_g + x_g) + per_attn_sum +
++                static_cast<size_t>(S_ - 1) * (per_gdn_nv * n_g + per_attn_nv_sum) + wscr;
+         MX_CK(cudaMalloc(&arena_, total), err);
+         arena_bytes_ = total;
+         if (use_radix_) {
+@@ -167,18 +221,16 @@ public:
+             if (!attn_scratch_assign(as_, 1, max_ctx_, take(attn_scratch_bytes(as_, 1, max_ctx_)), wa_[k])) { err = "attn worker scratch"; return false; }
+             if (!attn_decode_dev_assign(take(attn_decode_dev_bytes()), wd_[k])) { err = "attn worker decode buffers"; return false; }
+         }
+-        int n_attn_seen = 0, np = 0;
++        int a_pos = 0;   // W10 S1-KV: position in the plan lists (slot 0's attention layers in il order, then the Loop's extras)
+         if (ke_) {   // Q4-ELASTIC: 2..5 virtual pools (K, V [, scales] [, elastic ix_pooled]) per attention layer, the first kv_init_cells mapped now
+-            KvPoolSpec sp[5];
+-            np = attn_kv_pool_specs_ext(as_, max_ctx_, sp, elastic_ix_);
+             std::vector<KvElastic::Pool> pools;
+-            for (int a = 0; a < n_a + x_a; ++a)   // the Loop's extra attention slots are elastic too
+-                for (int j = 0; j < np; ++j) pools.push_back({sp[j].per_cell, sp[j].full, sp[j].extra});
++            for (size_t i = 0; i < plan_st_b.size(); ++i)   // heterogeneous per the plan: the pool index is the prefix sum plan_base
++                for (int j = 0; j < plan_np[i]; ++j) pools.push_back({plan_sp[i][j].per_cell, plan_sp[i][j].full, plan_sp[i][j].extra});
+             if (!ke_->init(pools, kv_init_eff, err)) return false;
+             for (int k = 1; k < S_; ++k) {   // one KvElastic per extra slot: its own virtual pools, grown with that slot's context only
+                 std::vector<KvElastic::Pool> pk;
+                 for (int a = 0; a < n_a; ++a)
+-                    for (int j = 0; j < np; ++j) pk.push_back({sp[j].per_cell, sp[j].full, sp[j].extra});
++                    for (int j = 0; j < plan_np[a]; ++j) pk.push_back({plan_sp[a][j].per_cell, plan_sp[a][j].full, plan_sp[a][j].extra});
+                 if (!kes_[k]->init(pk, kv_init_eff, err)) return false;
+             }
+         }
+@@ -206,6 +258,7 @@ public:
+                 if (!gdn_verify_assign(gs_, take(gdn_verify_bytes(gs_, max_ver_n_)), g.vb, max_ver_n_)) { err = "gdn verify"; return false; }
+             } else {
+                 A& a = attn_[il];
++                const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
+                 if (radix_arena_.active()) {
+                     if (!attn_state_assign_paged(as_, max_ctx_, take(attn_state_bytes_paged_meta(as_, max_ctx_)),
+                                                  radix_arena_.layer_pools(n_attn_radix0), radix_arena_.n_pools_per_layer(),
+@@ -213,13 +266,13 @@ public:
+                     ++n_attn_radix0;
+                 } else if (ke_) {
+                     uint8_t* pl[5];
+-                    for (int j = 0; j < np; ++j) pl[j] = ke_->pool(n_attn_seen * np + j);
++                    for (int j = 0; j < plan_np[a_pos]; ++j) pl[j] = ke_->pool(plan_base[a_pos] + j);
+                     const bool aok = elastic_ix_
+-                        ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
+-                        : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
++                        ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], kv_init_eff, a.st, fmt_a)
++                        : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], a.st, fmt_a);
+                     if (!aok) { err = "attn state"; return false; }
+-                    ++n_attn_seen;
+-                } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state"; return false; }
++                } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[a_pos]), a.st, fmt_a)) { err = "attn state"; return false; }
++                ++a_pos;
+                 float* gam = (float*) take((size_t) (2 * as_.hd + 2 * as_.ixd) * 4);
+                 const AttnLayer& L = m.layers[il].attn;
+                 attn_gamma_1pw(L.q_norm, gam, as_.hd, 0);
+@@ -241,15 +294,16 @@ public:
+                     if (!gdn_verify_assign(gs_, take(gdn_verify_bytes(gs_, max_ver_n_)), g.vb, max_ver_n_)) { err = "gdn verify"; return false; }
+                 } else {
+                     A& a = attn_[sl];
++                    const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
+                     if (ke_) {
+                         uint8_t* pl[5];
+-                        for (int j = 0; j < np; ++j) pl[j] = ke_->pool(n_attn_seen * np + j);
++                        for (int j = 0; j < plan_np[a_pos]; ++j) pl[j] = ke_->pool(plan_base[a_pos] + j);
+                         const bool aok = elastic_ix_
+-                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
+-                            : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
++                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], kv_init_eff, a.st, fmt_a)
++                            : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], a.st, fmt_a);
+                         if (!aok) { err = "attn state"; return false; }
+-                        ++n_attn_seen;
+-                    } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state"; return false; }
++                    } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[a_pos]), a.st, fmt_a)) { err = "attn state"; return false; }
++                    ++a_pos;
+                     a.w = attn_[il].w;
+                     if (!attn_verify_assign(as_, take(attn_verify_bytes(as_, max_ver_n_)), a.vb, max_ver_n_)) { err = "attn verify"; return false; }
+                 }
+@@ -265,20 +319,20 @@ public:
+                     g.w = gdn_[il].w;
+                 } else {
+                     A& a = attn_[sl];
++                    const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
+                     if (radix_arena_.active()) {
+                         if (!attn_state_assign_paged(as_, max_ctx_, take(attn_state_bytes_paged_meta(as_, max_ctx_)),
+                                                      radix_arena_.layer_pools(n_seen), radix_arena_.n_pools_per_layer(),
+                                                      radix_arena_.slot_page_table(k), a.st)) { err = "attn state (slot paged)"; return false; }
+-                        ++n_seen;
+                     } else if (ke_) {
+                         uint8_t* pl[5];
+-                        for (int j = 0; j < np; ++j) pl[j] = kes_[k]->pool(n_seen * np + j);
++                        for (int j = 0; j < plan_np[n_seen]; ++j) pl[j] = kes_[k]->pool(plan_base[n_seen] + j);
+                         const bool aok = elastic_ix_
+-                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
+-                            : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
++                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[n_seen]), pl, plan_np[n_seen], kv_init_eff, a.st, fmt_a)
++                            : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[n_seen]), pl, plan_np[n_seen], a.st, fmt_a);
+                         if (!aok) { err = "attn state (slot)"; return false; }
+-                        ++n_seen;
+-                    } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state (slot)"; return false; }
++                    } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[n_seen]), a.st, fmt_a)) { err = "attn state (slot)"; return false; }
++                    ++n_seen;
+                     a.w = attn_[il].w;
+                 }
+             }
+@@ -288,7 +342,8 @@ public:
+         batch_dev_ok_ = false;
+         if (S_ > 1 && T_ == 1 && bw::batch_graph_on(device_)) {
+             const int kvf = attn_kv_format();
+-            const bool fmt_ok = (kvf == kKvFp16 || kvf == kKvInt8 || kvf == kKvFp8);
++            // W10 S1-KV: the batch graph reads one uniform format across the slots; a mixed per-layer plan takes the plain path
++            const bool fmt_ok = !kv_plan.active && (kvf == kKvFp16 || kvf == kKvInt8 || kvf == kKvFp8);
+             if (fmt_ok) {
+                 std::vector<float*> h_gdn_S(static_cast<size_t>(nl_) * S_, nullptr);
+                 std::vector<float*> h_gdn_hist(static_cast<size_t>(nl_) * S_, nullptr);
+diff --git a/engine/sycl/src/kernels/cuda/kv_q8.dp.cpp b/engine/sycl/src/kernels/cuda/kv_q8.dp.cpp
+index c64fc940a..a3eaf3f48 100644
+--- a/engine/sycl/src/kernels/cuda/kv_q8.dp.cpp
++++ b/engine/sycl/src/kernels/cuda/kv_q8.dp.cpp
+@@ -156,7 +156,8 @@ __dpct_inline__ void kv_gather_q8_kernel(
+ 
+ void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                        const int32_t* step, const float* kcur, const float* vcur, const QsaShapes& s, void* stream,
+-                       const KvHostPools* host) {
++                       const KvHostPools* host, bool fp8) {
++    (void) fp8;  // the SYCL kernels have no fp8 path; the parameter keeps this definition matching the shared declaration
+     validate(s, "kv_append_q8");
+     const dpct::dim3 grid((unsigned)s.n_head_kv,
+                           (unsigned)(s.head_dim / KV_Q8_GROUP), 2);
+@@ -194,7 +195,8 @@ void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_
+ 
+ void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
+                         const int32_t* step, int step_stride, const float* kcur, const float* vcur, int cur_stride,
+-                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host) {
++                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host, bool fp8) {
++    (void) fp8;  // the SYCL kernels have no fp8 path; the parameter keeps this definition matching the shared declaration
+     validate(s, "kv_append_q8 (steps)");
+     if (n_tok < 1) return;
+     const dpct::dim3 grid((unsigned)s.n_head_kv,
+@@ -230,7 +232,8 @@ void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v
+ 
+ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_scale, const uint16_t* v_scale,
+                        const int32_t* page_table, const int32_t* ids, const int32_t* step, int64_t max_ids,
+-                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream) {
++                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream, bool fp8) {
++    (void) fp8;  // the SYCL kernels have no fp8 path; the parameter keeps this definition matching the shared declaration
+     validate(s, "kv_gather_q8");
+     if (max_ids <= 0) return;
+     const long long total = max_ids * s.n_head_kv * (s.head_dim / 4);
+diff --git a/engine/tests/q4lite/q4_kv_plan_test.cu b/engine/tests/q4lite/q4_kv_plan_test.cu
+new file mode 100644
+index 000000000..a4609ccd6
+--- /dev/null
++++ b/engine/tests/q4lite/q4_kv_plan_test.cu
+@@ -0,0 +1,86 @@
++// tests/q4lite/q4_kv_plan_test.cu - parser tests of the per-layer KV plan (W10 S1-KV, engine/src/q4lite/q4_kv_plan.hpp).
++// CPU-only logic (no kernels launched); built by engine/src/q4lite/attn_tests next to q4_attn_test.
++//   q4_kv_plan_test            -> "q4_kv_plan_test: PASS (N checks)" and exit 0, or FAIL lines and exit 1
++#include "../../src/q4lite/q4_kv_plan.hpp"
++
++#include <cstdio>
++#include <cstdlib>
++
++using namespace strata::q4lite;
++
++static int g_checks = 0, g_fail = 0;
++static void ck(bool ok, const char* what) {
++    ++g_checks;
++    if (!ok) { std::printf("FAIL: %s\n", what); ++g_fail; }
++}
++
++static void set_env(const char* v) {
++#ifdef _WIN32
++    _putenv_s("STRATA_Q4_KV_MIX", v);
++#else
++    setenv("STRATA_Q4_KV_MIX", v, 1);
++#endif
++}
++
++int main() {
++    // q4_kv_plan_apply caches the env on its FIRST call in the process: the valid-spec call comes first
++    const bool built = strata::kernels::kKvFp8Built;
++    const char* spec = built ? "fp8@0-15,int8@16-25" : "int8@0-15,fp16@16-25";
++    set_env(spec);
++    Q4KvPlan plan;
++    std::string err;
++    ck(q4_kv_plan_apply(26, plan, err), "apply of a valid spec");
++    ck(plan.active && plan.spec == spec && plan.n_attn == 26, "apply activates the plan and keeps the spec");
++    const int first = built ? kKvFp8 : kKvInt8;
++    const int second = built ? kKvInt8 : kKvFp16;
++    bool fmt_ok = true;
++    for (int i = 0; i < 26; ++i) fmt_ok = fmt_ok && (i < 16 ? plan.fmt[i] == first : plan.fmt[i] == second);
++    ck(fmt_ok, "the applied plan carries the per-layer formats");
++
++    // q4_kv_plan_parse: the same grammar without the env
++    {
++        Q4KvPlan p;
++        ck(q4_kv_plan_parse("fp8@0-15,int8@16-25", 26, p, err) && p.active, "parse: two ranges");
++        ck(q4_kv_plan_parse(" fp8@0-12 , int8@13-25 ", 26, p, err) && p.active, "parse: spaces around items are trimmed");
++        ck(q4_kv_plan_parse("int8", 26, p, err) && p.active, "parse: a bare fmt covers every layer");
++        ck(q4_kv_plan_parse("fp16@0-0,int8@1-25", 26, p, err) && p.active && p.fmt[0] == kKvFp16 && p.fmt[1] == kKvInt8,
++           "parse: a one-token range lo-hi with lo == hi (full coverage)");
++        ck(!q4_kv_plan_parse("fp32", 26, p, err), "parse: an unknown fmt is refused");
++        ck(!q4_kv_plan_parse("seal4", 26, p, err), "parse: seal4 is refused (its aux state is not per-layer)");
++        ck(!q4_kv_plan_parse("seal2", 26, p, err), "parse: seal2 is refused");
++        ck(!q4_kv_plan_parse("off", 26, p, err), "parse: 'off' is not a fmt (only the env gate treats it as inactive)");
++        ck(!q4_kv_plan_parse("", 26, p, err), "parse: an empty spec leaves layers uncovered");
++        ck(!q4_kv_plan_parse("fp8@0-2,int8@1-3", 26, p, err), "parse: an overlapping range is refused");
++        ck(!q4_kv_plan_parse("fp8@0-2,int8@4-25", 26, p, err), "parse: a gap (layer 3) is refused");
++        ck(!q4_kv_plan_parse("fp8@0-99", 26, p, err), "parse: a range past the last layer is refused");
++        ck(!q4_kv_plan_parse("fp8@-1-3", 26, p, err), "parse: a negative range start is refused");
++        ck(!q4_kv_plan_parse("fp8@3-1", 26, p, err), "parse: an inverted range is refused");
++        ck(!q4_kv_plan_parse("fp8@0", 26, p, err), "parse: a range needs lo-hi");
++        ck(!q4_kv_plan_parse("fp8@a", 26, p, err), "parse: a non-numeric range is refused");
++        Q4KvPlan p0;
++        ck(q4_kv_plan_parse("fp8", 0, p0, err) && !p0.active, "parse: no attention layers leaves the plan inactive");
++        if (built)
++            ck(q4_kv_plan_parse("fp8", 26, p, err) && p.active && p.fmt[0] == kKvFp8, "parse: fp8 is accepted when the geometry builds it");
++        else
++            ck(!q4_kv_plan_parse("fp8", 26, p, err), "parse: fp8 is refused when the geometry does not build it");
++    }
++
++    // q4_kv_bytes_per_token: the elastic pools' per-cell cost (AttnShape defaults: nkv 2, hd 256)
++    {
++        const AttnShape as;
++        const size_t fp16 = 2048;                                   // 2 x nkv x hd x 2 B
++        const size_t q8 = 2 * 2 * 256 + 2 * 2 * (256 / 64) * 2;     // codes + fp16 scales: 1024 + 32
++        const size_t q4 = 2 * 2 * strata::kernels::kv_q4_bytes_per_head(256);
++        ck(q4_kv_bytes_per_token(as, kKvFp16) == fp16, "bytes: fp16 is 2 x nkv x hd x 2 B");
++        ck(q4_kv_bytes_per_token(as, kKvInt8) == q8, "bytes: int8 is codes + scales");
++        ck(q4_kv_bytes_per_token(as, kKvFp8) == q8, "bytes: fp8 costs the same as int8");
++        ck(q4_kv_bytes_per_token(as, kKvQ4) == q4, "bytes: q4_0 is 2 x per-head q4_0");
++        ck(q4_kv_bytes_per_token(as, kKvK8V4) == (size_t) 2 * 256 + 2 * 4 * 2 + 2 * strata::kernels::kv_q4_bytes_per_head(256),
++           "bytes: k8v4 is int8 K + its scales + q4_0 V");
++        ck(q4_kv_bytes_per_token(as, kKvQ4) < q4_kv_bytes_per_token(as, kKvInt8), "bytes: q4_0 is smaller than int8");
++    }
++
++    if (g_fail) { std::printf("q4_kv_plan_test: FAIL (%d of %d checks)\n", g_fail, g_checks); return 1; }
++    std::printf("q4_kv_plan_test: PASS (%d checks)\n", g_checks);
++    return 0;
++}
+\ No newline at end of file

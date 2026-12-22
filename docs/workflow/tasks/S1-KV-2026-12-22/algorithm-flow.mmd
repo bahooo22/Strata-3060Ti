@@ -1,0 +1,25 @@
+flowchart TD
+  start(["W10 S1-KV: послойный KV-dtype — план из env STRATA_Q4_KV_MIX и UI-флаг kv_policy"])
+  gate_env{"Env STRATA_Q4_KV_MIX задан и не пусто/0/off?"}
+  off["OFF-путь: qsa_state_init(-1) — прежние глобальные значения, байт-идентичный старый путь"]
+  parse["Парсер плана: fmt fp16|int8|fp8|q4_0|k8v4 по QSA-слоям (q4_kv_plan.hpp / kv_mix_plan.hpp)"]
+  cover{"Полное покрытие QSA-слоёв сессии?"}
+  err["Ошибка старта: return 2 с отметкой непокрытых слоёв (generate.cpp)"]
+  arms["Потребление плана в обеих руках: q4lite (attn_state_bytes, pools_of, миксеры) и main (QsaState.kv_fp8, qsa_state_init, коллеры)"]
+  arena["Послойная арена qsa_offs (session.cpp), chunk_bytes по порядковым номерам (generate.cpp)"]
+  ui["UI-флаг: kv_policy — settings() показывает dtype из cfg.kv_policy, save() вливает dtype (above и refuse сохраняются)"]
+  ui_sel["UI: Select по семейству (Qwen4 шесть значений, q36 четыре, NemoChonk отключён) + подписи и подсказки × 10 локалей"]
+  done(["DONE: ON — послойный KV-dtype в обеих руках движков; UI показывает политику по-модельно"])
+
+  start --> gate_env
+  start --> ui
+  gate_env -- "пусто/0/off" --> off
+  gate_env -- "ON" --> parse
+  parse --> cover
+  cover -- "нет" --> err
+  cover -- "да" --> arms
+  err -- "после исправления плана" --> done
+  arms --> arena
+  arena --> done
+  ui --> ui_sel
+  ui_sel --> done
