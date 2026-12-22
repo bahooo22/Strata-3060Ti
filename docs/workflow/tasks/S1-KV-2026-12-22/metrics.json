@@ -45,7 +45,7 @@
           "rc": 0,
           "gen_count": 64,
           "gen_sha256": "4a8c7e1ac2e5d6da772d9a94b0140d40b8e9f2100435b5cca0f7beb08c541455",
-          "prompt_total_s": 33.130,
+          "prompt_total_s": 33.13,
           "pp_tok_s": 965.9,
           "tg_tok_s": 25.5,
           "decode_ms": 2513.0,
@@ -176,6 +176,82 @@
         }
       ],
       "decision": "pass"
+    },
+    "160k": {
+      "profile": "full160k-greedy-maxnew16 (run_full_s1kv.py, prompt160k-id.txt 163840 ids, --max-context 165000 --max-new 16 --prefill 4096 --spec 2 --expert-cache auto --resident-cpu-experts --resident-budget-gib 12 --kv fp16 --serve; один exe F:/tmp/build-s1kv-mq4/strata.exe sha256 c628726e…, руки env STRATA_Q4_KV_MIX Absent/fp8, same-day 22.12)",
+      "baseline": {
+        "window": "160k",
+        "profile": "full160k-greedy-maxnew16 (run_full_s1kv.py, prompt160k-id.txt 163840 ids, --max-context 165000 --max-new 16 --prefill 4096 --spec 2 --expert-cache auto --resident-cpu-experts --resident-budget-gib 12 --kv fp16 --serve; один exe F:/tmp/build-s1kv-mq4/strata.exe sha256 c628726e…, руки env STRATA_Q4_KV_MIX Absent/fp8, same-day 22.12)",
+        "run": {
+          "side": "off-fp16-kv",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "3d6bf9c25e3c159928c1dbd5a0b549bc539c473d9fe154975442d6634c5af5f4",
+          "prompt_total_s": 982.34,
+          "pp_tok_s": 166.8,
+          "tg_step_median_s": 0.0452,
+          "wall_s": 1026.9,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe",
+          "note": "pp 166.8 tok/s — структурный VRAM-дефицит конфига: ctx 165000 + KV fp16 → expert cache 342 slots (0.53 GiB VRAM), chunk 4096→256 (staged fused entry), lend-регион 214 холодных slots покрыт из RAM 0/214 (бюджет 12 GiB page-locked, remaining 0.00 GiB); experts_streamed=3765000; tg 22.1 tok/s (decode 722.5 ms / 16 = 0.045 s средний шаг); wall 1026.9 s; зонд бюджета 13+headroom7 гейт прошёл, но lend 0/214 — холодный хвост не ranked при любом бюджете (glm/2026-12-22_session/s1kv-full/probe-conclusion.md)"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-fp8-kv",
+          "run": 1,
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "3d6bf9c25e3c159928c1dbd5a0b549bc539c473d9fe154975442d6634c5af5f4",
+          "prompt_total_s": 164.51,
+          "pp_tok_s": 996.0,
+          "tg_step_median_s": 0.0398,
+          "wall_s": 207.9,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe",
+          "note": "gen-ids идентичны OFF (3d6bf9c2…) — 16/16 токенов совпали; pp 996.0 tok/s (×5.97 vs OFF): fp8 KV освобождает VRAM → expert cache 1144 slots (1.78 GiB), chunk остаётся 4096 (fused kernels), lend 850 slots (0/850 из RAM — file tier); tg 25.1 tok/s (+13.6% vs OFF 22.1); wall 207.9 s"
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "full200k-greedy-maxnew16 (run_full_s1kv.py, prompt200k-id.txt 204800 ids, --max-context 206000 --max-new 16 --prefill 4096 --spec 2 --expert-cache auto --resident-cpu-experts --resident-budget-gib 12 --kv fp16 --serve; один exe F:/tmp/build-s1kv-mq4/strata.exe sha256 c628726e…, руки env STRATA_Q4_KV_MIX Absent/fp8, same-day 22.12)",
+      "baseline": {
+        "window": "200k",
+        "profile": "full200k-greedy-maxnew16 (run_full_s1kv.py, prompt200k-id.txt 204800 ids, --max-context 206000 --max-new 16 --prefill 4096 --spec 2 --expert-cache auto --resident-cpu-experts --resident-budget-gib 12 --kv fp16 --serve; один exe F:/tmp/build-s1kv-mq4/strata.exe sha256 c628726e…, руки env STRATA_Q4_KV_MIX Absent/fp8, same-day 22.12)",
+        "run": {
+          "side": "off-fp16-kv",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "d430de5cbf111b01d3799abb33ce520f86aa00828705eaea70287a1bc0f3b7b1",
+          "prompt_total_s": 1066.6,
+          "pp_tok_s": 192.0,
+          "tg_step_median_s": 0.1571,
+          "wall_s": 1087.1,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe",
+          "note": "VRAM исчерпана: expert cache auto 0.29 GiB free → 0 slots; output head (397 MiB) вынесен в pinned host memory, logits читаются по PCIe на каждый токен — decode медленнее (строка 26 лога); chunk 512 (prefill_cap 512), experts_streamed=2900466; pp 192.0 tok/s, tg 6.4 tok/s (decode 2513.4 ms / 16 = 0.157 s средний шаг); wall 1087.1 s"
+        }
+      },
+      "runs": [
+        {
+          "side": "on-fp8-kv",
+          "run": 1,
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "d430de5cbf111b01d3799abb33ce520f86aa00828705eaea70287a1bc0f3b7b1",
+          "prompt_total_s": 297.86,
+          "pp_tok_s": 687.6,
+          "tg_step_median_s": 0.0497,
+          "wall_s": 341.0,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe",
+          "note": "gen-ids идентичны OFF (d430de5c…); expert cache 847 slots, chunk 2048, lend 599 slots (0/599 из RAM — file tier), experts_streamed=995356; pp 687.6 tok/s (×3.58 vs OFF), tg 20.1 tok/s (+214% vs OFF 6.4); wall 341.0 s"
+        }
+      ],
+      "decision": "progress"
     }
   }
 }
