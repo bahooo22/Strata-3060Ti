@@ -1,0 +1,181 @@
+{
+  "taskId": "S1-KV-2026-12-22",
+  "metrics": {
+    "32k": {
+      "profile": "serve32k-greedy-maxnew64 (run_cli_g4.py + rerun_fx.py, qwen4-abiray pack, prompt32k-id.txt 32000 ids, --kv fp16, --spec 2, --max-context 32768; ON-рука: STRATA_Q4_KV_MIX=fp8)",
+      "baseline": {
+        "window": "32k",
+        "profile": "OFF = exe задачи без STRATA_Q4_KV_MIX (identity-new-1/2/3, pre-fix 3e2a4106…); batch бит-в-бит сверяется с baseline-exe f249f581c (logitsb-base-1: логиты a477bc56…, batch-8 b3a8f2ce…)"
+      },
+      "runs": [
+        {
+          "side": "off-branch",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "4a8c7e1ac2e5d6da772d9a94b0140d40b8e9f2100435b5cca0f7beb08c541455",
+          "prompt_total_s": 32.949,
+          "pp_tok_s": 971.2,
+          "tg_tok_s": 25.5,
+          "decode_ms": 2510.7,
+          "wall_s": 83.1,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (task branch, pre-fix 3e2a4106…)",
+          "note": "serve; текст недетерминирован движком (ADAPT_FETCH), identity на batch-основе"
+        },
+        {
+          "side": "off-branch",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "4a8c7e1ac2e5d6da772d9a94b0140d40b8e9f2100435b5cca0f7beb08c541455",
+          "prompt_total_s": 33.622,
+          "pp_tok_s": 951.7,
+          "tg_tok_s": 25.0,
+          "decode_ms": 2559.0,
+          "wall_s": 82.4,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (task branch, pre-fix 3e2a4106…)",
+          "note": "serve"
+        },
+        {
+          "side": "off-branch",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "4a8c7e1ac2e5d6da772d9a94b0140d40b8e9f2100435b5cca0f7beb08c541455",
+          "prompt_total_s": 33.130,
+          "pp_tok_s": 965.9,
+          "tg_tok_s": 25.5,
+          "decode_ms": 2513.0,
+          "wall_s": 82.1,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (task branch, pre-fix 3e2a4106…)",
+          "note": "serve"
+        },
+        {
+          "side": "on-fp8",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "7d7fbb5046bc98cd3a0390935a6a6ca133d3e371b285ad0a758036036e04f83f",
+          "prompt_total_s": 36.044,
+          "pp_tok_s": 887.8,
+          "tg_tok_s": 26.9,
+          "decode_ms": 2376.8,
+          "wall_s": 84.4,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "mix": "fp8",
+          "note": "serve; связный детерминированный текст; до фикса (62c01cc22) — мусор 062bd836… с токена 0"
+        },
+        {
+          "side": "on-fp8",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "7d7fbb5046bc98cd3a0390935a6a6ca133d3e371b285ad0a758036036e04f83f",
+          "prompt_total_s": 35.188,
+          "pp_tok_s": 909.4,
+          "tg_tok_s": 27.3,
+          "decode_ms": 2341.1,
+          "wall_s": 84.0,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "mix": "fp8",
+          "note": "serve"
+        },
+        {
+          "side": "on-fp8",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "7d7fbb5046bc98cd3a0390935a6a6ca133d3e371b285ad0a758036036e04f83f",
+          "prompt_total_s": 33.647,
+          "pp_tok_s": 951.1,
+          "tg_tok_s": 28.3,
+          "decode_ms": 2259.4,
+          "wall_s": 82.9,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "mix": "fp8",
+          "note": "serve"
+        },
+        {
+          "side": "batch-identity",
+          "run": 1,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 8,
+          "gen_sha256": "b3a8f2ce6cd3dd17fe6eebffe82e52ff66a73e6702082cda976f4cbcbe47a939",
+          "logits_sha256": "a477bc567cda26b0907efdf21f811d3c959a49d6a41efdb978e7fe938bd49735",
+          "wall_s": 80.4,
+          "exe": "F:/tmp/build-s1kv-baseq4/strata.exe (baseline f249f581c, 4cb222f0…)",
+          "note": "batch 32k, STRATA_DUMP_FIRST_LOGITS: логиты == task-exe pre-fix и post-fix (max_abs_diff 0.0, 0/248320 float)"
+        },
+        {
+          "side": "batch-identity",
+          "run": 2,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 8,
+          "gen_sha256": "b3a8f2ce6cd3dd17fe6eebffe82e52ff66a73e6702082cda976f4cbcbe47a939",
+          "logits_sha256": "a477bc567cda26b0907efdf21f811d3c959a49d6a41efdb978e7fe938bd49735",
+          "wall_s": 81.1,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (task branch, pre-fix 3e2a4106…)",
+          "note": "batch 32k; бит-в-бит с baseline"
+        },
+        {
+          "side": "batch-identity",
+          "run": 3,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 8,
+          "gen_sha256": "b3a8f2ce6cd3dd17fe6eebffe82e52ff66a73e6702082cda976f4cbcbe47a939",
+          "logits_sha256": "a477bc567cda26b0907efdf21f811d3c959a49d6a41efdb978e7fe938bd49735",
+          "wall_s": 82.3,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "note": "batch 32k post-fix; OFF-путь бит-в-бит с baseline"
+        },
+        {
+          "side": "batch-identity",
+          "run": 4,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 8,
+          "gen_sha256": "b3a8f2ce6cd3dd17fe6eebffe82e52ff66a73e6702082cda976f4cbcbe47a939",
+          "logits_sha256": "44d76b238ebd1899dd7c87987d913c4ba006df059b9089c4a5cd766aec6076f7",
+          "wall_s": 81.2,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "mix": "fp8",
+          "note": "batch 32k ON: первые 8 gen-ids == OFF (b3a8f2ce…); логиты: argmax 19=19, top10 overlap 10/10, abs_diff_mean 0.195, max 1.261"
+        },
+        {
+          "side": "batch-identity",
+          "run": 5,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "7844122c0f47f22b545735e847267f2bc2ba0591b292089fd5684a4ce87e4a06",
+          "logits_sha256": "a477bc567cda26b0907efdf21f811d3c959a49d6a41efdb978e7fe938bd49735",
+          "wall_s": 83.6,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (task branch, pre-fix 3e2a4106…)",
+          "note": "batch decode64: gen бит-в-бит post-fix (run 6)"
+        },
+        {
+          "side": "batch-identity",
+          "run": 6,
+          "window": "32k",
+          "rc": 0,
+          "gen_count": 64,
+          "gen_sha256": "7844122c0f47f22b545735e847267f2bc2ba0591b292089fd5684a4ce87e4a06",
+          "logits_sha256": "a477bc567cda26b0907efdf21f811d3c959a49d6a41efdb978e7fe938bd49735",
+          "wall_s": 84.0,
+          "exe": "F:/tmp/build-s1kv-mq4/strata.exe (fp8-fix 2b33f470a, c628726e…)",
+          "note": "batch decode64 post-fix: бит-в-бит с run 5 и с baseline-значением первой кампании"
+        }
+      ],
+      "decision": "pass"
+    }
+  }
+}
