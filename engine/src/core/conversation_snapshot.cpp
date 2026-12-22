@@ -63,8 +63,9 @@ bool layout(const QsaState& st, const ModelGeometry& g, int64_t upto, bool index
     // (Q4_0 is always rotated: nothing to tell apart; without the rotation the format is the one it always was.)
     const int rotated = st.kv_rot && !st.kv_q4 && !st.kv_hybrid ? 16 : 0;
 #if defined(STRATA_KV_FP8)
-    // --kv fp8 (E4M3 bytes in the INT8 layout) is a format of its own (+32): an INT8 state never restores an FP8 image, nor the reverse
-    const int fp8 = st.kv_int8 && strata::kernels::kv_fp8_enabled() ? 32 : 0;
+    // The layer's fp8 switch (kv_fp8.hpp; per-layer under the W10 S1-KV plan) is a format of its own (+32): an
+    // INT8 state never restores an FP8 image, nor the reverse
+    const int fp8 = st.kv_int8 && st.kv_fp8 ? 32 : 0;
 #else
     const int fp8 = 0;
 #endif

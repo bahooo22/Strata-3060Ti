@@ -15,6 +15,7 @@
 #include "q4_radix_arena.hpp"
 #include "q4_router.hpp"
 #include "q4_kv_elastic.hpp"
+#include "q4_kv_plan.hpp"
 #include "q4_verify_bw.hpp"
 #include "q4_r9700.hpp"
 #include "q4_verify_r9700.hpp"
@@ -22,6 +23,7 @@
 #include "ling32_kernels.hpp"
 
 #include <algorithm>
+#include <array>
 #include <condition_variable>
 #include <cstdio>
 #include <functional>
@@ -71,6 +73,24 @@ public:
             kv_fmt = StrixRadixPagedArena::pick_kv_format_for_budget(as_, n_a, S_, max_ctx_, kv_fmt, opt.device);
         }
         if (!attn_set_kv_format(kv_fmt)) { err = "unknown --kv format"; return false; }
+        // W10 S1-KV: the per-layer KV plan (STRATA_Q4_KV_MIX).  Inactive => every layer keeps the process-wide kv_fmt
+        // (byte-identical to the code as it was).  The radix paged arena is process-wide: a plan there is a warning, not an error.
+        Q4KvPlan kv_plan;
+        {
+            std::string perr;
+            if (!q4_kv_plan_apply(n_a, kv_plan, perr)) { err = "STRATA_Q4_KV_MIX: " + perr; return false; }
+            if (kv_plan.active) {
+                if (use_radix_) {
+                    std::fprintf(stderr, "[q4lite] warning: STRATA_Q4_KV_MIX ignored: the radix paged arena is process-wide\n");
+                    kv_plan.active = false;
+                } else {
+                    size_t b0 = 0, b1 = 0;
+                    for (int a = 0; a < n_a; ++a) { b0 += q4_kv_bytes_per_token(as_, kv_fmt); b1 += q4_kv_bytes_per_token(as_, kv_plan.fmt[a]); }
+                    std::fprintf(stderr, "[q4lite] KV plan '%s': %d attention layers, KV pools %zu -> %zu B/token\n",
+                                 kv_plan.spec.c_str(), n_a, b0, b1);
+                }
+            }
+        }
         if (!attn_global_init(as_, max_ctx_, err)) return false;
         global_ = true;
         gdn_.assign(nl * T_ * S_, {});
@@ -99,18 +119,52 @@ public:
         device_ = opt.device;
         elastic_ix_ = (ke_ != nullptr) && (bw::elastic_on(opt.device) || q4_elastic_ix_enabled());
         const int kv_init_eff = std::min(opt.kv_init_cells, max_ctx_);
-        const size_t attn_st_b = use_radix_ ? attn_state_bytes_paged_meta(as_, max_ctx_)
-                                            : (ke_ ? (elastic_ix_ ? attn_state_bytes_ext_ix(as_, max_ctx_) : attn_state_bytes_ext(as_, max_ctx_)) : attn_state_bytes(as_, max_ctx_));
-        size_t per_attn = al(attn_st_b) + al((size_t) (2 * as_.hd + 2 * as_.ixd) * 4) + al(attn_verify_bytes(as_, max_ver_n_));
-        int x_g = 0, x_a = 0;   // the Loop's extra slots
+        // W10 S1-KV: per attention slot (take order: slot 0's layers in il order, then the Loop's extras) the size,
+        // the format and the elastic pool specs.  An inactive plan => every entry is the uniform size it was.
+        std::vector<int> attn_ord((size_t) nl, -1);
+        { int o = 0; for (int il = 0; il < nl; ++il) if (c.is_full[il]) attn_ord[il] = o++; }
+        std::vector<size_t> plan_st_b;
+        std::vector<int> plan_np;
+        std::vector<std::array<KvPoolSpec, 5>> plan_sp;
+        std::vector<size_t> plan_base;
+        {
+            std::vector<int> ords;
+            for (int il = 0; il < nl; ++il) if (c.is_full[il]) ords.push_back(attn_ord[il]);
+            for (int p = 1; p < T_; ++p)
+                for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il)
+                    if (c.is_full[il]) ords.push_back(attn_ord[il]);
+            size_t base = 0;
+            for (int ord : ords) {
+                plan_base.push_back(base);
+                const int fmt_a = kv_plan.active ? kv_plan.fmt[ord] : kv_fmt;
+                plan_st_b.push_back(use_radix_ ? attn_state_bytes_paged_meta(as_, max_ctx_)
+                                               : (ke_ ? (elastic_ix_ ? attn_state_bytes_ext_ix(as_, max_ctx_, fmt_a)
+                                                                     : attn_state_bytes_ext(as_, max_ctx_, fmt_a))
+                                                      : attn_state_bytes(as_, max_ctx_, fmt_a)));
+                if (ke_) {
+                    plan_sp.emplace_back();
+                    plan_np.push_back(attn_kv_pool_specs_ext(as_, max_ctx_, plan_sp.back().data(), elastic_ix_, fmt_a));
+                    base += (size_t) plan_np.back();
+                }
+            }
+            plan_base.push_back(base);
+        }
+        const size_t attn_verify_b = al(attn_verify_bytes(as_, max_ver_n_));
+        size_t per_attn_sum = 0, per_attn_nv_sum = 0;
+        for (size_t i = 0; i < plan_st_b.size(); ++i) {
+            const size_t one = al(plan_st_b[i]) + al((size_t) (2 * as_.hd + 2 * as_.ixd) * 4) + attn_verify_b;
+            per_attn_sum += one;
+            if (i < (size_t) n_a) per_attn_nv_sum += one - attn_verify_b;
+        }
+        int x_g = 0;   // the Loop's extra GDN slots (the extra attention slots are inside per_attn_sum via the plan lists)
         for (int p = 1; p < T_; ++p)
-            for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il) (c.is_full[il] ? x_a : x_g)++;
+            for (int il = opt.loop_core_start; il < opt.loop_core_end; ++il) if (!c.is_full[il]) x_g++;
         // slots 1.. need no verify buffers (MTP runs in slot 0 only)
-        const size_t per_gdn_nv = per_gdn - al(gdn_verify_bytes(gs_, max_ver_n_)), per_attn_nv = per_attn - al(attn_verify_bytes(as_, max_ver_n_));
+        const size_t per_gdn_nv = per_gdn - al(gdn_verify_bytes(gs_, max_ver_n_));
         KW_ = (S_ > 1 && !use_batched_) ? std::min(8, S_) : 0;   // worker streams of the batched recurrences (0 when STRATA_HALO_Q4 single-stream batched path is active)
         const size_t wscr = static_cast<size_t>(KW_) * (al(gdn_scratch_bytes(gs_, 1)) + al(attn_scratch_bytes(as_, 1, max_ctx_)) + al(attn_decode_dev_bytes()));
-        total = (alias_mix ? mix_union : (proj + gsc + asc)) + al(attn_decode_dev_bytes()) + al(attn_win_dev_bytes(as_)) + per_gdn * (n_g + x_g) + per_attn * (n_a + x_a) +
-                static_cast<size_t>(S_ - 1) * (per_gdn_nv * n_g + per_attn_nv * n_a) + wscr;
+        total = (alias_mix ? mix_union : (proj + gsc + asc)) + al(attn_decode_dev_bytes()) + al(attn_win_dev_bytes(as_)) + per_gdn * (n_g + x_g) + per_attn_sum +
+                static_cast<size_t>(S_ - 1) * (per_gdn_nv * n_g + per_attn_nv_sum) + wscr;
         MX_CK(cudaMalloc(&arena_, total), err);
         arena_bytes_ = total;
         if (use_radix_) {
@@ -167,18 +221,16 @@ public:
             if (!attn_scratch_assign(as_, 1, max_ctx_, take(attn_scratch_bytes(as_, 1, max_ctx_)), wa_[k])) { err = "attn worker scratch"; return false; }
             if (!attn_decode_dev_assign(take(attn_decode_dev_bytes()), wd_[k])) { err = "attn worker decode buffers"; return false; }
         }
-        int n_attn_seen = 0, np = 0;
+        int a_pos = 0;   // W10 S1-KV: position in the plan lists (slot 0's attention layers in il order, then the Loop's extras)
         if (ke_) {   // Q4-ELASTIC: 2..5 virtual pools (K, V [, scales] [, elastic ix_pooled]) per attention layer, the first kv_init_cells mapped now
-            KvPoolSpec sp[5];
-            np = attn_kv_pool_specs_ext(as_, max_ctx_, sp, elastic_ix_);
             std::vector<KvElastic::Pool> pools;
-            for (int a = 0; a < n_a + x_a; ++a)   // the Loop's extra attention slots are elastic too
-                for (int j = 0; j < np; ++j) pools.push_back({sp[j].per_cell, sp[j].full, sp[j].extra});
+            for (size_t i = 0; i < plan_st_b.size(); ++i)   // heterogeneous per the plan: the pool index is the prefix sum plan_base
+                for (int j = 0; j < plan_np[i]; ++j) pools.push_back({plan_sp[i][j].per_cell, plan_sp[i][j].full, plan_sp[i][j].extra});
             if (!ke_->init(pools, kv_init_eff, err)) return false;
             for (int k = 1; k < S_; ++k) {   // one KvElastic per extra slot: its own virtual pools, grown with that slot's context only
                 std::vector<KvElastic::Pool> pk;
                 for (int a = 0; a < n_a; ++a)
-                    for (int j = 0; j < np; ++j) pk.push_back({sp[j].per_cell, sp[j].full, sp[j].extra});
+                    for (int j = 0; j < plan_np[a]; ++j) pk.push_back({plan_sp[a][j].per_cell, plan_sp[a][j].full, plan_sp[a][j].extra});
                 if (!kes_[k]->init(pk, kv_init_eff, err)) return false;
             }
         }
@@ -206,6 +258,7 @@ public:
                 if (!gdn_verify_assign(gs_, take(gdn_verify_bytes(gs_, max_ver_n_)), g.vb, max_ver_n_)) { err = "gdn verify"; return false; }
             } else {
                 A& a = attn_[il];
+                const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
                 if (radix_arena_.active()) {
                     if (!attn_state_assign_paged(as_, max_ctx_, take(attn_state_bytes_paged_meta(as_, max_ctx_)),
                                                  radix_arena_.layer_pools(n_attn_radix0), radix_arena_.n_pools_per_layer(),
@@ -213,13 +266,13 @@ public:
                     ++n_attn_radix0;
                 } else if (ke_) {
                     uint8_t* pl[5];
-                    for (int j = 0; j < np; ++j) pl[j] = ke_->pool(n_attn_seen * np + j);
+                    for (int j = 0; j < plan_np[a_pos]; ++j) pl[j] = ke_->pool(plan_base[a_pos] + j);
                     const bool aok = elastic_ix_
-                        ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
-                        : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
+                        ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], kv_init_eff, a.st, fmt_a)
+                        : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], a.st, fmt_a);
                     if (!aok) { err = "attn state"; return false; }
-                    ++n_attn_seen;
-                } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state"; return false; }
+                } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[a_pos]), a.st, fmt_a)) { err = "attn state"; return false; }
+                ++a_pos;
                 float* gam = (float*) take((size_t) (2 * as_.hd + 2 * as_.ixd) * 4);
                 const AttnLayer& L = m.layers[il].attn;
                 attn_gamma_1pw(L.q_norm, gam, as_.hd, 0);
@@ -241,15 +294,16 @@ public:
                     if (!gdn_verify_assign(gs_, take(gdn_verify_bytes(gs_, max_ver_n_)), g.vb, max_ver_n_)) { err = "gdn verify"; return false; }
                 } else {
                     A& a = attn_[sl];
+                    const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
                     if (ke_) {
                         uint8_t* pl[5];
-                        for (int j = 0; j < np; ++j) pl[j] = ke_->pool(n_attn_seen * np + j);
+                        for (int j = 0; j < plan_np[a_pos]; ++j) pl[j] = ke_->pool(plan_base[a_pos] + j);
                         const bool aok = elastic_ix_
-                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
-                            : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
+                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], kv_init_eff, a.st, fmt_a)
+                            : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[a_pos]), pl, plan_np[a_pos], a.st, fmt_a);
                         if (!aok) { err = "attn state"; return false; }
-                        ++n_attn_seen;
-                    } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state"; return false; }
+                    } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[a_pos]), a.st, fmt_a)) { err = "attn state"; return false; }
+                    ++a_pos;
                     a.w = attn_[il].w;
                     if (!attn_verify_assign(as_, take(attn_verify_bytes(as_, max_ver_n_)), a.vb, max_ver_n_)) { err = "attn verify"; return false; }
                 }
@@ -265,20 +319,20 @@ public:
                     g.w = gdn_[il].w;
                 } else {
                     A& a = attn_[sl];
+                    const int fmt_a = kv_plan.active ? kv_plan.fmt[attn_ord[il]] : kv_fmt;
                     if (radix_arena_.active()) {
                         if (!attn_state_assign_paged(as_, max_ctx_, take(attn_state_bytes_paged_meta(as_, max_ctx_)),
                                                      radix_arena_.layer_pools(n_seen), radix_arena_.n_pools_per_layer(),
                                                      radix_arena_.slot_page_table(k), a.st)) { err = "attn state (slot paged)"; return false; }
-                        ++n_seen;
                     } else if (ke_) {
                         uint8_t* pl[5];
-                        for (int j = 0; j < np; ++j) pl[j] = kes_[k]->pool(n_seen * np + j);
+                        for (int j = 0; j < plan_np[n_seen]; ++j) pl[j] = kes_[k]->pool(plan_base[n_seen] + j);
                         const bool aok = elastic_ix_
-                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(attn_state_bytes_ext_ix(as_, max_ctx_)), pl, np, kv_init_eff, a.st)
-                            : attn_state_assign_ext(as_, max_ctx_, take(attn_state_bytes_ext(as_, max_ctx_)), pl, np, a.st);
+                            ? attn_state_assign_ext_ix(as_, max_ctx_, take(plan_st_b[n_seen]), pl, plan_np[n_seen], kv_init_eff, a.st, fmt_a)
+                            : attn_state_assign_ext(as_, max_ctx_, take(plan_st_b[n_seen]), pl, plan_np[n_seen], a.st, fmt_a);
                         if (!aok) { err = "attn state (slot)"; return false; }
-                        ++n_seen;
-                    } else if (!attn_state_assign(as_, max_ctx_, take(attn_state_bytes(as_, max_ctx_)), a.st)) { err = "attn state (slot)"; return false; }
+                    } else if (!attn_state_assign(as_, max_ctx_, take(plan_st_b[n_seen]), a.st, fmt_a)) { err = "attn state (slot)"; return false; }
+                    ++n_seen;
                     a.w = attn_[il].w;
                 }
             }
@@ -288,7 +342,8 @@ public:
         batch_dev_ok_ = false;
         if (S_ > 1 && T_ == 1 && bw::batch_graph_on(device_)) {
             const int kvf = attn_kv_format();
-            const bool fmt_ok = (kvf == kKvFp16 || kvf == kKvInt8 || kvf == kKvFp8);
+            // W10 S1-KV: the batch graph reads one uniform format across the slots; a mixed per-layer plan takes the plain path
+            const bool fmt_ok = !kv_plan.active && (kvf == kKvFp16 || kvf == kKvInt8 || kvf == kKvFp8);
             if (fmt_ok) {
                 std::vector<float*> h_gdn_S(static_cast<size_t>(nl_) * S_, nullptr);
                 std::vector<float*> h_gdn_hist(static_cast<size_t>(nl_) * S_, nullptr);

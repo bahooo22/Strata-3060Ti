@@ -32,8 +32,9 @@ struct QsaAttnPools {
     const uint8_t* k_q4 = nullptr;      ///< q4_0 block_q4_0 [page][kv_head][page_size][head_dim / 32 * 18]
     const uint8_t* v_q4 = nullptr;
     const int32_t* page_table = nullptr;
-    /// `--kv fp8` (kv_fp8.hpp): k_q / v_q hold E4M3 bytes instead of int8 codes (same layout and scales).  Takes the process-wide
-    /// switch at construction, so every site that builds pools gets it; false (the default) leaves every kernel as it was.
+    /// `--kv fp8` (kv_fp8.hpp): k_q / v_q hold E4M3 bytes instead of int8 codes (same layout and scales).  Takes the
+    /// STATE's switch (QsaState::kv_fp8) at construction, so every site that builds pools gets it; false (the default)
+    /// leaves every kernel as it was.
 #if defined(STRATA_KV_FP8)
     bool fp8 = kv_fp8_enabled();
 #endif

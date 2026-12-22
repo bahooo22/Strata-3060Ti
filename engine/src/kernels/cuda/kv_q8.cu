@@ -308,46 +308,50 @@ bool pre75_q8_gather() {
 
 void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
                        const int32_t* step, const float* kcur, const float* vcur, const QsaShapes& s, void* stream,
-                       const KvHostPools* host) {
+                       const KvHostPools* host, bool fp8) {
     validate(s, "kv_append_q8");
+    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), 2);
     kv_append_q8_kernel<<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
         k_q, v_q, k_scale, v_scale, page_table, step, kcur, vcur, (int) s.n_head_kv, (int) s.head_dim,
-        (int) s.page_size, host ? *host : KvHostPools{} STRATA_KVF8_ARG3);
+        (int) s.page_size, host ? *host : KvHostPools{} STRATA_KVF8_ARGV3(fp8));
     check("kv_append_q8 launch");
 }
 
 void kv_append_q8_groups(const KvAppendQ8Groups& groups, const int32_t* step, int step_stride,
                          const float* kcur, const float* vcur, int cur_stride, int n_tok,
-                         const QsaShapes& s, void* stream) {
+                         const QsaShapes& s, void* stream, bool fp8) {
     validate(s, "kv_append_q8 (groups)");
     if (n_tok < 1 || groups.ng < 1 || groups.ng > kKvAppendMaxGroups) return;
+    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), (unsigned) (2 * n_tok));
     kv_append_q8_group_kernel<<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
         groups, step, step_stride, kcur, vcur, cur_stride, (int) s.n_head_kv, (int) s.head_dim,
-        (int) s.page_size STRATA_KVF8_ARG);
+        (int) s.page_size STRATA_KVF8_ARGV(fp8));
     check("kv_append_q8 (groups) launch");
 }
 
 void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
                         const int32_t* step, int step_stride, const float* kcur, const float* vcur, int cur_stride,
-                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host) {
+                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host, bool fp8) {
     validate(s, "kv_append_q8 (steps)");
     if (n_tok < 1) return;
+    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
     const dim3 grid((unsigned) s.n_head_kv, (unsigned) (s.head_dim / KV_Q8_GROUP), (unsigned) (2 * n_tok));
     kv_append_q8_kernel<true><<<grid, KV_Q8_GROUP, 0, (cudaStream_t) stream>>>(
         k_q, v_q, k_scale, v_scale, page_table, step, kcur, vcur, (int) s.n_head_kv, (int) s.head_dim,
-        (int) s.page_size, host ? *host : KvHostPools{}, step_stride, cur_stride STRATA_KVF8_ARG);
+        (int) s.page_size, host ? *host : KvHostPools{}, step_stride, cur_stride STRATA_KVF8_ARGV(fp8));
     check("kv_append_q8 (steps) launch");
 }
 
 void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_scale, const uint16_t* v_scale,
                        const int32_t* page_table, const int32_t* ids, const int32_t* step, int64_t max_ids,
-                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream) {
+                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream, bool fp8) {
     validate(s, "kv_gather_q8");
     if (max_ids <= 0) return;
+    (void) fp8;  // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
 #if defined(STRATA_EXPERIMENTAL_SM60)
-    if (pre75_q8_gather() && !kv_fp8_enabled()) {
+    if (pre75_q8_gather() && !fp8) {
         const long long total = max_ids * s.n_head_kv * (s.head_dim / 8);
         const unsigned blocks = (unsigned) ((total + 255) / 256);
         kv_gather_q8_wide_kernel<<<blocks, 256, 0, (cudaStream_t) stream>>>(
@@ -361,7 +365,7 @@ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_s
     const unsigned blocks = (unsigned) ((total + 255) / 256);
     kv_gather_q8_kernel<<<blocks, 256, 0, (cudaStream_t) stream>>>(
         k_q, v_q, k_scale, v_scale, page_table, ids, step, (int) s.n_head_kv, (int) s.head_dim, (int) s.page_size,
-        k_scratch, v_scratch STRATA_KVF8_ARG);
+        k_scratch, v_scratch STRATA_KVF8_ARGV(fp8));
     check("kv_gather_q8 launch");
 }
 

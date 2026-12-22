@@ -29,6 +29,8 @@ export const NATIVE_FIELDS=[
  {id:'split_skip_if_fits',label:'Use one GPU when the model fits',group:'GPU & memory',type:'boolean'},
  {id:'vram_elastic',label:'Elastic GPU expert cache',group:'GPU & memory',type:'boolean'},
  {id:'vram_reserve_mib',label:'GPU memory for other apps (MiB)',group:'GPU & memory',type:'number',min:0,max:131072,hint:'Applied as --vram-reserve-mib when loading.'},
+ /* W10 S1-KV: the KV dtype policy of strata_control/kv_policy.py - the value the CLI --kv-dtype writes to the config's "kv_policy" object and every engine start recommends (never forces). The field shows just the dtype; above / refuse stay as the file carries them. The choices are the policy names, not the engine spellings: q36's fp16 / int8 / q4 are its engine's fp32 / q8_0 / q4_0. */
+ {id:'kv_policy',label:'KV dtype policy',group:'GPU & memory',type:'enum',choices:['auto','fp16','fp8','int8','q4','k8v4'],hint:'The KV cache format every start recommends: Auto picks the best quality that fits the card, FP8 and K8 / V4 save the most graphics memory, and a --kv flag the run already carries always wins.'},
  {id:'prompt_cache_spread',label:'Spread prompt cache checkpoints',group:'GPU & memory',type:'boolean',hint:'Keeps conversation cache checkpoints spaced back through the chat instead of only the latest turns. Uses the same RAM and speeds up agent compaction on hybrid models. Default is on in the desktop app.'},
  {id:'vision_tokens',label:'Maximum image tokens',group:'Image reading',type:'number',min:1,max:16384},
  {id:'vision_min_tokens',label:'Minimum image tokens',group:'Image reading',type:'number',min:0,max:16384},

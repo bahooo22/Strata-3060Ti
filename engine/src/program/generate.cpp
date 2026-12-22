@@ -80,6 +80,7 @@
 #include "strata/core/peer_autonomous_policy.hpp"
 #include "strata/core/peer_experts.hpp"
 #include "strata/core/layer.hpp"
+#include "strata/core/kv_mix_plan.hpp"
 #include "strata/core/q4_opt.hpp"
 #include "strata/core/halo_q4.hpp"
 #include "strata/core/kqp_amd.hpp"
@@ -6657,6 +6658,17 @@ int main(int argc, char** argv) {
                              rope_cfg.type == RST::YaRN ? "YaRN" : "--yarn-attn-factor", rope_cfg.mscale());
         }
     }
+    // W10 S1-KV: validate the per-layer KV format plan (STRATA_Q4_KV_MIX) once the geometry is final: a bad spec
+    // fails the run here, before any sizing reads it (session.cpp, the split walk and the shared-pool gate all
+    // parse the same env through the cached getter).  An empty / "0" / "off" spec leaves the plan inactive.
+    {
+        strata::core::QsaKvMixPlan mix_plan;
+        std::string mix_err;
+        if (!strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), mix_plan, mix_err)) {
+            std::fprintf(stderr, "strata generate: STRATA_Q4_KV_MIX '%s': %s\n", mix_plan.spec.c_str(), mix_err.c_str());
+            return 2;
+        }
+    }
     strata::core::NativeEmbed native_embed;
     if (native_pack) {
         if (o.native_preset.empty() || o.spec < 2 || o.keep_canonical ||
@@ -8379,6 +8391,11 @@ int main(int argc, char** argv) {
         // cudaMemcpy a null page table and kv_stream_reset a null map (CUDA "invalid argument") on a streamed
         // state.  bytes_needed only reads max_cells and kv_mode/n_pages/kv_int8/kv_q4/kv_hybrid, so we set those
         // fields directly, replicating kv_plan's arithmetic (layer.cpp:634) with the public getters.
+        // W10 S1-KV: the per-layer plan's formats; validated at startup, so this parse cannot fail here.  The fake
+        // states must carry each ordinal's own format, or the split search would size every layer with --kv.
+        strata::core::QsaKvMixPlan kv_mix;
+        std::string kv_mix_err;
+        strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), kv_mix, kv_mix_err);
         auto chunk_bytes = [&](int64_t lb, int64_t c) -> uint64_t {
             strata::core::qsa_set_kv_resident(o.kv_resident);
             const strata::kernels::QsaShapes s = strata::core::qsa_shapes(g);
@@ -8397,9 +8414,15 @@ int main(int argc, char** argv) {
                 qs[(size_t) j].max_cells = o.max_context;
                 qs[(size_t) j].kv_mode = mode;
                 qs[(size_t) j].n_pages = pages;
-                qs[(size_t) j].kv_int8 = i8;
-                qs[(size_t) j].kv_q4 = q4;
-                qs[(size_t) j].kv_hybrid = hyb;
+                const int fmt = kv_mix.active && j < kv_mix.n_qsa ? kv_mix.fmt[(size_t) j] : -1;
+                if (fmt >= 0)   // W10 S1-KV: the plan names this ordinal's format
+                    strata::core::qsa_kv_mix_fmt_bools(fmt, qs[(size_t) j].kv_int8, qs[(size_t) j].kv_fp8,
+                                                       qs[(size_t) j].kv_q4, qs[(size_t) j].kv_hybrid);
+                else {
+                    qs[(size_t) j].kv_int8 = i8;
+                    qs[(size_t) j].kv_q4 = q4;
+                    qs[(size_t) j].kv_hybrid = hyb;
+                }
             }
             strata::core::SessionState ss{};
             ss.max_cells = o.max_context;
@@ -9047,9 +9070,19 @@ int main(int argc, char** argv) {
                                       !(std::getenv("STRATA_SHARED_KV_POOL") != nullptr &&
                                         std::getenv("STRATA_SHARED_KV_POOL")[0] == '0')) ||
                                      kqp_cuda_24gb_skv;
-        const bool shared_kv_want = (strata::core::shared_kv_pool_enabled() || kqp_skv_default) && o.serve && o.batch >= 2 &&
-                                    o.kv_resident <= 0 && !strata::core::qsa_kv_elastic() && !split_same &&
-                                    g.n_qsa_layers() > 0;
+        strata::core::QsaKvMixPlan skv_mix;
+        std::string skv_mix_err;
+        strata::core::qsa_kv_mix_apply(g.n_qsa_layers(), skv_mix, skv_mix_err);
+        const bool skv_base_want = (strata::core::shared_kv_pool_enabled() || kqp_skv_default) && o.serve && o.batch >= 2 &&
+                                   o.kv_resident <= 0 && !strata::core::qsa_kv_elastic() && !split_same &&
+                                   g.n_qsa_layers() > 0;
+        // W10 S1-KV: the shared pool is one arena with one format for every layer; a per-layer plan needs each
+        // layer's own pools, so the plan turns the pool off - said out loud, since it is usually an auto-default.
+        if (skv_base_want && skv_mix.active)
+            std::fprintf(stderr, "strata generate: note: STRATA_Q4_KV_MIX '%s' is active - the shared KV pool is off "
+                                 "for this run (one arena holds one format; the plan needs each layer's own)\n",
+                         skv_mix.spec.c_str());
+        const bool shared_kv_want = skv_base_want && !skv_mix.active;
         int64_t shared_kv_cells = 0;
         if (shared_kv_want) {
             const int64_t env_cells = strata::core::shared_kv_pool_cells_env();

@@ -1810,7 +1810,7 @@ bool MtpDrafter::record_front(int T, int row0, cudaStream_t cs, std::string& err
             kv_append_q4_steps(st_.k_q4, st_.v_q4, st_.page_table, step, 4, T, kcur_, vcur_, s, kv_cs, &st_.host);
         else if (!no_batch_kv && st_.kv_int8)
             kv_append_q8_steps(st_.k_q, st_.v_q, st_.k_scale, st_.v_scale, st_.page_table, step, 4, kcur_, vcur_,
-                               (int) (NKV * HD), T, s, kv_cs, &st_.host);
+                               (int) (NKV * HD), T, s, kv_cs, &st_.host, st_.kv_fp8);
         else if (!no_batch_kv)
             kv_append_steps(st_.k_pool, st_.v_pool, st_.page_table, step, 4, kcur_, vcur_, (int) (NKV * HD), T, s, kv_cs,
                             &st_.host);
@@ -1821,7 +1821,7 @@ bool MtpDrafter::record_front(int T, int row0, cudaStream_t cs, std::string& err
                                       vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
                 else if (st_.kv_int8)
                     kv_append_q8_step(st_.k_q, st_.v_q, st_.k_scale, st_.v_scale, st_.page_table, step + t * 4,
-                                      kcur_ + t * NKV * HD, vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
+                                      kcur_ + t * NKV * HD, vcur_ + t * NKV * HD, s, kv_cs, &st_.host, st_.kv_fp8);
                 else
                     kv_append_step(st_.k_pool, st_.v_pool, st_.page_table, step + t * 4, kcur_ + t * NKV * HD,
                                    vcur_ + t * NKV * HD, s, kv_cs, &st_.host);
@@ -3546,7 +3546,8 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t* 
         bool all_q8_res = (T >= 2 && (strata::core::r9700_q4_active() || strata::core::kqp_parallel_or_amd_batch()));
         for (int t = 0; all_q8_res && t < T; ++t) {
             const QsaState& st = *states[t];
-            if (st.kv_q4 || !st.kv_int8) all_q8_res = false;
+            // one fp8 argument covers every group of the launch: the states may not mix E4M3 and int8 (W10 S1-KV)
+            if (st.kv_q4 || !st.kv_int8 || st.kv_fp8 != states[0]->kv_fp8) all_q8_res = false;
         }
         if (all_q8_res) {
             for (int t0 = 0; t0 < T; t0 += kKvAppendMaxGroups) {
@@ -3558,7 +3559,7 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t* 
                     gq.group[i] = {st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, st.host, i, 1};
                 }
                 kv_append_q8_groups(gq, step_d + t0 * 4, 4, kcur_ + (size_t) t0 * NKV * HD,
-                                    vcur_ + (size_t) t0 * NKV * HD, (int) (NKV * HD), m, s, cs);
+                                    vcur_ + (size_t) t0 * NKV * HD, (int) (NKV * HD), m, s, cs, states[t0]->kv_fp8);
             }
         } else {
             for (int t = 0; t < T; ++t) {
@@ -3568,7 +3569,8 @@ bool MtpDrafter::record_front_slots(int T, const int32_t* tok_d, const int32_t* 
                                       vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);
                 else if (st.kv_int8)
                     kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_d + t * 4,
-                                      kcur_ + (size_t) t * NKV * HD, vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);
+                                      kcur_ + (size_t) t * NKV * HD, vcur_ + (size_t) t * NKV * HD, s, cs, &st.host,
+                                      st.kv_fp8);
                 else
                     kv_append_step(st.k_pool, st.v_pool, st.page_table, step_d + t * 4, kcur_ + (size_t) t * NKV * HD,
                                    vcur_ + (size_t) t * NKV * HD, s, cs, &st.host);

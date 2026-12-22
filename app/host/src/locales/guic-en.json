@@ -121,5 +121,7 @@
   "guic120": "Write a new skill or add a folder containing SKILL.md.",
   "guic121": "Click a shortcut, then press your preferred keys. Changes are saved on this device. Escape cancels recording.",
   "guic122": "Local files",
-  "guic123": "This Intel graphics built into the processor isn’t supported on Windows yet. Strata’s Windows Intel engine runs on Arc Pro B70 / B65."
+  "guic123": "This Intel graphics built into the processor isn’t supported on Windows yet. Strata’s Windows Intel engine runs on Arc Pro B70 / B65.",
+  "guic124": "KV dtype policy",
+  "guic125": "The KV cache format every start recommends: Auto picks the best quality that fits the card, FP8 and K8 / V4 save the most graphics memory, and a --kv flag the run already carries always wins."
 }

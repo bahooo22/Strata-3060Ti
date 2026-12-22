@@ -9,8 +9,10 @@
 //
 // COMPILED ONLY WHERE THE BUILD ASKS FOR IT: STRATA_KV_FP8 is defined by cmake/strata_geometry.cmake for every geometry
 // except the default flash_next (the q4_lite builds), so the Flash-Next engine's kernels and their parameter lists are the
-// text they were: the macros below are empty / false there.  The format is a process-wide switch (the engine runs one KV
-// format): kv_fp8_enabled() is what `QsaAttnPools::fp8` takes at construction and what the INT8 append / gather launchers read.
+// text they were: the macros below are empty / false there.  The switch lives on the state (QsaState::kv_fp8):
+// `QsaAttnPools::fp8` takes the STATE's switch at construction (qsa_attn_pools, layer.cpp) and the INT8 append / gather
+// launchers read it per call; kv_fp8_enabled() stays the process-wide default for callers that pass nothing.  Under the
+// W10 S1-KV plan (core/kv_mix_plan.hpp) each QSA layer's state carries its own.
 #pragma once
 
 #include <cstdint>
@@ -90,9 +92,14 @@ STRATA_KVF8_HD uint8_t kv_fp8_from_f32(float x) {
 #define STRATA_KVF8_ARG , ::strata::kernels::kv_fp8_enabled()
 #define STRATA_KVF8_ARG3 , 0, 0, ::strata::kernels::kv_fp8_enabled()
 #define STRATA_KVF8_IS(name) (name)
+// W10 S1-KV: the launch argument from a caller-supplied bool (the per-layer KV plan of q4lite passes st.kv_fmt == kKvFp8)
+#define STRATA_KVF8_ARGV(name) , name
+#define STRATA_KVF8_ARGV3(name) , 0, 0, name
 #else
 #define STRATA_KVF8_PARAM(name)
 #define STRATA_KVF8_ARG
 #define STRATA_KVF8_ARG3
 #define STRATA_KVF8_IS(name) false
+#define STRATA_KVF8_ARGV(name)
+#define STRATA_KVF8_ARGV3(name)
 #endif

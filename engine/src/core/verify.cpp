@@ -3475,7 +3475,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         for (int j = 0; j < n_runs; ++j) {
                             if (brow_[run_first[j]] == brow_[first]) { ok = false; break; }
                             const auto& prev = slot_ss(run_first[j]).qsa_states[qi];
-                            if (prev.page_table == sx.page_table ||
+                            // one fp8 argument covers every run of the launch: the runs may not mix E4M3 and int8 (W10 S1-KV)
+                            if (prev.page_table == sx.page_table || prev.kv_fp8 != sx.kv_fp8 ||
                                 (!shared_pool && (prev.k_q == sx.k_q ||
                                  prev.v_q == sx.v_q || prev.k_scale == sx.k_scale ||
                                  prev.v_scale == sx.v_scale)) ||
@@ -3503,7 +3504,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                 gg.first = run_first[r] - c_tb; gg.ntok = run_ntok[r];
                             }
                             kv_append_q8_groups(groups, step_ + c_tb * kStepCount, kStepCount, kcur_ + c_tb * NKV * HD,
-                                                vcur_ + c_tb * NKV * HD, (int) (NKV * HD), c_te - c_tb, s, cs);
+                                                vcur_ + c_tb * NKV * HD, (int) (NKV * HD), c_te - c_tb, s, cs,
+                                                slot_ss(run_first[r0]).qsa_states[qi].kv_fp8);
                         }
                         appended_q8_groups = true;
                     }
@@ -3522,7 +3524,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         const KvHostPools hk = kv_hybrid_k_half(st.host), hv = kv_hybrid_v_half(st.host);
                         const bool mirror = st.host.present();
                         kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_b, kStepCount,
-                                           kc_b, kc_b, (int) (NKV * HD), n, s, cs, mirror ? &hk : nullptr);
+                                           kc_b, kc_b, (int) (NKV * HD), n, s, cs, mirror ? &hk : nullptr, st.kv_fp8);
                         kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, step_b, kStepCount, n, vc_b, vc_b, s, cs,
                                            mirror ? &hv : nullptr);
                     } else if (st.kv_q4)
@@ -3530,7 +3532,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                                            &st.host);
                     else if (st.kv_int8)
                         kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_b, kStepCount,
-                                           kc_b, vc_b, (int) (NKV * HD), n, s, cs, &st.host);
+                                           kc_b, vc_b, (int) (NKV * HD), n, s, cs, &st.host, st.kv_fp8);
                     else
                         kv_append_steps(st.k_pool, st.v_pool, st.page_table, step_b, kStepCount, kc_b, vc_b,
                                         (int) (NKV * HD), n, s, cs, &st.host);
@@ -3549,12 +3551,12 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                         const bool mirror = st.host.present();   // streamed: the host copy too
                         if (m > 1) {
                             kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_t, kStepCount,
-                                               kc, kc, (int) (NKV * HD), m, s, cs, mirror ? &hk : nullptr);
+                                               kc, kc, (int) (NKV * HD), m, s, cs, mirror ? &hk : nullptr, st.kv_fp8);
                             kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, step_t, kStepCount, m, vc, vc, s, cs,
                                                mirror ? &hv : nullptr);
                         } else {
                             kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, step_t, kc, kc, s, cs,
-                                              mirror ? &hk : nullptr);
+                                              mirror ? &hk : nullptr, st.kv_fp8);
                             kv_append_q4_step(st.v_q4, st.v_q4, st.page_table, step_t, vc, vc, s, cs,
                                               mirror ? &hv : nullptr);
                         }
@@ -3564,8 +3566,8 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                     } else if (st.kv_int8) {
                         if (m > 1)
                             kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kStepCount, kc,
-                                               vc, (int) (NKV * HD), m, s, cs, &st.host);
-                        else kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kc, vc, s, cs, &st.host);
+                                               vc, (int) (NKV * HD), m, s, cs, &st.host, st.kv_fp8);
+                        else kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, step_t, kc, vc, s, cs, &st.host, st.kv_fp8);
                     } else {
                         if (m > 1)
                             kv_append_steps(st.k_pool, st.v_pool, st.page_table, step_t, kStepCount, kc, vc,

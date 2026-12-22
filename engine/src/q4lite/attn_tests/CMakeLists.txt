@@ -19,3 +19,8 @@ set_source_files_properties(${Q4_MIXER_FASTMATH} PROPERTIES COMPILE_OPTIONS "--u
 
 add_executable(q4_attn_test ${engine_root}/tests/q4lite/q4_attn_test.cu)
 target_link_libraries(q4_attn_test PRIVATE q4k)
+
+# W10 S1-KV: the per-layer KV plan parser (q4_kv_plan.hpp) - CPU-only checks; the plan header and attn_parse_kv_format
+# are inline, so this test links without q4k (whose q4_attn.cu object pulls the Blackwell / R9700 / SealKV codecs)
+add_executable(q4_kv_plan_test ${engine_root}/tests/q4lite/q4_kv_plan_test.cu)
+target_include_directories(q4_kv_plan_test PRIVATE ${engine_root}/include ${engine_root}/src/q4lite ${engine_root}/third_party/ggml)

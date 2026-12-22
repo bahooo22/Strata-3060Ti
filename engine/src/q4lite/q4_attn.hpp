@@ -74,7 +74,19 @@ enum AttnKvFormat : int { kKvFp16 = 0, kKvInt8 = 1, kKvFp8 = 2, kKvK8V4 = 3, kKv
 // kernels' E4M3 switch.  Returns false for an unknown value.
 bool attn_set_kv_format(int fmt);
 int attn_kv_format();
-bool attn_parse_kv_format(const char* name, int& fmt);   // fp16 | int8 | fp8 | k8v4 | q4_0
+// W10 S1-KV: inline in the header so the KV-plan parser (q4_kv_plan.hpp) and its test link without the mixer objects
+inline bool attn_parse_kv_format(const char* name, int& fmt) {
+    const std::string n = name ? name : "";
+    if (n == "fp16") fmt = kKvFp16;
+    else if (n == "int8") fmt = kKvInt8;
+    else if (n == "fp8") fmt = kKvFp8;
+    else if (n == "k8v4") fmt = kKvK8V4;
+    else if (n == "q4_0" || n == "q4") fmt = kKvQ4;
+    else if (n == "seal4") fmt = kKvSeal4;
+    else if (n == "seal2") fmt = kKvSeal2;
+    else return false;
+    return true;
+}
 const char* attn_kv_format_name(int fmt);
 size_t attn_state_bytes(const AttnShape& s, int max_ctx);               // all of the above (16 B aligned parts)
 bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& out);   // carve; also fills the page table (needs a stream sync by the caller)
@@ -86,6 +98,15 @@ int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]);   //
 int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix);
 bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& out);
 bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& out);
+// W10 S1-KV: the same eight with an explicit KV format (the per-layer plan of q4_kv_plan.hpp); the signatures above keep the process-wide g_kv_fmt
+size_t attn_state_bytes(const AttnShape& s, int max_ctx, int fmt);
+bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& out, int fmt);
+size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx, int fmt);
+size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx, int fmt);
+int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4], int fmt);
+int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix, int fmt);
+bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& out, int fmt);
+bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& out, int fmt);
 // STRATA_HALO_Q4: paged-arena metadata only (reuses external shared KV pools + external slot page_table; paged = true)
 size_t attn_state_bytes_paged_meta(const AttnShape& s, int max_ctx);
 bool attn_state_assign_paged(const AttnShape& s, int max_ctx, void* meta_base, uint8_t* const* pools, int n_pools, int32_t* ext_page_table, AttnState& out);

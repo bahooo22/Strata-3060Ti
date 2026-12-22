@@ -193,13 +193,16 @@ K::QsaAttnPools pools_of(const AttnState& st) {
     p.k_pool = st.k_pool;
     p.v_pool = st.v_pool;
     p.page_table = st.page_table;
-    if (st.kv_fmt != kKvFp16) {   // --kv int8 | fp8 | k8v4 (p.fp8 took the process-wide switch when p was built)
+    if (st.kv_fmt != kKvFp16) {   // --kv int8 | fp8 | k8v4 (p.fp8 below is per-state; k8v4's K stays int8)
         p.k_q = st.k_q;
         p.v_q = st.v_q;
         p.k_scale = st.k_scale;
         p.v_scale = st.v_scale;
         p.v_q4 = st.v_q4;
         p.k_q4 = st.k_q4;
+#if defined(STRATA_KV_FP8)
+        p.fp8 = (st.kv_fmt == kKvFp8);   // W10 S1-KV: the per-layer KV plan overrides the process-wide switch
+#endif
     }
     return p;
 }
@@ -234,8 +237,9 @@ void kv_append_fmt(const AttnShape& s, const AttnState& st, AttnScratch& sc, con
     const bool one = N == 1;
     const int32_t* d_steps = steps;
     if (st.kv_fmt == kKvInt8 || st.kv_fmt == kKvFp8) {
-        if (one) K::kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, d_steps, k, v, q, stream);
-        else K::kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, steps, K::kStepCount, k, v, s.kv_width(), N, q, stream, nullptr);
+        const bool fp8 = st.kv_fmt == kKvFp8;   // W10 S1-KV: per-layer, not the process-wide switch
+        if (one) K::kv_append_q8_step(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, d_steps, k, v, q, stream, nullptr, fp8);
+        else K::kv_append_q8_steps(st.k_q, st.v_q, st.k_scale, st.v_scale, st.page_table, steps, K::kStepCount, k, v, s.kv_width(), N, q, stream, nullptr, fp8);
     } else if (st.kv_fmt == kKvQ4) {   // q4_0: K and V rotated (K in place in sc.k, V into sc.v_rot), the queries are rotated by the caller
         K::fwht256_cuda(k, sc.k, (int64_t) (one ? 1 : N) * s.nkv, stream);
         K::fwht256_cuda(v, sc.v_rot, (int64_t) (one ? 1 : N) * s.nkv, stream);
@@ -243,11 +247,11 @@ void kv_append_fmt(const AttnShape& s, const AttnState& st, AttnScratch& sc, con
         else K::kv_append_q4_steps(st.k_q4, st.v_q4, st.page_table, steps, K::kStepCount, N, sc.k, sc.v_rot, q, stream);
     } else {   // k8v4: int8 K (unrotated, so the scores stay exact; both halves of the call write K's array) + rotated q4_0 V
         if (one) {
-            K::kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, d_steps, k, k, q, stream);
+            K::kv_append_q8_step(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, d_steps, k, k, q, stream, nullptr, false);   // k8v4's K is int8 by design (W10 S1-KV: explicit)
             K::fwht256_cuda(v, sc.v_rot, (int64_t) s.nkv, stream);
             K::kv_append_q4_step(st.v_q4, st.v_q4, st.page_table, d_steps, sc.v_rot, sc.v_rot, q, stream);
         } else {
-            K::kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, steps, K::kStepCount, k, k, s.kv_width(), N, q, stream, nullptr);
+            K::kv_append_q8_steps(st.k_q, st.k_q, st.k_scale, st.k_scale, st.page_table, steps, K::kStepCount, k, k, s.kv_width(), N, q, stream, nullptr, false);   // k8v4's K is int8 by design (W10 S1-KV: explicit, so a mixed per-layer plan cannot leak fp8 here)
             K::fwht256_cuda(v, sc.v_rot, (int64_t) N * s.nkv, stream);
             K::kv_append_q4_steps(st.v_q4, st.v_q4, st.page_table, steps, K::kStepCount, N, sc.v_rot, sc.v_rot, q, stream);
         }
@@ -355,54 +359,45 @@ bool attn_set_kv_format(int fmt) {
     return true;
 }
 int attn_kv_format() { return g_kv_fmt; }
-bool attn_parse_kv_format(const char* name, int& fmt) {
-    const std::string n = name ? name : "";
-    if (n == "fp16") fmt = kKvFp16;
-    else if (n == "int8") fmt = kKvInt8;
-    else if (n == "fp8") fmt = kKvFp8;
-    else if (n == "k8v4") fmt = kKvK8V4;
-    else if (n == "q4_0" || n == "q4") fmt = kKvQ4;
-    else if (n == "seal4") fmt = kKvSeal4;
-    else if (n == "seal2") fmt = kKvSeal2;
-    else return false;
-    return true;
-}
+// W10 S1-KV: attn_parse_kv_format moved to q4_attn.hpp as an inline function (the KV-plan parser and its test link without this object)
 const char* attn_kv_format_name(int fmt) {
     return fmt == kKvInt8 ? "int8" : fmt == kKvFp8 ? "fp8" : fmt == kKvK8V4 ? "k8v4" :
            fmt == kKvQ4 ? "q4_0" : fmt == kKvSeal4 ? "seal4" : fmt == kKvSeal2 ? "seal2" : "fp16";
 }
-size_t attn_state_bytes(const AttnShape& s, int max_ctx) {
+size_t attn_state_bytes(const AttnShape& s, int max_ctx) { return attn_state_bytes(s, max_ctx, g_kv_fmt); }
+size_t attn_state_bytes(const AttnShape& s, int max_ctx, int fmt) {   // W10 S1-KV: fmt overload (the per-layer KV plan); the wrapper keeps g_kv_fmt
     const size_t pages = (size_t) max_ctx / 4;
-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
-    return kv_pool_bytes(s, pages, g_kv_fmt) + seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 +
+    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+    return kv_pool_bytes(s, pages, fmt) + seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 +
            halo_ix_extra_bytes(pages) + ward_ix_extra_bytes(max_ctx);
 }
 
-bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o) {
+bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o) { return attn_state_assign(s, max_ctx, base, o, g_kv_fmt); }
+bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o, int fmt) {
     if (!base || max_ctx % 4 != 0 || max_ctx < 8) return false;
     const size_t pages = (size_t) max_ctx / 4;
     uint8_t* p = (uint8_t*) base;
     o.max_ctx = max_ctx;
-    o.kv_fmt = g_kv_fmt;
+    o.kv_fmt = fmt;
     {
         const size_t cells = pages * s.nkv * 4;
-        if (g_kv_fmt == kKvFp16) {
+        if (fmt == kKvFp16) {
             o.k_pool = (uint16_t*) p; p += al16(cells * s.hd * 2);
             o.v_pool = (uint16_t*) p; p += al16(cells * s.hd * 2);
-        } else if (kv_is_seal(g_kv_fmt)) {
-            const int bits = kv_seal_bits(g_kv_fmt);
+        } else if (kv_is_seal(fmt)) {
+            const int bits = kv_seal_bits(fmt);
             const size_t seal_blocks = (pages * 4 + kSealBlockToks - 1) / kSealBlockToks;
             const size_t one = al16(seal_blocks * s.nkv * (s.hd / 128) * sealkv_block_bytes(bits));
             uint8_t* kp = p; p += one;
             uint8_t* vp = p; p += one;
             sealkv_assign_aux(o.seal, kp, vp, p, s.nkv, s.hd, bits);
             p += sealkv_aux_bytes(s.nkv, s.hd);
-        } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
+        } else if (fmt == kKvInt8 || fmt == kKvFp8) {
             o.k_q = (int8_t*) p;      p += al16(cells * s.hd);
             o.v_q = (int8_t*) p;      p += al16(cells * s.hd);
             o.k_scale = (uint16_t*) p; p += al16(cells * (s.hd / 64) * 2);
             o.v_scale = (uint16_t*) p; p += al16(cells * (s.hd / 64) * 2);
-        } else if (g_kv_fmt == kKvQ4) {
+        } else if (fmt == kKvQ4) {
             o.k_q4 = (uint8_t*) p;    p += al16(cells * K::kv_q4_bytes_per_head(s.hd));
             o.v_q4 = (uint8_t*) p;    p += al16(cells * K::kv_q4_bytes_per_head(s.hd));
         } else {
@@ -436,38 +431,44 @@ bool attn_state_assign(const AttnShape& s, int max_ctx, void* base, AttnState& o
 }
 
 // Q4-ELASTIC: the same state with the K and V pools given from outside (virtual ranges mapped as the context grows, q4_kv_elastic.hpp); the rest is carved from base
-size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx) {
+size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx) { return attn_state_bytes_ext(s, max_ctx, g_kv_fmt); }
+size_t attn_state_bytes_ext(const AttnShape& s, int max_ctx, int fmt) {
     const size_t pages = (size_t) max_ctx / 4;
-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
     return seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + al16((pages + 1) * s.ixd * 4) + 16 + halo_ix_extra_bytes(pages) + ward_ix_extra_bytes(max_ctx);
 }
 
-size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx) {
+size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx) { return attn_state_bytes_ext_ix(s, max_ctx, g_kv_fmt); }
+size_t attn_state_bytes_ext_ix(const AttnShape& s, int max_ctx, int fmt) {
     const size_t pages = (size_t) max_ctx / 4;
-    const size_t seal_aux = kv_is_seal(g_kv_fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
+    const size_t seal_aux = kv_is_seal(fmt) ? sealkv_aux_bytes(s.nkv, s.hd) : 0;
     return seal_aux + al16(pages * 4) + al16((size_t) kTail * s.ixd * 4) + al16((size_t) s.ixd * 4) + 16 + ward_ix_extra_bytes(max_ctx);
 }
 
-int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]) {
+int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4]) { return attn_kv_pool_specs(s, max_ctx, out, g_kv_fmt); }
+int attn_kv_pool_specs(const AttnShape& s, int max_ctx, KvPoolSpec out[4], int fmt) {
     const uint64_t pos = (uint64_t) max_ctx;
     const uint64_t nkv = (uint64_t) s.nkv, hd = (uint64_t) s.hd;
     auto put = [&](int i, uint64_t per_cell) { out[i].per_cell = per_cell; out[i].full = per_cell * pos; };
     const uint64_t scale = nkv * (hd / 64) * 2, q4 = nkv * (uint64_t) K::kv_q4_bytes_per_head(s.hd);
-    if (g_kv_fmt == kKvFp16) { put(0, nkv * hd * 2); put(1, nkv * hd * 2); return 2; }
-    if (kv_is_seal(g_kv_fmt)) {
-        const uint64_t per = (uint64_t) sealkv_per_cell_bytes(s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
+    if (fmt == kKvFp16) { put(0, nkv * hd * 2); put(1, nkv * hd * 2); return 2; }
+    if (kv_is_seal(fmt)) {
+        const uint64_t per = (uint64_t) sealkv_per_cell_bytes(s.nkv, s.hd, kv_seal_bits(fmt));
         const uint64_t pos16 = ((pos + kSealBlockToks - 1) / kSealBlockToks) * kSealBlockToks;
         out[0].per_cell = per; out[0].full = per * pos16;
         out[1].per_cell = per; out[1].full = per * pos16;
         return 2;
     }
-    if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) { put(0, nkv * hd); put(1, nkv * hd); put(2, scale); put(3, scale); return 4; }
-    if (g_kv_fmt == kKvQ4) { put(0, q4); put(1, q4); return 2; }
+    if (fmt == kKvInt8 || fmt == kKvFp8) { put(0, nkv * hd); put(1, nkv * hd); put(2, scale); put(3, scale); return 4; }
+    if (fmt == kKvQ4) { put(0, q4); put(1, q4); return 2; }
     put(0, nkv * hd); put(1, scale); put(2, q4); return 3;   // k8v4: K int8 + its scales, V q4_0
 }
 
 int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix) {
-    const int n = attn_kv_pool_specs(s, max_ctx, out);
+    return attn_kv_pool_specs_ext(s, max_ctx, out, elastic_ix, g_kv_fmt);
+}
+int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], bool elastic_ix, int fmt) {
+    const int n = attn_kv_pool_specs(s, max_ctx, out, fmt);
     if (elastic_ix) {
         // ix_pooled: 1 float[ixd] per 4-token block -> ixd bytes per cell (512 B per 4-token page = 128 B/cell).
         // Reserve +64 blocks (32 KiB) extra so ix_pooled[n_bid] tail & TC 16-block score tiles never fault on 2 MiB boundaries (e.g. 16384 cells)!
@@ -480,22 +481,25 @@ int attn_kv_pool_specs_ext(const AttnShape& s, int max_ctx, KvPoolSpec out[5], b
 }
 
 bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& o) {
+    return attn_state_assign_ext(s, max_ctx, base, pools, n_pools, o, g_kv_fmt);
+}
+bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, AttnState& o, int fmt) {
     KvPoolSpec sp[4];
-    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs(s, max_ctx, sp)) return false;
+    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs(s, max_ctx, sp, fmt)) return false;
     const size_t pg = (size_t) max_ctx / 4;
     uint8_t* p = (uint8_t*) base;
     o.max_ctx = max_ctx;
-    o.kv_fmt = g_kv_fmt;
+    o.kv_fmt = fmt;
     o.ix_elastic = false;
     o.ix_init_pages = 0;
-    if (g_kv_fmt == kKvFp16) {
+    if (fmt == kKvFp16) {
         o.k_pool = (uint16_t*) pools[0]; o.v_pool = (uint16_t*) pools[1];
-    } else if (kv_is_seal(g_kv_fmt)) {
-        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
+    } else if (kv_is_seal(fmt)) {
+        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(fmt));
         p += sealkv_aux_bytes(s.nkv, s.hd);
-    } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
+    } else if (fmt == kKvInt8 || fmt == kKvFp8) {
         o.k_q = (int8_t*) pools[0]; o.v_q = (int8_t*) pools[1]; o.k_scale = (uint16_t*) pools[2]; o.v_scale = (uint16_t*) pools[3];
-    } else if (g_kv_fmt == kKvQ4) {
+    } else if (fmt == kKvQ4) {
         o.k_q4 = pools[0]; o.v_q4 = pools[1];
     } else {
         o.k_q = (int8_t*) pools[0]; o.k_scale = (uint16_t*) pools[1]; o.v_q4 = pools[2];
@@ -525,22 +529,25 @@ bool attn_state_assign_ext(const AttnShape& s, int max_ctx, void* base, uint8_t*
 }
 
 bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& o) {
+    return attn_state_assign_ext_ix(s, max_ctx, base, pools, n_pools, init_cells, o, g_kv_fmt);
+}
+bool attn_state_assign_ext_ix(const AttnShape& s, int max_ctx, void* base, uint8_t* const* pools, int n_pools, int init_cells, AttnState& o, int fmt) {
     KvPoolSpec sp[5];
-    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs_ext(s, max_ctx, sp, true)) return false;
+    if (!base || !pools || max_ctx % 4 != 0 || max_ctx < 8 || n_pools != attn_kv_pool_specs_ext(s, max_ctx, sp, true, fmt)) return false;
     const size_t pg = (size_t) max_ctx / 4;
     uint8_t* p = (uint8_t*) base;
     o.max_ctx = max_ctx;
-    o.kv_fmt = g_kv_fmt;
+    o.kv_fmt = fmt;
     o.ix_elastic = true;
     o.ix_init_pages = std::max(1, std::min(max_ctx / 4, (init_cells + 3) / 4));
-    if (g_kv_fmt == kKvFp16) {
+    if (fmt == kKvFp16) {
         o.k_pool = (uint16_t*) pools[0]; o.v_pool = (uint16_t*) pools[1];
-    } else if (kv_is_seal(g_kv_fmt)) {
-        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(g_kv_fmt));
+    } else if (kv_is_seal(fmt)) {
+        sealkv_assign_aux(o.seal, pools[0], pools[1], p, s.nkv, s.hd, kv_seal_bits(fmt));
         p += sealkv_aux_bytes(s.nkv, s.hd);
-    } else if (g_kv_fmt == kKvInt8 || g_kv_fmt == kKvFp8) {
+    } else if (fmt == kKvInt8 || fmt == kKvFp8) {
         o.k_q = (int8_t*) pools[0]; o.v_q = (int8_t*) pools[1]; o.k_scale = (uint16_t*) pools[2]; o.v_scale = (uint16_t*) pools[3];
-    } else if (g_kv_fmt == kKvQ4) {
+    } else if (fmt == kKvQ4) {
         o.k_q4 = pools[0]; o.v_q4 = pools[1];
     } else {
         o.k_q = (int8_t*) pools[0]; o.k_scale = (uint16_t*) pools[1]; o.v_q4 = pools[2];

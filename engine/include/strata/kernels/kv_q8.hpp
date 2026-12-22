@@ -12,6 +12,7 @@
 // the FP16 pools: codes `[page][kv_head][page_size][head_dim]`, scales `[page][kv_head][page_size][head_dim/64]`.
 #pragma once
 
+#include "strata/kernels/kv_fp8.hpp"
 #include "strata/kernels/kv_stream.hpp"
 #include "strata/kernels/qsa.hpp"
 
@@ -36,9 +37,11 @@ struct KvAppendQ8Groups {
 };
 // Leave room for every other kernel argument under the 4 KiB CUDA parameter limit.
 static_assert(sizeof(KvAppendQ8Groups) + 128 < 4096);
+/// `fp8` (W10 S1-KV): E4M3 codes for every group of the call - the groups of one launch are one layer's states, so
+/// one switch covers them; the default is the process-wide switch, so callers that do not pass it keep their behaviour.
 void kv_append_q8_groups(const KvAppendQ8Groups& groups, const int32_t* step, int step_stride,
                          const float* kcur, const float* vcur, int cur_stride, int n_tok,
-                         const QsaShapes& shapes, void* stream);
+                         const QsaShapes& shapes, void* stream, bool fp8 = kv_fp8_enabled());
 
 inline constexpr int KV_Q8_GROUP = 64;
 
@@ -51,17 +54,21 @@ inline uint64_t kv_q8_bytes_per_cell(const QsaShapes& s) {
 /// copy (KV streaming, `kv_stream.hpp`) the cell is written there too, and to VRAM only if its block is resident.
 /// S26 STRATA_LFUSE: n_tok kv_append_q8_step calls (token j: step + j * step_stride, kcur / vcur + j * cur_stride)
 /// in one launch, bitwise the same stores (the tokens' cells are distinct).
+/// `fp8` (W10 S1-KV): E4M3 codes instead of int8 for THIS layer; the default is the process-wide switch, so every
+/// caller that does not pass it keeps the behaviour it had.
 void kv_append_q8_steps(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
                         const int32_t* step, int step_stride, const float* kcur, const float* vcur, int cur_stride,
-                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host);
+                        int n_tok, const QsaShapes& s, void* stream, const KvHostPools* host,
+                        bool fp8 = kv_fp8_enabled());
 void kv_append_q8_step(int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale, const int32_t* page_table,
                        const int32_t* step, const float* kcur, const float* vcur, const QsaShapes& s, void* stream,
-                       const KvHostPools* host = nullptr);
+                       const KvHostPools* host = nullptr, bool fp8 = kv_fp8_enabled());
 
 /// Gather step[kStepWidth] cells named by `ids` into FP16 scratch `[id][kv_head][head_dim]`; the grid is sized by
 /// `max_ids` (capacity), the kernel reads the real count from `step`.
 void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_scale, const uint16_t* v_scale,
                        const int32_t* page_table, const int32_t* ids, const int32_t* step, int64_t max_ids,
-                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream);
+                       const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream,
+                       bool fp8 = kv_fp8_enabled());
 
 }  // namespace strata::kernels

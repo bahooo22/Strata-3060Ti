@@ -121,5 +121,7 @@
   "guic120": "Rédigez une nouvelle compétence ou ajoutez un dossier contenant SKILL.md.",
   "guic121": "Cliquez sur un raccourci puis appuyez sur les touches souhaitées. Les modifications sont enregistrées sur cet appareil. Échap annule l’enregistrement.",
   "guic122": "Fichiers locaux",
-  "guic123": "Ce circuit graphique Intel intégré au processeur n’est pas encore pris en charge sous Windows. Le moteur Intel de Strata pour Windows fonctionne sur les Arc Pro B70 / B65."
+  "guic123": "Ce circuit graphique Intel intégré au processeur n’est pas encore pris en charge sous Windows. Le moteur Intel de Strata pour Windows fonctionne sur les Arc Pro B70 / B65.",
+  "guic124": "Type de cache KV",
+  "guic125": "Le format de cache KV que chaque démarrage recommande : Auto choisit la meilleure qualité qui tient dans la carte, FP8 et K8 / V4 économisent le plus de mémoire graphique, et un flag --kv déjà porté par le démarrage gagne toujours."
 }

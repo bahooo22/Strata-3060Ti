@@ -121,5 +121,7 @@
   "guic120": "Erstellen Sie einen neuen Skill oder fügen Sie einen Ordner mit SKILL.md hinzu.",
   "guic121": "Klicken Sie auf ein Kürzel und drücken Sie die gewünschte Tastenkombination. Änderungen werden auf diesem Gerät gespeichert. Escape bricht ab.",
   "guic122": "Lokale Dateien",
-  "guic123": "Diese in den Prozessor eingebaute Intel-Grafik wird unter Windows noch nicht unterstützt. Strata-Engine für Intel unter Windows läuft auf Arc Pro B70 / B65."
+  "guic123": "Diese in den Prozessor eingebaute Intel-Grafik wird unter Windows noch nicht unterstützt. Strata-Engine für Intel unter Windows läuft auf Arc Pro B70 / B65.",
+  "guic124": "KV-Cache-Typ",
+  "guic125": "Das Format des KV-Cache, das jeder Start empfiehlt: Auto wählt die beste Qualität, die auf die Karte passt; FP8 und K8 / V4 sparen am meisten Videospeicher; ein --kv-Flag, das der Start schon mitbringt, gewinnt immer."
 }

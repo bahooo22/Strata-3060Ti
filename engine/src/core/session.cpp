@@ -1,5 +1,6 @@
 // src/core/session.cpp - one token through all 48 layers.  See the header for why the graphs are per-layer.
 #include "strata/core/session.hpp"
+#include "strata/core/kv_mix_plan.hpp"
 #include "strata/core/pin_budget.hpp"
 #include "strata/core/vmm.hpp"
 #include "strata/kernels/mrope.hpp"
@@ -162,9 +163,19 @@ uint64_t session_bytes(const ModelGeometry& g, int64_t max_cells, int64_t k, int
     if (!g_slot_gdn_elastic) n += (uint64_t) gdn_n * gdn_state_floats(g) * 4;
     // One QSA state carries the RoPE table; the others borrow it (P7: 64 MiB per layer at 262K).
     // Slim/shared batch slots borrow the stage's main session RoPE table and omit single-token scratch.
-    if (g.n_qsa_layers() > 0)
-        n += qsa_state_bytes(g, max_cells, !ext_rope, 0, ext_kv, true) +
-             (uint64_t) (q_n - 1) * qsa_state_bytes(g, max_cells, false, 0, ext_kv, !ext_kv);
+    if (g.n_qsa_layers() > 0) {
+        // W10 S1-KV: under a per-layer plan each ordinal's format differs and so does its size; the arena is the
+        // sum of the individual states.  fmt -1 (no plan, or an ordinal beyond it) keeps the global format, and
+        // then every term below is the value the uniform `first + (q_n - 1) * rest` formula computed.
+        QsaKvMixPlan plan;
+        std::string plan_err;
+        qsa_kv_mix_apply(g.n_qsa_layers(), plan, plan_err);
+        for (int64_t j = 0; j < q_n; ++j) {
+            const int64_t ord = q_lo + j;
+            const int fmt = plan.active && ord < plan.n_qsa ? plan.fmt[(size_t) ord] : -1;
+            n += qsa_state_bytes(g, max_cells, j == 0 ? !ext_rope : false, 0, ext_kv, j == 0 || !ext_kv, fmt);
+        }
+    }
     if (!omit_scr) {
         n += qsa_buffers_bytes(g, max_cells);
         n += moe_buffers_bytes(g, k);
@@ -253,9 +264,24 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
     // same way, which is a coupling with nothing to gain.  Only the range's ordinals are initialized; the
     // rest stay value-initialized nulls.  The FIRST ALLOCATED one (the session's primary, ordinal qsa_ord0)
     // owns the RoPE table that the others - and the prefill staging identity, and the MTP drafter - borrow.
-    const uint64_t first = qsa_state_bytes(g, max_cells, ext_rope == nullptr, 0, ext_kv, true);
-    const uint64_t rest = qsa_state_bytes(g, max_cells, false, 0, ext_kv, !ext_kv);
-    s.qsa_state_arena = take(g.n_qsa_layers() > 0 ? first + (uint64_t) (s.qsa_alloc - 1) * rest : 0);
+    // W10 S1-KV: the per-ordinal plan can give each state a different format and size, so the arena is carved
+    // state by state (qsa_offs).  Without a plan every fmt is -1 and the offsets are the uniform layout.
+    QsaKvMixPlan kv_plan;
+    std::string kv_plan_err;
+    qsa_kv_mix_apply(g.n_qsa_layers(), kv_plan, kv_plan_err);
+    std::vector<uint64_t> qsa_offs;
+    uint64_t arena_bytes = 0;
+    if (g.n_qsa_layers() > 0) {
+        qsa_offs.resize((size_t) s.qsa_alloc);
+        for (int64_t j = 0; j < s.qsa_alloc; ++j) {
+            const int64_t ord = s.qsa_ord0 + j;
+            const int fmt = kv_plan.active && ord < kv_plan.n_qsa ? kv_plan.fmt[(size_t) ord] : -1;
+            qsa_offs[(size_t) j] = arena_bytes;
+            arena_bytes += qsa_state_bytes(g, max_cells, j == 0 ? ext_rope == nullptr : false, 0, ext_kv,
+                                           j == 0 || !ext_kv, fmt);
+        }
+    }
+    s.qsa_state_arena = take(arena_bytes);
 #ifdef STRATA_WITH_LOOP
     const int64_t qsa_arr_n = std::max<int64_t>(g.n_qsa_layers() + extra_q, s.qsa_ord0 + s.qsa_alloc);
     s.qsa_states = new QsaState[(size_t) qsa_arr_n]();
@@ -270,10 +296,12 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
     std::shared_ptr<SharedKvBinding> binding;
     for (int64_t j = 0; j < s.qsa_alloc; ++j) {
         const QsaState* rope_src = j == 0 ? ext_rope : &s.qsa_states[s.qsa_ord0];
-        if (qsa_state_init(g, max_cells, qp + (j == 0 ? 0 : first + (uint64_t) (j - 1) * rest),
-                           s.qsa_states[s.qsa_ord0 + j], rope_src, 0,
+        const int64_t ord = s.qsa_ord0 + j;
+        const int fmt = kv_plan.active && ord < kv_plan.n_qsa ? kv_plan.fmt[(size_t) ord] : -1;
+        if (qsa_state_init(g, max_cells, qp + qsa_offs[(size_t) j],
+                           s.qsa_states[ord], rope_src, 0,
                            ext_kv ? shared_kv->arena : nullptr, ext_kv ? &binding : nullptr,
-                           ext_kv ? (int32_t) j : -1) == 0) {
+                           ext_kv ? (int32_t) j : -1, fmt) == 0) {
             for (int64_t r = 0; r < j; ++r) qsa_kv_host_release(s.qsa_states[s.qsa_ord0 + r]);
             return 0;
         }

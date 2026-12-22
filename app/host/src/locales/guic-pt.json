@@ -121,5 +121,7 @@
   "guic120": "Crie uma nova habilidade ou adicione uma pasta contendo SKILL.md.",
   "guic121": "Clique em um atalho e pressione as teclas desejadas. As alterações são salvas neste dispositivo. Escape cancela a gravação.",
   "guic122": "Arquivos locais",
-  "guic123": "Esta placa gráfica Intel integrada ao processador ainda não é compatível com o Windows. O motor Intel do Strata para Windows funciona em Arc Pro B70 / B65."
+  "guic123": "Esta placa gráfica Intel integrada ao processador ainda não é compatível com o Windows. O motor Intel do Strata para Windows funciona em Arc Pro B70 / B65.",
+  "guic124": "Tipo de cache KV",
+  "guic125": "O formato de cache KV que cada início recomenda: Auto escolhe a melhor qualidade que cabe na placa; FP8 e K8 / V4 economizam mais memória de vídeo; um flag --kv que a execução já leva sempre ganha."
 }
