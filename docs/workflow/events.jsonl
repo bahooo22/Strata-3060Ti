@@ -968,3 +968,6 @@
 {"time": "2026-12-22T07:38:34+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/S1-KV-2026-12-22/PATCH.diff", "status": null}
 {"time": "2026-12-22T07:38:38+00:00", "taskId": "S1-KV-2026-12-22", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\S1-KV-2026-12-22\\metrics.json"}
 {"time": "2026-12-22T07:38:39+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-22T07:42:08+00:00", "taskId": "S1-KV-2026-12-22", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-22T07:43:02+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/S1-KV-2026-12-22/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-22T07:43:02+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
