@@ -10502,6 +10502,13 @@
           "sha256": "6307f8e45f295f7e585f51c9a296f32fb1a4b2d8deea14e43f073b9c1e366eb4",
           "status": "INTEGRATION_APPROVED",
           "recordedAt": "2026-12-22T09:11:13+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/S1-KV-2026-12-22/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "f563dec75485dd1bfdd5f649a5f8b35df6ae7765c6d22c8d2769f7df3d40e89f",
+          "status": "pass",
+          "recordedAt": "2026-12-22T13:02:28+00:00"
         }
       },
       "metrics": {
@@ -10783,7 +10790,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-22T02:47:27+00:00",
-      "updatedAt": "2026-12-22T09:11:13+00:00"
+      "updatedAt": "2026-12-22T13:02:28+00:00"
     }
   }
 }

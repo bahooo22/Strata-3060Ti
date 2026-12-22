@@ -975,3 +975,4 @@
 {"time": "2026-12-22T09:11:13+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/S1-KV-2026-12-22/FULL_RUN_REPORT.md", "status": "pass"}
 {"time": "2026-12-22T09:11:13+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "A", "name": "INTEGRATION_REPORT", "path": "docs/workflow/tasks/S1-KV-2026-12-22/INTEGRATION_REPORT.md", "status": "INTEGRATION_APPROVED"}
 {"time": "2026-12-22T09:11:13+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G5", "to": "UPSTREAM_PR_CHECK"}
+{"time": "2026-12-22T13:02:28+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "A", "name": "UPSTREAM_PR_CHECK", "path": "docs/workflow/tasks/S1-KV-2026-12-22/UPSTREAM_PR_CHECK.md", "status": "pass"}
