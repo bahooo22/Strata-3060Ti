@@ -10129,7 +10129,7 @@
     },
     "SPARSE-NEMO-2026-12-22": {
       "taskId": "SPARSE-NEMO-2026-12-22",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "6a79926cee3658ce8a204b534a1ca0ad1bd4e9cd",
       "branch": "task/SPARSE-NEMO-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -10224,6 +10224,20 @@
           "sha256": "969c18e743044db9cb7a717e77aa0ecc81a96d33fc8eaf16a279a9ab9a69b9d9",
           "status": "pass",
           "recordedAt": "2026-12-22T02:42:45+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "579cfa32ad635771084ed0f2020a84ff8100ec29ed15fe0fce05a31b4d9a673c",
+          "status": "PASS",
+          "recordedAt": "2026-12-22T02:44:54+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "75f2cddf47b7405d1ed1780ae9fe81b39cc5a87f1cbb5b59d0aa684e5a387c6b",
+          "status": null,
+          "recordedAt": "2026-12-22T02:44:54+00:00"
         }
       },
       "metrics": {
@@ -10396,7 +10410,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-22T01:28:15+00:00",
-      "updatedAt": "2026-12-22T02:42:45+00:00"
+      "updatedAt": "2026-12-22T02:44:55+00:00"
     }
   }
 }
