@@ -953,3 +953,9 @@
 {"time": "2026-12-22T02:44:54+00:00", "taskId": "SPARSE-NEMO-2026-12-22", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/CLEANUP_REPORT.json", "status": "PASS"}
 {"time": "2026-12-22T02:44:54+00:00", "taskId": "SPARSE-NEMO-2026-12-22", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/DECISION_RECORD.md", "status": null}
 {"time": "2026-12-22T02:44:55+00:00", "taskId": "SPARSE-NEMO-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "MERGED", "to": "CLEANUP"}
+{"time": "2026-12-22T02:47:27+00:00", "taskId": "S1-KV-2026-12-22", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "f249f581c2675efae02914ed41314472be10e6fc", "branch": "task/S1-KV-2026-12-22"}
+{"time": "2026-12-22T02:50:49+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/S1-KV-2026-12-22/TASK_IDEA.md", "status": null}
+{"time": "2026-12-22T02:51:08+00:00", "taskId": "S1-KV-2026-12-22", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/S1-KV-2026-12-22/idea.json", "output": "docs/workflow/tasks/S1-KV-2026-12-22/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-22T02:51:08+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-22T02:55:59+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/S1-KV-2026-12-22/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-22T02:55:59+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}

@@ -1,0 +1,25 @@
+# TASK_IDEA S1-KV-2026-12-22
+
+- goal: послойное KV-квантование (S1-KV, волна W10 многоволнового плана): путь q4lite (strata engine) переходит от process-wide dtype (`--kv`) к послойному плану (часть слоёв с fp8 KV, часть — fp16/int8); UI-флаг политики в app/host TS; TG/PP-замеры @200k по dtype. Ставка плана: KV-память −50% (у части слоёв), TG@200k +5–25% (bandwidth-bound), до 2× контекста в VRAM; послойно — меньшая потеря качества при той же экономии. Цель хозяина: tg 30–60 tok/s на 200k+ на обоих движках.
+- idea_algorithm:
+  - аудит as-is (process-wide dtype сегодня): `kv_fp8.hpp:34-44` (kv_set_fp8/kv_fp8_enabled — process-wide bool, компилируется под STRATA_KV_FP8); `q4_attn.cu:207` g_kv_fmt, `:353-357` attn_set_kv_format/attn_kv_format (set once before carve); `generate.cpp:5806-5815` разбор `--kv fp16|int8|fp8|q4_0|k8v4` и переключатели kv_set_fp8/qsa_set_kv_int8/qsa_set_kv_q4; QsaState per-layer булевы kv_int8/kv_q4/kv_hybrid (`generate.cpp:8392-8396`) — все из process-wide источников; `q36_engine.cu:280` KvType (fp32/q8/q4/q5/q5_1, fp8 в исходнике нет); `ink_backend.h:45` KvDtype (process-wide).
+  - скелет пер-слоевого диспетча УЖЕ есть: `AttnState.kv_fmt` (`q4_attn.hpp:55`) — поле на слой, но заполняется из g_kv_fmt при carve (`q4_attn.cu:386` o.kv_fmt = g_kv_fmt); launchers чтения уже смотрят st.kv_fmt (`q4_attn.cu:196,229-239`); E4M3-конверсии внутри ядер завязаны на process-wide kv_fp8_enabled().
+  - to-be (новые файлы, AGENTS.md #67 — логика форка в новых файлах/адаптерах): пер-слоевой план dtype (какие attention-слои получают fp8, какие fp16); carve AttnState с пер-слоевым fmt (варианты attn_state_bytes/assign, принимающие fmt на слой); E4M3-путь ядер — per-state вместо process-wide; env-гейт плана (дефолт OFF = прежний process-wide путь байт-идентичен); размерность аллокатора — пулы per-layer fmt.
+  - (b) UI-флаг политики: app/host TS по образцу существующих настроек; источник `terminal/strata_control/kv_policy.py` (уже подключён: server.py engine_args `:4137-4140`, CLI `--kv-dtype` `:10157`); `python tools/check` для host.
+  - (c) замеры: TG/PP @200k по dtype на qwen4-abiray (путь q4lite принимает `--kv fp16|int8|fp8|q4_0|k8v4`); ThinkingCap @200k — TG-бейзлайн nemotron-движка (флага `--kv` нет, recon 2026-12-20: запуск с `--kv` exits rc=2 — nemotron вне пункта (a) по списку файлов плана).
+- idea_diagram: idea-flow.mmd
+- constraints:
+  - дефолт OFF байт-идентичен прежнему process-wide пути (прецеденты W4/W9/W11/W12/W14: env-гейт + off-руки bit-exact);
+  - q36 (strata-q36.exe): fp8 в исходнике нет — пер-слойный q36 ограничился бы существующими q8_0/q5_0/q4_0 либо принимается остатком (решение по аудиту аллокатора qwen35);
+  - nemotron-движок вне пункта (a): KV-dtype флага нет, пулы fp16 в gpu/ слое — не расширять волну без отдельного решения хозяина;
+  - качество: пер-слойный fp8 меняет вывод — needle/delta-логит гейты на модели хозяина; при провале качества — регресс/архив по правилу волн;
+  - VRAM: attn_state_bytes per-layer fmt — пулы K/V и scales адресуются по fmt слоя; страницы/elastic-путь (attn_state_assign_ext) должны принимать пер-слоевой план;
+  - сборка: strata.exe (STRATA_GEOMETRY=q4_lite, STRATA_BUILD_NEMOTRON=ON как в W9) + host typecheck/tests; hip/sycl-путь fp8 не принимает (KV_BACKENDS: fp8 CUDA-only, kv_policy.py) — не ломать;
+  - чужие dirty-файлы главного дерева и каталог Q35-MTP-LONG в tasks/ не трогать.
+- expected_effect:
+  - KV-память @200k: слои с fp8 ≈ 1089 Б/токен против 2112 Б/токен fp16 (vram_fit.KV_BYTES + оценка fp8 из recon) — экономия ~48% на fp8-слоях;
+  - TG@200k: +5–25% (bandwidth-bound ставка плана) — вклад в цель хозяина tg 30–60 для q4lite;
+  - контекст: до 2× на том же VRAM-бюджете при полностью fp8;
+  - honesty: пер-слойный план — компромисс качество/память; итоговый вердикт по гейтам (needle + TG/PP-замеры), при выигрыше < 1% или провале качества — no_change/regress по правилам волн.
+- base_sha: `f249f581c2675efae02914ed41314472be10e6fc`
+- branch: `task/S1-KV-2026-12-22`

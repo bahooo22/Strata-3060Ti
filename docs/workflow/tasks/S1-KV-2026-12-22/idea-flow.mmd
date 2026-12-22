@@ -1,0 +1,17 @@
+flowchart TD
+  start(["Старт: dtype KV process-wide (kv_fp8.hpp:34-44, g_kv_fmt q4_attn.cu:207, --kv generate.cpp:5806-5815); цель хозяина tg 30–60 @200k+"])
+  audit["Аудит аллокаторов q4lite/qwen35: пер-слоевой AttnState.kv_fmt (q4_attn.hpp:55) ставится из g_kv_fmt при carve (:386); E4M3-конверсии — process-wide флаг"]
+  plan["Пер-слоевой план dtype (новый файл): какие attention-слои fp8, какие fp16/int8; env-гейт, дефолт OFF = байт-идентичный прежний путь"]
+  carve["Carve/аллокатор с пер-слоевым fmt: варианты attn_state_bytes/assign(_ext), пулы K/V и scales по fmt слоя"]
+  kernels["Ядра: E4M3-путь per-state вместо process-wide kv_fp8_enabled(); quality-гейты (needle/delta-логиты) на модели хозяина"]
+  ui["UI-флаг политики app/host TS (источник strata_control/kv_policy.py, server.py:4137-4140 и CLI --kv-dtype:10157); python tools/check для host"]
+  measures{"Замеры @200k: qwen4-abiray TG/PP по dtype (fp16/fp8/int8/q4_0/k8v4 + пер-слойный); ThinkingCap TG-бейзлайн (nemotron без --kv)"}
+  finish(["Итог: progress (экономия KV + TG-выигрыш при живом needle) -&gt; merge-путь; выигрыш &lt;1% или провал качества -&gt; no_change/regress/архив"])
+
+  start -- "разведка 2026-12-20 (kv-dtype-1220/RECON.md)" --> audit
+  audit --> plan
+  plan --> carve
+  carve --> kernels
+  kernels --> ui
+  ui --> measures
+  measures --> finish

@@ -1,0 +1,22 @@
+{
+  "taskId": "S1-KV-2026-12-22",
+  "title": "Алгоритм реализации",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт",
+      "shape": "start"
+    },
+    {
+      "id": "finish",
+      "label": "Завершение",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "finish"
+    }
+  ]
+}

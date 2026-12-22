@@ -1,0 +1,23 @@
+{
+ "taskId": "S1-KV-2026-12-22",
+ "title": "W10 S1-KV: послойное KV-квантование q4lite (часть слоёв fp8) + UI-флаг политики + замеры @200k",
+ "nodes": [
+  {"id": "start", "label": "Старт: dtype KV process-wide (kv_fp8.hpp:34-44, g_kv_fmt q4_attn.cu:207, --kv generate.cpp:5806-5815); цель хозяина tg 30–60 @200k+", "shape": "start"},
+  {"id": "audit", "label": "Аудит аллокаторов q4lite/qwen35: пер-слоевой AttnState.kv_fmt (q4_attn.hpp:55) ставится из g_kv_fmt при carve (:386); E4M3-конверсии — process-wide флаг", "shape": "process"},
+  {"id": "plan", "label": "Пер-слоевой план dtype (новый файл): какие attention-слои fp8, какие fp16/int8; env-гейт, дефолт OFF = байт-идентичный прежний путь", "shape": "process"},
+  {"id": "carve", "label": "Carve/аллокатор с пер-слоевым fmt: варианты attn_state_bytes/assign(_ext), пулы K/V и scales по fmt слоя", "shape": "process"},
+  {"id": "kernels", "label": "Ядра: E4M3-путь per-state вместо process-wide kv_fp8_enabled(); quality-гейты (needle/delta-логиты) на модели хозяина", "shape": "process"},
+  {"id": "ui", "label": "UI-флаг политики app/host TS (источник strata_control/kv_policy.py, server.py:4137-4140 и CLI --kv-dtype:10157); python tools/check для host", "shape": "process"},
+  {"id": "measures", "label": "Замеры @200k: qwen4-abiray TG/PP по dtype (fp16/fp8/int8/q4_0/k8v4 + пер-слойный); ThinkingCap TG-бейзлайн (nemotron без --kv)", "shape": "decision"},
+  {"id": "finish", "label": "Итог: progress (экономия KV + TG-выигрыш при живом needle) -> merge-путь; выигрыш <1% или провал качества -> no_change/regress/архив", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "audit", "label": "разведка 2026-12-20 (kv-dtype-1220/RECON.md)"},
+  {"from": "audit", "to": "plan"},
+  {"from": "plan", "to": "carve"},
+  {"from": "carve", "to": "kernels"},
+  {"from": "kernels", "to": "ui"},
+  {"from": "ui", "to": "measures"},
+  {"from": "measures", "to": "finish"}
+ ]
+}
