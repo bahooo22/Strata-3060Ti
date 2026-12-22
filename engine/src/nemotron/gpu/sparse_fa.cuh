@@ -486,6 +486,7 @@ inline bool nemosparse_launch(dim3 grid, dim3 block, cudaStream_t st, const __ha
     case nemofa::k4x16: return launch_one_sparse<4, 16>(sh, st, a, blist, blist_stride, T, HKV);
     case nemofa::k8x16: return launch_one_sparse<8, 16>(sh, st, a, blist, blist_stride, T, HKV);
     case nemofa::k2x32: return launch_one_sparse<2, 32>(sh, st, a, blist, blist_stride, T, HKV);
+    case nemofa::k1x64: return launch_one_sparse<1, 64>(sh, st, a, blist, blist_stride, T, HKV);
     case nemofa::k4x32lo: return launch_one_sparse<4, 32, true>(sh, st, a, blist, blist_stride, T, HKV);
     default: return launch_one_sparse<4, 32>(sh, st, a, blist, blist_stride, T, HKV);
     }
