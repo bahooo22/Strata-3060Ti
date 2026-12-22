@@ -1,0 +1,21 @@
+{
+ "taskId": "SPARSE-NEMO-2026-12-22",
+ "title": "W9 SPARSE-NEMO: блочно-разреженный FA в 7 attention-слоях префилла nemotron",
+ "nodes": [
+  {"id": "start", "label": "Старт: PP@200k nemotron ~910 tok/s; AUDIT-08 — FA-доля 31.1%, квадратичный хвост 24.0% в хвостовых батчах", "shape": "start"},
+  {"id": "pool", "label": "k_pool_kv (sparse_fa.cuh): pooled-K по 256-блокам из d_kpack — pool[b][kvh][128] = среднее K блока", "shape": "process"},
+  {"id": "select", "label": "k_block_select: score(b) = pooled_q · pooled_k[b] по каузально видимым блокам; top-k (32) + окно (2) + sink (блок 0)", "shape": "process"},
+  {"id": "sparse_fa", "label": "k_fa_prefill_sparse: тело k_fa_prefill, цикл слайсов идёт по списку блоков (блок 256 = 8 слайсов по 32), каузальная маска сохраняется", "shape": "process"},
+  {"id": "wiring", "label": "wiring attn_batch (prefill_layers.cu): STRATA_NEMO_SPARSE=topk, активация при P > порога; d_kpool/d_blist по требованию; OFF = плотный путь байт-в-байт", "shape": "process"},
+  {"id": "gate", "label": "гейты: needle на ThinkingCap (качество) + PP@200k ON vs OFF (скорость); fast 32k сетка", "shape": "decision"},
+  {"id": "finish", "label": "Итог: progress (PP-выигрыш при живом needle) -> merge-путь; иначе regress/архив с quality-записью", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "pool", "label": "гейт AUDIT-08 закрыт: прототип делать"},
+  {"from": "pool", "to": "select"},
+  {"from": "select", "to": "sparse_fa", "label": "список блоков на row-блок"},
+  {"from": "sparse_fa", "to": "wiring"},
+  {"from": "wiring", "to": "gate"},
+  {"from": "gate", "to": "finish"}
+ ]
+}

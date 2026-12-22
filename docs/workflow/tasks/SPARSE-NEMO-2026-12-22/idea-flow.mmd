@@ -1,0 +1,15 @@
+flowchart TD
+  start(["Старт: PP@200k nemotron ~910 tok/s; AUDIT-08 — FA-доля 31.1%, квадратичный хвост 24.0% в хвостовых батчах"])
+  pool["k_pool_kv (sparse_fa.cuh): pooled-K по 256-блокам из d_kpack — pool[b][kvh][128] = среднее K блока"]
+  select["k_block_select: score(b) = pooled_q · pooled_k[b] по каузально видимым блокам; top-k (32) + окно (2) + sink (блок 0)"]
+  sparse_fa["k_fa_prefill_sparse: тело k_fa_prefill, цикл слайсов идёт по списку блоков (блок 256 = 8 слайсов по 32), каузальная маска сохраняется"]
+  wiring["wiring attn_batch (prefill_layers.cu): STRATA_NEMO_SPARSE=topk, активация при P &gt; порога; d_kpool/d_blist по требованию; OFF = плотный путь байт-в-байт"]
+  gate{"гейты: needle на ThinkingCap (качество) + PP@200k ON vs OFF (скорость); fast 32k сетка"}
+  finish(["Итог: progress (PP-выигрыш при живом needle) -&gt; merge-путь; иначе regress/архив с quality-записью"])
+
+  start -- "гейт AUDIT-08 закрыт: прототип делать" --> pool
+  pool --> select
+  select -- "список блоков на row-блок" --> sparse_fa
+  sparse_fa --> wiring
+  wiring --> gate
+  gate --> finish

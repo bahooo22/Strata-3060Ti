@@ -1,0 +1,22 @@
+flowchart TD
+  start(["attn_batch: d_qh (Q чанка), d_kpack/d_vpack (префикс P = pos + n), fa_tile"])
+  gate{"гейт: STRATA_NEMO_SPARSE = k &gt; 0 и P &gt; 4096 и геометрия H=32/HKV=2/HD=128"}
+  dense["плотный путь: nemofa_launch (или per-token fallback) — байт-идентичен main"]
+  pool["k_pool_kv: pool[b][kvh][128] = среднее K блока из d_kpack, nb = ceil(P/256), f32-накопление"]
+  pq["k_block_select шаг 1: pooled-q row-блока (среднее Qs строк × 16 голов), b_max = (pos+i0+Qs-1)/256"]
+  scores["k_block_select шаг 2: s(b) = pooled_q · pool[b]; top-k=32 проходов argmax + sink 0 + окно {b_max, b_max-1}"]
+  list["k_block_select шаг 3: дедупликация, сортировка по возрастанию, d_blist[rb][kvh] с -1-паддингом"]
+  sfa["k_fa_prefill_sparse: тело k_fa_prefill без изменений, цикл слайсов идёт по списку блоков; каузальная маска та же"]
+  out["d_attnb -&gt; quantize_q8_1_rows -&gt; mmvq_cols(ao) -&gt; k_add_dev (как в плотном пути)"]
+  end(["конец чанка: следующий слой; band-путь покрыт тем же attn_batch"])
+
+  start --> gate
+  gate -- "env выкл / P мал / отказ геометрии" --> dense
+  gate -- "гейт активен" --> pool
+  pool --> pq
+  pq --> scores
+  scores --> list
+  list --> sfa
+  sfa --> out
+  dense --> out
+  out --> end

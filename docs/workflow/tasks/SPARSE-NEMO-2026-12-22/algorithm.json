@@ -1,0 +1,28 @@
+{
+ "taskId": "SPARSE-NEMO-2026-12-22",
+ "title": "W9 SPARSE-NEMO: алгоритм блочно-разреженного FA префилла (pool -> select -> sparse FA -> dense fallback)",
+ "nodes": [
+  {"id": "start", "label": "attn_batch: d_qh (Q чанка), d_kpack/d_vpack (префикс P = pos + n), fa_tile", "shape": "start"},
+  {"id": "gate", "label": "гейт: STRATA_NEMO_SPARSE = k > 0 и P > 4096 и геометрия H=32/HKV=2/HD=128", "shape": "decision"},
+  {"id": "dense", "label": "плотный путь: nemofa_launch (или per-token fallback) — байт-идентичен main", "shape": "process"},
+  {"id": "pool", "label": "k_pool_kv: pool[b][kvh][128] = среднее K блока из d_kpack, nb = ceil(P/256), f32-накопление", "shape": "process"},
+  {"id": "pq", "label": "k_block_select шаг 1: pooled-q row-блока (среднее Qs строк × 16 голов), b_max = (pos+i0+Qs-1)/256", "shape": "process"},
+  {"id": "scores", "label": "k_block_select шаг 2: s(b) = pooled_q · pool[b]; top-k=32 проходов argmax + sink 0 + окно {b_max, b_max-1}", "shape": "process"},
+  {"id": "list", "label": "k_block_select шаг 3: дедупликация, сортировка по возрастанию, d_blist[rb][kvh] с -1-паддингом", "shape": "process"},
+  {"id": "sfa", "label": "k_fa_prefill_sparse: тело k_fa_prefill без изменений, цикл слайсов идёт по списку блоков; каузальная маска та же", "shape": "process"},
+  {"id": "out", "label": "d_attnb -> quantize_q8_1_rows -> mmvq_cols(ao) -> k_add_dev (как в плотном пути)", "shape": "process"},
+  {"id": "end", "label": "конец чанка: следующий слой; band-путь покрыт тем же attn_batch", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "gate"},
+  {"from": "gate", "to": "dense", "label": "env выкл / P мал / отказ геометрии"},
+  {"from": "gate", "to": "pool", "label": "гейт активен"},
+  {"from": "pool", "to": "pq"},
+  {"from": "pq", "to": "scores"},
+  {"from": "scores", "to": "list"},
+  {"from": "list", "to": "sfa"},
+  {"from": "sfa", "to": "out"},
+  {"from": "dense", "to": "out"},
+  {"from": "out", "to": "end"}
+ ]
+}

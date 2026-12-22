@@ -1,0 +1,30 @@
+{
+  "taskId": "SPARSE-NEMO-2026-12-22",
+  "status": "PENDING",
+  "before": {
+    "branches": [],
+    "worktrees": []
+  },
+  "after": {
+    "branches": [],
+    "worktrees": []
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/SPARSE-NEMO-2026-12-22"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PENDING",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "postState": {
+    "branches": [
+      "main",
+      "task/SPARSE-NEMO-2026-12-22"
+    ],
+    "worktrees": []
+  }
+}

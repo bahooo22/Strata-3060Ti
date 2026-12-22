@@ -10126,6 +10126,84 @@
       },
       "createdAt": "2026-12-21T22:03:09+00:00",
       "updatedAt": "2026-12-21T23:08:29+00:00"
+    },
+    "SPARSE-NEMO-2026-12-22": {
+      "taskId": "SPARSE-NEMO-2026-12-22",
+      "gate": "G3",
+      "baseSha": "6a79926cee3658ce8a204b534a1ca0ad1bd4e9cd",
+      "branch": "task/SPARSE-NEMO-2026-12-22",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/idea.json",
+          "author": "A",
+          "sha256": "c53ee7c0df009edacd52f965e7f6259d061f52a2c1da2968f2134ec516b56766",
+          "status": "generated",
+          "recordedAt": "2026-12-22T01:30:33+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/idea-flow.mmd",
+          "author": "A",
+          "sha256": "5f86e40f9adf4b3dbba39473ce40f4782af7d9496c135101ea5a19f20e54c864",
+          "status": "generated",
+          "recordedAt": "2026-12-22T01:30:33+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "379f214fcb94f790e66c95c2127571098eed91ec913d08c0c992ee77249e4a0f",
+          "status": null,
+          "recordedAt": "2026-12-22T01:30:33+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "fe380a9bb98d12b9652db42abb3b0bf6bbb8d3add48f8f496c47ef1e1a48e2ca",
+          "status": null,
+          "recordedAt": "2026-12-22T01:37:12+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/algorithm.json",
+          "author": "H",
+          "sha256": "ba9a3fed2d01d745b279875f370b35e48c5d0957d945860bf87b4bdf13fb5292",
+          "status": "generated",
+          "recordedAt": "2026-12-22T01:46:45+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "7411f7a1debc21e8ec8602e3c4e3e6a6c8838ffa9857043e927417160532ea1e",
+          "status": "generated",
+          "recordedAt": "2026-12-22T01:46:45+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "15b68c766c4eb6fe335cc4bf12459fa70dbcba59fa63191b3d4e7b681cab1738",
+          "status": null,
+          "recordedAt": "2026-12-22T01:47:00+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/SPARSE-NEMO-2026-12-22/PATCH.diff",
+          "author": "H",
+          "sha256": "f15b9f1cbeb9928357b01ac67e6541195ed2de52ddbf1a20acab3c291586e2e1",
+          "status": null,
+          "recordedAt": "2026-12-22T01:48:33+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-22T01:28:15+00:00",
+      "updatedAt": "2026-12-22T02:08:37+00:00"
     }
   }
 }
