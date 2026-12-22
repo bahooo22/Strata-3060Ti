@@ -12,6 +12,8 @@ GpuForward::~GpuForward() {
         if (I.d_qh) cudaFree(I.d_qh);
         if (I.d_kpack) cudaFree(I.d_kpack);
         if (I.d_vpack) cudaFree(I.d_vpack);
+        if (I.d_kpool) cudaFree(I.d_kpool);
+        if (I.d_blist) cudaFree(I.d_blist);
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
         for (int k = 0; k < Impl::kStage; ++k) {
@@ -131,6 +133,8 @@ void GpuForward::Impl::batch_set(int nb_new) {
         if (nb_new < 256) {
             fv(d_kpack);
             fv(d_vpack);
+            fv(d_kpool);
+            fv(d_blist);
         } else if (!d_kpack) {
             int64_t kv_max = 1;
             for (size_t k2 = 0; k2 < g->kv_heads.size(); ++k2)

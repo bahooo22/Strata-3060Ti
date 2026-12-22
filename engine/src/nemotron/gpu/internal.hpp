@@ -182,6 +182,10 @@ struct GpuForward::Impl {
     __half* d_qh = nullptr;   // n_batch * n_head * head_dim, the half activations for the TC attention
     __half* d_kpack = nullptr;  // kv head * max_ctx * head_dim: the visible prefix packed for that kernel
     __half* d_vpack = nullptr;
+    // W9 SPARSE-NEMO (STRATA_NEMO_SPARSE): pooled K [nemosparse::kSparseMaxNb][2][HD] and the per-row-block
+    // block list [ceil(batch_cap/Qs)][2][topk + kSparseWin]; both freed with d_kpack by a decode-sized batch_set
+    __half* d_kpool = nullptr;
+    int* d_blist = nullptr;
     int64_t kv_dim = 0;
     int64_t kv_stride = 0;    // max_ctx * kv_dim
 

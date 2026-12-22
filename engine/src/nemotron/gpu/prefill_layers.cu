@@ -2,6 +2,7 @@
 
 #include "internal.hpp"
 #include "fa.cuh"
+#include "sparse_fa.cuh"
 #include "kernels_attn.cuh"
 #include "kernels_moe.cuh"
 #include "kernels_mamba.cuh"
@@ -189,9 +190,31 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
                 fa_counters = d_faprof;
             }
         }
-        const bool ok = fa_on && fsh_ok && nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
-                                                       (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                                       fa_tile, fa_counters);
+        // W9 SPARSE-NEMO: with STRATA_NEMO_SPARSE = k and a prefix past kSparseMinP the row blocks walk only
+        // their selected blocks; any refusal (geometry, tile, shape, device) keeps the dense launch below
+        bool ok = false;
+        if (fa_on && fsh_ok) {
+            const int stopk = nemosparse::sparse_topk();
+            if (stopk > 0 && P > nemosparse::kSparseMinP) {
+                if (!d_kpool)
+                    cu(cudaMalloc((void**)&d_kpool,
+                                        (size_t)nemosparse::kSparseMaxNb * 2 * (size_t)g->key_len * sizeof(__half)),
+                       "d_kpool");
+                const int qs_row = nemosparse::tile_qs(fa_tile);
+                const int blist_stride = stopk + nemosparse::kSparseWin;
+                if (!d_blist) {
+                    const size_t rows = (size_t)((batch_cap + qs_row - 1) / qs_row) * 2;
+                    cu(cudaMalloc((void**)&d_blist, rows * (size_t)blist_stride * sizeof(int)), "d_blist");
+                }
+                ok = nemosparse::nemosparse_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
+                                                   (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
+                                                   fa_tile, stopk, d_kpool, d_blist, blist_stride, fa_counters);
+            }
+        }
+        if (!ok && fa_on && fsh_ok)
+            ok = nemofa::nemofa_launch(grid, block, st, d_qh, d_kpack, d_vpack, d_attnb, n, P, pos,
+                                       (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
+                                       fa_tile, fa_counters);
         if (fa_counters && ok) {
             cu(cudaMemcpyAsync(h_faprof, d_faprof, 8 * sizeof(unsigned long long), cudaMemcpyDeviceToHost, st), "fa prof d2h");
             cu(cudaEventRecord(fa_ev, st), "fa prof ev");
