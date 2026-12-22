@@ -3623,7 +3623,8 @@ bool Prefill::draft_kv(core::MtpDrafter& mtp, const float* R_rows, const int32_t
             strata::kernels::kv_append_q4(st.k_q4, st.v_q4, st.page_table, c0, nb, Kc, Vc, s, m.cs, &st.host);
         } else {
             kv_append(Kc, Vc, nb, c0, st.page_table, s.page_size, st.kv_int8 ? nullptr : st.k_pool,
-                      st.kv_int8 ? nullptr : st.v_pool, st.k_q, st.v_q, st.k_scale, st.v_scale, m.cs, &st.host);
+                      st.kv_int8 ? nullptr : st.v_pool, st.k_q, st.v_q, st.k_scale, st.v_scale, m.cs, &st.host,
+                      nullptr, 0, st.kv_fp8);
         }
     }
     if (cudaStreamSynchronize(m.cs) != cudaSuccess) {
@@ -6422,7 +6423,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                         const bool mirror = st.host.present();
                         kv_append(m.Kc, m.Kc, T, p0, st.page_table, s.page_size, nullptr, nullptr,
                                   st.k_q, st.k_q, st.k_scale, st.k_scale, m.cs, mirror ? &hk : nullptr,
-                                  staged ? &sk : nullptr);
+                                  staged ? &sk : nullptr, 0, st.kv_fp8);
                         strata::kernels::kv_append_q4(st.v_q4, st.v_q4, st.page_table, p0, T, m.Vc, m.Vc, s, m.cs,
                                                       mirror ? &hv : nullptr, staged ? &sv : nullptr);
                     } else {
@@ -6437,7 +6438,7 @@ bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::stri
                             kv_append(m.Kc, kv_cat_done ? (m.Kc + kKvW) : m.Vc, T, p0, st.page_table, s.page_size,
                                       st.kv_int8 ? nullptr : st.k_pool, st.kv_int8 ? nullptr : st.v_pool,
                                       st.k_q, st.v_q, st.k_scale, st.v_scale, m.cs,
-                                      host_w, staged ? &m.stage : nullptr, kv_cat_done ? 2 * kKvW : 0);
+                                      host_w, staged ? &m.stage : nullptr, kv_cat_done ? 2 * kKvW : 0, st.kv_fp8);
                         if (host_by_dma)
                             strata::kernels::kv_unstage_to_host(pools_of(m.stage, m.ident_table), st.host,
                                                                 core::qsa_kv_format(st), p0 / s.page_size,
@@ -11544,7 +11545,7 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                             const bool mirror = st.host.present();
                             kv_append(m.Kc, m.Kc, T, p0, st.page_table, s.page_size, nullptr, nullptr,
                                       st.k_q, st.k_q, st.k_scale, st.k_scale, cs, mirror ? &hk : nullptr,
-                                      staged ? &sk : nullptr);
+                                      staged ? &sk : nullptr, 0, st.kv_fp8);
                             strata::kernels::kv_append_q4(st.v_q4, st.v_q4, st.page_table, p0, T, m.Vc, m.Vc, s, cs,
                                                           mirror ? &hv : nullptr, staged ? &sv : nullptr);
                         } else {
@@ -11558,7 +11559,7 @@ bool Prefill::lm_run(const std::vector<Seg>& segs, int depth, const std::vector<
                             else
                                 kv_append(m.Kc, m.Vc, T, p0, st.page_table, s.page_size, st.kv_int8 ? nullptr : st.k_pool,
                                           st.kv_int8 ? nullptr : st.v_pool, st.k_q, st.v_q, st.k_scale, st.v_scale, cs,
-                                          host_w, staged ? &m.stage : nullptr);
+                                          host_w, staged ? &m.stage : nullptr, 0, st.kv_fp8);
                             if (host_by_dma)
                                 strata::kernels::kv_unstage_to_host(pools_of(m.stage, m.ident_table), st.host,
                                                                     core::qsa_kv_format(st), p0 / s.page_size,

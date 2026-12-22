@@ -5,6 +5,7 @@
 // the kernel walks the chunk's tokens in order inside one launch.
 #pragma once
 
+#include "strata/kernels/kv_fp8.hpp"
 #include "strata/kernels/kv_stream.hpp"
 #include "strata/kernels/rope_scaling.hpp"
 #include "strata/kernels/qsa_decode_attn.hpp"
@@ -255,11 +256,14 @@ void gate_attn(const float* attn, const float* q_full, uint16_t* out16, int64_t 
 
 /// K and V of T consecutive cells (positions pos0..pos0+T-1; K normed and rotated) into the paged pools: FP16
 /// (`k_pool`/`v_pool`) or INT8 codes + FP16 scale per 64 (`k_q`...), the decode append's arithmetic.
+/// `fp8` (W10 S1-KV): E4M3 codes in the same layout instead of INT8 - the layer state's switch; the default is the
+/// process-wide switch, so callers that do not pass it keep their behaviour.
 /// K, V: [T, 2, 256].
 void kv_append(const float* K, const float* V, int64_t T, int64_t pos0, const int32_t* page_table, int64_t page_size,
                uint16_t* k_pool, uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
                void* stream, const strata::kernels::KvHostPools* host = nullptr,
-               const strata::kernels::KvHostPools* stage = nullptr, int64_t ld_kv = 0);
+               const strata::kernels::KvHostPools* stage = nullptr, int64_t ld_kv = 0,
+               bool fp8 = ::strata::kernels::kv_fp8_enabled());
 
 /// fp32 -> fp16 bits and fp32 -> bf16, n elements (the two activation images of the prompt GEMMs).
 void to_f16(const float* x, uint16_t* y, int64_t n, void* stream);

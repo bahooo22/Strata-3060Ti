@@ -4910,12 +4910,13 @@ __global__ void __launch_bounds__(256) bf16_dot_rows_kernel(const uint16_t* __re
 void kv_append(const float* K, const float* V, int64_t T, int64_t pos0, const int32_t* page_table, int64_t page_size,
                uint16_t* k_pool, uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
                void* stream, const strata::kernels::KvHostPools* host, const strata::kernels::KvHostPools* stage,
-               int64_t ld_kv) {
+               int64_t ld_kv, bool fp8) {
     if (T <= 0) return;
+    (void) fp8;   // unused when STRATA_KV_FP8 is not defined (the launch macro is empty there)
     kv_append_kernel<<<dim3((unsigned) T, 2, 8), 64, 0, (cudaStream_t) stream>>>(
         K, V, pos0, page_table, page_size, k_pool, v_pool, k_q, v_q, k_scale, v_scale,
         host ? *host : strata::kernels::KvHostPools{}, stage ? *stage : strata::kernels::KvHostPools{},
-        ld_kv > 0 ? ld_kv : 512 STRATA_KVF8_ARG);
+        ld_kv > 0 ? ld_kv : 512 STRATA_KVF8_ARGV(fp8));
     check("kv_append");
 }
 void set_act_f16(bool on) {
