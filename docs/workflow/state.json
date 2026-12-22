@@ -10414,7 +10414,7 @@
     },
     "S1-KV-2026-12-22": {
       "taskId": "S1-KV-2026-12-22",
-      "gate": "UPSTREAM_PR_CHECK",
+      "gate": "CLEANUP",
       "baseSha": "f249f581c2675efae02914ed41314472be10e6fc",
       "branch": "task/S1-KV-2026-12-22",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -10509,6 +10509,13 @@
           "sha256": "f563dec75485dd1bfdd5f649a5f8b35df6ae7765c6d22c8d2769f7df3d40e89f",
           "status": "pass",
           "recordedAt": "2026-12-22T13:02:28+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/S1-KV-2026-12-22/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "2e025450dc1bdff406d2834ea9d74eae1f04ee4a1973ddc5c8e2137ed7d1e7e1",
+          "status": "PASS",
+          "recordedAt": "2026-12-22T20:02:00+00:00"
         }
       },
       "metrics": {
@@ -10790,7 +10797,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-22T02:47:27+00:00",
-      "updatedAt": "2026-12-22T13:02:28+00:00"
+      "updatedAt": "2026-12-22T20:02:01+00:00"
     }
   }
 }
