@@ -11236,6 +11236,350 @@
       },
       "createdAt": "2026-12-23T05:51:04+00:00",
       "updatedAt": "2026-12-23T09:10:53+00:00"
+    },
+    "NEMO-DECODE-2026-12-23": {
+      "taskId": "NEMO-DECODE-2026-12-23",
+      "gate": "MERGED",
+      "baseSha": "58cb374ea062e5d87652987fcfcc4683acf12325",
+      "branch": "task/W13-UPSTREAM-2026-12-23",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "53bba63c46e56c9383d2eddc3d810b034412cac78991885faaa23d3019d615c0",
+          "status": null,
+          "recordedAt": "2026-12-23T18:08:50+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/idea.json",
+          "author": "A",
+          "sha256": "1d3ddcf770e73e68ed0165dcd3b46a8671e867a4167b7d5755c8363e51730b94",
+          "status": "generated",
+          "recordedAt": "2026-12-23T18:09:03+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/idea-flow.mmd",
+          "author": "A",
+          "sha256": "8f61eb03b497ab5baab68eb360985f4a75ca20cd1ad0197922a017ad11d381e5",
+          "status": "generated",
+          "recordedAt": "2026-12-23T18:09:03+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "61a6fb6bfbbbfac17b685e2f86cd6251081e78303a9cebec6e10d2100df14049",
+          "status": null,
+          "recordedAt": "2026-12-23T18:09:23+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/algorithm.json",
+          "author": "H",
+          "sha256": "c74aef74e1a812295f8b0d514ca77f612d0b2ac8cd899d088e55a6fb40a2d642",
+          "status": "generated",
+          "recordedAt": "2026-12-23T18:09:23+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "66bc628d3bff5be3c436044433e834db9caace60a150e264bffbe5b7e75ab2ee",
+          "status": "generated",
+          "recordedAt": "2026-12-23T18:09:23+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/PATCH.diff",
+          "author": "H",
+          "sha256": "0d3656f27d17c6af6601d9ee24bbdd2af9c962126e48515127b42dd03c389953",
+          "status": null,
+          "recordedAt": "2026-12-23T18:09:23+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "aeb09978cfe1b80f5c6872a5a3299e9888413e36c2453c6e1d6bc8a83c99f409",
+          "status": null,
+          "recordedAt": "2026-12-23T18:09:23+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "49b6d3ede3de3971d7279491b52ef600c0738d4919c75dc8d2179109cf2667df",
+          "status": null,
+          "recordedAt": "2026-12-23T18:10:02+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "f106a3e5f05942a12ab927879834639d7274b8ac5ba71cb5d0f626e1a19c854e",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-23T18:10:02+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "6ac80a19f3f925ba519ac927867beafad2f870f7cc64043b04a4b724e6ba5fe7",
+          "status": null,
+          "recordedAt": "2026-12-23T18:10:06+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "2dfc4f56b151cd5cb87ca674dbbe4ed51561bdd564858c47f7268a29c5c816da",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-23T18:10:06+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "e19c5f6b1f285e6f4585c1d66e4f59681ade93b91559fe2b711672c819630375",
+          "status": "pass",
+          "recordedAt": "2026-12-23T18:10:06+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "a761fddf2025b921348f01e7ea93d5e000ff5157a6511f77f3385d30395351a4",
+          "status": null,
+          "recordedAt": "2026-12-23T18:10:06+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "baseline": {
+            "window": "32k",
+            "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+            "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+            "note": "якорь W1/W11/W14/W15 fast32k"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 1,
+              "rc": 0,
+              "pp_tok_s": 1148.7,
+              "prompt_total_s": 27.86,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "note": "первый прогон холодный"
+            },
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 2,
+              "rc": 0,
+              "pp_tok_s": 1277.1,
+              "prompt_total_s": 25.06,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+            },
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 3,
+              "rc": 0,
+              "pp_tok_s": 1277.4,
+              "prompt_total_s": 25.05,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "baseline": {
+            "window": "160k",
+            "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+            "note": "до W-NEMO-DECODE отдельного 160k-прогона nemotron нет; ближайшее — 200k needle до: pp 1407-1421, tg 11-13 (85-90 мс/шаг)"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "d80398c8f06ad51c3e533dd33852c70e7d22fd89d89806cf3147b5a0eb3e7dda",
+              "prompt_tokens": 163840,
+              "prompt_ms": 114870,
+              "pp_tok_s": 1426.3,
+              "tg_step_median_ms": 40,
+              "tg_step_ms": [
+                120,
+                100,
+                70,
+                50,
+                40,
+                40,
+                40,
+                40,
+                30,
+                30,
+                30,
+                30,
+                30,
+                30,
+                30
+              ],
+              "slots": 825,
+              "finish": "length",
+              "wall_s": 117
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "baseline": {
+            "window": "200k",
+            "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+            "note": "до W-NEMO-DECODE (main 58cb374ea): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 20,
+              "gen_sha256": "ecbba183a61d12d48796b54e5874d6b373bdb3fddff5d2f65269eb895340aa69",
+              "gen_first10": [
+                104363,
+                47639,
+                1263,
+                25038,
+                1032,
+                1056,
+                1051,
+                1049,
+                1055,
+                11
+              ],
+              "prompt_tokens": 196158,
+              "prompt_ms": 138440,
+              "pp_tok_s": 1416.9,
+              "step_median_ms": 79.91,
+              "step_mean_ms": 81.23,
+              "step_min_ms": 52.02,
+              "step_max_ms": 138.66,
+              "step_ms": [
+                138.66,
+                101.22,
+                84.0,
+                74.62,
+                86.72,
+                90.26,
+                79.91,
+                66.61,
+                67.05,
+                91.18,
+                105.54,
+                69.37,
+                66.55,
+                69.91,
+                52.02,
+                67.79,
+                60.33,
+                83.94,
+                87.78
+              ],
+              "slots": 787,
+              "miss_ms_per_miss": [
+                1.03,
+                0.97,
+                0.99,
+                0.9,
+                0.97,
+                0.97,
+                1.01,
+                0.91,
+                0.97,
+                0.93,
+                1.06,
+                0.97,
+                0.91,
+                0.88,
+                0.76,
+                0.93,
+                0.82,
+                1.21,
+                0.93
+              ],
+              "hits_per_step": [
+                18,
+                60,
+                80,
+                84,
+                76,
+                72,
+                84,
+                94,
+                97,
+                72,
+                63,
+                96,
+                96,
+                88,
+                103,
+                96,
+                95,
+                73,
+                73
+              ],
+              "pinned_hit_per_step": [
+                30,
+                21,
+                13,
+                16,
+                11,
+                14,
+                8,
+                10,
+                2,
+                9,
+                7,
+                4,
+                12,
+                17,
+                18,
+                15,
+                19,
+                22,
+                20
+              ],
+              "note": "build23 (LFU+эпоха); плотный прогон SPARSE=0 того же билда: 981.4 tok/s, gen_first10 те же 104363 47639 1263 ...; 16k SPARSE=32 == dense"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-23T18:10:06+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-23T18:08:28+00:00",
+      "updatedAt": "2026-12-23T18:10:06+00:00"
     }
   }
 }

@@ -1,0 +1,19 @@
+flowchart TD
+  start(["Старт: декод nemotron 85-90 мс/токен на 200k (moe 70-75: misses 68-122 мс; mamba 6.8; attn 4.0; head ~4); 787-794 слота VRAM на 2944 пар, LRU"])
+  route["Анализ маршрутов (route200k.log, 39 шагов): 1429 пар из 2944; LRU-787 58.9%, LFU-787 63.7%, статический топ-787 84.6%"]
+  nextn["nextn (MTP): биндинг блока 52 (attn+MoE+nextn.*, gate BF16 -&gt; F32), nextn_draft (concat -&gt; eh_proj -&gt; attn -&gt; moe -&gt; head); draft 4/7, спекуляция отложена"]
+  hcache["h_cache: pinned-RAM кэш целых экспертов (4 ГБ = 765 слотов), direct-job без воркеров, hc_pending (O(1)), счётчики hit/miss"]
+  carry["resize_batch: загруженные слоты переезжают в новый пул (D2D или pinned staging), slot_map живёт; 16 хитов на первом шаге декода"]
+  lfu["LFU: heat (счётчик обращений (layer,expert)) ранжирует вытеснение слотов и h_cache; эпоха слоя не даёт вытеснить слоты текущих ядер"]
+  gates["Гейты: ninja BUILD_RC=0; fast 32k 3/3 gen_sha da281414... == якорь; 4k-тест совпадает; 160k/200k rc=0 (SPARSE=32); 16k SPARSE == dense"]
+  finish(["Итог build23: шаг 52-139 мс (медиана 79.9), miss 0.76-0.97 мс, hc hit 10-22/шаг, pp 1416.9 (200k) / 1426.3 (160k); остаток — PCIe-предел 40-60 промахов/шаг"])
+
+  start -- "профиль MoE" --> route
+  route -- "(а) MTP" --> nextn
+  route -- "(б) второй эшелон" --> hcache
+  route -- "политика" --> lfu
+  hcache -- "4 ГБ pinned" --> carry
+  carry -- "слоты живы" --> lfu
+  nextn -- "draft 4/7" --> gates
+  lfu -- "heat+эпоха" --> gates
+  gates -- "замеры" --> finish

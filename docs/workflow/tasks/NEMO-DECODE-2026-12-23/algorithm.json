@@ -1,0 +1,33 @@
+{
+  "taskId": "NEMO-DECODE-2026-12-23",
+  "title": "Алгоритм декода nemotron: слоты VRAM (LFU + эпоха), pinned h_cache (direct/H2D), перенос при resize, nextn draft",
+  "nodes": [
+    {"id": "start", "label": "slot_reserve(il, ex): ++heat[layer, expert]", "shape": "start"},
+    {"id": "hitq", "label": "key в slot_map?", "shape": "decision"},
+    {"id": "hit", "label": "hit: ++hits, slot_stamp = ++tick, slot_epochs[s] = slot_epoch, fresh = false"},
+    {"id": "loadable", "label": "n_loaded < n_slots?", "shape": "decision"},
+    {"id": "grow", "label": "новый слот s = n_loaded++"},
+    {"id": "evict", "label": "жертва: min heat среди слотов с epoch != slot_epoch (tie: min stamp); нет — все слоты"},
+    {"id": "publish", "label": "slot_publish: hc_acquire(key) -> hit: direct job; miss: hc-жертва по min heat (не in-flight) + копии 4 потоков (up/down по kCopyWorkers/2)"},
+    {"id": "finish", "label": "slot_finish/slot_arm: H2D h_cache -> d_slots (st_copy), hc_ev + slot_ev, waitEvent(st, slot_ev)"},
+    {"id": "mmvq", "label": "native_mmvq up -> relu^2 -> q8_1 -> native_mmvq down -> moe_accum"},
+    {"id": "resize", "label": "batch_set(nb): keep_n = min(n_slots, old_loaded); D2D если free_b >= new_bytes + reserve, иначе pinned staging; slot_map/heat/эпоха живут"},
+    {"id": "nextn", "label": "nextn_draft(x): [enorm(emb(x)), hnorm(h)] -> eh_proj -> attn 1-поз -> post_norm -> moe(n_trunk) -> shared_head_norm -> head -> argmax"},
+    {"id": "end", "label": "шаг декода: слоты горячих экспертов в VRAM, следующие по heat в h_cache", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "hitq"},
+    {"from": "hitq", "to": "hit", "label": "да"},
+    {"from": "hitq", "to": "loadable", "label": "нет (промах)"},
+    {"from": "loadable", "to": "grow", "label": "да"},
+    {"from": "loadable", "to": "evict", "label": "нет"},
+    {"from": "grow", "to": "publish"},
+    {"from": "evict", "to": "publish"},
+    {"from": "publish", "to": "finish"},
+    {"from": "finish", "to": "mmvq"},
+    {"from": "hit", "to": "mmvq", "label": "hit mmvq"},
+    {"from": "mmvq", "to": "resize", "label": "конец префила"},
+    {"from": "resize", "to": "nextn", "label": "декод"},
+    {"from": "nextn", "to": "end"}
+  ]
+}

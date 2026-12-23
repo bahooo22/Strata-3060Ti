@@ -1,0 +1,25 @@
+{
+  "taskId": "NEMO-DECODE-2026-12-23",
+  "title": "W-NEMO-DECODE: nextn (MTP) + pinned h_cache + перенос слотов + LFU (heat/эпоха) для декода nemotron 200k на 8 ГБ",
+  "nodes": [
+    {"id": "start", "label": "Старт: декод nemotron 85-90 мс/токен на 200k (moe 70-75: misses 68-122 мс; mamba 6.8; attn 4.0; head ~4); 787-794 слота VRAM на 2944 пар, LRU", "shape": "start"},
+    {"id": "route", "label": "Анализ маршрутов (route200k.log, 39 шагов): 1429 пар из 2944; LRU-787 58.9%, LFU-787 63.7%, статический топ-787 84.6%"},
+    {"id": "nextn", "label": "nextn (MTP): биндинг блока 52 (attn+MoE+nextn.*, gate BF16 -> F32), nextn_draft (concat -> eh_proj -> attn -> moe -> head); draft 4/7, спекуляция отложена"},
+    {"id": "hcache", "label": "h_cache: pinned-RAM кэш целых экспертов (4 ГБ = 765 слотов), direct-job без воркеров, hc_pending (O(1)), счётчики hit/miss"},
+    {"id": "carry", "label": "resize_batch: загруженные слоты переезжают в новый пул (D2D или pinned staging), slot_map живёт; 16 хитов на первом шаге декода"},
+    {"id": "lfu", "label": "LFU: heat (счётчик обращений (layer,expert)) ранжирует вытеснение слотов и h_cache; эпоха слоя не даёт вытеснить слоты текущих ядер"},
+    {"id": "gates", "label": "Гейты: ninja BUILD_RC=0; fast 32k 3/3 gen_sha da281414... == якорь; 4k-тест совпадает; 160k/200k rc=0 (SPARSE=32); 16k SPARSE == dense"},
+    {"id": "finish", "label": "Итог build23: шаг 52-139 мс (медиана 79.9), miss 0.76-0.97 мс, hc hit 10-22/шаг, pp 1416.9 (200k) / 1426.3 (160k); остаток — PCIe-предел 40-60 промахов/шаг", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "route", "label": "профиль MoE"},
+    {"from": "route", "to": "nextn", "label": "(а) MTP"},
+    {"from": "route", "to": "hcache", "label": "(б) второй эшелон"},
+    {"from": "route", "to": "lfu", "label": "политика"},
+    {"from": "hcache", "to": "carry", "label": "4 ГБ pinned"},
+    {"from": "carry", "to": "lfu", "label": "слоты живы"},
+    {"from": "nextn", "to": "gates", "label": "draft 4/7"},
+    {"from": "lfu", "to": "gates", "label": "heat+эпоха"},
+    {"from": "gates", "to": "finish", "label": "замеры"}
+  ]
+}

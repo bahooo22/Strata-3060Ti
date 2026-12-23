@@ -1,0 +1,1015 @@
+diff --git a/engine/src/nemotron/cli/main.cpp b/engine/src/nemotron/cli/main.cpp
+index 3ab4127b9..0ac9af3d8 100644
+--- a/engine/src/nemotron/cli/main.cpp
++++ b/engine/src/nemotron/cli/main.cpp
+@@ -146,13 +146,23 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
+         std::fflush(stdout);
+     }
+     std::vector<int32_t> gen;
++    // STRATA_NEMO_MTP_TEST=1: after every generated token, run the nextn (MTP) block on it and count how
++    // often its draft equals the token the trunk actually picks next (accuracy check for the draft path)
++    bool mtp_test = false;
++    if constexpr (std::is_same_v<Fwd, GpuForward>) mtp_test = std::getenv("STRATA_NEMO_MTP_TEST") != nullptr && fw.has_nextn();
++    int32_t mtp_draft = -1;
++    int mtp_agree = 0, mtp_tot = 0;
+     for (int step = 0; step < max_new; ++step) {
+         const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
++        if (mtp_draft >= 0) { ++mtp_tot; if (mtp_draft == best) ++mtp_agree; }
+         gen.push_back(best);
+         std::printf("gen[%d] id=%d\n", step, best);
+         std::fflush(stdout);
+         if (eos >= 0 && best == eos) break;
+         if (step + 1 < max_new) {
++            if constexpr (std::is_same_v<Fwd, GpuForward>) {
++                if (mtp_test) mtp_draft = fw.nextn_draft(best);
++            }
+             const auto ts = clk::now();
+             fw.step(best);
+             if (step == 0) {
+@@ -162,6 +172,8 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
+                 std::printf("gen[%d] step %.2fs\n", step, std::chrono::duration<double>(clk::now() - ts).count());
+         }
+     }
++    if (mtp_test)
++        std::fprintf(stderr, "strata nemotron: MTP draft agreed %d of %d\n", mtp_agree, mtp_tot);
+     if (!tokens_out.empty()) {
+         std::ofstream tf(tokens_out);
+         if (!tf) throw std::runtime_error("cannot write " + tokens_out);
+diff --git a/engine/src/nemotron/gpu/decode.cu b/engine/src/nemotron/gpu/decode.cu
+index e4ee2a0b9..aca50c3d3 100644
+--- a/engine/src/nemotron/gpu/decode.cu
++++ b/engine/src/nemotron/gpu/decode.cu
+@@ -92,6 +92,7 @@ void GpuForward::Impl::attn(uint64_t il) {
+ }
+ 
+ void GpuForward::Impl::moe(uint64_t il) {
++    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
+     const Layer& L = layers[(size_t)il];
+     const LayerWeights& lw = w->layers[(size_t)il];
+     const int64_t e = (int64_t)g->n_embd;
+@@ -99,12 +100,33 @@ void GpuForward::Impl::moe(uint64_t il) {
+     const int64_t used = (int64_t)g->n_expert_used;
+     const int64_t ff = (int64_t)g->expert_ff;
+     const int64_t sff = (int64_t)g->shared_ff;
++    // STRATA_NEMOTRON_MOE_PROF=1: decode MoE phase timers per step (gate+route+sync, hit mmvq, miss load+mmvq, shared)
++    static const bool mprof = std::getenv("STRATA_NEMOTRON_MOE_PROF") != nullptr;
++    static double mp_gate = 0, mp_hits = 0, mp_miss = 0, mp_sh = 0;
++    static long mp_n = 0, mp_since = 0, mp_hit_n = 0, mp_miss_n = 0;
++    static uint64_t mp_hc_h = 0, mp_hc_m = 0;
++    auto mp_now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
++    double mp_t = mprof ? mp_now() : 0.0;
+ 
+     k_gate_f32<<<(unsigned)n_exp, 256, 0, st>>>(L.gate, d_xn, d_router, (int)e, (int)n_exp);
+     k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
+                                   (int)g->expert_weights_norm);
+     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+     sync();
++    if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
++    // STRATA_NEMOTRON_ROUTE_LOG=path: one line "layer ex ex ex ex ex ex" per decode MoE layer (router analysis)
++    static const char* rlog = std::getenv("STRATA_NEMOTRON_ROUTE_LOG");
++    static FILE* rfp = nullptr;
++    static bool rl_open = false;
++    if (rlog && !rl_open) {
++        rl_open = true;
++        rfp = std::fopen(rlog, "w");
++    }
++    if (rfp) {
++        std::fprintf(rfp, "%llu", (unsigned long long)il);
++        for (int64_t i = 0; i < used; ++i) std::fprintf(rfp, " %d", idx_host[(size_t)i]);
++        std::fputc('\n', rfp);
++    }
+     if (live_on) gpolicy.observe((int)(il * n_exp), idx_host.data(), (int)used, 1, false);
+     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
+     // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
+@@ -125,9 +147,11 @@ void GpuForward::Impl::moe(uint64_t il) {
+                 miss_i[nm++] = (int)i;
+             }
+         }
++        if (mprof) { mp_hit_n += nh; mp_miss_n += nm; }
+         for (int pass = 0; pass < 2; ++pass) {
+             const int cnt = pass == 0 ? nh : nm;
+             const int* lst = pass == 0 ? hit_i : miss_i;
++            const double mp_p = mprof ? mp_now() : 0.0;
+             for (int q = 0; q < cnt; ++q) {
+                 const int64_t i = (int64_t)lst[q];
+                 const int s = dslot[i];
+@@ -142,14 +166,97 @@ void GpuForward::Impl::moe(uint64_t il) {
+                 strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
+                                              (int)ff, (int)e, 1, st);
+             }
++            if (mprof) { sync(); (pass == 0 ? mp_hits : mp_miss) += mp_now() - mp_p; }
+         }
+     }
+     // shared expert: up_shexp -> relu^2 -> down_shexp
++    if (mprof) mp_t = mp_now();
+     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
+     k_relu_sqr_quantize_q8_1<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)sff);
+     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
+                                  (int)sff, (int)e, 1, st);
+     k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, d_x, (int)used, (int)e);
++    if (mprof) {
++        sync();
++        mp_sh += mp_now() - mp_t;
++        ++mp_n;
++        if (++mp_since == 23) {   // 23 MoE layers per decode step
++            mp_since = 0;
++            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f | slots hit %ld miss %ld; pinned cache hit %llu miss %llu\n",
++                        mp_gate, mp_hits, mp_miss, mp_sh, mp_hit_n, mp_miss_n,
++                        (unsigned long long)(hc_hits - mp_hc_h), (unsigned long long)(hc_misses - mp_hc_m));
++            std::fflush(stdout);
++            mp_gate = mp_hits = mp_miss = mp_sh = 0;
++            mp_hit_n = mp_miss_n = 0;
++            mp_hc_h = hc_hits;
++            mp_hc_m = hc_misses;
++        }
++    }
++}
++
++// MTP draft: one pass of the nextn block on (token, the trunk hidden state of the last forward row) and the
++// argmax of its logits - the predicted next token.  Block layout (Nemotron-H nextn block): the input join
++// [enorm(emb), hnorm(h)] goes through eh_proj, then the attention half (NoPE GQA over its single token: the
++// one-position fp16 KV path, where the softmax of one score returns v), then the MoE half through the trunk
++// moe() (the nextn experts share the trunk slot pool), then shared_head_norm and the shared lm_head.
++// The trunk KV cache and the mamba state are not touched; only the per-step scratch is used.
++int32_t GpuForward::Impl::nextn_draft(int32_t token, float* logits_host) {
++    if (!has_nextn || d_hidden_last == nullptr)
++        throw std::runtime_error("nemotron gpu: nextn_draft without a nextn block or a previous forward");
++    const Layer& L = layers[(size_t)g->n_trunk];
++    const int64_t e = (int64_t)g->n_embd;
++    const int64_t n_head = (int64_t)g->n_head;
++    const int64_t kvh = (int64_t)g->kv_heads[(size_t)g->n_trunk];
++    const int64_t klen = (int64_t)g->key_len;
++    const int64_t vlen = (int64_t)g->value_len;
++    const int64_t kvd = kvh * klen;
++    const float eps = (float)g->eps;
++
++    // 1. the token's embedding row and the two input norms (host dequant of the embedding table row)
++    dequant_row_to(embed_cpu, token, x_.data());
++    cu(cudaMemcpyAsync(d_n_e, x_.data(), (size_t)e * sizeof(float), cudaMemcpyHostToDevice, st), "nextn emb h2d");
++    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_e, L.nextn_enorm, d_n_e2, (int)e, eps);
++    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_hidden_last, L.nextn_hnorm, d_n_h, (int)e, eps);
++    // the join order of nextn.eh_proj is [enorm(emb), hnorm(hidden)]
++    cu(cudaMemcpyAsync(d_n_join, d_n_e2, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn join e");
++    cu(cudaMemcpyAsync(d_n_join + e, d_n_h, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn join h");
++    strata::kernels::native_quantize_q8_1(d_n_join, d_n_q8, (int)(2 * e), 1, st);
++    strata::kernels::native_mmvq(L.nextn_eh_proj.type, L.nextn_eh_proj.w, d_n_q8, d_n_s, (int)(2 * e), (int)e, 1, st);
++
++    // 2. attention half: attn_norm -> q/k/v -> one-position fp16 KV row -> the trunk decode attention kernels
++    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_s, L.norm, d_n_cur, (int)e, eps);
++    strata::kernels::native_quantize_q8_1(d_n_cur, d_n_q8, (int)e, 1, st);
++    strata::kernels::native_mmvq(L.aq.type, L.aq.w, d_n_q8, d_q, (int)e, (int)(n_head * klen), 1, st);
++    strata::kernels::native_mmvq(L.ak.type, L.ak.w, d_n_q8, d_k, (int)e, (int)kvd, 1, st);
++    strata::kernels::native_mmvq(L.av.type, L.av.w, d_n_q8, d_v, (int)e, (int)kvd, 1, st);
++    k_kv_store<<<(unsigned)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, d_n_kc, d_n_vc, (int)kvd);
++    const float kq_scale = 1.0f / std::sqrt((float)klen);
++    k_attn_scores<<<dim3((unsigned)n_head, 1u), 128, 0, st>>>(d_q, d_n_kc, d_scores, (int)n_head, (int)kvh,
++                                                              (int)klen, 1, kq_scale);
++    k_attn_softmax<<<(unsigned)n_head, 256, 0, st>>>(d_scores, 1, (int)n_head);
++    k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, d_n_vc, d_attn, (int)n_head, (int)kvh,
++                                                            (int)vlen, 1);
++    strata::kernels::native_quantize_q8_1(d_attn, d_n_q8b, (int)(n_head * vlen), 1, st);
++    strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_n_q8b, d_n_ao, (int)(n_head * vlen), (int)e, 1, st);
++    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_n_s, d_n_ao, (int)e);
++
++    // 3. MoE half: post_attention_norm -> the trunk moe() on the nextn entry (layers[n_trunk]); it accumulates
++    //    into d_x, so the nextn state is placed there first
++    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_s, L.post_norm, d_xn, (int)e, eps);
++    strata::kernels::native_quantize_q8_1(d_xn, d_xq, (int)e, 1, st);
++    cu(cudaMemcpyAsync(d_x, d_n_s, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn state");
++    moe((uint64_t)g->n_trunk);
++
++    // 4. shared_head_norm and the shared lm_head -> host logits -> argmax
++    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_x, L.nextn_shared_norm, d_n_cur, (int)e, eps);
++    strata::kernels::native_quantize_q8_1(d_n_cur, d_xq, (int)e, 1, st);
++    strata::kernels::native_mmvq(head.type, head.w, d_xq, d_y, (int)e, (int)g->n_vocab, 1, st);
++    d2h(logits_host, d_y, (int)g->n_vocab);
++    sync();
++    int32_t best = 0;
++    for (int64_t i = 1; i < (int64_t)g->n_vocab; ++i)
++        if (logits_host[i] > logits_host[best]) best = (int32_t)i;
++    return best;
+ }
+ 
+ void GpuForward::reset() {
+@@ -207,6 +314,7 @@ void GpuForward::step(int32_t token) {
+     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
+     I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
+     I.sync();
++    I.d_hidden_last = I.d_x;   // the trunk hidden state of this token (nextn_draft reads it)
+     ++pos_;
+     ++I.seq;
+     hits_ = I.hits;
+@@ -313,6 +421,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
+     }
+     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
+     I.d2h(I.x_.data(), I.d_xb + (size_t)(n - 1) * (size_t)e, (int)e);
++    I.d_hidden_last = I.d_xb + (size_t)(n - 1) * (size_t)e;   // the last row's trunk hidden (nextn_draft)
+     I.sync();
+     if (prof_on) {
+         double sm = 0, sa = 0, sf = 0;
+@@ -342,4 +451,12 @@ const std::vector<float>& GpuForward::hidden() const {
+     static const std::vector<float> empty;
+     return impl_ ? impl_->x_ : empty;
+ }
++
++bool GpuForward::has_nextn() const { return impl_ && impl_->has_nextn; }
++
++int32_t GpuForward::nextn_draft(int32_t token) {
++    if (!impl_ || !impl_->has_nextn) throw std::runtime_error("nemotron gpu: nextn_draft: the model has no nextn block");
++    logits_.resize((size_t)impl_->g->n_vocab);
++    return impl_->nextn_draft(token, logits_.data());
++}
+ }  // namespace strata::nemotron
+diff --git a/engine/src/nemotron/gpu/gpu.hpp b/engine/src/nemotron/gpu/gpu.hpp
+index 0a9fadd4a..7c28510c7 100644
+--- a/engine/src/nemotron/gpu/gpu.hpp
++++ b/engine/src/nemotron/gpu/gpu.hpp
+@@ -54,6 +54,12 @@ public:
+ 
+     const std::vector<float>& logits() const { return logits_; }
+     const std::vector<float>& hidden() const;
++    /// True when the GGUF carries the nextn (MTP) block and its weights were loaded.
++    bool has_nextn() const;
++    /// MTP draft: one pass of the nextn block on (token, the trunk hidden state of the last step or of the
++    /// last row of the last step_many/prefill) and the argmax of its logits - the predicted next token.
++    /// Uses the per-step scratch; the trunk KV cache and the mamba state are not modified.
++    int32_t nextn_draft(int32_t token);
+     int64_t pos() const { return pos_; }
+     uint64_t hits() const { return hits_; }
+     uint64_t misses() const { return misses_; }
+diff --git a/engine/src/nemotron/gpu/init.cu b/engine/src/nemotron/gpu/init.cu
+index a5b10943b..4718f30a3 100644
+--- a/engine/src/nemotron/gpu/init.cu
++++ b/engine/src/nemotron/gpu/init.cu
+@@ -16,10 +16,8 @@ GpuForward::~GpuForward() {
+         if (I.d_blist) cudaFree(I.d_blist);
+         if (I.d_kc) cudaFree(I.d_kc);
+         if (I.d_vc) cudaFree(I.d_vc);
+-        for (int k = 0; k < Impl::kStage; ++k) {
+-            if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
+-            if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
+-        }
++        if (I.h_cache) cudaFreeHost(I.h_cache);
++        for (auto& ev : I.hc_ev) if (ev) cudaEventDestroy(ev);
+         for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
+         if (I.route_pack_pin) cudaFreeHost(I.route_pack_pin);
+         if (I.st_route) cudaStreamDestroy(I.st_route);
+@@ -142,14 +140,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
+             cu(cudaMalloc((void**)&d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->key_len * sizeof(__half)), "d_kpack");
+             cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
+         }
+-        if (d_slots) { cudaFree(d_slots); d_slots = nullptr; }
++        // keep the expert slots warm across the resize: the old pool still holds the experts the previous
++        // phase loaded (the last prefill band's hot set), so the loaded slots are carried over into the new
++        // pool instead of being dropped; the old pool dies only after the new one holds the kept slots
++        const int64_t old_n = d_slots ? n_slots : 0;
++        const int64_t old_loaded = d_slots ? n_loaded : 0;
++        if (d_slots) cu(cudaStreamSynchronize(st_copy), "st_copy sync");   // no upload may still target the old pool
+         for (auto& ev : slot_ev) if (ev) cudaEventDestroy(ev);
+         slot_ev.clear();
+-        slot_map.clear();
+-        n_loaded = 0;
+-        slot_key.clear();
+-        slot_stamp.clear();
+-        tick = 0;
+         const int nb = nb_new;
+         const int64_t e = (int64_t)g->n_embd;
+         const int64_t max_in = std::max<int64_t>({e, (int64_t)g->ssm_inner, (int64_t)g->n_head * (int64_t)g->key_len,
+@@ -200,17 +198,76 @@ void GpuForward::Impl::batch_set(int nb_new) {
+         size_t free_b = 0, total_b = 0;
+         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
+         const size_t reserve = (size_t)(64ull << 20);
+-        const size_t budget = free_b > reserve ? (size_t)(vfrac * (double)(free_b - reserve)) : 0;
++        // the old slot pool is still allocated here: its bytes count toward the budget the new pool gets
++        const size_t old_bytes = (size_t)old_n * (size_t)slot_bytes;
++        const size_t free_if_freed = free_b + old_bytes;
++        const size_t budget = free_if_freed > reserve ? (size_t)(vfrac * (double)(free_if_freed - reserve)) : 0;
+         n_slots = slot_bytes ? (int64_t)(budget / (size_t)slot_bytes) : 0;
+         slot_ev.resize((size_t)n_slots);
+         for (size_t k = 0; k < slot_ev.size(); ++k) cu(cudaEventCreateWithFlags(&slot_ev[k], cudaEventDisableTiming), "slot ev");
+-        if (n_slots > 0) {
+-            cu(cudaMalloc((void**)&d_slots, (size_t)n_slots * (size_t)slot_bytes), "d_slots");
+-            slots_bytes = (size_t)n_slots * (size_t)slot_bytes;
++        {
++            const int64_t keep_n = n_slots < old_loaded ? n_slots : old_loaded;   // loaded slots that survive
++            const size_t keep_bytes = (size_t)keep_n * (size_t)slot_bytes;
++            const size_t new_bytes = (size_t)n_slots * (size_t)slot_bytes;
++            uint8_t* new_slots = nullptr;
++            bool kept = false;
++            if (keep_n > 0 && free_b >= new_bytes + reserve) {
++                // both pools fit at once: allocate the new one next to the old and copy D2D
++                cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
++                cu(cudaMemcpy(new_slots, d_slots, keep_bytes, cudaMemcpyDeviceToDevice), "slots carry");
++                kept = true;
++            } else if (keep_n > 0) {
++                // the grown pool does not fit next to the old one: stage the kept slots in pinned host memory
++                uint8_t* stage = nullptr;
++                if (cudaHostAlloc((void**)&stage, keep_bytes, cudaHostAllocDefault) == cudaSuccess) {
++                    cu(cudaMemcpy(stage, d_slots, keep_bytes, cudaMemcpyDeviceToHost), "slots carry d2h");
++                    cudaFree(d_slots);
++                    d_slots = nullptr;
++                    cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
++                    cu(cudaMemcpy(new_slots, stage, keep_bytes, cudaMemcpyHostToDevice), "slots carry h2d");
++                    cudaFreeHost(stage);
++                    kept = true;
++                } else {
++                    (void)cudaGetLastError();
++                }
++            }
++            if (!kept && d_slots) { cudaFree(d_slots); d_slots = nullptr; }
++            if (!kept && new_bytes > 0) cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
++            if (d_slots && d_slots != new_slots) cudaFree(d_slots);
++            d_slots = new_slots;
++            slots_bytes = new_bytes;
++            if (kept) {
++                // the kept slots keep their indices (0..keep_n-1) in the new pool; later ones leave the map
++                for (auto it = slot_map.begin(); it != slot_map.end();) {
++                    if (it->second >= keep_n) it = slot_map.erase(it); else ++it;
++                }
++                slot_key.resize((size_t)n_slots, -1);
++                slot_stamp.resize((size_t)n_slots, 0);
++                slot_epochs.resize((size_t)n_slots, 0);
++                n_loaded = keep_n;
++            } else {
++                slot_map.clear();
++                n_loaded = 0;
++                slot_key.assign((size_t)n_slots, -1);
++                slot_stamp.assign((size_t)n_slots, 0);
++                slot_epochs.assign((size_t)n_slots, 0);
++                tick = 0;
++            }
+         }
+-        slot_key.assign((size_t)n_slots, -1);
+-        slot_stamp.assign((size_t)n_slots, 0);
+         batch_cap = nb_new;
++        if (std::getenv("STRATA_NEMOTRON_MEM_PROF") != nullptr) {
++            size_t fb = 0, tb = 0;
++            cudaMemGetInfo(&fb, &tb);
++            std::fprintf(stderr, "nemotron gpu batch_set(%d): slots %lld x %.2f MiB = %.1f MiB; dense %.1f MiB, kv %.1f MiB; free %zu MiB of %zu MiB\n",
++                         nb_new, (long long)n_slots, (double)slot_bytes / 1048576.0, (double)slots_bytes / 1048576.0,
++                         (double)dense_bytes / 1048576.0, (double)kv_bytes / 1048576.0, fb >> 20, tb >> 20);
++        }
++        // the old batch buffers are gone: the last trunk hidden state survives in x_ (host copy, filled by
++        // step_many); put it back on the device so nextn_draft can read it right after a resize
++        if (has_nextn && !x_.empty()) {
++            cu(cudaMemcpyAsync(d_x, x_.data(), (size_t)g->n_embd * sizeof(float), cudaMemcpyHostToDevice, st), "restore hidden");
++            d_hidden_last = d_x;
++        }
+     } catch (const std::exception& ex) {
+         std::fprintf(stderr, "nemotron gpu batch_set(%d): %s\n", nb_new, ex.what());
+         throw;
+@@ -246,7 +303,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         I.kv_stride = max_ctx * I.kv_dim;
+ 
+         if (const char* pm = std::getenv("STRATA_NEMOTRON_PIN_MMAP")) I.pin_mmap = std::atoi(pm) != 0;
+-        I.layers.resize((size_t)g.n_trunk);
++        // n_trunk trunk layers plus the nextn (MTP) block as layers[n_trunk] when the model carries one
++        I.layers.resize((size_t)g.n_trunk + (w.has_nextn ? 1u : 0u));
+         int mamba_slot = 0, attn_slot = 0;
+         const int64_t ff = (int64_t)g.expert_ff;
+         size_t slot_bytes = 0;
+@@ -307,9 +365,80 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         I.mamba_slots = mamba_slot;
+         I.vfrac = vram_fraction;
+ 
+-        for (int k = 0; k < Impl::kStage; ++k) {
+-            cu(cudaHostAlloc((void**)&I.h_stage[k], (size_t)slot_bytes, cudaHostAllocDefault), "h_stage");
+-            cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
++        // nextn (MTP) block: the entry at n_trunk (attention half + MoE half + the nextn.* head tensors).
++        // Its attention keeps no KV slot: the draft attends to a single token (its own), through the same
++        // one-position fp16 KV path the trunk decode uses.  The nextn experts share the trunk slot pool.
++        if (w.has_nextn) {
++            const LayerWeights& lw = w.layers[(size_t)g.n_trunk];
++            Impl::Layer& L = I.layers[(size_t)g.n_trunk];
++            L.norm = I.upload_f32(*lw.attn_norm);
++            if (lw.is_attn) {
++                L.aq = I.upload_mat(*lw.attn_q);
++                L.ak = I.upload_mat(*lw.attn_k);
++                L.av = I.upload_mat(*lw.attn_v);
++                L.ao = I.upload_mat(*lw.attn_output);
++                if (!strata::kernels::native_mmvq_supported(L.aq.type) || !strata::kernels::native_mmvq_supported(L.ak.type) ||
++                    !strata::kernels::native_mmvq_supported(L.av.type) || !strata::kernels::native_mmvq_supported(L.ao.type)) {
++                    err = "nemotron gpu: unsupported quant type in the nextn attention";
++                    return false;
++                }
++            }
++            if (lw.is_moe) {
++                L.gate = I.upload_f32_any(*lw.ffn_gate_inp);   // BF16 in some packs, F32 in others
++                L.gbias = I.upload_f32(*lw.exp_probs_b);
++                L.up_shexp = I.upload_mat(*lw.ffn_up_shexp);
++                L.down_shexp = I.upload_mat(*lw.ffn_down_shexp);
++                if (!strata::kernels::native_mmvq_supported(L.up_shexp.type) ||
++                    !strata::kernels::native_mmvq_supported(L.down_shexp.type)) {
++                    err = "nemotron gpu: unsupported quant type in the nextn MoE half";
++                    return false;
++                }
++                // the nextn experts are staged through the trunk slot pool: the slot size must match
++                const size_t sb = (size_t)g.expert_ff * strata::quant::row_bytes((int)lw.ffn_up_exps->type, e) +
++                                  (size_t)e * strata::quant::row_bytes((int)lw.ffn_down_exps->type, (int64_t)g.expert_ff);
++                if (slot_bytes != 0 && sb != slot_bytes) {
++                    err = "nemotron gpu: the nextn expert slot size differs from the trunk experts";
++                    return false;
++                }
++            }
++            L.post_norm = I.upload_f32(*lw.post_attn_norm);
++            L.nextn_eh_proj = I.upload_mat(*lw.nextn_eh_proj);
++            L.nextn_enorm = I.upload_f32(*lw.nextn_enorm);
++            L.nextn_hnorm = I.upload_f32(*lw.nextn_hnorm);
++            L.nextn_shared_norm = I.upload_f32(*lw.nextn_shared_head_norm);
++            if (!strata::kernels::native_mmvq_supported(L.nextn_eh_proj.type)) {
++                err = "nemotron gpu: unsupported quant type in nextn.eh_proj";
++                return false;
++            }
++            I.has_nextn = true;
++        }
++
++        {
++            // pinned-RAM expert cache (second tier, see stage.cu): STRATA_NEMO_HCACHE_MB MiB of whole expert blobs
++            // (default 4096); halved until the pinned allocation succeeds, so a small host still starts
++            int64_t hc_mb = 4096;
++            if (const char* hce = std::getenv("STRATA_NEMO_HCACHE_MB")) hc_mb = std::atoll(hce);
++            int64_t hc_n = 0;
++            uint8_t* h_cache = nullptr;
++            while (hc_mb >= 64 && slot_bytes > 0) {
++                hc_n = (int64_t)(((uint64_t)hc_mb << 20) / (uint64_t)slot_bytes);
++                if (hc_n < 1) hc_n = 1;
++                if (cudaHostAlloc((void**)&h_cache, (size_t)hc_n * slot_bytes, cudaHostAllocDefault) == cudaSuccess) break;
++                (void)cudaGetLastError();
++                h_cache = nullptr;
++                hc_mb /= 2;
++            }
++            if (h_cache == nullptr) { err = "nemotron gpu: the pinned expert cache could not be allocated"; return false; }
++            I.h_cache = h_cache;
++            I.hc_n = hc_n;
++            I.hc_key.assign((size_t)hc_n, -1);
++            I.hc_stamp.assign((size_t)hc_n, 0);
++            I.hc_used.assign((size_t)hc_n, 0);
++            I.hc_ev.resize((size_t)hc_n);
++            for (int64_t k = 0; k < hc_n; ++k) cu(cudaEventCreateWithFlags(&I.hc_ev[(size_t)k], cudaEventDisableTiming), "hc_ev");
++            std::fprintf(stderr, "nemotron gpu: pinned expert cache: %lld slots x %.2f MiB = %.2f GiB (STRATA_NEMO_HCACHE_MB=%lld)\n",
++                         (long long)hc_n, (double)slot_bytes / 1048576.0,
++                         (double)((double)hc_n * (double)slot_bytes) / 1073741824.0, (long long)hc_mb);
+         }
+ 
+         // scratch
+@@ -335,6 +464,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         cu(cudaMalloc((void**)&I.d_idx, (size_t)g.n_expert_used * sizeof(int)), "d_idx");
+         cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
+         I.d_outnorm = I.upload_f32(*w.output_norm);
++        if (w.has_nextn) {
++            // nextn draft scratch (see internal.hpp): the embedding row, the normalized inputs and their join,
++            // two q8_1 quant buffers, the self-attention one-token fp16 KV rows and the v/ao buffers
++            const size_t e_sz = (size_t)e * sizeof(float);
++            const int64_t q8_w = std::max<int64_t>({(int64_t)(2 * e), e, I.kv_dim, (int64_t)g.n_head * (int64_t)g.value_len});
++            cu(cudaMalloc((void**)&I.d_n_e, e_sz), "d_n_e");
++            cu(cudaMalloc((void**)&I.d_n_e2, e_sz), "d_n_e2");
++            cu(cudaMalloc((void**)&I.d_n_h, e_sz), "d_n_h");
++            cu(cudaMalloc((void**)&I.d_n_join, 2 * e_sz), "d_n_join");
++            cu(cudaMalloc((void**)&I.d_n_s, e_sz), "d_n_s");
++            cu(cudaMalloc((void**)&I.d_n_cur, e_sz), "d_n_cur");
++            cu(cudaMalloc((void**)&I.d_n_v, (size_t)I.kv_dim * sizeof(float)), "d_n_v");
++            cu(cudaMalloc((void**)&I.d_n_ao, e_sz), "d_n_ao");
++            cu(cudaMalloc((void**)&I.d_n_kc, (size_t)I.kv_dim * sizeof(__half)), "d_n_kc");
++            cu(cudaMalloc((void**)&I.d_n_vc, (size_t)I.kv_dim * sizeof(__half)), "d_n_vc");
++            cu(cudaMalloc((void**)&I.d_n_q8, (size_t)strata::kernels::native_q8_1_bytes((int)q8_w, 1)), "d_n_q8");
++            cu(cudaMalloc((void**)&I.d_n_q8b, (size_t)strata::kernels::native_q8_1_bytes((int)q8_w, 1)), "d_n_q8b");
++        }
+         I.idx_host.assign((size_t)g.n_expert_used, 0);
+         if (std::getenv("STRATA_NEMOTRON_PROFILE") != nullptr) {
+             I.prof = true;
+@@ -433,7 +580,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+                         if (I.copy_stop) return;
+                         job = I.stage_jobs[(size_t)(cur % Impl::kStageJobs)];
+                     }
+-                    std::memcpy(job.dst[w], job.src[w], job.sz[w]);
++                    if (!job.direct) std::memcpy(job.dst[w], job.src[w], job.sz[w]);   // a cached blob needs no copy
+                     {
+                         std::lock_guard<std::mutex> lk(I.copy_mu);
+                         I.job_cur[w] = ++cur;
+@@ -450,7 +597,9 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         }
+         I.slot_key.assign((size_t)I.n_slots, -1);
+         I.slot_stamp.assign((size_t)I.n_slots, 0);
+-        I.gpolicy.init((int64_t)g.n_trunk * g.n_expert);
++        I.slot_epochs.assign((size_t)I.n_slots, 0);
++        I.gpolicy.init((int64_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * g.n_expert);
++        I.heat.assign((size_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * (size_t)g.n_expert, 0);
+         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
+         slots_ = (uint64_t)I.n_slots;
+ 
+diff --git a/engine/src/nemotron/gpu/internal.hpp b/engine/src/nemotron/gpu/internal.hpp
+index 00d6dc8ea..40b75b08a 100644
+--- a/engine/src/nemotron/gpu/internal.hpp
++++ b/engine/src/nemotron/gpu/internal.hpp
+@@ -54,6 +54,11 @@ struct GpuForward::Impl {
+         // device-resident layer path: attn_norm (all layers), MoE gate + selection bias (MoE layers), F32 in VRAM
+         float *norm = nullptr, *gate = nullptr, *gbias = nullptr;
+         bool expert_pinned = false;   // the layer's expert tensors are registered host memory (direct H2D DMA)
++        // nextn (MTP) block only (layers[n_trunk]): post-attention norm before its MoE half, the joint
++        // projection of [enorm(emb), hnorm(hidden)], the two input norms and the shared-head norm
++        float* post_norm = nullptr;
++        Mat nextn_eh_proj;
++        float *nextn_enorm = nullptr, *nextn_hnorm = nullptr, *nextn_shared_norm = nullptr;
+     };
+ 
+     const Geometry* g = nullptr;
+@@ -82,6 +87,17 @@ struct GpuForward::Impl {
+     float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
+     float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
+     float *d_xn = nullptr, *d_outnorm = nullptr, *d_router = nullptr;
++    // nextn (MTP) draft scratch: the embedding row, the normalized inputs, their 2*e join, the state after
++    // eh_proj / after attention, the one-token fp16 KV rows of its self-attention and its q8_1 quant buffers
++    bool has_nextn = false;
++    float *d_n_e = nullptr, *d_n_e2 = nullptr, *d_n_h = nullptr, *d_n_join = nullptr;
++    float *d_n_s = nullptr, *d_n_cur = nullptr, *d_n_v = nullptr, *d_n_ao = nullptr;
++    __half* d_n_kc = nullptr;      // nextn self-attention: one token's K row
++    __half* d_n_vc = nullptr;      // nextn self-attention: one token's V row
++    void* d_n_q8 = nullptr;        // q8_1 quant buffer, sized for the 2*e join (the largest nextn input)
++    void* d_n_q8b = nullptr;       // second q8_1 buffer (for the e-wide and kv-wide inputs)
++    // the trunk hidden state of the last step()/step_many()/prefill() row: read by nextn_draft
++    const float* d_hidden_last = nullptr;
+     int* d_idx = nullptr;
+     float* d_w = nullptr;
+     std::vector<int> idx_host;
+@@ -139,20 +155,30 @@ struct GpuForward::Impl {
+ 
+     std::vector<int> moe_il;             // the MoE layers, in order
+ 
+-    // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
+-    static constexpr int kStage = 64;   // deep ring: the host never waits for the previous slot uploads
++    // pinned-RAM expert cache (second tier): whole expert blobs keyed by (layer, expert), LRU.  A missed
++    // expert is staged into it by the copy workers; a repeated miss is uploaded straight from it (one H2D DMA,
++    // no host memcpy).  kStage stays the bound on how far the copy workers may run ahead of the compute.
++    static constexpr int kStage = 64;
+     strata::core::live::Round round;    // spreads the copy opportunities over the layers (S2 step 2; drives from step 3)
+-    uint8_t* h_stage[kStage] = {};
+-    cudaEvent_t stage_ev[kStage] = {};
+-    int stage_next = 0;
++    uint8_t* h_cache = nullptr;
++    int64_t hc_n = 0;
++    std::vector<int> hc_key;            // (layer*n_expert+expert) per buffer, -1 when free
++    std::vector<uint64_t> hc_stamp;     // LRU stamp
++    std::vector<uint8_t> hc_used;       // the buffer had an upload recorded (hc_ev carries a record)
++    std::unordered_map<int, int> hc_map;
++    uint64_t hc_tick = 0;
++    std::vector<cudaEvent_t> hc_ev;     // per buffer: the H2D out of it finished, the buffer may be overwritten
++    std::vector<int> hc_pending;        // buffers with an upload in flight (hc_used == 1 until the event completes)
++    uint64_t hc_hits = 0, hc_misses = 0;   // pinned-cache hit/miss counters (MOE_PROF and diagnostics)
++    int hc_acquire(int key, bool* hit);
+     cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
+-    static constexpr int kCopyWorkers = 4;  // up and down are each halved across 4 threads
++    static constexpr int kCopyWorkers = 4;  // up and down are each split across half the workers
+     std::thread copy_workers[kCopyWorkers];
+     std::mutex copy_mu;
+     std::condition_variable copy_cv;
+     // one job stages one expert: worker w copies segment w, and every worker walks the jobs in publication order,
+     // so the copies of the next experts are already running while the GPU still chews on the current one
+-    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; };
++    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; bool direct; };
+     static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
+     StageJob stage_jobs[kStageJobs];
+     uint8_t job_armed[kStageJobs] = {};   // STAGE-V2: slot_arm already enqueued this job ring slot's H2D
+@@ -197,6 +223,14 @@ struct GpuForward::Impl {
+     std::vector<uint64_t> slot_stamp;
+     std::unordered_map<int, int> slot_map;
+     uint64_t tick = 0;
++    // global request count per (layer, expert), n_layers * n_expert entries: the LFU rank of both the VRAM
++    // slots and the pinned cache.  A slot eviction takes the resident expert with the lowest count (ties
++    // broken by the LRU stamp), so the VRAM pool converges to the hottest set seen so far.  slot_epochs marks
++    // the slots reserved or hit in the current layer: those are in use by the queued kernels and are never
++    // evicted (a pure LFU would drop a just-used slot whose count is still below the pool's average).
++    std::vector<uint32_t> heat;
++    uint64_t slot_epoch = 0;
++    std::vector<uint64_t> slot_epochs;
+     // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
+     // nemotron's native slot_key/slot_map; STRATA_NEMO_LIVE=1 (default 0) switches slot_reserve from the min LRU
+     // tick to GlobalPolicy::victim. Async promotion (Policy::submit/poll) is V2 (step 5) - nemotron has no ring yet.
+@@ -273,6 +307,24 @@ struct GpuForward::Impl {
+         upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
+         return reinterpret_cast<float*>(p);
+     }
++    // F32 or BF16 tensor widened to F32 on the host: the nextn block's router gate is BF16 in some packs
++    // (the trunk MoE layers carry it as F32)
++    float* upload_f32_any(const TensorInfo& t) {
++        if (t.type == 0) return upload_f32(t);
++        if (t.type != 30) throw std::runtime_error("nemotron gpu: expected an F32 or BF16 tensor, got " + t.name);
++        const size_t n = (size_t)t.elements();
++        const uint16_t* src = reinterpret_cast<const uint16_t*>(f->tensor_data(t));
++        std::vector<float> tmp(n);
++        for (size_t i = 0; i < n; ++i) {
++            const uint32_t u = (uint32_t)src[i] << 16;   // bf16 is the top half of f32
++            std::memcpy(&tmp[i], &u, sizeof(float));
++        }
++        float* p = nullptr;
++        cu(cudaMalloc((void**)&p, n * sizeof(float)), "upload f32any");
++        cu(cudaMemcpy(p, tmp.data(), n * sizeof(float), cudaMemcpyHostToDevice), "upload f32any");
++        dense_bytes += n * sizeof(float);
++        return p;
++    }
+     // register the tensor's mmap pages for direct H2D DMA (page-aligned span); false if the driver refuses
+     bool try_pin(const TensorInfo& t) {
+         if (!pin_mmap) return false;
+@@ -356,6 +408,7 @@ struct GpuForward::Impl {
+     void mamba(uint64_t il);
+     void attn(uint64_t il);
+     void moe(uint64_t il);
++    int32_t nextn_draft(int32_t token, float* logits_host);
+     void mamba_batch(uint64_t il, int n);
+     void attn_batch(uint64_t il, int n);
+     void moe_batch(uint64_t il, int n);
+diff --git a/engine/src/nemotron/gpu/prefill_moe.cu b/engine/src/nemotron/gpu/prefill_moe.cu
+index d0290e07c..5fff5915e 100644
+--- a/engine/src/nemotron/gpu/prefill_moe.cu
++++ b/engine/src/nemotron/gpu/prefill_moe.cu
+@@ -6,6 +6,7 @@
+ namespace strata::nemotron {
+ 
+ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
++    ++slot_epoch;   // same epoch guard as the grouped path: this layer's slots are never its own victims
+     const Layer& L = layers[(size_t)il];
+     const LayerWeights& lw = w->layers[(size_t)il];
+     const int64_t e = (int64_t)g->n_embd;
+@@ -47,6 +48,7 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
+ void GpuForward::Impl::moe_batch(uint64_t il, int n) {
+     static const int moe_mode = std::getenv("STRATA_NEMOTRON_MOE_MODE") ? std::atoi(std::getenv("STRATA_NEMOTRON_MOE_MODE")) : 1;
+     if (moe_mode == 0) return moe_batch_old(il, n);
++    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
+     {
+         // diagnostic: router input dump (gpu_lNN_xn.bin) and CPU-input force (STRATA_NEMOTRON_GATE_FORCE_X=DIR)
+         const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");
+diff --git a/engine/src/nemotron/gpu/stage.cu b/engine/src/nemotron/gpu/stage.cu
+index fd73fcd5a..744ce2238 100644
+--- a/engine/src/nemotron/gpu/stage.cu
++++ b/engine/src/nemotron/gpu/stage.cu
+@@ -1,17 +1,29 @@
+-// gpu: expert slot LRU and H2D staging publish
++// gpu: expert slot LFU and the pinned-RAM expert cache staging
++//
++// Two tiers feed the VRAM expert slots (d_slots): a pinned-RAM cache of whole expert blobs keyed by
++// (layer, expert) (h_cache, sized by STRATA_NEMO_HCACHE_MB) and the mmap-ed pack file behind it.  A missed
++// expert whose blob is already in the cache goes VRAM-ward with one H2D DMA (no host memcpy); otherwise the
++// copy workers stage it from the pack into the cache and the same DMA follows.  A repeated miss of an expert
++// evicted from VRAM is therefore served from RAM, not from the pack again.  Both tiers rank their evictions
++// by the global request count (heat): the VRAM slots converge to the hottest experts seen so far and the
++// pinned cache keeps the next hottest ones.
+ 
+ #include "internal.hpp"
+ #include "stats_log.hpp"
+ 
+ namespace strata::nemotron {
+ 
+-/// Picks the slot for (il, ex) and books it in the LRU; a hit leaves the maps untouched and sets *fresh=false.
++/// Picks the slot for (il, ex) and books it in the LFU rank; a hit leaves the slot in place and sets
++/// *fresh=false.  A miss evicts the resident expert with the lowest global request count (ties: oldest LRU
++/// stamp).  A hit also frees the now-redundant pinned copy of the expert when its buffer is idle.
+ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
+     const int key = (int)il * (int)g->n_expert + ex;
++    ++heat[(size_t)key];
+     auto it = slot_map.find(key);
+     if (it != slot_map.end()) {
+         ++hits;
+         slot_stamp[(size_t)it->second] = ++tick;
++        slot_epochs[(size_t)it->second] = slot_epoch;
+         *fresh = false;
+         BlockStatsLog::log_reserve(key, true);  // S4 step 1: hit event for the indexer's offline training
+         return it->second;
+@@ -22,28 +34,121 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
+     if (n_loaded < n_slots) {
+         s = (int)n_loaded++;
+     } else {
+-        // step 3 (STRATA_NEMO_LIVE=1): rank the evict by policy heat instead of the min LRU tick; fall back to the
+-        // tick when no resident expert is colder than the candidate (gpolicy.victim returns -1).
++        // step 3 (STRATA_NEMO_LIVE=1): rank the evict by policy heat instead of the global count; fall back to
++        // the count when no resident expert is colder than the candidate (gpolicy.victim returns -1).
+         int victim = live_on ? gpolicy.victim(slot_key, n_loaded, key) : -1;
+         if (victim >= 0) {
+             s = slot_map[victim];
+             slot_map.erase(victim);
+         } else {
+-            s = (int)(std::min_element(slot_stamp.begin(), slot_stamp.end()) - slot_stamp.begin());
++            // LFU: the resident expert with the lowest global request count (ties: oldest LRU stamp); a slot
++            // used in this layer's epoch is never a victim while an older one exists.  The saved slot is the
++            // queue position in g_slot/the hit list, so the kernels of this layer keep reading what they expect.
++            int bs = -1;
++            uint32_t bh = UINT32_MAX;
++            uint64_t bt = UINT64_MAX;
++            for (int64_t i = 0; i < n_loaded; ++i) {
++                if (slot_epochs[(size_t)i] == slot_epoch) continue;
++                const uint32_t h = heat[(size_t)slot_key[(size_t)i]];
++                if (h < bh || (h == bh && slot_stamp[(size_t)i] < bt)) {
++                    bs = (int)i;
++                    bh = h;
++                    bt = slot_stamp[(size_t)i];
++                }
++            }
++            if (bs < 0) {   // every slot belongs to this epoch (n_slots below the layer's width): plain LFU
++                for (int64_t i = 0; i < n_loaded; ++i) {
++                    const uint32_t h = heat[(size_t)slot_key[(size_t)i]];
++                    if (h < bh || (h == bh && slot_stamp[(size_t)i] < bt)) {
++                        bs = (int)i;
++                        bh = h;
++                        bt = slot_stamp[(size_t)i];
++                    }
++                }
++            }
++            s = bs;
+             slot_map.erase(slot_key[(size_t)s]);
+         }
+     }
+     slot_key[(size_t)s] = key;
+     slot_map[key] = s;
+     slot_stamp[(size_t)s] = ++tick;
++    slot_epochs[(size_t)s] = slot_epoch;
+     *fresh = true;
+     BlockStatsLog::log_reserve(key, false);  // S4 step 1: miss event (the slot had to be loaded)
+     return s;
+ }
+ 
+-/// Splits the expert into kCopyWorkers segments and hands them to the staging workers; returns the job id.
+-/// The pinned buffer is taken here, so the LRU slot stays unwritten until slot_finish.
++/// Takes the pinned-RAM cache buffer of the (layer, expert) key: a hit only refreshes its LRU stamp; a miss
++/// takes a free buffer, or evicts the buffer whose expert has the lowest global request count (ties: oldest
++/// LRU stamp) and whose last H2D DMA completed.  Only the buffers in hc_pending are probed with
++/// cudaEventQuery, so a miss stays plain-array work; when every buffer has an upload in flight the coldest
++/// one is waited for.
++int GpuForward::Impl::hc_acquire(int key, bool* hit) {
++    *hit = false;
++    if (hc_n <= 0) return -1;
++    auto it = hc_map.find(key);
++    if (it != hc_map.end()) {
++        const int c = it->second;
++        hc_stamp[(size_t)c] = ++hc_tick;
++        *hit = true;
++        ++hc_hits;
++        return c;
++    }
++    ++hc_misses;
++    int c = -1;
++    for (int64_t i = 0; i < hc_n; ++i) {
++        if (hc_key[(size_t)i] < 0) { c = (int)i; break; }
++    }
++    if (c < 0) {
++        for (size_t pi = 0; pi < hc_pending.size();) {   // completed uploads leave the pending list
++            const int b = hc_pending[pi];
++            if (cudaEventQuery(hc_ev[(size_t)b]) == cudaSuccess) {
++                hc_used[(size_t)b] = 0;
++                hc_pending[pi] = hc_pending.back();
++                hc_pending.pop_back();
++            } else {
++                ++pi;
++            }
++        }
++        uint32_t bh = UINT32_MAX;
++        uint64_t bt = UINT64_MAX;
++        for (int64_t i = 0; i < hc_n; ++i) {
++            if (hc_used[(size_t)i]) continue;   // upload in flight
++            const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
++            if (h < bh || (h == bh && hc_stamp[(size_t)i] < bt)) {
++                bh = h;
++                bt = hc_stamp[(size_t)i];
++                c = (int)i;
++            }
++        }
++        if (c < 0) {   // every buffer has an upload in flight: take the coldest and wait for its DMA
++            uint32_t oh = UINT32_MAX;
++            uint64_t ot = UINT64_MAX;
++            for (int64_t i = 0; i < hc_n; ++i) {
++                const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
++                if (h < oh || (h == oh && hc_stamp[(size_t)i] < ot)) {
++                    oh = h;
++                    ot = hc_stamp[(size_t)i];
++                    c = (int)i;
++                }
++            }
++            cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
++            hc_used[(size_t)c] = 0;
++        }
++        hc_map.erase(hc_key[(size_t)c]);
++    }
++    hc_key[(size_t)c] = key;
++    hc_stamp[(size_t)c] = ++hc_tick;
++    hc_map[key] = c;
++    return c;
++}
++
++/// Hands the expert blob to the staging: a cache hit returns a direct job (no copy workers, the H2D reads the
++/// cache buffer as is); a miss splits the pack-file blob into four segments for the copy workers, written into
++/// the expert's pinned cache buffer.  Returns the job id.
+ int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
++    (void)s;
+     const bool sp = stage_prof_on();
+     SpanTimer tm(sp);
+     const LayerWeights& lw = w->layers[(size_t)il];
+@@ -53,39 +158,46 @@ int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
+     const size_t dn_row = strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
+     if ((int64_t)up_row * ff + (int64_t)dn_row * e != slot_bytes)
+         throw std::runtime_error("nemotron gpu: expert slot size mismatch in layer " + std::to_string(il));
+-    const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
+-    const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
+-    // the expert weights live in an mmap-ed file: stage them through a pinned ring so the H2D DMA never touches
+-    // pageable pages (a pageable async DMA from a file mapping makes the driver register those pages, which fails
+-    // on this host and leaves them half-pinned)
+-    const size_t up_bytes = (size_t)ff * up_row;
+-    const size_t dn_bytes = (size_t)e * dn_row;
+-    const int k = stage_next++ % kStage;
+-    cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
+-    if (sp) stage_wait_ms += tm.stop();
+-    // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across the workers
+-    const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
++    const int key = (int)il * (int)g->n_expert + ex;
++    bool hit = false;
++    const int hcs = hc_acquire(key, &hit);
++    if (hcs < 0) throw std::runtime_error("nemotron gpu: the pinned expert cache has no buffer");
++    uint8_t* dst = h_cache + (size_t)hcs * (size_t)slot_bytes;
+     StageJob& jb = stage_jobs[(size_t)(job_pub % kStageJobs)];
+-    jb.dst[0] = h_stage[k];                     jb.src[0] = up;        jb.sz[0] = uh;
+-    jb.dst[1] = h_stage[k] + uh;                jb.src[1] = up + uh;   jb.sz[1] = up_bytes - uh;
+-    jb.dst[2] = h_stage[k] + up_bytes;          jb.src[2] = dn;        jb.sz[2] = dh;
+-    jb.dst[3] = h_stage[k] + up_bytes + dh;     jb.src[3] = dn + dh;   jb.sz[3] = dn_bytes - dh;
+-    jb.ring = k;
++    jb.ring = hcs;
++    jb.direct = hit;
++    if (!hit) {
++        const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
++        const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
++        const size_t up_bytes = (size_t)ff * up_row;
++        const size_t dn_bytes = (size_t)e * dn_row;
++        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each split across half the
++        // workers, so every worker copies one contiguous segment
++        constexpr int kHalf = kCopyWorkers / 2;
++        for (int h = 0; h < kHalf; ++h) {
++            const size_t u0 = up_bytes * (size_t)h / kHalf, u1 = up_bytes * (size_t)(h + 1) / kHalf;
++            jb.dst[h] = dst + u0;                          jb.src[h] = up + u0;   jb.sz[h] = u1 - u0;
++            const size_t d0 = dn_bytes * (size_t)h / kHalf, d1 = dn_bytes * (size_t)(h + 1) / kHalf;
++            jb.dst[kHalf + h] = dst + up_bytes + d0;       jb.src[kHalf + h] = dn + d0;   jb.sz[kHalf + h] = d1 - d0;
++        }
++    }
+     {
+         std::lock_guard<std::mutex> lk(copy_mu);
+         job_armed[(size_t)(job_pub % kStageJobs)] = 0;   // ring-slot reuse: this job starts unarmed (STAGE-V2)
+         ++job_pub;
+     }
+-    copy_cv.notify_all();
++    if (!hit) copy_cv.notify_all();
+     if (sp) slot_host_ms += tm.total();
+     return job_pub - 1;
+ }
+ 
+-/// Waits for the four staging segments of the job, then uploads the slot and makes the compute stream wait for it.
++/// Waits for the four staging segments of the job (a direct job needs none), then uploads the slot from the
++/// pinned cache buffer and makes the compute stream wait for it.
+ void GpuForward::Impl::slot_finish(int s, int64_t job) {
+     const bool sp = stage_prof_on();
+     SpanTimer tm(sp);
+-    {
++    const StageJob& jb = stage_jobs[(size_t)(job % kStageJobs)];
++    if (!jb.direct) {
+         std::unique_lock<std::mutex> lk(copy_mu);
+         copy_cv.wait(lk, [&] {
+             for (int w = 0; w < kCopyWorkers; ++w)
+@@ -94,36 +206,42 @@ void GpuForward::Impl::slot_finish(int s, int64_t job) {
+         });
+     }
+     if (sp) copy_wait_ms += tm.stop();
+-    const int k = stage_jobs[(size_t)(job % kStageJobs)].ring;
++    const int hcs = jb.ring;
+     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
+     cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+     if (sp) stream_wait_ms += tm.stop();
+-    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
+-    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
++    cu(cudaMemcpyAsync(dst, h_cache + (size_t)hcs * (size_t)slot_bytes, (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy),
++       "slot h2d");
++    cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");   // the buffer is free for reuse once this DMA is done
++    hc_used[(size_t)hcs] = 1;
++    hc_pending.push_back(hcs);
+     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
+     cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
+     if (sp) { stream_wait_ms += tm.stop(); slot_host_ms += tm.total(); }
+ }
+ 
+-/// STAGE-V2: enqueues the slot upload when all four workers already passed this job - the host never waits for the
+-/// copy here. Returns false without enqueueing while the workers lag; the caller then falls back to the blocking
+-/// slot_finish. Same enqueue sequence as slot_finish, same ring-slot (job % kStageJobs) assumption.
++/// STAGE-V2: enqueues the slot upload when all four workers already passed this job (a direct job always is);
++/// returns false without enqueueing while the workers lag, then the caller falls back to the blocking slot_finish.
+ bool GpuForward::Impl::slot_arm(int s, int64_t job) {
+     const size_t j = (size_t)(job % kStageJobs);
+     if (job_armed[j]) return true;   // already enqueued: commit only needs the stream-side wait
+-    {
++    const StageJob& jb = stage_jobs[j];
++    if (!jb.direct) {
+         std::lock_guard<std::mutex> lk(copy_mu);
+         for (int w = 0; w < kCopyWorkers; ++w)
+             if (job_cur[w] <= job) return false;
+     }
+     const bool sp = stage_prof_on();
+     SpanTimer tm(sp);
+-    const int k = stage_jobs[j].ring;
++    const int hcs = jb.ring;
+     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
+     cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
+-    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
+-    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
++    cu(cudaMemcpyAsync(dst, h_cache + (size_t)hcs * (size_t)slot_bytes, (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy),
++       "slot h2d");
++    cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");
++    hc_used[(size_t)hcs] = 1;
++    hc_pending.push_back(hcs);
+     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
+     job_armed[j] = 1;
+     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
+@@ -131,7 +249,7 @@ bool GpuForward::Impl::slot_arm(int s, int64_t job) {
+ }
+ 
+ /// STAGE-V2: makes the compute stream wait for the slot upload without blocking the host - the upload is armed
+-/// now if the workers already passed the job, otherwise the old blocking slot_finish runs unchanged.
++/// now when the workers allow it, otherwise the old blocking slot_finish runs unchanged.
+ void GpuForward::Impl::slot_commit(int s, int64_t job) {
+     if (slot_arm(s, job)) {
+         const bool sp = stage_prof_on();
+diff --git a/engine/src/nemotron/weights/weights.cpp b/engine/src/nemotron/weights/weights.cpp
+index d7c6d3e65..2095278cc 100644
+--- a/engine/src/nemotron/weights/weights.cpp
++++ b/engine/src/nemotron/weights/weights.cpp
+@@ -92,6 +92,49 @@ std::string bind_weights(const GgufFile& f, const Geometry& g, Weights& w) {
+             return err;
+         }
+     }
++
++    // The nextn (MTP) block lives at index n_trunk: the same block layout as the trunk layers (attention
++    // plus MoE here), the extra post-attention norm and the nextn.* head tensors.  Bound as layers[n_trunk]
++    // only when the model carries one (g.nextn == 1); the decode path uses it for the draft token.
++    if (g.nextn > 0) {
++        if (g.nextn != 1 || g.n_trunk >= g.n_layers) {
++            err += "nextn: only one nextn block is supported (nextn=" + std::to_string(g.nextn) + ")\n";
++            return err;
++        }
++        w.layers.push_back(LayerWeights{});
++        LayerWeights& lw = w.layers.back();
++        const uint64_t il = g.n_trunk;
++        const std::string p = "blk." + std::to_string(il) + ".";
++        lw.is_attn = il < g.is_attn.size() ? g.is_attn[(size_t)il] != 0 : false;
++        lw.is_moe = il < g.is_moe.size() ? g.is_moe[(size_t)il] != 0 : false;
++        lw.is_mamba = !lw.is_attn && !lw.is_moe;
++        lw.attn_norm = want(f, p + "attn_norm.weight", {e}, err);
++        if (lw.is_attn) {
++            const uint64_t kvh = g.kv_heads[(size_t)il];
++            lw.attn_q = want(f, p + "attn_q.weight", {e, key_dim}, err);
++            lw.attn_k = want(f, p + "attn_k.weight", {e, kvh * g.key_len}, err);
++            lw.attn_v = want(f, p + "attn_v.weight", {e, kvh * g.value_len}, err);
++            lw.attn_output = want(f, p + "attn_output.weight", {key_dim, e}, err);
++        }
++        if (lw.is_moe) {
++            lw.ffn_gate_inp = want(f, p + "ffn_gate_inp.weight", {e, g.n_expert}, err);
++            lw.exp_probs_b = want(f, p + "exp_probs_b.bias", {g.n_expert}, err);
++            lw.ffn_up_exps = want(f, p + "ffn_up_exps.weight", {e, g.expert_ff, g.n_expert}, err);
++            lw.ffn_down_exps = want(f, p + "ffn_down_exps.weight", {g.expert_ff, e, g.n_expert}, err);
++            lw.ffn_up_shexp = want(f, p + "ffn_up_shexp.weight", {e, g.shared_ff}, err);
++            lw.ffn_down_shexp = want(f, p + "ffn_down_shexp.weight", {g.shared_ff, e}, err);
++        }
++        lw.post_attn_norm = want(f, p + "post_attention_norm.weight", {e}, err);
++        lw.nextn_eh_proj = want(f, p + "nextn.eh_proj.weight", {2 * e, e}, err);
++        lw.nextn_enorm = want(f, p + "nextn.enorm.weight", {e}, err);
++        lw.nextn_hnorm = want(f, p + "nextn.hnorm.weight", {e}, err);
++        lw.nextn_shared_head_norm = want(f, p + "nextn.shared_head_norm.weight", {e}, err);
++        if (!err.empty()) {
++            err += "(nextn block " + std::to_string(il) + ")\n";
++            return err;
++        }
++        w.has_nextn = true;
++    }
+     return err;
+ }
+ 
+diff --git a/engine/src/nemotron/weights/weights.hpp b/engine/src/nemotron/weights/weights.hpp
+index 657ccea71..e0e0134c2 100644
+--- a/engine/src/nemotron/weights/weights.hpp
++++ b/engine/src/nemotron/weights/weights.hpp
+@@ -38,6 +38,14 @@ struct LayerWeights {
+     bool is_mamba = false;
+     bool is_attn = false;
+     bool is_moe = false;
++    // nextn (MTP) block only (the entry at index n_trunk): the RMSNorm applied after the attention half
++    // (post_attention_norm), the two input norms and the joint projection of [enorm(emb), hnorm(hidden)],
++    // and the norm before the shared lm_head.
++    const TensorInfo* post_attn_norm = nullptr;
++    const TensorInfo* nextn_eh_proj = nullptr;
++    const TensorInfo* nextn_enorm = nullptr;
++    const TensorInfo* nextn_hnorm = nullptr;
++    const TensorInfo* nextn_shared_head_norm = nullptr;
+ };
+ 
+ struct Weights {
+@@ -45,7 +53,9 @@ struct Weights {
+     const TensorInfo* token_embd = nullptr;
+     const TensorInfo* output_norm = nullptr;
+     const TensorInfo* output = nullptr;
+-    std::vector<LayerWeights> layers;  // n_trunk entries
++    // n_trunk trunk layers; when has_nextn the last entry is the nextn (MTP) block (block index n_trunk)
++    std::vector<LayerWeights> layers;
++    bool has_nextn = false;     // the GGUF carries the nextn block and its nextn.* tensors (g.nextn == 1)
+ };
+ 
+ /// Binds the trunk tensors and checks their shapes and quant types. Returns "" on success, else the reason.

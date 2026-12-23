@@ -1,0 +1,27 @@
+flowchart TD
+  start(["slot_reserve(il, ex): ++heat[layer, expert]"])
+  hitq{"key в slot_map?"}
+  hit["hit: ++hits, slot_stamp = ++tick, slot_epochs[s] = slot_epoch, fresh = false"]
+  loadable{"n_loaded &lt; n_slots?"}
+  grow["новый слот s = n_loaded++"]
+  evict["жертва: min heat среди слотов с epoch != slot_epoch (tie: min stamp); нет — все слоты"]
+  publish["slot_publish: hc_acquire(key) -&gt; hit: direct job; miss: hc-жертва по min heat (не in-flight) + копии 4 потоков (up/down по kCopyWorkers/2)"]
+  finish["slot_finish/slot_arm: H2D h_cache -&gt; d_slots (st_copy), hc_ev + slot_ev, waitEvent(st, slot_ev)"]
+  mmvq["native_mmvq up -&gt; relu^2 -&gt; q8_1 -&gt; native_mmvq down -&gt; moe_accum"]
+  resize["batch_set(nb): keep_n = min(n_slots, old_loaded); D2D если free_b &gt;= new_bytes + reserve, иначе pinned staging; slot_map/heat/эпоха живут"]
+  nextn["nextn_draft(x): [enorm(emb(x)), hnorm(h)] -&gt; eh_proj -&gt; attn 1-поз -&gt; post_norm -&gt; moe(n_trunk) -&gt; shared_head_norm -&gt; head -&gt; argmax"]
+  end(["шаг декода: слоты горячих экспертов в VRAM, следующие по heat в h_cache"])
+
+  start --> hitq
+  hitq -- "да" --> hit
+  hitq -- "нет (промах)" --> loadable
+  loadable -- "да" --> grow
+  loadable -- "нет" --> evict
+  grow --> publish
+  evict --> publish
+  publish --> finish
+  finish --> mmvq
+  hit -- "hit mmvq" --> mmvq
+  mmvq -- "конец префила" --> resize
+  resize -- "декод" --> nextn
+  nextn --> end
