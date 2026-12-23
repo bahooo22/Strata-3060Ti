@@ -11010,7 +11010,7 @@
     },
     "W13-UPSTREAM-2026-12-23": {
       "taskId": "W13-UPSTREAM-2026-12-23",
-      "gate": "UPSTREAM_PR_CHECK",
+      "gate": "MERGED",
       "baseSha": "29e3d914ee2ededeb4bac91ec55c44aebb6b5b23",
       "branch": "task/W13-UPSTREAM-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11235,7 +11235,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T05:51:04+00:00",
-      "updatedAt": "2026-12-23T09:09:48+00:00"
+      "updatedAt": "2026-12-23T09:10:53+00:00"
     }
   }
 }
