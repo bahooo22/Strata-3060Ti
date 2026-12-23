@@ -14,6 +14,7 @@
 #include "tekken/tekken.hpp"
 #include "engine/split_policy.hpp"
 #include "http/http.hpp"
+#include "ncx/ncx_gdp_halo_plan.hpp"
 
 #include <algorithm>
 #include <cmath>

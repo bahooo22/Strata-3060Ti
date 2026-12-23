@@ -156,6 +156,8 @@
     std::vector<std::pair<uint64_t, cudaGraphExec_t>> seg_graphs;
     int32_t* d_amax_id = nullptr;
     float* d_amax_val = nullptr;
+    cudaEvent_t ev_emb_done = nullptr;
+    bool emb_inflight = false;
     void* d_cublas_ws = nullptr;
     int argmax_row0() {
         nc_argmax_f32(d_logits, VOCAB, d_amax_id, d_amax_val, st);
