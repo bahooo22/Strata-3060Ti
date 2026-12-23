@@ -1,4 +1,4 @@
-// pack: nemochonk_moe_tc_kernels.cuh - part 01 of the nemochonk_moe_tc split
+// pack: nemochonk_moe_tc_kernels.cuh - part 01 of the nemochonk_moe_tc split. MoE TC kernels: fwht128, wide write/read norm, quantized dot, dense FFN
 // =============================================================================
 // engine/src/nemochonk/nemochonk_moe_tc.cu
 //

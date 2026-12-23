@@ -1,4 +1,4 @@
-// ncx: ncx_vision_cpu_impl.cuh - part 01 of the ncx_vision_cpu split
+// ncx: ncx_vision_cpu_impl.cuh - part 01 of the ncx_vision_cpu split. CPU Pixtral vision encoder: worker pool, AVX2/AVX512 unpack
 // ncx_vision_cpu.cpp - CPU (RAM + all cores) path of the Pixtral vision encoder (see ncx_vision.hpp).
 // Numerics follow encode_images() of nemochonk_engine_v31.py: activations are rounded to bf16 at every point where
 // the reference stores a bf16 tensor; matmuls accumulate in fp32.

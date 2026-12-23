@@ -1,4 +1,4 @@
-// cli: main_entry.cuh - part 02 of the main split
+// cli: main_entry.cuh - part 02 of the main split. main: CLI dispatch of generation/serve/bench
                 }
                 if (reused > 0) {
                     std::printf("RESUME %d\n", reused);

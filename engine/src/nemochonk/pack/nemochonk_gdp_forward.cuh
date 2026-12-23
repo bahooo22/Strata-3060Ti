@@ -1,4 +1,4 @@
-// pack: nemochonk_gdp_forward.cuh - part 02 of the nemochonk_gdp split
+// pack: nemochonk_gdp_forward.cuh - part 02 of the nemochonk_gdp split. GDP forward: fused in proj, WY chunk64, mamba2 gated rmsnorm, lazy commit
 // -----------------------------------------------------------------------------
 void gdp_fused_in_proj(
     gpu::Stream&          stream,

@@ -1,4 +1,4 @@
-// ncx: ncx_main_cmds.cuh - part 11 of the ncx_main split
+// ncx: ncx_main_cmds.cuh - part 11 of the ncx_main split. main command branches: kbench, spec, longctx, bench, gen, run/dumptaps, golden
     if (cmd == "kbench") {
         // kbench: time launch_expert_pairs for T tokens x 10 experts of one codec pair class (all layers' slabs are resident in FULL mode)
         if (!e.tier.full) {

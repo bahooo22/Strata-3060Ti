@@ -1,4 +1,4 @@
-// pack: nemochonk_tier1_dsa_indexer.cuh - part 04 of the nemochonk_tier1_accel split
+// pack: nemochonk_tier1_dsa_indexer.cuh - part 04 of the nemochonk_tier1_accel split. TwoStageDsaIndexer: pages, tokens, append
 // -----------------------------------------------------------------------------
 TwoStageDsaIndexer::TwoStageDsaIndexer(const TwoStageDsaConfig& cfg) {
     init(cfg);

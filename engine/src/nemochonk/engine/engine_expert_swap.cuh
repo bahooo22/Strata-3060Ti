@@ -1,4 +1,4 @@
-// engine: engine_expert_swap.cuh - part 05 of the engine split
+// engine: engine_expert_swap.cuh - part 05 of the engine split. expert pool: LRU admission, async copy_stream swap, slab kernels, router-fence maps
         const bool disk = !skip_host_for_vram && nc_disk_experts_wanted(cfg, m.eb.total() * (size_t)E);
         size_t cur_off = 0;
         if (disk) {

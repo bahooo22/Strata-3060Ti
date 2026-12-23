@@ -1,4 +1,4 @@
-// pack: nemochonk_tekken_bpe.cuh - part 03 of the nemochonk_tekken split
+// pack: nemochonk_tekken_bpe.cuh - part 03 of the nemochonk_tekken split. TekkenTokenizer tables/special ids/trie/BPE encode
     auto set_sp = [&](uint32_t id, const char* str) {
         if (id < n_special) pieces[id] = str;
     };

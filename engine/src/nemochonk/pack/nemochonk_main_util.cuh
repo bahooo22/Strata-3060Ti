@@ -1,4 +1,4 @@
-// pack: nemochonk_main_util.cuh - part 01 of the nemochonk_main split
+// pack: nemochonk_main_util.cuh - part 01 of the nemochonk_main split. pack tool utils: timers, host memory query, tiny JSON accessors
 // =============================================================================
 // engine/src/nemochonk/nemochonk_main.cpp
 //

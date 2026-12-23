@@ -1,4 +1,4 @@
-// kernels: kernels_gdp_fused_kv.cuh - part 07 of the kernels split
+// kernels: kernels_gdp_fused_kv.cuh - part 07 of the kernels split. gdp t1 fused kernel and KV cache appends (fp16/q8/q4)
 #if !defined(STRATA_USE_HIP)
 // ---- sp-mega: GDP decode step (T = 1) in ONE launch: conv1d+SiLU of q/k/v, the delta-product recurrence and the gated o-norm.
 // One block (256 threads, 8 dv rows per warp) per head. Every value is computed with the expressions of k_gdp_conv1d_silu_qkv, k_gdp_recurrence_warp128x8

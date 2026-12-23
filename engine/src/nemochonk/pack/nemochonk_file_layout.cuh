@@ -1,4 +1,4 @@
-// pack: nemochonk_file_layout.cuh - part 01 of the nemochonk_file split
+// pack: nemochonk_file_layout.cuh - part 01 of the nemochonk_file split. pack file geometry: header frame, multipart suffix, part paths, exact reads
 // =============================================================================
 // engine/src/nemochonk/nemochonk_file.cpp
 //

@@ -1,4 +1,4 @@
-// engine: engine_load_cvec.cuh - part 08 of the engine split
+// engine: engine_load_cvec.cuh - part 08 of the engine split. load_local continuation: control-vector (Cvec) load and shared snapshot
     Cvec local_cvec;
     if (!shared_cvec && !local_cvec.read(opts, cfg_, err)) return false;
     const auto& cvec = shared_cvec ? *shared_cvec : local_cvec;

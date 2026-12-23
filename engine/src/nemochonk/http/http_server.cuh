@@ -1,4 +1,4 @@
-// http: http_server.cuh - part 02 of the http split
+// http: http_server.cuh - part 02 of the http split. chat message text extraction and the OpenAI HTTP server loop
     size_t content_len = 0;
     auto cl_it = req.headers.find("content-length");
     if (cl_it != req.headers.end()) {

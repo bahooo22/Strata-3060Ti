@@ -1,4 +1,4 @@
-// pack: nemochonk_tier_store_util.cuh - part 01 of the nemochonk_tier_store split
+// pack: nemochonk_tier_store_util.cuh - part 01 of the nemochonk_tier_store split. tier store utils: locked buffers, profile records, KV pool tokens
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tier_store.cu
 //

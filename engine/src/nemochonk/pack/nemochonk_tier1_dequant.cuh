@@ -1,4 +1,4 @@
-// pack: nemochonk_tier1_dequant.cuh - part 02 of the nemochonk_tier1_accel split
+// pack: nemochonk_tier1_dequant.cuh - part 02 of the nemochonk_tier1_accel split. tier1 dequant: sk/e8p unpack, matrix row dequant, fused expert tile
 // -----------------------------------------------------------------------------
 inline void unpack_sk_subgroup_to_u8(
     uint8_t        code_id,

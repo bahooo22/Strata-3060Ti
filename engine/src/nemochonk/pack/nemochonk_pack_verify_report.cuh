@@ -1,4 +1,4 @@
-// pack: nemochonk_pack_verify_report.cuh - part 03 of the nemochonk_pack_verifier split
+// pack: nemochonk_pack_verify_report.cuh - part 03 of the nemochonk_pack_verifier split. PackAuditReport json/human summary, NemoChonkPackVerifier::verify_file
 // -----------------------------------------------------------------------------
 std::string PackAuditReport::to_json() const {
     std::ostringstream os;

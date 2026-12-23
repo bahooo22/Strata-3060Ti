@@ -1,4 +1,4 @@
-// pack: nemochonk_engine_model.cuh - part 01 of the nemochonk_engine split
+// pack: nemochonk_engine_model.cuh - part 01 of the nemochonk_engine split. model weights topology/validate, layer name parse, bucket width
 // =============================================================================
 // engine/src/nemochonk/nemochonk_engine.cu
 //

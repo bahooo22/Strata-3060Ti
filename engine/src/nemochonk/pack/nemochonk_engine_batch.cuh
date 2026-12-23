@@ -1,4 +1,4 @@
-// pack: nemochonk_engine_batch.cuh - part 02 of the nemochonk_engine split
+// pack: nemochonk_engine_batch.cuh - part 02 of the nemochonk_engine split. NemoChonkBatchEngine init, workspace, graphs, bucket descriptors, resets
 // -----------------------------------------------------------------------------
 void NemoChonkBatchEngine::FixedBatchWorkspace::ensure(uint32_t rows, const ModelConfig& cfg) {
     max_rows = rows;

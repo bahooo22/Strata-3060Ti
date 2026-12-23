@@ -1,4 +1,4 @@
-// kernels: kernels_mqa_router.cuh - part 09 of the kernels split
+// kernels: kernels_mqa_router.cuh - part 09 of the kernels split. mqa tiled TC attention and MoE router top-k helpers
 __global__ void k_mqa_attn_tiled_tc(const __nv_bfloat16* __restrict__ q,
                                     const __nv_bfloat16* __restrict__ k,
                                     const __nv_bfloat16* __restrict__ v,

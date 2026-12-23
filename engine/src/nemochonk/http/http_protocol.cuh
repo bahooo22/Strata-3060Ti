@@ -1,4 +1,4 @@
-// http: http_protocol.cuh - part 01 of the http split
+// http: http_protocol.cuh - part 01 of the http split. socket helpers, server config, JSON value/parser, escaping, UTF-8 flush
 
 #include "engine/engine.hpp"
 #include "tekken/tekken.hpp"

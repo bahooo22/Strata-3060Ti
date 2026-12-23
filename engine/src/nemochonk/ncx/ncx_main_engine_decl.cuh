@@ -1,4 +1,4 @@
-// ncx: ncx_main_engine_decl.cuh - part 02 of the ncx_main split
+// ncx: ncx_main_engine_decl.cuh - part 02 of the ncx_main split. struct Engine members: pp/borrow arena, staging, tier pointers
     size_t pp_borrow_start = 0;      // byte offset of borrowed tail in tier.d_pool
     size_t pp_arena_lo = 0, pp_arena_hi = 0;
     int pp_stg_used_hi = 0;          // max staging slot index written in [pp_old_nslots, tier.nslots)

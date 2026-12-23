@@ -1,4 +1,4 @@
-// kernels: kernels_common.cuh - part 01 of the kernels split
+// kernels: kernels_common.cuh - part 01 of the kernels split. device SM query, bf16/f32 device converters, fp32-prefill probe
 // engine/src/nemochonk/nc_kernels.cu - Multi-SM (sm_75..sm_120) roofline CUDA kernels for Mistral 5 NemoChonk.
 #include "kernels.hpp"
 #include "dense_lowbit_sm86.cuh"

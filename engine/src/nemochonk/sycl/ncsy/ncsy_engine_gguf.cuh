@@ -1,4 +1,4 @@
-// ncsy: ncsy_engine_gguf.cuh - part 01 of the ncsy_engine split
+// ncsy: ncsy_engine_gguf.cuh - part 01 of the ncsy_engine split. device selector, repack S8/S4, GGUF transpose/stage/split
 // ncsy_engine.cpp - see ncsy_engine.hpp
 #include "ncsy_engine.hpp"
 

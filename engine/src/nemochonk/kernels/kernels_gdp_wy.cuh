@@ -1,4 +1,4 @@
-// kernels: kernels_gdp_wy.cuh - part 06 of the kernels split
+// kernels: kernels_gdp_wy.cuh - part 06 of the kernels split. gdp WY prepare/factor/store/invert helpers
 // ============================================================================
 struct alignas(128) GdpWyBlock {
     float qk[128][128];

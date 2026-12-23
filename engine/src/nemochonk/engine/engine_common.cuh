@@ -1,4 +1,4 @@
-// engine: engine_common.cuh - part 01 of the engine split
+// engine: engine_common.cuh - part 01 of the engine split. common includes, tc/SM probe and host bf16/fp8 converters
 // engine/src/nemochonk/nc_engine.cu - Native Strata 1x/2x GPU Layer-Split + Shortcut MoE Overlap Engine
 // Supports Mistral 5 NemoChonk-Nano-95B AND NemoChonk-Flash-422B (BF16 + FP8-E4M3 block-32 dense,
 // MXFP4 + Strata S4_K/S3_K/S2_K routed experts, GDP, DSA MQA, Wide Residual, MTP).

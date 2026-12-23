@@ -1,4 +1,4 @@
-// kernels: kernels_mxfp4.cuh - part 10 of the kernels split
+// kernels: kernels_mxfp4.cuh - part 10 of the kernels split. mxfp4 dot helpers, batched experts, w1 act grouped
 // ============================================================================
 #if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)
 __device__ __forceinline__ uint32_t nc_prmt_u32(uint32_t a, uint32_t b, uint32_t sel) {

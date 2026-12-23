@@ -1,4 +1,4 @@
-// ncx: ncx_main_kv_pool.cuh - part 06 of the ncx_main split
+// ncx: ncx_main_kv_pool.cuh - part 06 of the ncx_main split. shrink/restore hot pool for KV, ensure_kv_for, pp_begin
     const double keep_gib = std::getenv("NCX_RAM_KEEP_GIB") ? std::atof(std::getenv("NCX_RAM_KEEP_GIB")) : (vision_loaded_cpu ? 5.0 : 2.0);
     {
         double ram_budget_gib = ram_gib;

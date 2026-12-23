@@ -1,4 +1,4 @@
-// kernels: kquant_kernels_helpers.cuh - part 01 of the kquant_kernels split
+// kernels: kquant_kernels_helpers.cuh - part 01 of the kquant_kernels split. kquant scalar helpers, warp sums, loads
 // engine/src/nemochonk/nc_kquant_kernels.cu - Roofline CUDA DP4A K-quant (Q4_K/Q6_K/Q5_K/Q3_K/Q8_0/F16/F32)
 // dense GEMV, prefill dequant, and MoE batched/grouped kernels for Mistral 5 NemoChonk (sm_75..sm_120, 0 register spills).
 #include "kernels.hpp"

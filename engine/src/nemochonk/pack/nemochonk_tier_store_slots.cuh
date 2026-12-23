@@ -1,4 +1,4 @@
-// pack: nemochonk_tier_store_slots.cuh - part 02 of the nemochonk_tier_store split
+// pack: nemochonk_tier_store_slots.cuh - part 02 of the nemochonk_tier_store split. AdaptiveExpertTierStore slot copies and location/heat resolution
     live_main_slots_ = static_cast<uint32_t>(vram_slots_.size());
     if (vram_used > 0ull) {
         vram_virtual_span_bytes_ = opts_.vram_elastic_vmm

@@ -1,4 +1,4 @@
-// pack: nemochonk_ep_cluster_plan.cuh - part 03 of the nemochonk_ep_multigpu split
+// pack: nemochonk_ep_cluster_plan.cuh - part 03 of the nemochonk_ep_multigpu split. EpClusterPlan summary, EpDisjointPlanner plan
 // -----------------------------------------------------------------------------
 std::string EpClusterPlan::to_summary() const {
     std::ostringstream oss;

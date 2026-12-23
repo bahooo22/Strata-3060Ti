@@ -1,4 +1,4 @@
-// ncsy: ncsy_moe_layer.cuh - part 01 of the ncsy_moe split
+// ncsy: ncsy_moe_layer.cuh - part 01 of the ncsy_moe split. Engine::stage_slots, moe_early_start/finish, moe_layer
 // ncsy_moe.cpp - the routed-expert layer: grouped prefill GEMMs and the batched / early-routed decode paths,
 // with 4-tier expert residency (VRAM / pinned RAM / pageable RAM / pack file), dynamic VRAM promotion, and
 // concurrent AVX2 CPU miss compute overlapped with GPU mixer + shared expert + VRAM-resident experts.

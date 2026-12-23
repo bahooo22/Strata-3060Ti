@@ -1,4 +1,4 @@
-// ncx: ncx_main_layers.cuh - part 08 of the ncx_main split
+// ncx: ncx_main_layers.cuh - part 08 of the ncx_main split. Engine::reset, run_gdp, run_dsa
         for (int ss : pp.tmp_scratch) {  // scratch-served misses are not kept
             const int g = tier.slot_g[(size_t)ss];
             if (g >= 0) tier.res[(size_t)g] = -1;

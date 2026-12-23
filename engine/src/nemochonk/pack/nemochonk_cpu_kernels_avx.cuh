@@ -1,4 +1,4 @@
-// pack: nemochonk_cpu_kernels_avx.cuh - part 01 of the nemochonk_cpu_kernels split
+// pack: nemochonk_cpu_kernels_avx.cuh - part 01 of the nemochonk_cpu_kernels split. AVX2 unpack kernels (2-bit/nibble/flags) and subgroup unpack
 // =============================================================================
 // engine/src/nemochonk/nemochonk_cpu_kernels.cpp
 //

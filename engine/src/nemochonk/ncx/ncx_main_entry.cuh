@@ -1,4 +1,4 @@
-// ncx: ncx_main_entry.cuh - part 10 of the ncx_main split
+// ncx: ncx_main_entry.cuh - part 10 of the ncx_main split. k_vmm_fill, ncx_vmmtest and main: argv, serve, image, short commands
 #if defined(STRATA_USE_HIP)
 __global__ void k_vmm_fill(uint32_t* p, size_t n, uint32_t tag) {
     for (size_t i = (size_t)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t)gridDim.x * blockDim.x) p[i] = tag ^ (uint32_t)(i * 2654435761u);

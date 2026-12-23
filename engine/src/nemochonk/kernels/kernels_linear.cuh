@@ -1,4 +1,4 @@
-// kernels: kernels_linear.cuh - part 03 of the kernels split
+// kernels: kernels_linear.cuh - part 03 of the kernels split. small bf16 gemv, WMMA bf16 gemm, nc_bf16_linear
 // ============================================================================
 __device__ __forceinline__ uint4 nc_ld_cs_u4(const uint4* src) {
 #if !defined(STRATA_USE_HIP) && defined(__CUDA_ARCH__)

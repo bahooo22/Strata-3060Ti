@@ -1,4 +1,4 @@
-// ncsy: ncsy_kernels_gemv_s4.cuh - part 02 of the ncsy_kernels split
+// ncsy: ncsy_kernels_gemv_s4.cuh - part 02 of the ncsy_kernels split. S4 dequant dots and gemv launches (M=1 and multi-row)
 // ---------------------------------------------------------------------------------------------
 inline float s4_dot16(uint64_t w, const float* xv, float sx) {
     float s = 0.f;

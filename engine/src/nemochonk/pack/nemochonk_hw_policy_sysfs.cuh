@@ -1,4 +1,4 @@
-// pack: nemochonk_hw_policy_sysfs.cuh - part 01 of the nemochonk_hw_policy split
+// pack: nemochonk_hw_policy_sysfs.cuh - part 01 of the nemochonk_hw_policy split. hw policy host helpers: sysfs reads, PCI BDF/arch suffix checks, env set
 // =============================================================================
 // engine/src/nemochonk/nemochonk_hw_policy.cpp
 //

@@ -1,4 +1,4 @@
-// kernels: kernels_fp8.cuh - part 04 of the kernels split
+// kernels: kernels_fp8.cuh - part 04 of the kernels split. fp8 block-32 gemv/dequant, q8_1 pack, dot16/q8 dp4a
 // ============================================================================
 __device__ __forceinline__ float d_fp8_e4m3_to_f32(uint8_t b) {
     uint32_t e = (b >> 3) & 0x0Fu;

@@ -1,4 +1,4 @@
-// ncx: ncx_main_expert_tier.cuh - part 05 of the ncx_main split
+// ncx: ncx_main_expert_tier.cuh - part 05 of the ncx_main split. expert tier tables and hot-pool bookkeeping
     h_tab_meta = tab;
     if (tier.full) {
 #if defined(STRATA_USE_HIP)

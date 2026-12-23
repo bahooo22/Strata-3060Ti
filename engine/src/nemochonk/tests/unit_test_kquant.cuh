@@ -1,4 +1,4 @@
-// tests: unit_test_kquant.cuh - part 02 of the unit_test split
+// tests: unit_test_kquant.cuh - part 02 of the unit_test split. grouped mxfp4, SK parity, parallel router, kquant parity, fused q8 epilogues
     double rel = max_d / (std::sqrt(nrm) + 1e-12);
     std::printf("[PASS/CHECK] Grouped 5-tok AVX2 MXFP4 vs single-tok: rel=%.2e max_abs=%.6f\n", rel, max_d);
     if(nc_cpu_has_avx2()){

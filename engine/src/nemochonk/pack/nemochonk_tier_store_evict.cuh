@@ -1,4 +1,4 @@
-// pack: nemochonk_tier_store_evict.cuh - part 03 of the nemochonk_tier_store split
+// pack: nemochonk_tier_store_evict.cuh - part 03 of the nemochonk_tier_store split. tier store eviction, lookahead, KV elastic grow/shrink, host KV ring
             copy_to_vram_slot_locked(chosen_slot, cand);
 
             BackgroundPromotionOp op{};

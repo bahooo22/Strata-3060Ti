@@ -1,4 +1,4 @@
-// ncsy: ncsy_kernels_types.cuh - part 01 of the ncsy_kernels split
+// ncsy: ncsy_kernels_types.cuh - part 01 of the ncsy_kernels split. kernel helpers: block sizes, bf16/f16 conversions, sub-group macros
 // =============================================================================
 // ncsy_kernels.hpp - SYCL kernels of the NemoChonk-Nano-95B-A7B Intel engine ("ncsy").
 // Written from the wire spec and the independent numpy reference (nc_ref.py); float32 activations.

@@ -1,4 +1,4 @@
-// kernels: kquant_kernels_dot.cuh - part 02 of the kquant_kernels split
+// kernels: kquant_kernels_dot.cuh - part 02 of the kquant_kernels split. warp dot q5_0/q5_1 dispatch, row-bytes table
 __device__ __forceinline__ void warp_dot_q5_0(const uint8_t* const (&wr)[R], int nb,
                                               const uint8_t* xb, size_t cs, int K, size_t dsz,
                                               int nc, int lane, float (&acc)[R][NC]) {

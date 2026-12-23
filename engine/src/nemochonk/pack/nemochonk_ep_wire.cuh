@@ -1,4 +1,4 @@
-// pack: nemochonk_ep_wire.cuh - part 02 of the nemochonk_ep_multigpu split
+// pack: nemochonk_ep_wire.cuh - part 02 of the nemochonk_ep_multigpu split. EP wire format: dequant superblock, quantized matmul, f32 wire compress
 // -----------------------------------------------------------------------------
 void dequant_superblock_256(
     uint8_t        code_id,

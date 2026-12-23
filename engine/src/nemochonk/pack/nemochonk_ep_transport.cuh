@@ -1,4 +1,4 @@
-// pack: nemochonk_ep_transport.cuh - part 04 of the nemochonk_ep_multigpu split
+// pack: nemochonk_ep_transport.cuh - part 04 of the nemochonk_ep_multigpu split. LatentEpTransport: pinned ring, P2P, worker loop
 // -----------------------------------------------------------------------------
 LatentEpTransport::~LatentEpTransport() {
     shutdown();

@@ -1,4 +1,4 @@
-// engine: engine_forward.cuh - part 10 of the engine split
+// engine: engine_forward.cuh - part 10 of the engine split. prefix checkpoints, forward_tokens/and_sample/embeddings, forward_input_impl
     impl_->mtp_accept_ema = 0.70;
     impl_->mtp_eff_depth = opts_.mtp_depth;
     impl_->mtp_cooldown = 0;

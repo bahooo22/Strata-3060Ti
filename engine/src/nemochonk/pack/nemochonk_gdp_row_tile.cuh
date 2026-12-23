@@ -1,4 +1,4 @@
-// pack: nemochonk_gdp_row_tile.cuh - part 01 of the nemochonk_gdp split
+// pack: nemochonk_gdp_row_tile.cuh - part 01 of the nemochonk_gdp split. GDP row-tile kernels (device/cpu), conv1d row
 // =============================================================================
 // engine/src/nemochonk/nemochonk_gdp.cu
 //

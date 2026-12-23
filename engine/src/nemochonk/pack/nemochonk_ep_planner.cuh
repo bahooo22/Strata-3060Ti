@@ -1,4 +1,4 @@
-// pack: nemochonk_ep_planner.cuh - part 01 of the nemochonk_ep_multigpu split
+// pack: nemochonk_ep_planner.cuh - part 01 of the nemochonk_ep_multigpu split. EP planner: pinned buffers, expert items, skew, MoE dims
 // =============================================================================
 // engine/src/nemochonk/nemochonk_ep_multigpu.cu
 //

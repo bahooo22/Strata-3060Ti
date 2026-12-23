@@ -1,4 +1,4 @@
-// engine: engine_loaders.cuh - part 03 of the engine split
+// engine: engine_loaders.cuh - part 03 of the engine split. GGUF/safetensors block-32 linear loaders, stacked GDP projections, placed expert loader
         suffix_synced_len = committed.size();
         if (pending_token >= 0) {
             suffix_drafter->append((int32_t)pending_token);

@@ -1,4 +1,4 @@
-// engine: engine_mtp_vision.cuh - part 11 of the engine split
+// engine: engine_mtp_vision.cuh - part 11 of the engine split. MTP steps (greedy/sample/split), mmproj vision encode
             cudaGraph_t dag=nullptr;
             impl_->capturing_step=false;
             NC_CUDA_CHECK(cudaStreamEndCapture(g0.stream,&dag));

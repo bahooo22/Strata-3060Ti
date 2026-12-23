@@ -1,4 +1,4 @@
-// pack: nemochonk_cpu_kernels_host.cuh - part 03 of the nemochonk_cpu_kernels split
+// pack: nemochonk_cpu_kernels_host.cuh - part 03 of the nemochonk_cpu_kernels split. CPU affinity/topology helpers, sysfs reads, mxFP4 bench
         if (!half_sb_nz.empty()) {
             for (uint32_t sb = 0; sb < n_sb; ++sb) {
                 uint8_t nz0 = 0u;

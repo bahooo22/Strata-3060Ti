@@ -1,4 +1,4 @@
-// pack: nemochonk_pack_verify_io.cuh - part 01 of the nemochonk_pack_verifier split
+// pack: nemochonk_pack_verify_io.cuh - part 01 of the nemochonk_pack_verifier split. pack verify I/O: sha256, file reads, streamed range hash
 // =============================================================================
 // engine/src/nemochonk/nemochonk_pack_verifier.cpp
 //

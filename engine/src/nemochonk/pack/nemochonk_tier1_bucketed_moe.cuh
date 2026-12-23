@@ -1,4 +1,4 @@
-// pack: nemochonk_tier1_bucketed_moe.cuh - part 03 of the nemochonk_tier1_accel split
+// pack: nemochonk_tier1_bucketed_moe.cuh - part 03 of the nemochonk_tier1_accel split. BucketedMoeWorkspace, BucketedShortcutMoE forward
 // 1. `BucketedShortcutMoE` Implementation
 // -----------------------------------------------------------------------------
 void BucketedMoeWorkspace::ensure(

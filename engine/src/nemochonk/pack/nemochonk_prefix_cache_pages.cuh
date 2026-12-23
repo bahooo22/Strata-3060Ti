@@ -1,4 +1,4 @@
-// pack: nemochonk_prefix_cache_pages.cuh - part 01 of the nemochonk_prefix_cache split
+// pack: nemochonk_prefix_cache_pages.cuh - part 01 of the nemochonk_prefix_cache split. xxh64 helpers, COW KV page alloc/write, page envelopes
 // =============================================================================
 // engine/src/nemochonk/nemochonk_prefix_cache.cpp
 //

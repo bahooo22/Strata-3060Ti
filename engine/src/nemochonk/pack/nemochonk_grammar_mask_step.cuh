@@ -1,4 +1,4 @@
-// pack: nemochonk_grammar_mask_step.cuh - part 03 of the nemochonk_grammar_mask split
+// pack: nemochonk_grammar_mask_step.cuh - part 03 of the nemochonk_grammar_mask split. JSON mask stepping: token/byte steps and allowed bitset
                 return (cnd.prop_mask & st.eligible_mask) != 0u;
             };
 

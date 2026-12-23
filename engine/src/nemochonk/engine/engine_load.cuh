@@ -1,4 +1,4 @@
-// engine: engine_load.cuh - part 07 of the engine split
+// engine: engine_load.cuh - part 07 of the engine split. NcEngine::unload and load_local: host-link probe, weights/state load
         if (!plan.cold_pcie.empty()) {
             const bool mxfp4_tc_shape = (!m.is_kquant && (L & 31) == 0 && (I & 31) == 0);
             const size_t max_cg = m.is_kquant ? ((L > 1024) ? 4u : 8u) : (mxfp4_tc_shape ? 64u : 8u);

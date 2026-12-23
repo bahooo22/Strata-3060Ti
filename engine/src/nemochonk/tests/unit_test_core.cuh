@@ -1,4 +1,4 @@
-// tests: unit_test_core.cuh - part 01 of the unit_test split
+// tests: unit_test_core.cuh - part 01 of the unit_test split. base helpers and cvec/mxfp4/gdp/dsa parity tests
 // engine/src/nemochonk/nc_unit_test.cpp - Mathematical unit tests for all NemoChonk primitives (CPU + CUDA).
 #include "config/config.hpp"
 #include "engine/engine.hpp"

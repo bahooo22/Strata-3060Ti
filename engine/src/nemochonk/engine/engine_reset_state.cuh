@@ -1,4 +1,4 @@
-// engine: engine_reset_state.cuh - part 09 of the engine split
+// engine: engine_reset_state.cuh - part 09 of the engine split. NcEngine::reset_state
     for (int gi = 0; gi < n_gpus; ++gi) {
         auto& g = impl_->gpus[(size_t)gi];
         NC_CUDA_CHECK(cudaSetDevice(g.dev_id));

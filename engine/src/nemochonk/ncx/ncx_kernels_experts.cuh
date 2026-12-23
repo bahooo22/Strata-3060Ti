@@ -1,4 +1,4 @@
-// ncx: ncx_kernels_experts.cuh - part 02 of the ncx_kernels split
+// ncx: ncx_kernels_experts.cuh - part 02 of the ncx_kernels split. latent prep, codec-aware routed expert kernels (w1/act/w2/combine)
 // ------------------------------------------------------------------------------------------------
 // zp = plain float copy, zh = FWHT128 of z (per 128 block); block per token, 128 threads
 __global__ void k_latent_prep(const __nv_bfloat16* __restrict__ z, int L, float* __restrict__ zp, float* __restrict__ zh) {

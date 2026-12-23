@@ -1,4 +1,4 @@
-// kernels: kernels_dsa_mqa.cuh - part 08 of the kernels split
+// kernels: kernels_dsa_mqa.cuh - part 08 of the kernels split. dsa finish, indexer topk, mqa split/merge attention
             s_prefix = pref | (chosen << shift);
             s_rem = rem;
         }

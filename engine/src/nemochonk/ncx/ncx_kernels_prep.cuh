@@ -1,4 +1,4 @@
-// ncx: ncx_kernels_prep.cuh - part 03 of the ncx_kernels split
+// ncx: ncx_kernels_prep.cuh - part 03 of the ncx_kernels split. relayout S8, xprep, act prep, q8 gemv launches
 // ------------------------------------------------------------------------------------------------
 __global__ void k_relayout_s8(const uint8_t* __restrict__ raw, int8_t* __restrict__ q, float* __restrict__ sc) {
     const size_t sb = blockIdx.x;

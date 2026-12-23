@@ -1,4 +1,4 @@
-// pack: nemochonk_cpu_kernels_gemm.cuh - part 02 of the nemochonk_cpu_kernels split
+// pack: nemochonk_cpu_kernels_gemm.cuh - part 02 of the nemochonk_cpu_kernels split. quantized CPU gemm tile (gemm_sk_tile, cpu_gemm_quant_impl)
 // -----------------------------------------------------------------------------
 void gemm_sk_tile(
     const uint8_t*       weight_bytes,

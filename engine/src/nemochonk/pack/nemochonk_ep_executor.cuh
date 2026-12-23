@@ -1,4 +1,4 @@
-// pack: nemochonk_ep_executor.cuh - part 05 of the nemochonk_ep_multigpu split
+// pack: nemochonk_ep_executor.cuh - part 05 of the nemochonk_ep_multigpu split. EpShortcutMoEExecutor: shared expert shards, forward_layer
 // -----------------------------------------------------------------------------
 bool EpShortcutMoEExecutor::build_shared_expert_shards(std::string* err) {
     const uint32_t W = plan_.world_size;

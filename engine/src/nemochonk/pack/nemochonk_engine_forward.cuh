@@ -1,4 +1,4 @@
-// pack: nemochonk_engine_forward.cuh - part 03 of the nemochonk_engine split
+// pack: nemochonk_engine_forward.cuh - part 03 of the nemochonk_engine split. batch engine forward: eager window, long prefill chunk, continuous batch
 bool NemoChonkBatchEngine::execute_window_eager(
     const std::vector<WindowTokenTask>& tasks,
     BatchSlotState*                     target_slot_override

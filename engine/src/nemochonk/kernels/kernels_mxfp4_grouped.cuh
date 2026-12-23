@@ -1,4 +1,4 @@
-// kernels: kernels_mxfp4_grouped.cuh - part 11 of the kernels split
+// kernels: kernels_mxfp4_grouped.cuh - part 11 of the kernels split. grouped mxfp4 experts, fwht64 q8_1 quant, sk gemv
 __global__ void __launch_bounds__(64, 8) k_mxfp4_w2_tc_grouped(
     const __nv_bfloat16* __restrict__ inter_in,
     const GpuExpertGroup* __restrict__ groups,

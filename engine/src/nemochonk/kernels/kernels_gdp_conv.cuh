@@ -1,4 +1,4 @@
-// kernels: kernels_gdp_conv.cuh - part 05 of the kernels split
+// kernels: kernels_gdp_conv.cuh - part 05 of the kernels split. gdp conv1d silu kernels and recurrence
 // ============================================================================
 __global__ void k_gdp_conv1d_silu(const __nv_bfloat16* __restrict__ in,
                                   __nv_bfloat16* __restrict__ out,

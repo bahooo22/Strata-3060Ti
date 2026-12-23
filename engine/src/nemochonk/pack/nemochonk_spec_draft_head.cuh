@@ -1,4 +1,4 @@
-// pack: nemochonk_spec_draft_head.cuh - part 01 of the nemochonk_spec_graph split
+// pack: nemochonk_spec_draft_head.cuh - part 01 of the nemochonk_spec_graph split. DynamicDraftScreeningHead: init, slots, inject
 // =============================================================================
 // engine/src/nemochonk/nemochonk_spec_graph.cu
 //

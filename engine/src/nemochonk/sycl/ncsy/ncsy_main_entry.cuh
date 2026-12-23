@@ -1,4 +1,4 @@
-// ncsy: ncsy_main_entry.cuh - part 02 of the ncsy_main split
+// ncsy: ncsy_main_entry.cuh - part 02 of the ncsy_main split. bench_launch, cmd_info, auto_find_dmtp5, strata_entry, main
 
 static int bench_launch() {
     bench_graph();

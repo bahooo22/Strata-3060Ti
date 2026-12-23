@@ -1,4 +1,4 @@
-// ncsy: ncsy_kernels_ops.cuh - part 04 of the ncsy_kernels split
+// ncsy: ncsy_kernels_ops.cuh - part 04 of the ncsy_kernels split. wide read/rms/layernorm rows, wide write, relu2, scale/add ops
 // ---------------------------------------------------------------------------------------------
 inline void wide_read_rms(sycl::queue& q, const float* st, float a0, float a1, float a2, const float* nw, float* out, int T, int D, float eps) {
     q.submit([&](sycl::handler& h) {

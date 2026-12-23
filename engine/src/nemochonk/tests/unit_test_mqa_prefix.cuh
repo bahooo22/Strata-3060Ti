@@ -1,4 +1,4 @@
-// tests: unit_test_mqa_prefix.cuh - part 03 of the unit_test split
+// tests: unit_test_mqa_prefix.cuh - part 03 of the unit_test split. mqa16/256k dsa topk, peer direct, q8_1 subnormal, prefix kv, elastic vmm tests
 static bool test_mqa16_and_256k_dsa_topk() {
     std::mt19937 rng(99123);
     std::uniform_real_distribution<float> dist(-0.5f, 0.5f);

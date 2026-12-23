@@ -1,4 +1,4 @@
-// engine: engine_expert_residency.cuh - part 04 of the engine split
+// engine: engine_expert_residency.cuh - part 04 of the engine split. MXFP4 expert placement: host arena, pinned/parallel load, VRAM upload
         if(m.borrowed){
             int n=int(m.refill.size());
             std::copy_n(mxfp4_ids.begin()+m.vram_slots,n,m.refill.begin());

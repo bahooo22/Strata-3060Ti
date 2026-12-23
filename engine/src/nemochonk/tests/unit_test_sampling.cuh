@@ -1,4 +1,4 @@
-// tests: unit_test_sampling.cuh - part 04 of the unit_test split
+// tests: unit_test_sampling.cuh - part 04 of the unit_test split. eProf peer, gumbel clamp, gpu sampling, mxfp4 tc grouped, mmproj, dsa indexer tc
     uint32_t kv_w = 0x12345678u, kv_rval = 0;
     cudaMemcpy(kv_r.base() + gran, &kv_w, 4, cudaMemcpyHostToDevice);
     cudaMemcpy(&kv_rval, kv_r.base() + gran, 4, cudaMemcpyDeviceToHost);

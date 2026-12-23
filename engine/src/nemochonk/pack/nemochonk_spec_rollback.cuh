@@ -1,4 +1,4 @@
-// pack: nemochonk_spec_rollback.cuh - part 02 of the nemochonk_spec_graph split
+// pack: nemochonk_spec_rollback.cuh - part 02 of the nemochonk_spec_graph split. GdpStateRingRollbackManager and target probs
 // -----------------------------------------------------------------------------
 GdpStateRingRollbackManager::GdpStateRingRollbackManager(
     uint32_t num_gdp_layers,

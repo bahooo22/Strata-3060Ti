@@ -1,4 +1,4 @@
-// ncsy: ncsy_engine_state.cuh - part 02 of the ncsy_engine split
+// ncsy: ncsy_engine_state.cuh - part 02 of the ncsy_engine split. alloc_state, reset, pp arena/borrow, layer coeff helpers
             if (!dst) continue;
             exp_dev[i] = dst;
             pool_bytes += abb;

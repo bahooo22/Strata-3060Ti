@@ -1,4 +1,4 @@
-// pack: nemochonk_grammar_mask_types.cuh - part 01 of the nemochonk_grammar_mask split
+// pack: nemochonk_grammar_mask_types.cuh - part 01 of the nemochonk_grammar_mask split. JSON mask lexer states/types and helpers
 // =============================================================================
 // engine/src/nemochonk/nemochonk_grammar_mask.cpp
 //

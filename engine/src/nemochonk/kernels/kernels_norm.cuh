@@ -1,4 +1,4 @@
-// kernels: kernels_norm.cuh - part 02 of the kernels split
+// kernels: kernels_norm.cuh - part 02 of the kernels split. rmsnorm, layernorm, clamped relu2, bf16 add
 // ============================================================================
 template <typename InT>
 __global__ void k_rmsnorm_tmpl(const InT* __restrict__ in,

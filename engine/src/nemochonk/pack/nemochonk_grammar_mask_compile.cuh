@@ -1,4 +1,4 @@
-// pack: nemochonk_grammar_mask_compile.cuh - part 02 of the nemochonk_grammar_mask split
+// pack: nemochonk_grammar_mask_compile.cuh - part 02 of the nemochonk_grammar_mask split. JSON schema mask compile: enum trie, object schema, vocabulary index
 // -----------------------------------------------------------------------------
 void JsonSchemaGrammarMask::clear() noexcept {
     mode_         = GrammarMode::JsonObject;

@@ -1,4 +1,4 @@
-// pack: nemochonk_main_serve.cuh - part 03 of the nemochonk_main split
+// pack: nemochonk_main_serve.cuh - part 03 of the nemochonk_main split. bench command, serve config/state, socket and HTTP response helpers
 // -----------------------------------------------------------------------------
 inline int cmd_bench(bool as_json) {
     constexpr size_t V_BM = 1024u;

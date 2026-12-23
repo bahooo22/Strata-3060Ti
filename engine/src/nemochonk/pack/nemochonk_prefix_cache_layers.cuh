@@ -1,4 +1,4 @@
-// pack: nemochonk_prefix_cache_layers.cuh - part 02 of the nemochonk_prefix_cache split
+// pack: nemochonk_prefix_cache_layers.cuh - part 02 of the nemochonk_prefix_cache split. CowDsaLayerCache: init/reset/materialize/append
 // -----------------------------------------------------------------------------
 uint64_t dsa_kv_page_payload_bytes(const DsaKvPage& page) noexcept {
     return static_cast<uint64_t>(page.k_fp8.size()) +

@@ -1,4 +1,4 @@
-// pack: nemochonk_main_plan.cuh - part 02 of the nemochonk_main split
+// pack: nemochonk_main_plan.cuh - part 02 of the nemochonk_main split. GPU plan summary/compute and gpu-plan/selftest commands
 // -----------------------------------------------------------------------------
 struct GpuPlanSummary {
     bool          valid                 = false;

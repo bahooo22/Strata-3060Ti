@@ -1,4 +1,4 @@
-// pack: nemochonk_tier1_kernels.cuh - part 01 of the nemochonk_tier1_accel split
+// pack: nemochonk_tier1_kernels.cuh - part 01 of the nemochonk_tier1_accel split. tier1 kernels: fwht128 warp, DSA stage1/2, blackwell/mxfp4 TC gemms
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tier1_accel.cu
 //

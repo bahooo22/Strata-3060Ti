@@ -1,4 +1,4 @@
-// engine: engine_impl.cuh - part 02 of the engine split
+// engine: engine_impl.cuh - part 02 of the engine split. PeerCtx and struct NcEngine::Impl (rings, slots, per-layer state)
     float*         h_latent_cpu_ring[CPU_OUT_RING] = {};
     cudaEvent_t    cpu_ring_ev[CPU_OUT_RING] = {};
     bool           cpu_ring_busy[CPU_OUT_RING] = {};

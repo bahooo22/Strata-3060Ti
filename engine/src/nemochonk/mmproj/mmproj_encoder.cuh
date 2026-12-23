@@ -1,4 +1,4 @@
-// mmproj: mmproj_encoder.cuh - part 01 of the mmproj split
+// mmproj: mmproj_encoder.cuh - part 01 of the mmproj split. softmax rows kernel, config parse, NcMmprojEncoder
 
 #include "gguf/gguf.hpp"
 

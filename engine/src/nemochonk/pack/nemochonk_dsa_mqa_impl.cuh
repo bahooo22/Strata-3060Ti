@@ -1,4 +1,4 @@
-// pack: nemochonk_dsa_mqa_impl.cuh - part 01 of the nemochonk_dsa_mqa split
+// pack: nemochonk_dsa_mqa_impl.cuh - part 01 of the nemochonk_dsa_mqa split. DSA indexer/MQA kernels: KV page storage, gather, append, topk
 // =============================================================================
 // engine/src/nemochonk/nemochonk_dsa_mqa.cu
 //

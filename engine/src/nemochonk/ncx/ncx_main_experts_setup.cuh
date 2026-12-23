@@ -1,4 +1,4 @@
-// ncx: ncx_main_experts_setup.cuh - part 04 of the ncx_main split
+// ncx: ncx_main_experts_setup.cuh - part 04 of the ncx_main split. Engine::alloc_row_scratch, setup_experts
                 g.wo = up_q(p + "attention.wo.weight", H, DG);
                 g.conv_w = up_bf16(p + "attention.w_conv1d.weight", DQ + DK + DV, 4);
                 g.A_log = up_f32(p + "attention.decay.A_log", GDP_HEADS);

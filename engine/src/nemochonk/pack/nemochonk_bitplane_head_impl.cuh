@@ -1,4 +1,4 @@
-// pack: nemochonk_bitplane_head_impl.cuh - part 01 of the nemochonk_bitplane_head split
+// pack: nemochonk_bitplane_head_impl.cuh - part 01 of the nemochonk_bitplane_head split. ProgressiveBitplaneLmHead and bitplane pass kernels
 // =============================================================================
 // engine/src/nemochonk/nemochonk_bitplane_head.cu
 //

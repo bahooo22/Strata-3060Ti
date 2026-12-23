@@ -1,4 +1,4 @@
-// pack: nemochonk_file_reader.cuh - part 03 of the nemochonk_file split
+// pack: nemochonk_file_reader.cuh - part 03 of the nemochonk_file split. NemoChonkPackReader: open/close, section reads
 // -----------------------------------------------------------------------------
 NemoChonkPackReader::NemoChonkPackReader() = default;
 NemoChonkPackReader::NemoChonkPackReader(NemoChonkPackReader&&) noexcept = default;

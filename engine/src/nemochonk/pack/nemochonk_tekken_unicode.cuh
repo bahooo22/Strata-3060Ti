@@ -1,4 +1,4 @@
-// pack: nemochonk_tekken_unicode.cuh - part 02 of the nemochonk_tekken split
+// pack: nemochonk_tekken_unicode.cuh - part 02 of the nemochonk_tekken split. UTF-8 decode, unicode classify (ws/letter) tables
             }
             if (!entry.has_bytes && has_str) {
                 entry.raw_bytes = std::move(str_tmp);

@@ -1,4 +1,4 @@
-// ncx: ncx_main_load.cuh - part 03 of the ncx_main split
+// ncx: ncx_main_load.cuh - part 03 of the ncx_main split. Engine::load
             if (qlin_pp_tile(w, x, M, y, true)) return;
 #if defined(STRATA_USE_HIP)
             if (w.code == ncx::C_S4_K && ncx::launch_gemm_q4_wmma_bf16(w.raw, w.sd, w.su, x, M, w.N, w.K, w.fwht, true, CLAMP, y, st)) return;

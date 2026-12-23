@@ -1,4 +1,4 @@
-// gguf: gguf_qtypes.cuh - part 01 of the gguf split
+// gguf: gguf_qtypes.cuh - part 01 of the gguf split. GGUF quant type names/sizes and block geometry
 
 
 #include <algorithm>

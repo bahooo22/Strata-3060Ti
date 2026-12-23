@@ -1,4 +1,4 @@
-// ncx: ncx_kernels_gdp_topk.cuh - part 04 of the ncx_kernels split
+// ncx: ncx_kernels_gdp_topk.cuh - part 04 of the ncx_kernels split. topk_det, gdp prefill/verify/commit launchers, wide-step kernels
     const float* s_row = scores + (int64_t)t * stride;
     __shared__ uint32_t hist[256];
     __shared__ uint32_t s_prefix, s_rem, s_out, s_ties;

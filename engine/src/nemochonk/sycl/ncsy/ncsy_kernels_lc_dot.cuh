@@ -1,4 +1,4 @@
-// ncsy: ncsy_kernels_lc_dot.cuh - part 03 of the ncsy_kernels split
+// ncsy: ncsy_kernels_lc_dot.cuh - part 03 of the ncsy_kernels split. low-code dot helpers and multi-row gemv for the lc codec
 // ---------------------------------------------------------------------------------------------
 inline float ld_f16(const uint8_t* p) { return static_cast<float>(sycl::bit_cast<sycl::half>(*reinterpret_cast<const uint16_t*>(p))); }
 inline void ld_x16(const float* x, float* xv) {

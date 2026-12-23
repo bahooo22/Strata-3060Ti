@@ -1,4 +1,4 @@
-// cli: main_parse.cuh - part 01 of the main split
+// cli: main_parse.cuh - part 01 of the main split. arg parsers and logit sampling helper
 // engine/src/nemochonk/nc_main.cpp - `strata-nemochonk` native Strata CLI, benchmark runner, and --serve protocol.
 #include "config/config.hpp"
 #include "engine/engine.hpp"

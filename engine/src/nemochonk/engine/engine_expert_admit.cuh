@@ -1,4 +1,4 @@
-// engine: engine_expert_admit.cuh - part 06 of the engine split
+// engine: engine_expert_admit.cuh - part 06 of the engine split. expert admission policy (admit/evict) and graph-capture safe events
                     if(admit){
                         int e=policy->choose(active,count);
                         if(e>=0 && policy->victim(m.slot_to_expert,e)>=0){

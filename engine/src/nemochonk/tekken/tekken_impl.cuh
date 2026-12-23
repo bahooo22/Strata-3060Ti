@@ -1,4 +1,4 @@
-// tekken: tekken_impl.cuh - part 01 of the tekken split
+// tekken: tekken_impl.cuh - part 01 of the tekken split. TekkenTokenizer implementation
 
 #include "gguf/gguf.hpp"
 #include "tekken_unicode.hpp"

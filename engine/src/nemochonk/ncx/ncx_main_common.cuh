@@ -1,4 +1,4 @@
-// ncx: ncx_main_common.cuh - part 01 of the ncx_main split
+// ncx: ncx_main_common.cuh - part 01 of the ncx_main split. defines, timers, host memory queries, host bf16/f32 converters, pp dp4a flag
 // ncx_main.cu - NemoChonk-Nano-95B-A7B runtime for .strata v3.1 packs on NVIDIA GPUs (nc-cuda lane).
 //
 // What it is: a thin engine over the kernel library of PR #10138 (nc_kernels.cu: GDP, sparse-MQA/DSA, wide residual,

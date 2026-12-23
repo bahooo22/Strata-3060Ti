@@ -1,4 +1,4 @@
-// tests: unit_test_split_serve.cuh - part 06 of the unit_test split
+// tests: unit_test_split_serve.cuh - part 06 of the unit_test split. gdp warp fast paths, prefix split, decode serve path, split q6/policy/refill/live
     bool ok = true;
     const int D = 256, topk = 2048;
     struct Case { int T; int pos_start; int H; bool sparse; const char* tag; };

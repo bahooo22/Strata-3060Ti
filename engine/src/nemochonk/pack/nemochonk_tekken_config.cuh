@@ -1,4 +1,4 @@
-// pack: nemochonk_tekken_config.cuh - part 01 of the nemochonk_tekken split
+// pack: nemochonk_tekken_config.cuh - part 01 of the nemochonk_tekken split. tekken config/base64/fnv helpers, ParsedConfig
 // =============================================================================
 // engine/src/nemochonk/nemochonk_tekken.cpp
 //

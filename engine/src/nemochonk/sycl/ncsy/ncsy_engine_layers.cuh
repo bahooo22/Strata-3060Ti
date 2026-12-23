@@ -1,4 +1,4 @@
-// ncsy: ncsy_engine_layers.cuh - part 03 of the ncsy_engine split
+// ncsy: ncsy_engine_layers.cuh - part 03 of the ncsy_engine split. gdp/dsa/dense_ffn/moe layers, vram expert bookkeeping, promotions
 void Engine::gdp_layer(int lid, int Tn) {
     const std::string pf = "layers." + std::to_string(lid) + ".attention.";
     const int gi = gdp_idx.at(lid);

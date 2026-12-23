@@ -1,4 +1,4 @@
-// pack: nemochonk_suffix_automaton.cuh - part 01 of the nemochonk_suffix_drafter split
+// pack: nemochonk_suffix_automaton.cuh - part 01 of the nemochonk_suffix_drafter split. SuffixAutomatonDrafter: transitions, configure
 // =============================================================================
 // engine/src/nemochonk/nemochonk_suffix_drafter.cpp
 //

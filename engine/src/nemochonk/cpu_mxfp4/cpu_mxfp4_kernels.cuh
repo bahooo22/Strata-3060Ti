@@ -1,4 +1,4 @@
-// cpu_mxfp4: cpu_mxfp4_kernels.cuh - part 01 of the cpu_mxfp4 split
+// cpu_mxfp4: cpu_mxfp4_kernels.cuh - part 01 of the cpu_mxfp4 split. ISA probe, e8m0/bf16 rounding, scalar kernels
 // engine/src/nemochonk/nc_cpu_mxfp4.cpp - Baseline-ISA CPU expert coordinator with runtime AVX2 / ARM64 NEON / scalar dispatch + Strata S_K gemm_sk_q8_1.
 #include "cpu_mxfp4.hpp"
 

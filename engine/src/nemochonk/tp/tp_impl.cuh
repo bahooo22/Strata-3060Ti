@@ -1,4 +1,4 @@
-// tp: tp_impl.cuh - part 01 of the tp split
+// tp: tp_impl.cuh - part 01 of the tp split. TP transport: Result/confidence, stage/begin/candidate
 // Included after NcEngine::Impl. Each rank owns one ordinary single-device
 // loader with a rank-local checkpoint view and a stream-private workspace.
 namespace tp {

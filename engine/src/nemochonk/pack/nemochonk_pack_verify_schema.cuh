@@ -1,4 +1,4 @@
-// pack: nemochonk_pack_verify_schema.cuh - part 02 of the nemochonk_pack_verifier split
+// pack: nemochonk_pack_verify_schema.cuh - part 02 of the nemochonk_pack_verifier split. JSON parser/values, zstd section0, part validation
 // -----------------------------------------------------------------------------
 struct JsonMember;
 

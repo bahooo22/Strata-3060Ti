@@ -1,4 +1,4 @@
-// tests: unit_test_mtp_tekken.cuh - part 05 of the unit_test split
+// tests: unit_test_mtp_tekken.cuh - part 05 of the unit_test split. dsa kv quant parity, mtp spec sampling (single/chain), tekken turns/tools
 static bool test_dsa_kv_quant_parity() {
     if (nc_kv_row_bytes(256, NcKvType::BF16) != 512 ||
         nc_kv_row_bytes(256, NcKvType::Q8_0) != 272 ||

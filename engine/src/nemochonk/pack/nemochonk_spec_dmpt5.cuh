@@ -1,4 +1,4 @@
-// pack: nemochonk_spec_dmpt5.cuh - part 03 of the nemochonk_spec_graph split
+// pack: nemochonk_spec_dmpt5.cuh - part 03 of the nemochonk_spec_graph split. AdaptiveBatchDraftPolicy, Dmtp5ConditionalGraphDrafter
 // -----------------------------------------------------------------------------
 void AdaptiveBatchDraftPolicy::observe_outcome(
     uint32_t slot_id,

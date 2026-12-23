@@ -1,4 +1,4 @@
-// kernels: kquant_kernels_launch.cuh - part 03 of the kquant_kernels split
+// kernels: kquant_kernels_launch.cuh - part 03 of the kquant_kernels split. q8 store, kquant gemv and dequant launchers
 // ============================================================================
 // Full warp (32 lanes), each holding 1 BF16-rounded float -> 1 Q8_1 block (32 elems)
 __device__ __forceinline__ void kq_store_q8_block_32(
