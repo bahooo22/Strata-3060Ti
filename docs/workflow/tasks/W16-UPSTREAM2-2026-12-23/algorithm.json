@@ -1,0 +1,27 @@
+{
+  "taskId": "W16-UPSTREAM2-2026-12-23",
+  "title": "Алгоритм разрешения конфликтов W16: DU -> хунк в часть, ncx -> ours+порт, web -> theirs; гейты",
+  "nodes": [
+    {"id": "start", "label": "git merge --no-ff --no-commit upstream/main -> 19 конфликтов", "shape": "start"},
+    {"id": "kind", "label": "git status: тип конфликта?", "shape": "decision"},
+    {"id": "du", "label": "DU: git diff 715c2c3b1..upstream/main -- <файл>; хунк переносится в нашу часть текстово-идентично; git rm монолит", "shape": "process"},
+    {"id": "ncx", "label": "UU ncx: checkout --ours обёртка; хунки в части (engine_decl, load, experts_setup, expert_tier, gdp_topk)", "shape": "process"},
+    {"id": "web", "label": "UU web: checkout --theirs (upstream-редизайн); Images-tab/Animate -> остаток", "shape": "process"},
+    {"id": "add", "label": "git add разрешённых путей; git status: 0 UU/DU", "shape": "process"},
+    {"id": "build", "label": "ninja -j3 (TEMP=F:\\tmp\\temp): 367/367 RC=0", "shape": "process"},
+    {"id": "gates", "label": "fast 32k 3/3 da281414; 4k-тест; full 160k/200k qwen4 (fp8-микс + reserve 256)", "shape": "process"},
+    {"id": "commit", "label": "merge-коммит 50a012641 (RU+EN, leakcheck Чисто) -> артефакты -> MERGED", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "kind"},
+    {"from": "kind", "to": "du", "label": "DU x4"},
+    {"from": "kind", "to": "ncx", "label": "UU ncx x2"},
+    {"from": "kind", "to": "web", "label": "UU web x13"},
+    {"from": "du", "to": "add"},
+    {"from": "ncx", "to": "add"},
+    {"from": "web", "to": "add"},
+    {"from": "add", "to": "build"},
+    {"from": "build", "to": "gates"},
+    {"from": "gates", "to": "commit"}
+  ]
+}

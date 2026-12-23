@@ -1,0 +1,21 @@
+flowchart TD
+  start(["git merge --no-ff --no-commit upstream/main -&gt; 19 конфликтов"])
+  kind{"git status: тип конфликта?"}
+  du["DU: git diff 715c2c3b1..upstream/main -- &lt;файл&gt;; хунк переносится в нашу часть текстово-идентично; git rm монолит"]
+  ncx["UU ncx: checkout --ours обёртка; хунки в части (engine_decl, load, experts_setup, expert_tier, gdp_topk)"]
+  web["UU web: checkout --theirs (upstream-редизайн); Images-tab/Animate -&gt; остаток"]
+  add["git add разрешённых путей; git status: 0 UU/DU"]
+  build["ninja -j3 (TEMP=F:\tmp\temp): 367/367 RC=0"]
+  gates["fast 32k 3/3 da281414; 4k-тест; full 160k/200k qwen4 (fp8-микс + reserve 256)"]
+  commit(["merge-коммит 50a012641 (RU+EN, leakcheck Чисто) -&gt; артефакты -&gt; MERGED"])
+
+  start --> kind
+  kind -- "DU x4" --> du
+  kind -- "UU ncx x2" --> ncx
+  kind -- "UU web x13" --> web
+  du --> add
+  ncx --> add
+  web --> add
+  add --> build
+  build --> gates
+  gates --> commit

@@ -1,0 +1,99 @@
+{
+  "taskId": "W16-UPSTREAM2-2026-12-23",
+  "metrics": {
+    "32k": {
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+      "baseline": {
+        "window": "32k",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+        "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+        "note": "якорь W1/W11/W14/W15 fast32k"
+      },
+      "runs": [
+        {
+          "window": "32k",
+          "side": "final",
+          "run": 1,
+          "rc": 0,
+          "pp_tok_s": 350.6,
+          "prompt_total_s": 91.27,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "note": "первый прогон холодный"
+        },
+        {
+          "window": "32k",
+          "side": "final",
+          "run": 2,
+          "rc": 0,
+          "pp_tok_s": 1260.3,
+          "prompt_total_s": 25.39,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+        },
+        {
+          "window": "32k",
+          "side": "final",
+          "run": 3,
+          "rc": 0,
+          "pp_tok_s": 1242.1,
+          "prompt_total_s": 25.76,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+        }
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+      "baseline": {
+        "window": "160k",
+        "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+        "note": "W13 (23.12): pp 1176.7, tg 41.7, gen_sha 3d6bf9c2… (тот же якорь)"
+      },
+      "runs": [
+        {
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "3d6bf9c25e3c159928c1dbd5a0b549bc539c473d9fe154975442d6634c5af5f4",
+          "prompt_tokens": 163840,
+          "prompt_ms": 149783.7,
+          "pp_tok_s": 1093.8,
+          "decode_ms": 384.5,
+          "tg_tok_s": 39.0,
+          "finish": "length",
+          "wall_s": 197.4
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (q4-kvq4-200k/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+      "baseline": {
+        "window": "200k",
+        "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (q4-kvq4-200k/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (W16 merge 50a012641)",
+        "note": "W13 (23.12): pp 1144.6, tg 24.9, gen_sha d430de5c… (W10-якорь)"
+      },
+      "runs": [
+        {
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "d430de5cbf111b01d3799abb33ce520f86aa00828705eaea70287a1bc0f3b7b1",
+          "prompt_tokens": 204800,
+          "prompt_ms": 188693.1,
+          "pp_tok_s": 1085.4,
+          "decode_ms": 667.2,
+          "tg_tok_s": 22.5,
+          "finish": "length",
+          "wall_s": 242.1
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

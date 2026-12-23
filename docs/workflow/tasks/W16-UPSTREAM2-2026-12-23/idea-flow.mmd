@@ -1,0 +1,19 @@
+flowchart TD
+  start(["Старт: форк main 5cfbec88f на v0.2.40; upstream/main 715c2c3b1 -&gt; b931c3063 (80 коммитов, v0.2.41)"])
+  merge{"git merge --no-ff --no-commit upstream/main: 242 файла апстрима; 19 конфликтов (4 DU + 2 ncx + 13 web)"}
+  du{"4 modify/delete: хунки upstream в наши части — iq/i8_expert_base, iq/iq_kernels, nemochonk/kernels, tests/unit_test_split_serve"}
+  ncx{"2 content (ncx): наши include-обёртки + 5 хунков в части (engine_decl, load, experts_setup, expert_tier, gdp_topk)"}
+  web{"13 content (terminal/serve/web): принят upstream-редизайн (8adbe5398, 8dc4fa600); Images-tab/Animate не перенесён (остаток)"}
+  build{"ninja: 1-й проход 10 FAILED (0xC0000142) + ptxas «writing file» (диск E: полон); -j3 + TEMP=F: — 367/367 RC=0"}
+  gates{"Гейты: fast 32k nemotron 3/3 da281414…; 4k-тест 2084 1392 2869…; full 160k/200k qwen4 fp8-микс + reserve 256"}
+  finish(["MERGE_MATRIX + схемы + workflow G0..MERGED; merge-коммит 50a012641; ff main — по слову хозяина"])
+
+  start -- "19 конфликтов" --> merge
+  merge -- "4 DU" --> du
+  merge -- "2 content" --> ncx
+  merge -- "13 content" --> web
+  du -- "хунки в части" --> build
+  ncx -- "порт в части" --> build
+  web -- "theirs" --> build
+  build -- "RC=0" --> gates
+  gates -- "бит-в-бит" --> finish

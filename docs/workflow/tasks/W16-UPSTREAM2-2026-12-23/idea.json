@@ -1,0 +1,25 @@
+{
+  "taskId": "W16-UPSTREAM2-2026-12-23",
+  "title": "W16 UPSTREAM-MERGE-2: апстрим v0.2.41 (80 коммитов) в форк — 19 конфликтов по правилам W13",
+  "nodes": [
+    {"id": "start", "label": "Старт: форк main 5cfbec88f на v0.2.40; upstream/main 715c2c3b1 -> b931c3063 (80 коммитов, v0.2.41)", "shape": "start"},
+    {"id": "merge", "label": "git merge --no-ff --no-commit upstream/main: 242 файла апстрима; 19 конфликтов (4 DU + 2 ncx + 13 web)", "shape": "decision"},
+    {"id": "du", "label": "4 modify/delete: хунки upstream в наши части — iq/i8_expert_base, iq/iq_kernels, nemochonk/kernels, tests/unit_test_split_serve", "shape": "decision"},
+    {"id": "ncx", "label": "2 content (ncx): наши include-обёртки + 5 хунков в части (engine_decl, load, experts_setup, expert_tier, gdp_topk)", "shape": "decision"},
+    {"id": "web", "label": "13 content (terminal/serve/web): принят upstream-редизайн (8adbe5398, 8dc4fa600); Images-tab/Animate не перенесён (остаток)", "shape": "decision"},
+    {"id": "build", "label": "ninja: 1-й проход 10 FAILED (0xC0000142) + ptxas «writing file» (диск E: полон); -j3 + TEMP=F: — 367/367 RC=0", "shape": "decision"},
+    {"id": "gates", "label": "Гейты: fast 32k nemotron 3/3 da281414…; 4k-тест 2084 1392 2869…; full 160k/200k qwen4 fp8-микс + reserve 256", "shape": "decision"},
+    {"id": "finish", "label": "MERGE_MATRIX + схемы + workflow G0..MERGED; merge-коммит 50a012641; ff main — по слову хозяина", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "merge", "label": "19 конфликтов"},
+    {"from": "merge", "to": "du", "label": "4 DU"},
+    {"from": "merge", "to": "ncx", "label": "2 content"},
+    {"from": "merge", "to": "web", "label": "13 content"},
+    {"from": "du", "to": "build", "label": "хунки в части"},
+    {"from": "ncx", "to": "build", "label": "порт в части"},
+    {"from": "web", "to": "build", "label": "theirs"},
+    {"from": "build", "to": "gates", "label": "RC=0"},
+    {"from": "gates", "to": "finish", "label": "бит-в-бит"}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "taskId": "W16-UPSTREAM2-2026-12-23",
+  "status": "PENDING",
+  "before": {
+    "branches": [],
+    "worktrees": []
+  },
+  "after": {
+    "branches": [],
+    "worktrees": []
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/W16-UPSTREAM2-2026-12-23"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PENDING",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "postState": {
+    "branches": [
+      "main",
+      "task/W16-UPSTREAM2-2026-12-23"
+    ],
+    "worktrees": []
+  }
+}

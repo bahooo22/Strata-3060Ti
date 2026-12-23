@@ -1,0 +1,217 @@
+diff --git a/engine/src/kernels/cuda/iq/i8_expert_base.cuh b/engine/src/kernels/cuda/iq/i8_expert_base.cuh
+index 3edc05858..92aa34618 100644
+--- a/engine/src/kernels/cuda/iq/i8_expert_base.cuh
++++ b/engine/src/kernels/cuda/iq/i8_expert_base.cuh
+@@ -28,7 +28,7 @@ __host__ __device__ constexpr bool i8_wide_scale(int t) { return t == 23; }   //
+ __host__ __device__ constexpr bool i8_sign_type(int t) { return t == 16 || t == 17 || t == 18 || t == 21 || t == 22; }
+ __host__ __device__ constexpr bool i8_gu_type(int t) { return t == 16 || t == 17 || t == 18 || t == 19 || t == 21 || t == 22 || t == 23 || t == 29 || t == 42 || t == 12 || t == 13 || t == 14 || t == 8; }   // (42: the Q2_0 pack gate/up; 8: Q8_0 gate/up of the Qwen3.6 Q8_0 set and the one Q8_0 layer of UD-Q6_K_XL)
+ __host__ __device__ constexpr bool i8_d_type(int t) { return t == 12 || t == 20 || t == 42 || t == 6 || t == 8 || t == 7 || t == 13 || t == 14 || t == 16 || t == 17 || t == 18 || t == 21 || t == 22 || t == 23; }
+-// (12: Q4_K down of Ornith-1.5-35B Q4_K_M (20 of 41 layers) and of Qwen4-35B-A3B UD-IQ4_XS / UD-IQ4_NL, in a q4_lite build behind q4_opt_lossy();
++// (12: Q4_K down of Ornith-1.5-35B Q4_K_M (20 of 41 layers) and of Qwen4-35B-A3B UD-IQ4_XS / UD-IQ4_NL, in a q4_lite build behind q4_opt_lossy() or on gfx1030 / 1031 / 1032;
+ //  13, 14: Q5_K / Q6_K down of UD-Q4_K_XL; 16, 17, 18, 21, 22, 23: the i-quant downs; 256-value super-block types need n_ff % 256 == 0)
+ // Third wave: the K-quants Q4_K (12), Q5_K (13), Q6_K (14) as gate/up and Q5_1 (7) as down.  Q4_K / Q5_K / Q5_1 have a per-32-value minimum: w = base * s * q + min, so
+ // sum w x = d_x (base s sum(q a) + min sum(a)): the kernel keeps d_x * sum(a) of every activation block in shared memory (s_as, summed with dp4a when the block is staged) and
+diff --git a/engine/src/kernels/cuda/iq/iq_kernels.cu b/engine/src/kernels/cuda/iq/iq_kernels.cu
+index 466247238..5d1674904 100644
+--- a/engine/src/kernels/cuda/iq/iq_kernels.cu
++++ b/engine/src/kernels/cuda/iq/iq_kernels.cu
+@@ -603,9 +603,9 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
+ bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
+ #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
+ #if defined(__HIPCC__)
+-    static const bool explicit_q4_opt = std::getenv("STRATA_Q4_OPT") != nullptr;
+-    // (q4_opt_lossy: q4_opt_enabled() but not under STRATA_HALO_Q4_EXACT=1 on the Strix Halo)
+-    const bool q4_d12_ok = strata::core::q4_opt_lossy() && (!strata::core::rdna23_exact() || explicit_q4_opt);
++    static const char* const q4_opt_env = std::getenv("STRATA_Q4_OPT");   // q4_opt_lossy: q4_opt_enabled() but not under STRATA_HALO_Q4_EXACT=1 on the Strix Halo; gfx1030 / 1031 / 1032 need only no "0" and no EXACT switch (#9647)
++    const bool q4_d12_ok = (strata::core::q4_opt_lossy() && (!strata::core::rdna23_exact() || q4_opt_env != nullptr)) || (L.d_type == 12 && !(q4_opt_env != nullptr && q4_opt_env[0] == '0') &&
++                           !strata::core::rdna23_exact() && !strata::core::q4_arch_exact() && gfx_arch_is_gfx103x_i8(i8_device_gcn()));
+ #else
+     const bool q4_d12_ok = strata::core::q4_opt_lossy();
+ #endif
+diff --git a/engine/src/nemochonk/kernels/kernels.cu b/engine/src/nemochonk/kernels/kernels.cu
+index 87b584b3a..e8972254e 100644
+--- a/engine/src/nemochonk/kernels/kernels.cu
++++ b/engine/src/nemochonk/kernels/kernels.cu
+@@ -169,6 +169,11 @@ void nc_filter_logits_f32(const float* logits, int V, float temp, float min_p,
+ __device__ __forceinline__ void nc_st_release_sys_u32(uint32_t* ptr, uint32_t val) {
+ #if !defined(__HIP_PLATFORM_AMD__) && defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 700)
+     asm volatile("st.release.sys.global.u32 [%0], %1;" :: "l"(ptr), "r"(val) : "memory");
++#elif defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700)
++    // Pascal: Windows drivers refuse to load a sm_6x module that contains system-scope atomics (CUDA_ERROR_NOT_SUPPORTED)
++    __threadfence_system();
++    *reinterpret_cast<volatile uint32_t*>(ptr) = val;
++    __threadfence_system();
+ #else
+     __threadfence_system();
+     atomicExch_system(ptr, val);
+@@ -222,7 +227,11 @@ __global__ void __launch_bounds__(256, 4) k_peer_copy_and_signal(
+     __shared__ bool is_last_block;
+     if (threadIdx.x == 0) {
+         __threadfence_system();
++#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 700)
++        int ticket = atomicAdd(d_blocks_finished, 1);  // device memory, one GPU: device scope is enough
++#else
+         int ticket = atomicAdd_system(d_blocks_finished, 1);
++#endif
+         is_last_block = (ticket == (int)gridDim.x - 1);
+     }
+     __syncthreads();
+diff --git a/engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh b/engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh
+index 460e67a6f..c3ce34492 100644
+--- a/engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh
++++ b/engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh
+@@ -79,6 +79,8 @@ void launch_topk_det(const float* scores, int stride, int32_t* topk_out, int pos
+ 
+ namespace ncx {
+ 
++bool reserve_gdp_halo(int T) { return gdppp::reserve_gdp_halo(T); }
++
+ void launch_gdp_prefill_fused(__nv_bfloat16* d_fused, __nv_bfloat16* q_conv, __nv_bfloat16* k_conv, __nv_bfloat16* v_conv,
+                               const __nv_bfloat16* conv_w, const float* A_log, const float* dt_bias,
+                               float* ssm, const __nv_bfloat16* o_norm_w, __nv_bfloat16* d_o, __nv_bfloat16* d_onorm,
+diff --git a/engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh b/engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh
+index 02d3fcdad..197da7862 100644
+--- a/engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh
++++ b/engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh
+@@ -156,6 +156,8 @@
+     std::vector<std::pair<uint64_t, cudaGraphExec_t>> seg_graphs;
+     int32_t* d_amax_id = nullptr;
+     float* d_amax_val = nullptr;
++    cudaEvent_t ev_emb_done = nullptr;
++    bool emb_inflight = false;
+     void* d_cublas_ws = nullptr;
+     int argmax_row0() {
+         nc_argmax_f32(d_logits, VOCAB, d_amax_id, d_amax_val, st);
+diff --git a/engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh b/engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh
+index 2e126eacb..d2440e239 100644
+--- a/engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh
++++ b/engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh
+@@ -485,9 +485,15 @@
+                 }
+                 link_gbs = gbs;
+                 if (!cpu_explicit) {
+-                    std::fprintf(stderr, "[ncx] pinned H2D probe: %.1f GB/s%s\n", gbs, gbs >= 20.0 ? " -> CPU expert pool off (copy the slab instead)" : "");
+-                    if (gbs >= 20.0) thr = 0;
++                    const bool fast_link = gbs >= 20.0;
++                    // #10876: calibrate CPU expert compute vs PCIe slab copy on fast AMD links (matching CUDA) instead
++                    // of blindly disabling CPU experts at >= 20 GB/s; NCX_CPU_CALIB=0 restores the hard cutoff.
++                    if (fast_link && !(std::getenv("NCX_CPU_CALIB") && std::atoi(std::getenv("NCX_CPU_CALIB")) == 0)) cpu_calib = true;
++                    else if (fast_link) thr = 0;
+                     else cpu_admit = 2;
++                    std::fprintf(stderr, "[ncx] pinned H2D probe: %.1f GB/s%s\n", gbs,
++                                 cpu_calib ? " -> CPU experts to be timed against the copy path"
++                                           : (fast_link ? " -> CPU expert pool off (copy the slab instead)" : ""));
+                 } else {
+                     std::fprintf(stderr, "[ncx] pinned H2D probe: %.1f GB/s (CPU experts explicit: %d threads)\n", gbs, probe_thr);
+                 }
+diff --git a/engine/src/nemochonk/ncx/ncx_main_experts_setup.cuh b/engine/src/nemochonk/ncx/ncx_main_experts_setup.cuh
+index 0841130af..9506e9c05 100644
+--- a/engine/src/nemochonk/ncx/ncx_main_experts_setup.cuh
++++ b/engine/src/nemochonk/ncx/ncx_main_experts_setup.cuh
+@@ -118,6 +118,10 @@
+         gdp_wy_bytes = 0;
+         d_gdp_wy = nullptr;
+     }
++    if (!ncx::reserve_gdp_halo(std::max(Tmax, pp_max))) {
++        std::fprintf(stderr, "ncx: gdp halo alloc failed\n");
++        std::abort();
++    }
+     idx_scores_elems = (size_t)std::min(Tmax, idx_tile()) * (size_t)max_ctx;
+     d_idx_scores = dalloc<float>(idx_scores_elems);
+     d_idx_topk_scratch = dalloc<uint32_t>((size_t)2052 + (size_t)max_ctx);
+diff --git a/engine/src/nemochonk/ncx/ncx_main_load.cuh b/engine/src/nemochonk/ncx/ncx_main_load.cuh
+index 070a0ec20..cad80510f 100644
+--- a/engine/src/nemochonk/ncx/ncx_main_load.cuh
++++ b/engine/src/nemochonk/ncx/ncx_main_load.cuh
+@@ -181,11 +181,14 @@
+     }
+ 
+     void embed_rows(const int* ids, int T) {
++        if (emb_inflight && ev_emb_done) { CK(cudaEventSynchronize(ev_emb_done)); emb_inflight = false; }
+         for (int t = 0; t < T; ++t) std::memcpy(h_emb_raw + (size_t)t * emb_row_bytes, emb_host.data() + (size_t)ids[t] * emb_row_bytes, emb_row_bytes);
+         if (embed_t->code == ncx::C_BF16) {
+             CK(cudaMemcpyAsync(d_emb, h_emb_raw, (size_t)T * emb_row_bytes, cudaMemcpyHostToDevice, st));
++            if (ev_emb_done) { CK(cudaEventRecord(ev_emb_done, st)); emb_inflight = true; }
+         } else {
+             CK(cudaMemcpyAsync(d_emb_raw, h_emb_raw, (size_t)T * emb_row_bytes, cudaMemcpyHostToDevice, st));
++            if (ev_emb_done) { CK(cudaEventRecord(ev_emb_done, st)); emb_inflight = true; }
+             ncx::launch_decode_bf16(embed_t->code, d_emb_raw, T, H, embed_t->fwht, d_e8p, d_emb, st);
+         }
+         if (img_active)  // [IMG] (id 10) positions take the next row of the vision encoder output
+@@ -525,6 +528,7 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
+     if (const char* v = std::getenv("NCX_PF_MIN_MB")) pf_min = (size_t)std::atoi(v) << 20;
+     if (const char* v = std::getenv("NCX_PF_MODE")) { pf_mode = std::atoi(v); pf_env_mode = true; }
+     CK(cudaEventCreateWithFlags(&ev_join, cudaEventDisableTiming));
++    CK(cudaEventCreateWithFlags(&ev_emb_done, cudaEventDisableTiming));
+     if (cublasCreate(&cb) != CUBLAS_STATUS_SUCCESS) { std::fprintf(stderr, "cublasCreate failed\n"); return false; }
+     cublasSetStream(cb, st);
+     CK(cudaMalloc(&d_cublas_ws, 32u << 20));
+diff --git a/engine/src/nemochonk/tests/unit_test_core.cuh b/engine/src/nemochonk/tests/unit_test_core.cuh
+index 3f457e9eb..5d239e259 100644
+--- a/engine/src/nemochonk/tests/unit_test_core.cuh
++++ b/engine/src/nemochonk/tests/unit_test_core.cuh
+@@ -14,6 +14,7 @@
+ #include "tekken/tekken.hpp"
+ #include "engine/split_policy.hpp"
+ #include "http/http.hpp"
++#include "ncx/ncx_gdp_halo_plan.hpp"
+ 
+ #include <algorithm>
+ #include <cmath>
+diff --git a/engine/src/nemochonk/tests/unit_test_split_serve.cuh b/engine/src/nemochonk/tests/unit_test_split_serve.cuh
+index 70f25a85c..4102067a3 100644
+--- a/engine/src/nemochonk/tests/unit_test_split_serve.cuh
++++ b/engine/src/nemochonk/tests/unit_test_split_serve.cuh
+@@ -257,6 +257,43 @@ static bool test_prefix_split_pos() {
+     return ok;
+ }
+ 
++static bool test_http_image_route_11017() {
++    constexpr int EOS = 2, INST = 3, INST_END = 4, THINK = 34, THINK_END = 35;
++    bool ok = true;
++    // reasoning_effort=none appends [THINK][/THINK] after [/INST], producing a valid split_pos < len.
++    const std::vector<int> img_none = {1, INST, 100, 101, INST_END, THINK, THINK_END};
++    const int sp = nc_prefix_split_pos(img_none.data(), (int)img_none.size(), 0, EOS, INST_END);
++    ok &= (sp == 5);
++    // Text-only request: reuses prefix and takes the split_pos checkpoint branch.
++    ok &= nc_http_should_reuse_prefix(false);
++    ok &= nc_http_should_split_prefix(false, sp, 0, (int)img_none.size());
++    // Image request (#11017): must NOT reuse a text-only prefix and must NOT take the text-only split branch.
++    ok &= !nc_http_should_reuse_prefix(true);
++    ok &= !nc_http_should_split_prefix(true, sp, 0, (int)img_none.size());
++    ok &= !nc_http_should_split_prefix(true, sp, 3, (int)img_none.size());
++    std::printf("[%s] HTTP image routing on reasoning=none & cached prefix (#11017): %s\n",
++                ok ? "PASS/CHECK" : "FAIL", ok ? "OK" : "FAIL");
++    return ok;
++}
++
++static bool test_gdp_halo_plan_11047() {
++    bool ok = true;
++    // Short prompts (6-8 tokens, T <= 256) route to dedicated fixed small halo buffer (never reallocated).
++    ok &= ncx::gdppp::gdp_halo_use_small(6);
++    ok &= ncx::gdppp::gdp_halo_use_small(8);
++    ok &= ncx::gdppp::gdp_halo_use_small(256);
++    ok &= !ncx::gdppp::gdp_halo_use_small(257);
++    ok &= !ncx::gdppp::gdp_halo_use_small(4096);
++    ok &= (ncx::gdppp::gdp_halo_small_elems() == (size_t)3 * 16896u);
++    // Multi-tile halo floor is 16 tiles (4096 tokens) and grows cleanly past 4096.
++    ok &= (ncx::gdppp::gdp_halo_target_cap(8) == (size_t)16 * 3 * 16896u);
++    ok &= (ncx::gdppp::gdp_halo_target_cap(4096) == (size_t)16 * 3 * 16896u);
++    ok &= (ncx::gdppp::gdp_halo_target_cap(4097) == (size_t)17 * 3 * 16896u);
++    std::printf("[%s] GDP halo capture-safe sizing & small-tile isolation (#11047): %s\n",
++                ok ? "PASS/CHECK" : "FAIL", ok ? "OK" : "FAIL");
++    return ok;
++}
++
+ static bool test_decode_serve_path() {
+     bool ok = true;
+     ok &= (nc_decode_serve_path("/tmp/a.png") == "/tmp/a.png");
+@@ -573,6 +610,8 @@ int main(int argc,char** argv) {
+     ok &= test_max_verify_drafts();
+     ok &= test_rollback_copy();
+     ok &= test_prefix_split_pos();
++    ok &= test_http_image_route_11017();
++    ok &= test_gdp_halo_plan_11047();
+     ok &= test_decode_serve_path();
+     ok &= test_peer_direct_signal_mxfp4();
+     std::printf("ALL UNIT TESTS: %s\n", ok ? "PASS" : "FAIL");
