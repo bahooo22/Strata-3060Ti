@@ -41,9 +41,10 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
             std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", terr.c_str());
             return 2;
         }
+        constexpr int kServePromptBatch = 1024;   // W15 SERVE-BATCH: full-reread step_many batch (was a hard 8)
         GpuForward fw;
         std::string ferr;
-        fw.set_batch_cap(1024);
+        fw.set_batch_cap(kServePromptBatch);
         if (!fw.init(g, w, max_ctx, vram_frac, ferr)) {
             std::fprintf(stderr, "strata nemotron_h_moe serve: %s\n", ferr.c_str());
             return 2;
@@ -109,7 +110,7 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
                 fw.reset();
             }
             for (size_t i = (size_t)reused; i < prompt.size();) {
-                const size_t bn = std::min<size_t>(8, prompt.size() - i);
+                const size_t bn = std::min<size_t>((size_t) kServePromptBatch, prompt.size() - i);
                 fw.step_many(prompt.data() + i, (int)bn);
                 i += bn;
             }
