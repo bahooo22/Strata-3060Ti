@@ -48,7 +48,9 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
 }
 
 /// Takes the pinned-RAM cache buffer of the (layer, expert) key: a hit only refreshes its LRU stamp; a miss
-/// takes a free buffer, or evicts the least recently used one after its last H2D DMA completed.
+/// takes a free buffer, or evicts the least recently used one whose last H2D DMA completed.  Only the buffers
+/// in hc_pending are probed with cudaEventQuery, so a miss stays plain-array work; when every buffer has an
+/// upload in flight the oldest one is waited for.
 int GpuForward::Impl::hc_acquire(int key, bool* hit) {
     *hit = false;
     if (hc_n <= 0) return -1;
@@ -57,16 +59,28 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
         const int c = it->second;
         hc_stamp[(size_t)c] = ++hc_tick;
         *hit = true;
+        ++hc_hits;
         return c;
     }
+    ++hc_misses;
     int c = -1;
     for (int64_t i = 0; i < hc_n; ++i) {
         if (hc_key[(size_t)i] < 0) { c = (int)i; break; }
     }
     if (c < 0) {
+        for (size_t pi = 0; pi < hc_pending.size();) {   // completed uploads leave the pending list
+            const int b = hc_pending[pi];
+            if (cudaEventQuery(hc_ev[(size_t)b]) == cudaSuccess) {
+                hc_used[(size_t)b] = 0;
+                hc_pending[pi] = hc_pending.back();
+                hc_pending.pop_back();
+            } else {
+                ++pi;
+            }
+        }
         uint64_t best = UINT64_MAX;
         for (int64_t i = 0; i < hc_n; ++i) {
-            if (hc_used[(size_t)i] && cudaEventQuery(hc_ev[(size_t)i]) != cudaSuccess) continue;   // upload in flight
+            if (hc_used[(size_t)i]) continue;   // upload in flight
             if (hc_stamp[(size_t)i] < best) { best = hc_stamp[(size_t)i]; c = (int)i; }
         }
         if (c < 0) {   // every buffer has an upload in flight: take the oldest and wait for its DMA
@@ -74,11 +88,11 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
             for (int64_t i = 0; i < hc_n; ++i) {
                 if (hc_stamp[(size_t)i] < oldest) { oldest = hc_stamp[(size_t)i]; c = (int)i; }
             }
+            cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
+            hc_used[(size_t)c] = 0;
         }
         hc_map.erase(hc_key[(size_t)c]);
     }
-    // the buffer's previous upload (if any) must be done before the workers overwrite it
-    if (hc_used[(size_t)c]) cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
     hc_key[(size_t)c] = key;
     hc_stamp[(size_t)c] = ++hc_tick;
     hc_map[key] = c;
@@ -112,12 +126,15 @@ int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
         const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
         const size_t up_bytes = (size_t)ff * up_row;
         const size_t dn_bytes = (size_t)e * dn_row;
-        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across the workers
-        const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
-        jb.dst[0] = dst;                     jb.src[0] = up;        jb.sz[0] = uh;
-        jb.dst[1] = dst + uh;                jb.src[1] = up + uh;   jb.sz[1] = up_bytes - uh;
-        jb.dst[2] = dst + up_bytes;          jb.src[2] = dn;        jb.sz[2] = dh;
-        jb.dst[3] = dst + up_bytes + dh;     jb.src[3] = dn + dh;   jb.sz[3] = dn_bytes - dh;
+        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each split across half the
+        // workers, so every worker copies one contiguous segment
+        constexpr int kHalf = kCopyWorkers / 2;
+        for (int h = 0; h < kHalf; ++h) {
+            const size_t u0 = up_bytes * (size_t)h / kHalf, u1 = up_bytes * (size_t)(h + 1) / kHalf;
+            jb.dst[h] = dst + u0;                          jb.src[h] = up + u0;   jb.sz[h] = u1 - u0;
+            const size_t d0 = dn_bytes * (size_t)h / kHalf, d1 = dn_bytes * (size_t)(h + 1) / kHalf;
+            jb.dst[kHalf + h] = dst + up_bytes + d0;       jb.src[kHalf + h] = dn + d0;   jb.sz[kHalf + h] = d1 - d0;
+        }
     }
     {
         std::lock_guard<std::mutex> lk(copy_mu);
@@ -152,6 +169,7 @@ void GpuForward::Impl::slot_finish(int s, int64_t job) {
        "slot h2d");
     cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");   // the buffer is free for reuse once this DMA is done
     hc_used[(size_t)hcs] = 1;
+    hc_pending.push_back(hcs);
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
     cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
@@ -178,6 +196,7 @@ bool GpuForward::Impl::slot_arm(int s, int64_t job) {
        "slot h2d");
     cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");
     hc_used[(size_t)hcs] = 1;
+    hc_pending.push_back(hcs);
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     job_armed[j] = 1;
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }

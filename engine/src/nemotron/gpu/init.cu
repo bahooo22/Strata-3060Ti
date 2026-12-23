@@ -140,14 +140,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
             cu(cudaMalloc((void**)&d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->key_len * sizeof(__half)), "d_kpack");
             cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
         }
-        if (d_slots) { cudaFree(d_slots); d_slots = nullptr; }
+        // keep the expert slots warm across the resize: the old pool still holds the experts the previous
+        // phase loaded (the last prefill band's hot set), so the loaded slots are carried over into the new
+        // pool instead of being dropped; the old pool dies only after the new one holds the kept slots
+        const int64_t old_n = d_slots ? n_slots : 0;
+        const int64_t old_loaded = d_slots ? n_loaded : 0;
+        if (d_slots) cu(cudaStreamSynchronize(st_copy), "st_copy sync");   // no upload may still target the old pool
         for (auto& ev : slot_ev) if (ev) cudaEventDestroy(ev);
         slot_ev.clear();
-        slot_map.clear();
-        n_loaded = 0;
-        slot_key.clear();
-        slot_stamp.clear();
-        tick = 0;
         const int nb = nb_new;
         const int64_t e = (int64_t)g->n_embd;
         const int64_t max_in = std::max<int64_t>({e, (int64_t)g->ssm_inner, (int64_t)g->n_head * (int64_t)g->key_len,
@@ -198,17 +198,68 @@ void GpuForward::Impl::batch_set(int nb_new) {
         size_t free_b = 0, total_b = 0;
         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
         const size_t reserve = (size_t)(64ull << 20);
-        const size_t budget = free_b > reserve ? (size_t)(vfrac * (double)(free_b - reserve)) : 0;
+        // the old slot pool is still allocated here: its bytes count toward the budget the new pool gets
+        const size_t old_bytes = (size_t)old_n * (size_t)slot_bytes;
+        const size_t free_if_freed = free_b + old_bytes;
+        const size_t budget = free_if_freed > reserve ? (size_t)(vfrac * (double)(free_if_freed - reserve)) : 0;
         n_slots = slot_bytes ? (int64_t)(budget / (size_t)slot_bytes) : 0;
         slot_ev.resize((size_t)n_slots);
         for (size_t k = 0; k < slot_ev.size(); ++k) cu(cudaEventCreateWithFlags(&slot_ev[k], cudaEventDisableTiming), "slot ev");
-        if (n_slots > 0) {
-            cu(cudaMalloc((void**)&d_slots, (size_t)n_slots * (size_t)slot_bytes), "d_slots");
-            slots_bytes = (size_t)n_slots * (size_t)slot_bytes;
+        {
+            const int64_t keep_n = n_slots < old_loaded ? n_slots : old_loaded;   // loaded slots that survive
+            const size_t keep_bytes = (size_t)keep_n * (size_t)slot_bytes;
+            const size_t new_bytes = (size_t)n_slots * (size_t)slot_bytes;
+            uint8_t* new_slots = nullptr;
+            bool kept = false;
+            if (keep_n > 0 && free_b >= new_bytes + reserve) {
+                // both pools fit at once: allocate the new one next to the old and copy D2D
+                cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
+                cu(cudaMemcpy(new_slots, d_slots, keep_bytes, cudaMemcpyDeviceToDevice), "slots carry");
+                kept = true;
+            } else if (keep_n > 0) {
+                // the grown pool does not fit next to the old one: stage the kept slots in pinned host memory
+                uint8_t* stage = nullptr;
+                if (cudaHostAlloc((void**)&stage, keep_bytes, cudaHostAllocDefault) == cudaSuccess) {
+                    cu(cudaMemcpy(stage, d_slots, keep_bytes, cudaMemcpyDeviceToHost), "slots carry d2h");
+                    cudaFree(d_slots);
+                    d_slots = nullptr;
+                    cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
+                    cu(cudaMemcpy(new_slots, stage, keep_bytes, cudaMemcpyHostToDevice), "slots carry h2d");
+                    cudaFreeHost(stage);
+                    kept = true;
+                } else {
+                    (void)cudaGetLastError();
+                }
+            }
+            if (!kept && d_slots) { cudaFree(d_slots); d_slots = nullptr; }
+            if (!kept && new_bytes > 0) cu(cudaMalloc((void**)&new_slots, new_bytes), "d_slots");
+            if (d_slots && d_slots != new_slots) cudaFree(d_slots);
+            d_slots = new_slots;
+            slots_bytes = new_bytes;
+            if (kept) {
+                // the kept slots keep their indices (0..keep_n-1) in the new pool; later ones leave the map
+                for (auto it = slot_map.begin(); it != slot_map.end();) {
+                    if (it->second >= keep_n) it = slot_map.erase(it); else ++it;
+                }
+                slot_key.resize((size_t)n_slots, -1);
+                slot_stamp.resize((size_t)n_slots, 0);
+                n_loaded = keep_n;
+            } else {
+                slot_map.clear();
+                n_loaded = 0;
+                slot_key.assign((size_t)n_slots, -1);
+                slot_stamp.assign((size_t)n_slots, 0);
+                tick = 0;
+            }
         }
-        slot_key.assign((size_t)n_slots, -1);
-        slot_stamp.assign((size_t)n_slots, 0);
         batch_cap = nb_new;
+        if (std::getenv("STRATA_NEMOTRON_MEM_PROF") != nullptr) {
+            size_t fb = 0, tb = 0;
+            cudaMemGetInfo(&fb, &tb);
+            std::fprintf(stderr, "nemotron gpu batch_set(%d): slots %lld x %.2f MiB = %.1f MiB; dense %.1f MiB, kv %.1f MiB; free %zu MiB of %zu MiB\n",
+                         nb_new, (long long)n_slots, (double)slot_bytes / 1048576.0, (double)slots_bytes / 1048576.0,
+                         (double)dense_bytes / 1048576.0, (double)kv_bytes / 1048576.0, fb >> 20, tb >> 20);
+        }
         // the old batch buffers are gone: the last trunk hidden state survives in x_ (host copy, filled by
         // step_many); put it back on the device so nextn_draft can read it right after a resize
         if (has_nextn && !x_.empty()) {

@@ -102,7 +102,8 @@ void GpuForward::Impl::moe(uint64_t il) {
     // STRATA_NEMOTRON_MOE_PROF=1: decode MoE phase timers per step (gate+route+sync, hit mmvq, miss load+mmvq, shared)
     static const bool mprof = std::getenv("STRATA_NEMOTRON_MOE_PROF") != nullptr;
     static double mp_gate = 0, mp_hits = 0, mp_miss = 0, mp_sh = 0;
-    static long mp_n = 0, mp_since = 0;
+    static long mp_n = 0, mp_since = 0, mp_hit_n = 0, mp_miss_n = 0;
+    static uint64_t mp_hc_h = 0, mp_hc_m = 0;
     auto mp_now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
     double mp_t = mprof ? mp_now() : 0.0;
 
@@ -132,6 +133,7 @@ void GpuForward::Impl::moe(uint64_t il) {
                 miss_i[nm++] = (int)i;
             }
         }
+        if (mprof) { mp_hit_n += nh; mp_miss_n += nm; }
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
             const int* lst = pass == 0 ? hit_i : miss_i;
@@ -166,10 +168,14 @@ void GpuForward::Impl::moe(uint64_t il) {
         ++mp_n;
         if (++mp_since == 23) {   // 23 MoE layers per decode step
             mp_since = 0;
-            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f\n",
-                        mp_gate, mp_hits, mp_miss, mp_sh);
+            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f | slots hit %ld miss %ld; pinned cache hit %llu miss %llu\n",
+                        mp_gate, mp_hits, mp_miss, mp_sh, mp_hit_n, mp_miss_n,
+                        (unsigned long long)(hc_hits - mp_hc_h), (unsigned long long)(hc_misses - mp_hc_m));
             std::fflush(stdout);
             mp_gate = mp_hits = mp_miss = mp_sh = 0;
+            mp_hit_n = mp_miss_n = 0;
+            mp_hc_h = hc_hits;
+            mp_hc_m = hc_misses;
         }
     }
 }

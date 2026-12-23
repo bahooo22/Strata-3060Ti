@@ -168,9 +168,11 @@ struct GpuForward::Impl {
     std::unordered_map<int, int> hc_map;
     uint64_t hc_tick = 0;
     std::vector<cudaEvent_t> hc_ev;     // per buffer: the H2D out of it finished, the buffer may be overwritten
+    std::vector<int> hc_pending;        // buffers with an upload in flight (hc_used == 1 until the event completes)
+    uint64_t hc_hits = 0, hc_misses = 0;   // pinned-cache hit/miss counters (MOE_PROF and diagnostics)
     int hc_acquire(int key, bool* hit);
     cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
-    static constexpr int kCopyWorkers = 4;  // up and down are each halved across 4 threads
+    static constexpr int kCopyWorkers = 4;  // up and down are each split across half the workers
     std::thread copy_workers[kCopyWorkers];
     std::mutex copy_mu;
     std::condition_variable copy_cv;
