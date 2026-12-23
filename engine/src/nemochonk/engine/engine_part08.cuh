@@ -67,6 +67,16 @@
         NC_CUDA_CHECK(cudaStreamCreateWithFlags(&g.copy_stream, cudaStreamNonBlocking));
         if (cublasCreate(&g.cublas) != CUBLAS_STATUS_SUCCESS) { err = "cublasCreate failed"; return false; }
         cublasSetMathMode(g.cublas, CUBLAS_DEFAULT_MATH);
+#if !defined(STRATA_USE_HIP)
+        // Reserve a fixed 32 MiB cuBLAS workspace up front so runtime elastic KV growth never causes
+        // on-demand cuBLAS workspace cudaMalloc failures for new prefill shapes (#10711).
+        if (cudaMalloc(&g.d_cublas_ws, 32u << 20) == cudaSuccess) {
+            cublasSetWorkspace(g.cublas, g.d_cublas_ws, 32u << 20);
+        } else {
+            cudaGetLastError();
+            g.d_cublas_ws = nullptr;
+        }
+#endif
         // h_promo_ring is allocated after MoE layer metadata is loaded (to match max per-layer m.eb.total())
     }
 
@@ -270,7 +280,7 @@
             if (!(g.d_attn_split_o  = g.dev_alloc<float>((size_t)(rank>=0?24:6) * cfg_.n_heads * 8 * cfg_.head_dim, err))) return false;
             if (!(g.d_attn_split_ml = g.dev_alloc<float>((size_t)(rank>=0?24:6) * cfg_.n_heads * 8 * 2, err))) return false;
         } else {
-            const size_t max_split_slots = std::max<size_t>((size_t)Tmax, 64u);
+            const size_t max_split_slots = std::max<size_t>((size_t)Tmax, 256u);
             if (!(g.d_attn_split_o  = g.dev_alloc<float>(max_split_slots * cfg_.n_heads * cfg_.head_dim, err))) return false;
             if (!(g.d_attn_split_ml = g.dev_alloc<float>(max_split_slots * cfg_.n_heads * 2, err))) return false;
         }

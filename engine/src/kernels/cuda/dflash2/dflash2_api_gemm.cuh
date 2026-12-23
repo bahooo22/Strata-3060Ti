@@ -106,6 +106,18 @@ void df2_gemm(const Df2Mat* mats, int n, const void* xq, const float* xd, int n_
         }
 #endif
 #define DF2_ROWS4_CASE(V, W, R, U) case V: launch_pdl(gemm4_rows_kernel<W, R, U>, dim3((rows / 8) * (8 / R) / W), dim3(W * 32), 0, st, segs, xqp, xd, n_in, ncols); break;
+#if STRATA_DF2_G4X
+        // 50 = gemm4_lds_pf_kernel<8, 1, 4> on 120 blocks (n_in 2048 only), 51 = gemm4_lds_kernel<8, 2, 4> on 80 blocks;
+        // both hold the activations in LDS (8 x n_in codes + 8 x n_in / 32 scales = 9 x n_in bytes, at most 64 KiB)
+        if ((v4 == 50 && n_in == 2048) || (v4 == 51 && n_in % 512 == 0 && (size_t) 9 * n_in <= 65536)) {
+            const size_t lds = (size_t) 8 * n_in + (size_t) 8 * (n_in / 32) * 4;
+            if (v4 == 50) gemm4_lds_pf_kernel<8, 1, 4><<<120, 256, lds, st>>>(segs, xqp, xd, ncols, rows);
+            else gemm4_lds_kernel<8, 2, 4><<<80, 256, lds, st>>>(segs, xqp, xd, n_in, ncols, rows / 8 * 4);
+            check("gemm4_lds");
+            return;
+        }
+#endif
+        if (v4 == 50 || v4 == 51) v4 = n_in > 4096 ? 26 : 21;   // a shape they do not fit, or a CUDA build: the same results
         switch (v4) {
             DF2_ROWS4_CASE(10, 4, 4, 2)
             DF2_ROWS4_CASE(11, 4, 2, 2)

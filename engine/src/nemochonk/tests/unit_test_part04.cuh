@@ -14,7 +14,29 @@
         return false;
     }
     bool pass = (exp_r.mapped_prefix() == 3 && kv_r.mapped_prefix() == 1);
-    std::printf("[%s] Elastic CUDA VMM (dev=%d, gran=%llu MiB): borrow 2 chunks & return 1 OK\n",
+    // Reserve-floor borrowing check (#10711): when reserve >= free VRAM, borrowing from exp_r must
+    // take chunks from exp_r instead of consuming fresh VRAM, and cuBLAS with pre-allocated workspace must succeed.
+    size_t fb0 = 0, tb0 = 0;
+    cudaMemGetInfo(&fb0, &tb0);
+    const size_t tight_reserve = fb0 + 4 * gran;
+    int borrowed_for_reserve = 0;
+    auto reserve_take = [&]() -> uint64_t {
+        size_t fb = 0, tb = 0;
+        if (cudaMemGetInfo(&fb, &tb) == cudaSuccess && fb < tight_reserve + gran) {
+            int64_t m = exp_r.mapped_prefix();
+            if (m > 0) {
+                ++borrowed_for_reserve;
+                return exp_r.unmap(m - 1);
+            }
+        }
+        return nc_vmm_chunk_new(dev, gran);
+    };
+    if (!kv_r.map_range(1, 3, reserve_take) || borrowed_for_reserve != 2 || exp_r.mapped_prefix() != 1 || kv_r.mapped_prefix() != 3) {
+        std::printf("[FAIL] Elastic VMM reserve-floor borrow failed (borrowed=%d exp=%lld kv=%lld)\n",
+                    borrowed_for_reserve, (long long)exp_r.mapped_prefix(), (long long)kv_r.mapped_prefix());
+        return false;
+    }
+    std::printf("[%s] Elastic CUDA VMM (dev=%d, gran=%llu MiB): borrow, return & reserve-floor borrow OK\n",
                 pass ? "PASS/CHECK" : "FAIL", dev, (unsigned long long)(gran >> 20));
     return pass;
 }

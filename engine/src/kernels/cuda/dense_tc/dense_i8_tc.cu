@@ -24,6 +24,7 @@
 #include "strata/core/kqp_amd.hpp"
 #include "strata/core/kqp_parallel.hpp"
 #include "strata/core/r9700_q4.hpp"
+#include "strata/program/batch_window_planner.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -39,6 +40,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <unordered_map>
 
 namespace strata::kernels {
 namespace {
@@ -255,7 +258,8 @@ bool dense_i8_tc_decode_enabled() {
         if (v == nullptr || v[0] == '\0') return -1;
         return std::atoi(v) != 0 ? 1 : 0;
     }();
-    if (env == 0) return false;
+    if (!strata::program::batch_window_planner::allow_dense_i8_tc_decode(
+            env, strata::program::batch_window_planner::planner_mode())) return false;
     return dense_i8_tc_supported();
 }
 
@@ -585,6 +589,8 @@ static bool dense_i8_tc_k512_ok() {
 
 #include "dense_i8_tc_kqp_exact.cuh"
 
+#include "dense_i8_tc_k256_cpasync.cuh"
+
 bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                       int n_in, int n_out, int T, void* stream) {
     if (!dense_i8_tc_supported() || !dense_i8_tc_type_ok(ggml_type)) return false;
@@ -594,6 +600,40 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
     if ((n_in % align_k) != 0) return false;
 
     const cudaStream_t s = static_cast<cudaStream_t>(stream);
+#if !defined(__HIPCC__)
+    if (verify_w8a8_enabled() && T >= 1 && T <= 32 && n_in >= 512 && n_out >= 512 && (n_in % 256) == 0 &&
+        (ggml_type == kTypeQ8_0 || ggml_type == kTypeQ6_K)) {
+        int cur_dev = 0;
+        if (cudaGetDevice(&cur_dev) == cudaSuccess) {
+            VerifyW8A8Entry hit{};
+            {
+                auto& cache = verify_w8a8_cache();
+                std::lock_guard<std::mutex> lk(cache.mu);
+                auto it = cache.map.find(weights);
+                if (it != cache.map.end() && it->second.dev == cur_dev && it->second.n_in == n_in && it->second.n_out == n_out) {
+                    hit = it->second;
+                }
+            }
+            if (hit.wi8 == nullptr) {
+                if (dense_i8_tc_w8a8_prepare(ggml_type, weights, n_in, n_out, stream)) {
+                    auto& cache = verify_w8a8_cache();
+                    std::lock_guard<std::mutex> lk(cache.mu);
+                    auto it = cache.map.find(weights);
+                    if (it != cache.map.end() && it->second.dev == cur_dev) hit = it->second;
+                }
+            }
+            if (hit.wi8 != nullptr) {
+                const dim3 grid_w8((unsigned) ((n_out + 63) / 64));
+                const auto* xq = reinterpret_cast<const Q81Block*>(x_q8_1);
+                if (T <= 8)       launch_pdl(dense_w8a8_row_tc_kernel<1>, grid_w8, dim3(128), 0, s, hit.wi8, hit.wsc, xq, y, n_in, n_out, T);
+                else if (T <= 16) launch_pdl(dense_w8a8_row_tc_kernel<2>, grid_w8, dim3(128), 0, s, hit.wi8, hit.wsc, xq, y, n_in, n_out, T);
+                else if (T <= 24) launch_pdl(dense_w8a8_row_tc_kernel<3>, grid_w8, dim3(128), 0, s, hit.wi8, hit.wsc, xq, y, n_in, n_out, T);
+                else              launch_pdl(dense_w8a8_row_tc_kernel<4>, grid_w8, dim3(128), 0, s, hit.wi8, hit.wsc, xq, y, n_in, n_out, T);
+                return cudaGetLastError() == cudaSuccess;
+            }
+        }
+    }
+#endif
 #if defined(__HIPCC__)
     if (T > 64) {
         const auto* xq_all = reinterpret_cast<const Q81Block*>(x_q8_1);
@@ -608,7 +648,7 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
     }
     return r97_dense::launch(ggml_type, weights, x_q8_1, y, n_in, n_out, T, s);
 #else
-    if ((strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact()) &&
+    if ((strata::core::kqp_cuda_active() || strata::core::kqp_parallel_exact()) &&
         (ggml_type == kTypeQ8_0 || ggml_type == kTypeQ6_K)) {
         if (dense_i8_tc_mmvq_exact_cuda(ggml_type, weights, x_q8_1, y, n_in, n_out, T, stream)) {
             return true;
@@ -711,6 +751,52 @@ bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, fl
             return cudaGetLastError() == cudaSuccess;
         }
     }
+
+#if !defined(__HIPCC__)
+    static const bool k256_cpasync = [] {
+        const char* e = std::getenv("STRATA_K256_CPASYNC");
+        return e != nullptr && e[0] != '\0' && e[0] != '0';
+    }();
+    auto k256_cpasync_ready = []() -> bool {
+        int dev = 0;
+        if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) {
+            (void) cudaGetLastError();
+            return false;
+        }
+        static std::atomic<int> ready[64];
+        int v = ready[dev].load(std::memory_order_acquire);
+        if (v == 0) {
+            int ma = 0;
+            bool ok = cudaDeviceGetAttribute(&ma, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess && ma >= 8;
+            if (ok) {
+                cudaFuncAttributes fa{};
+                ok = cudaFuncGetAttributes(&fa, dense_i8_tc_k256_cpasync_kernel<kTypeQ4_K, 1>) == cudaSuccess &&
+                     fa.binaryVersion >= 80 && fa.ptxVersion >= 80;
+            }
+            if (!ok) (void) cudaGetLastError();
+            v = ok ? 1 : -1;
+            ready[dev].store(v, std::memory_order_release);
+        }
+        return v > 0;
+    };
+    if (k256_cpasync && T <= 16 && (n_in % 256) == 0 && (((uintptr_t) xq & 15u) == 0) && k256_cpasync_ready()) {
+        if (ggml_type == kTypeQ4_K && (((uintptr_t) w & 15u) == 0)) {
+            if (T <= 8) dense_i8_tc_k256_cpasync_kernel<kTypeQ4_K, 1><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            else        dense_i8_tc_k256_cpasync_kernel<kTypeQ4_K, 2><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            return cudaGetLastError() == cudaSuccess;
+        }
+        if (ggml_type == kTypeQ5_K && (((uintptr_t) w & 15u) == 0)) {
+            if (T <= 8) dense_i8_tc_k256_cpasync_kernel<kTypeQ5_K, 1><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            else        dense_i8_tc_k256_cpasync_kernel<kTypeQ5_K, 2><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            return cudaGetLastError() == cudaSuccess;
+        }
+        if (ggml_type == kTypeIQ4_XS && (((uintptr_t) w & 7u) == 0)) {
+            if (T <= 8) dense_i8_tc_k256_cpasync_kernel<kTypeIQ4_XS, 1><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            else        dense_i8_tc_k256_cpasync_kernel<kTypeIQ4_XS, 2><<<grid, 256, 0, s>>>(w, xq, y, n_in, n_out, T);
+            return cudaGetLastError() == cudaSuccess;
+        }
+    }
+#endif
 
     static const int wide_min_t = [] {
         const char* e = std::getenv("STRATA_DENSE_WIDE_MIN_T");
@@ -927,8 +1013,8 @@ bool dense_i8_tc_q8_multi_mmvq(
     void* stream) {
 #if !defined(__HIPCC__) && (STRATA_VERIFY_MAX_T > 8)
     if (!dense_i8_tc_supported() || !dense_i8_tc_decode_enabled() || ggml_type != kTypeQ8_0) return false;
-    // In 0-ULP exact mode, route Q8_0 through dense_i8_tc_mmvq_exact_cuda for bit-exact T=1 parity.
-    if (strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact()) return false;
+    // In 0-ULP exact mode (including STRATA_KQP_CUDA_FAST=1), route Q8_0 through dense_i8_tc_mmvq_exact_cuda for bit-exact T=1..17 parity.
+    if (strata::core::kqp_cuda_active() || strata::core::kqp_parallel_exact()) return false;
     static const int min_t = [] {
         const char* e = std::getenv("STRATA_DENSE_I8_TC_MIN_T");
         return (e != nullptr && e[0] != '\0') ? std::max(1, std::atoi(e)) : 9;

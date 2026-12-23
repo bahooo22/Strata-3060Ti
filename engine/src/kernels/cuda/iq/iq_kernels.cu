@@ -26,11 +26,13 @@
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/nv8211.hpp"
 #include "strata/core/kqp_parallel.hpp"
+#include "strata/program/batch_window_planner.hpp"
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/kernels/gfx_arch.hpp"
 #include "strata/kernels/i8_expert_rule.hpp"
 #include "strata/kernels/dp4a.hpp"
 #include "strata/kernels/q8_1_finite.hpp"
+#include "strata/kernels/q3_k_scale.hpp"
 #include "strata/kernels/pdl.hpp"
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
 #include "strata/kernels/hip_unsloth_wmma.hpp"
@@ -272,8 +274,15 @@ void iq_embed_rows(int t, const void* table, size_t row_bytes, const int32_t* to
                    float* out, void* stream) {
     if (n_tok <= 0) return;
     if (n_embd % 256 != 0 || !embed_type_supported(t)) { std::fprintf(stderr, "iq_embed_rows: bad arguments\n"); std::exit(1); }
-    embed_rows_kernel<<<dim3((unsigned) (n_embd / 256), (unsigned) n_tok), 32, 0, (cudaStream_t) stream>>>(
-        t, (const uint8_t*) table, row_bytes, tokens, n_embd, out);
+    // grid.y is at most 65535: one row per token failed the launch ("invalid configuration argument") for a longer token
+    // list.  The prompt path keeps its chunks under that (generate.cpp, #2743), so this guards other callers: the list is
+    // launched in pieces of at most 65535 rows.  n_tok <= 65535 is the one launch as before.
+    constexpr int64_t kMaxGridY = 65535;
+    for (int64_t t0 = 0; t0 < n_tok; t0 += kMaxGridY) {
+        const int64_t nt = std::min<int64_t>(kMaxGridY, n_tok - t0);
+        embed_rows_kernel<<<dim3((unsigned) (n_embd / 256), (unsigned) nt), 32, 0, (cudaStream_t) stream>>>(
+            t, (const uint8_t*) table, row_bytes, tokens + t0, n_embd, out + (size_t) t0 * (size_t) n_embd);
+    }
     check("iq_embed_rows");
 }
 
@@ -601,10 +610,10 @@ bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
     const bool q4_d12_ok = strata::core::q4_opt_lossy();
 #endif
     return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && (L.d_type != 12 || q4_d12_ok) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 12 && L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #else
-    return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&
-           L.n_ff % 128 == 0 && ((L.d_type != 13 && L.d_type != 14) || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
+    return i8_gu_type(L.gu_type) && i8_d_type(L.d_type) && !L.gu_nib && L.tail_off == 0 && L.had_block == 0 && L.n_embd % 256 == 0 &&   // Q4_K down (12) always: Ornith Q4_K_M
+           L.n_ff % 128 == 0 && (i8_block_vals(L.d_type) != 256 || L.n_ff % 256 == 0) && L.n_embd % 64 == 0 && L.bytes < ((size_t) 1 << 32) &&   // 32-bit byte offsets inside one expert's blob
 #endif
            i8_smem_bytes(L.gu_type, L.d_type, 2) <= i8_smem_limit();                  // the smallest tile fits the device's shared memory per block
 }
@@ -1198,4 +1207,9 @@ bool gemm_iq_f16_grouped(int, const void*, size_t, int, int, const void*, int, c
     return false;
 }
 }  // namespace strata::kernels
+#endif
+
+#if defined(STRATA_MOE_PROVIDER) && STRATA_MOE_PROVIDER
+#include "../../../backends/cuda/prepared_moe.hpp"
+#include "../../../backends/cuda/routed_launch.cuh"
 #endif

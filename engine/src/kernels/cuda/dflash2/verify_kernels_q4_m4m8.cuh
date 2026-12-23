@@ -3,8 +3,9 @@
 
 #pragma once
 
-#if !defined(__HIPCC__)
+#if !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)   // wave32 HIP: hip_compat emulates __match_any_sync / __any_sync with ballots
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
+template <bool FAST_MATH>
 __global__ void __launch_bounds__(128) route_and_plan_256x8_m4_kernel(
     const float* logits_, int32_t* ids_, float* weights_, int n_tok,
     const int32_t* res_, const uint8_t* cache_base,
@@ -20,7 +21,7 @@ __global__ void __launch_bounds__(128) route_and_plan_256x8_m4_kernel(
     __shared__ int32_t s_ids[32];
     const int lane = threadIdx.x;
     const int tk = threadIdx.y;
-    const int32_t sel_eid = topk_256x8_warp(logits + (size_t) tk * 256, ids + (size_t) tk * 8, weights + (size_t) tk * 8);
+    const int32_t sel_eid = topk_256x8_warp<FAST_MATH>(logits + (size_t) tk * 256, ids + (size_t) tk * 8, weights + (size_t) tk * 8);
     if (lane < 8) s_ids[tk * 8 + lane] = sel_eid;
     __syncthreads();
     if (tk != 0) return;
@@ -80,12 +81,14 @@ __global__ void __launch_bounds__(128) route_and_plan_256x8_m4_kernel(
 }
 
 #else   // sm_60 / sm_61: no __match_any_sync; never launched there (route_and_plan_256x8_supported() is false), but every pass must see the kernel
+template <bool FAST_MATH>
 __global__ void __launch_bounds__(128) route_and_plan_256x8_m4_kernel(
     const float*, int32_t*, float*, int,
     const int32_t*, const uint8_t*,
     const unsigned long long*, long long,
     int32_t*, long long, volatile uint32_t*) {}
 #endif
+template <bool FAST_MATH>
 __global__ void __launch_bounds__(256) route_and_plan_256x8_m8_kernel(
     const float* logits_, int32_t* ids_, float* weights_, int n_tok,
     const int32_t* res_, const uint8_t* cache_base,
@@ -113,7 +116,7 @@ __global__ void __launch_bounds__(256) route_and_plan_256x8_m8_kernel(
     if (tid < 64) s_cnt[tid] = 0;
     if (tid == 0) s_err = 0;
 
-    const int32_t sel_eid = topk_256x8_warp(logits + (size_t) tk * 256, ids + (size_t) tk * 8, weights + (size_t) tk * 8);
+    const int32_t sel_eid = topk_256x8_warp<FAST_MATH>(logits + (size_t) tk * 256, ids + (size_t) tk * 8, weights + (size_t) tk * 8);
     if (lane < 8) s_ids[tk * 8 + lane] = sel_eid;
     __syncthreads();
 
@@ -123,7 +126,7 @@ __global__ void __launch_bounds__(256) route_and_plan_256x8_m8_kernel(
     if (tid < n) {
         eid = s_ids[tid];
         slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
-        if (slot < 0) s_err = 1;
+        if (slot < 0) atomicExch(&s_err, 1);
         else atomicMin(&s_first[eid], tid);
     }
     __syncthreads();
@@ -194,4 +197,4 @@ __global__ void __launch_bounds__(256) route_and_plan_256x8_m8_kernel(
     }
 }
 
-#endif  // !defined(__HIPCC__) for m4/m8
+#endif  // !__HIPCC__ || !STRATA_HIP_GFX906 for m4/m8

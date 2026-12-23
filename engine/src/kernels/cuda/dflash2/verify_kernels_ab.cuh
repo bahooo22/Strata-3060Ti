@@ -23,6 +23,27 @@ __global__ void gdn_conv_commit_groups_kernel(GdnConvCommitGroups gg, const floa
     hist[c * 3 + 2] = seq[2];
 }
 
+#if !defined(__HIPCC__)
+__global__ void gdn_conv_commit_groups_kernel(GdnGroups groups, long long conv_off, const float* __restrict__ qkv0, int C) {
+    const int c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (c >= C) return;
+    const int gi = (int) blockIdx.y;
+    const int n = *groups.keep[gi];
+    if (n <= 0) return;
+    float* hist = groups.state[gi] + conv_off;
+    const float* qkv = qkv0 + (size_t) groups.first[gi] * C;
+    float seq[3];
+#pragma unroll
+    for (int j = 0; j < 3; ++j) {
+        const int src = n + j;          // the last three of [hist(3) | x_0..x_{n-1}]
+        seq[j] = src < 3 ? hist[c * 3 + src] : qkv[(size_t) (src - 3) * C + c];
+    }
+    hist[c * 3] = seq[0];
+    hist[c * 3 + 1] = seq[1];
+    hist[c * 3 + 2] = seq[2];
+}
+#endif  // !__HIPCC__
+
 // `fast` of gdn_ab_body: bit 0 = STRATA_SMALL_UNR bit 1 (gdn_ab_fast).  The q4_lite 2048-wide read (STRATA_Q4_OPT) takes it on CUDA, as before.  A
 // HIP q4_lite build compiles it only for the STRATA_RDNA23 cards: there it also needs bit 1 (2), which gdn_ab_fast sets when q4_opt_enabled(), so
 // every other AMD card reads a 2048-wide row as a build without the macro did.
@@ -143,6 +164,13 @@ __global__ void __launch_bounds__(64) gdn_ab_multi_kernel(const float* __restric
                                                           const float* __restrict__ ssm_a, float* __restrict__ gate,
                                                           float* __restrict__ beta, int n, int h_v, int T, int fast) {
     gdn_ab_body<MAX_T, EXACT_T>(blockIdx.x, x, wa, wb, dt, ssm_a, gate, beta, n, h_v, T, fast);
+}
+
+__global__ void __launch_bounds__(64) gdn_ab_slots_kernel(const float* x, const uint16_t* wa, const uint16_t* wb,
+                                                          const float* dt, const float* ssm, float* gate, float* beta, int heads) {
+    const int first = blockIdx.y * 2;
+    gdn_ab_body<2, true>(blockIdx.x, x + first * 2048, wa, wb, dt, ssm,
+                         gate + first * heads, beta + first * heads, 2048, heads, 2, 1);
 }
 
 // Wide tiled-8 GDN alpha/beta fallback (n_embd % 256 != 0): blockIdx.y covers 8-token tiles -> ZERO register spill.

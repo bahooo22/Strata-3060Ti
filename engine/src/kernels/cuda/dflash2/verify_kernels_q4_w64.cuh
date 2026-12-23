@@ -8,6 +8,7 @@
 // (n_tok in 9..64). Launched with dim3(32, 16) so threadIdx.x is always lane (0..31) matching topk_256x8_warp.
 // Ordering active expert groups by descending token count schedules heavy experts in wave 0 of MoE instead of
 // straggling in the tail. Clean PDL ordering: pdl_wait() before reading logits, pdl_trigger() after all writes.
+template <bool FAST_MATH>
 __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
     const float* logits_, int32_t* ids_, float* weights_, int n_tok,
     const int32_t* res_, const uint8_t* cache_base,
@@ -37,7 +38,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
     if (tid == 0) s_err = 0;
 
     for (int tk = warp; tk < n_tok; tk += 16) {
-        const int32_t sel_eid = topk_256x8_warp(logits + (size_t) tk * 256u, ids + (size_t) tk * 8u, weights + (size_t) tk * 8u);
+        const int32_t sel_eid = topk_256x8_warp<FAST_MATH>(logits + (size_t) tk * 256u, ids + (size_t) tk * 8u, weights + (size_t) tk * 8u);
         if (lane < 8) s_ids[tk * 8 + lane] = sel_eid;
     }
     __syncthreads();
@@ -48,7 +49,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
     if (tid < n) {
         eid = s_ids[tid];
         const int32_t slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
-        if (slot < 0) s_err = 1;
+        if (slot < 0) atomicExch(&s_err, 1);
         else rank_in_grp = atomicAdd(&s_cnt[eid], 1);
     }
     __syncthreads();
@@ -76,12 +77,24 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
     int rank_in_bin = 0;
     if (tid < 256) {
         my_cnt = s_cnt[tid];
-        if (my_cnt > 0) {
+        if (my_cnt > 64) {
+            atomicExch(&s_err, 1);
+            my_cnt = 0;
+        } else if (my_cnt > 0) {
             my_bin = 64 - my_cnt;
             rank_in_bin = atomicAdd(&s_bin_cnt[my_bin], 1);
         }
     }
     __syncthreads();
+    if (s_err != 0) {
+        if (tid == 0) {
+            pl[0] = 0; pl[1] = 0; pl[2] = 0;
+            if (plan_err != nullptr) { *plan_err = 1; __threadfence_system(); }
+        }
+        __syncthreads();
+        pdl_trigger();
+        return;
+    }
 
     int b_pack = 0;
     int b_pref = 0;
@@ -140,6 +153,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w64_kernel(
 #if STRATA_VERIFY_MAX_T > 64
 // Wide-128 fused router top-8 (256 experts) + exact 128-bin O(n) descending-count LPT all-resident plan
 // (n_tok in 65..128, n <= 1024). Launched with dim3(32, 16) = 512 threads (each thread handles 2 entries).
+template <bool FAST_MATH = false>
 __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
     const float* logits_, int32_t* ids_, float* weights_, int n_tok,
     const int32_t* res_, const uint8_t* cache_base,
@@ -169,7 +183,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
     if (tid == 0) s_err = 0;
 
     for (int tk = warp; tk < n_tok; tk += 16) {
-        const int32_t sel_eid = topk_256x8_warp(logits + (size_t) tk * 256u, ids + (size_t) tk * 8u, weights + (size_t) tk * 8u);
+        const int32_t sel_eid = topk_256x8_warp<FAST_MATH>(logits + (size_t) tk * 256u, ids + (size_t) tk * 8u, weights + (size_t) tk * 8u);
         if (lane < 8) s_ids[tk * 8 + lane] = sel_eid;
     }
     __syncthreads();
@@ -180,13 +194,13 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
     if (tid < n) {
         eid0 = s_ids[tid];
         const int32_t slot0 = (eid0 >= 0 && eid0 < 256) ? res[eid0] : -1;
-        if (slot0 < 0) s_err = 1;
+        if (slot0 < 0) atomicExch(&s_err, 1);
         else rank0 = atomicAdd(&s_cnt[eid0], 1);
     }
     if (tid + 512 < n) {
         eid1 = s_ids[tid + 512];
         const int32_t slot1 = (eid1 >= 0 && eid1 < 256) ? res[eid1] : -1;
-        if (slot1 < 0) s_err = 1;
+        if (slot1 < 0) atomicExch(&s_err, 1);
         else rank1 = atomicAdd(&s_cnt[eid1], 1);
     }
     __syncthreads();
@@ -213,12 +227,24 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_w128_kernel(
     int rank_in_bin = 0;
     if (tid < 256) {
         my_cnt = s_cnt[tid];
-        if (my_cnt > 0) {
+        if (my_cnt > 128) {
+            atomicExch(&s_err, 1);
+            my_cnt = 0;
+        } else if (my_cnt > 0) {
             my_bin = 128 - my_cnt;
             rank_in_bin = atomicAdd(&s_bin_cnt[my_bin], 1);
         }
     }
     __syncthreads();
+    if (s_err != 0) {
+        if (tid == 0) {
+            pl[0] = 0; pl[1] = 0; pl[2] = 0;
+            if (plan_err != nullptr) { *plan_err = 1; __threadfence_system(); }
+        }
+        __syncthreads();
+        pdl_trigger();
+        return;
+    }
 
     int b_pack = 0;
     int b_pref = 0;

@@ -59,7 +59,8 @@ __global__ void __launch_bounds__(256) swiglu_q8_1_entries_kernel(const float* _
 // of those columns.  Every value is the separate kernels': the dots are the same calls, gate and up are the same floats
 // (written to memory before), the product is rounded on its own as in swiglu_q8_1_entries_kernel, and q8_1_store is the
 // same.  It saves the gate/up round trip through memory and one launch per layer.
-template<int TG, bool STAGE_GRID>
+// XB = 64: the 64-call rows of n_embd 2048 (row_dot2_80_sub16's 64-dot form; launch_gu_swiglu takes it where iq_sub64_gu holds).
+template<int TG, bool STAGE_GRID, int XB = 80>
 __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned long long* __restrict__ grp_ptr,
                                                                const int32_t* __restrict__ grp_start,
                                                                const int32_t* __restrict__ n_groups,
@@ -69,6 +70,7 @@ __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned lo
 #if defined(__HIPCC__)
 #pragma clang fp contract(off)
 #endif
+    static_assert(XB == 80 || (XB == 64 && kSub64Gu<TG>), "native_gu_swiglu_kernel: XB = 64 is for the IQ gate/up types");
     const int ng = *n_groups;
     if ((int) blockIdx.y >= ng) return;
     STRATA_SHARED_ALIGN16_U32(s_grid_buf, IqGridWords<TG, STAGE_GRID>::value);
@@ -87,26 +89,26 @@ __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned lo
             const int n = min(GRP_NC, e1 - e);
             float gv[GRP_NC], uv[GRP_NC];
             if (n == 1) {
-                const int off1[1] = { ent_tok[e] * 80 };
+                const int off1[1] = { ent_tok[e] * XB };
                 float a1[1], b1[1];
-                row_dot2_80_sub16<TG, 1, true, STAGE_GRID>(blob + g_off, blob + u_off, xq, off1, 1, t, a1, b1, s_grid);
+                row_dot2_80_sub16<TG, 1, true, STAGE_GRID, XB>(blob + g_off, blob + u_off, xq, off1, 1, t, a1, b1, s_grid);
                 gv[0] = a1[0]; uv[0] = b1[0];
             } else if (n == 2) {
-                const int off2[2] = { ent_tok[e] * 80, ent_tok[e + 1] * 80 };
+                const int off2[2] = { ent_tok[e] * XB, ent_tok[e + 1] * XB };
                 float a2[2], b2[2];
-                row_dot2_80_sub16<TG, 2, true, STAGE_GRID>(blob + g_off, blob + u_off, xq, off2, 2, t, a2, b2, s_grid);
+                row_dot2_80_sub16<TG, 2, true, STAGE_GRID, XB>(blob + g_off, blob + u_off, xq, off2, 2, t, a2, b2, s_grid);
 #pragma unroll
                 for (int c = 0; c < 2; ++c) { gv[c] = a2[c]; uv[c] = b2[c]; }
             } else if (n == 3) {
-                const int off3[3] = { ent_tok[e] * 80, ent_tok[e + 1] * 80, ent_tok[e + 2] * 80 };
+                const int off3[3] = { ent_tok[e] * XB, ent_tok[e + 1] * XB, ent_tok[e + 2] * XB };
                 float a3[3], b3[3];
-                row_dot2_80_sub16<TG, 3, true, STAGE_GRID>(blob + g_off, blob + u_off, xq, off3, 3, t, a3, b3, s_grid);
+                row_dot2_80_sub16<TG, 3, true, STAGE_GRID, XB>(blob + g_off, blob + u_off, xq, off3, 3, t, a3, b3, s_grid);
 #pragma unroll
                 for (int c = 0; c < 3; ++c) { gv[c] = a3[c]; uv[c] = b3[c]; }
             } else {
-                const int off4[4] = { ent_tok[e] * 80, ent_tok[e + 1] * 80, ent_tok[e + 2] * 80, ent_tok[e + 3] * 80 };
+                const int off4[4] = { ent_tok[e] * XB, ent_tok[e + 1] * XB, ent_tok[e + 2] * XB, ent_tok[e + 3] * XB };
                 float a4[4], b4[4];
-                row_dot2_80_sub16<TG, 4, true, STAGE_GRID>(blob + g_off, blob + u_off, xq, off4, 4, t, a4, b4, s_grid);
+                row_dot2_80_sub16<TG, 4, true, STAGE_GRID, XB>(blob + g_off, blob + u_off, xq, off4, 4, t, a4, b4, s_grid);
 #pragma unroll
                 for (int c = 0; c < 4; ++c) { gv[c] = a4[c]; uv[c] = b4[c]; }
             }

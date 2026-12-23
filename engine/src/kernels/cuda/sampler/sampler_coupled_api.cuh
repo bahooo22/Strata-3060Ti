@@ -57,7 +57,7 @@ static bool sample_tokens_spec_impl(const float* logits, int n_tokens, int n_voc
         if (n_tokens < 1 || n_q < 0 || n_q > n_tokens || (n_q > 0 && qbuf == nullptr) ||
             (n_tokens > 1 && dtok == nullptr)) return false;
     }
-    if (n_tokens <= 0 || n_vocab <= 0 || p.greedy || p.temperature <= 0.0f) return false;
+    if (n_tokens <= 0 || n_vocab <= 0 || p.greedy || sampler_temperature_greedy(p.temperature)) return false;
     if (p.penalty_last_n > 0 && (history == nullptr || history_len <= 0)) return false;
     const int k = sampled_k(p.top_k, n_vocab);
     const int n_blocks = (n_vocab + kSplitBlockSpan - 1) / kSplitBlockSpan;

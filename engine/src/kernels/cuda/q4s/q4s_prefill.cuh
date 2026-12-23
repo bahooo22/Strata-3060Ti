@@ -80,9 +80,11 @@ struct Q4sPrefillWork {
 
     // Cached cudaFuncSetAttribute max dynamic SMEM set per (code 1..8, dn 0..1)
     std::atomic<int> smem_set[9][2]{};
-#ifdef STRATA_RTX30_CUDA
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
-    // INT8 TC prefill activation buffers (STRATA_RTX30_Q4=1 fast, 4x smaller than xh+xl)
+    std::atomic<int> smem_hmma_set[9][2]{};
+#endif
+#if defined(STRATA_RTX30_CUDA) || defined(STRATA_USE_HIP) || defined(__HIPCC__)
+    // INT8 TC / Wave32 INT8 WMMA prefill activation buffers (4x smaller than xh+xl)
     int8_t* xq_gu = nullptr;
     float* xqs_gu = nullptr;
     size_t gu_i8_cap = 0;
@@ -93,7 +95,6 @@ struct Q4sPrefillWork {
 
     std::atomic<int> smem_i8_set[9][2]{};
 #endif
-#endif  // STRATA_RTX30_CUDA
 
     bool ensure_tiles(int need_stride, int need_entries) {
         if (need_stride > tile_stride_cap) {
@@ -212,8 +213,7 @@ struct Q4sPrefillWork {
         dn_cap = elems;
         return true;
     }
-#ifdef STRATA_RTX30_CUDA
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+#if defined(STRATA_RTX30_CUDA) || defined(STRATA_USE_HIP) || defined(__HIPCC__)
 
     bool ensure_i8_gu(size_t elems) {
         if (elems <= gu_i8_cap && xq_gu && xqs_gu) return true;
@@ -245,7 +245,6 @@ struct Q4sPrefillWork {
         return true;
     }
 #endif
-#endif  // STRATA_RTX30_CUDA
 };
 
 Q4sPrefillWork g_pf_work[kMaxDevices];
@@ -253,12 +252,27 @@ Q4sPrefillWork g_pf_work[kMaxDevices];
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
 #ifdef STRATA_RTX30_CUDA
 inline bool q4s_prefill_i8_tc_enabled(int dev) {
-    if (!strata::core::rtx30_q4_fast(dev)) return false;
+    if (q4s_force_exact_env()) return false;
     static const int env = [] {
         const char* v = std::getenv("STRATA_Q4S_I8_TC");
         return (v && v[0]) ? (v[0] != '0' ? 1 : 0) : -1;
     }();
-    return env >= 0 ? (env != 0) : strata::prefill::rtx30_q4_pf_exp(dev);
+    if (env >= 0) return env != 0;
+    const int slot = dev & (kMaxDevices - 1);
+    const int cc = g_dev[slot].cc.load(std::memory_order_acquire);
+    return cc >= 80;
+}
+
+inline bool q4s_dp4a_decode_enabled(int dev) {
+    if (q4s_force_exact_env()) return false;
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_Q4S_DP4A");
+        return (v && v[0]) ? (v[0] != '0' ? 1 : 0) : -1;
+    }();
+    const int slot = dev & (kMaxDevices - 1);
+    const int cc = g_dev[slot].cc.load(std::memory_order_acquire);
+    if (cc < 61) return false;  // sm_60 (GP100) has no hardware __dp4a
+    return env >= 0 ? (env != 0) : true;
 }
 
 template <int C, bool DN>
@@ -284,6 +298,43 @@ void launch_tc_i8_code(Q4sPrefillWork& w,
         ent_dst, ent_tok, xq, xs, out, rows, K, e8p, trit);
 }
 #endif  // STRATA_RTX30_CUDA
+inline bool q4s_hmma_4p8c_enabled(int dev) {
+    if (q4s_force_exact_env()) return false;
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_HMMA_GROUPED");
+        return (v && v[0]) ? (v[0] != '0' ? 1 : 0) : -1;
+    }();
+    if (env == 0) return false;
+    const int slot = dev & (kMaxDevices - 1);
+    const int cc = g_dev[slot].cc.load(std::memory_order_acquire);
+    const int max_sm = g_dev[slot].max_smem.load(std::memory_order_acquire);
+    if (max_sm < static_cast<int>(hmma_grouped::smem_bytes<7>())) return false;
+    if (env > 0) return cc >= 70;
+    return cc == 70 || cc == 75;
+}
+
+template <int C, bool DN>
+void launch_hmma_4p8c_code(Q4sPrefillWork& w,
+                           const unsigned long long* grp_ptr, const int32_t* grp_start,
+                           int tile_stride, int max_tiles_hmma,
+                           const int32_t* ent_dst, const int32_t* ent_tok,
+                           const float* x_f32, float* out, int rows, int K,
+                           const uint32_t* e8p, const uint32_t* trit, cudaStream_t s) {
+    const size_t smem = hmma_grouped::smem_bytes<C>();
+    auto kern = hmma_grouped::k_q4s_hmma_4p8c<C, DN>;
+    const int need = static_cast<int>(smem);
+    if (w.smem_hmma_set[C][DN ? 1 : 0].load(std::memory_order_relaxed) < need) {
+        cudaFuncSetAttribute(kern, cudaFuncAttributeMaxDynamicSharedMemorySize, need);
+        int cur = w.smem_hmma_set[C][DN ? 1 : 0].load(std::memory_order_relaxed);
+        while (cur < need && !w.smem_hmma_set[C][DN ? 1 : 0].compare_exchange_weak(cur, need, std::memory_order_relaxed)) {}
+    }
+    const dim3 grid((rows + hmma_grouped::kBN - 1) / hmma_grouped::kBN, max_tiles_hmma);
+    kern<<<grid, hmma_grouped::kNT, smem, s>>>(
+        grp_ptr, grp_start,
+        w.tile_g + C * tile_stride, w.tile_j + C * tile_stride, w.code_ntiles + C,
+        ent_dst, ent_tok, x_f32, out, rows, K, e8p, trit);
+}
+
 template <int C, bool DN>
 void launch_tc_code(Q4sPrefillWork& w, int cc,
                     const unsigned long long* grp_ptr, const int32_t* grp_start,

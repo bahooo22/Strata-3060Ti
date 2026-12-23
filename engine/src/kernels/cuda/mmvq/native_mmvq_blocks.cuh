@@ -119,6 +119,22 @@ __global__ void native_quantize_q8_1_kernel(const float* x_, Q81Block* y_, int n
     if (i % Q8K == 0) y[i / Q8K].ds = q8_1_ds(d, sum);
 }
 
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+// Same expf/fast-math and reduction order as native QSA gate + q8_1.
+// No intermediate FP32 store/reload; each warp still owns one q8_1 block.
+__global__ void ad102_qsa_gate_quant_kernel(const float* a, const float* q, Q81Block* y, int length) {
+    const int i = int(blockIdx.x) * QUANT_THREADS + int(threadIdx.x);
+    if (i >= length) return;
+    const float raw = q[(i / 256) * 512 + 256 + (i % 256)];
+    const float xi = a[i] * (1.0f / (1.0f + expf(-raw)));
+    const float amax = warp_max(fabsf(xi));
+    const float sum = warp_sum(xi);
+    const float d = q8_1_finite(amax / 127.0f);
+    y[i / Q8K].qs[i % Q8K] = q8_1_quant(xi, d, amax);
+    if (i % Q8K == 0) y[i / Q8K].ds = q8_1_ds(d, sum);
+}
+#endif
+
 __launch_bounds__(QUANT_THREADS, 1)
 __global__ void native_swiglu_quantize_q8_1_kernel(const float* __restrict__ gate,
                                                    const float* __restrict__ up,
@@ -151,7 +167,7 @@ __device__ __forceinline__ float q5_q8_dot_impl(
         const int v0i = vl0i | vh0i;
         const int v1i = vl1i | vh1i;
         const int dot1 = STRATA_DP4A(v0i, u[2 * i], STRATA_DP4A(v1i, u[2 * i + 1], 0));
-        const int dot2 = STRATA_DP4A(0x01010101, u[2 * i], STRATA_DP4A(0x01010101, u[2 * i + 1], 0));
+        const int dot2 = strata_bytesum2(u[2 * i], u[2 * i + 1]);
         sumf_d += d8[i] * (dot1 * sc[i]);
         sumf_m += d8[i] * (dot2 * m[i]);
     }

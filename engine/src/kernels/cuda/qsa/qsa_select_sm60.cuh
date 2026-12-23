@@ -2,7 +2,13 @@
 
 #pragma once
 
-#if !defined(__HIPCC__) && defined(STRATA_EXPERIMENTAL_SM60)
+#if !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)
+#define STRATA_SELECT_LONG_BUILT 1
+#else
+#define STRATA_SELECT_LONG_BUILT 0
+#endif
+
+#if STRATA_SELECT_LONG_BUILT
 // STRATA_SELECT_LONG (verify.cpp): the long-context decode select, qsa_block_scores_long / qsa_block_topk_long.
 // ---- decode block scores bit for bit block_scores_multi_kernel's, without its shuffles (STRATA_SCORES_DX, default on
 // 6.x, under STRATA_SELECT_LONG).  The multi kernel gives a block to a warp and pays 5 shuffles per head per (block, query) for 4 products per
@@ -245,15 +251,20 @@ __global__ void __launch_bounds__(MT_T) block_topk_multi_hist_kernel(const float
         if (j0 + u >= m.rpw) break;
         const int64_t b = m.row0 + 32 * (j0 + u) + lane;
         const int bin = (b < m.hi && (key[u] & hmask) == prefix) ? (int) ((key[u] >> shift) & 255) : -1;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+        const unsigned same = __match_any_sync(0xffffffffu, bin);
+        if (bin >= 0 && lane == __ffs(same) - 1) atomicAdd(&h[warp][bin], __popc(same) * R);
+#else
         // the scores share their top bits: the lanes on the first lane's bin in one atomic (no __match_any_sync on 6.x)
-        const unsigned pend = __ballot_sync(0xffffffffu, bin >= 0);
+        const unsigned pend = (unsigned) __ballot_sync(0xffffffffu, bin >= 0);
         if (pend) {
             const int leader = __ffs(pend) - 1;
             const int lb = __shfl_sync(0xffffffffu, bin, leader);
-            const unsigned same = __ballot_sync(0xffffffffu, bin == lb);
+            const unsigned same = (unsigned) __ballot_sync(0xffffffffu, bin == lb);
             if (lane == leader) atomicAdd(&h[warp][lb], __popc(same) * R);
             else if (bin >= 0 && bin != lb) atomicAdd(&h[warp][bin], R);
         }
+#endif
         if (bin >= 0 && b == m.n_bid) atomicAdd(&h[warp][bin], m.wtail - R);
       }
     }
@@ -356,7 +367,7 @@ __global__ void __launch_bounds__(MT_T) block_topk_multi_emit_kernel(const float
         const int w = b < m.hi ? (b == m.n_bid ? m.wtail : R) : 0;
         const uint32_t k = key[u];
         const int my_gt = (w && k > thr) ? w : 0, my_eq = (w && k == thr) ? w : 0;
-        if (__ballot_sync(0xffffffffu, (my_gt | my_eq) != 0) == 0u) continue;   // a row without a selected block
+        if ((unsigned) __ballot_sync(0xffffffffu, (my_gt | my_eq) != 0) == 0u) continue;   // a row without a selected block
         int pe = my_eq;                                  // tied cells up to and with this lane
 #pragma unroll
         for (int o = 1; o < 32; o <<= 1) {
@@ -372,11 +383,14 @@ __global__ void __launch_bounds__(MT_T) block_topk_multi_emit_kernel(const float
             const int y = __shfl_up_sync(0xffffffffu, ps, o);
             if (lane >= o) ps += y;
         }
-        int32_t* dst = out + run_sel + ps - my_sel;
-        for (int cc = 0; cc < my_sel; ++cc) dst[cc] = (int32_t) (b * R + cc);
+        const int64_t out_base = (int64_t) run_sel + ps - my_sel;
+        for (int cc = 0; cc < my_sel; ++cc) {
+            const int64_t oi = out_base + cc;
+            if (oi >= 0 && oi < cap) out[oi] = (int32_t) (b * R + cc);
+        }
         run_eq += __shfl_sync(0xffffffffu, pe, 31);
         run_sel += __shfl_sync(0xffffffffu, ps, 31);
       }
     }
 }
-#endif  // !__HIPCC__ && STRATA_EXPERIMENTAL_SM60
+#endif  // STRATA_SELECT_LONG_BUILT

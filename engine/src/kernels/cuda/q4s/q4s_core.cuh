@@ -46,6 +46,12 @@ __device__ __forceinline__ float div255(uint32_t u) {
     return fmaf(r, rcp, q);
 }
 
+// Cleanroom IEEE-754 zero-I2F conversion for signed |v| <= 4194303 (2^22 - 1):
+// 0x4B400000u is 1.5 * 2^23 = 12582912.0f; avoids quarter-rate I2F stalls on GeForce sm_86/89/120.
+__device__ __forceinline__ float i2f_fast(int32_t v) {
+    return __uint_as_float(0x4B400000u + static_cast<uint32_t>(v)) - 12582912.0f;
+}
+
 // One warp = one 128-element FWHT block (4 consecutive elements per lane).
 // Scalar references only (zero local array). 0-ULP identical to strata::q4lite::cpu::fwht128.
 __device__ __forceinline__ void fwht128_warp(float& v0, float& v1, float& v2, float& v3, int lane) {
@@ -169,6 +175,16 @@ __device__ __forceinline__ void unpack8(const uint8_t* blk, int lane, const uint
         w1 = b;
     }
 }
+
+}  // namespace
+
+template <int C>
+__device__ __forceinline__ void unpack8_public(const uint8_t* blk, int lane, const uint32_t* tab,
+                                               uint32_t& w0, uint32_t& w1) {
+    unpack8<C>(blk, lane, tab, w0, w1);
+}
+
+namespace {
 
 // Runtime-code unpack8 -> (w0, w1, is_signed, half_offset) so decode/scalar kernels stay tiny in I-cache & registers.
 __device__ __forceinline__ void unpack8_dyn(int code, const uint8_t* blk, int lane, const uint32_t* tab,

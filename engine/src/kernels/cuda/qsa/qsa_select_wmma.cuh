@@ -20,7 +20,7 @@
 #define STRATA_SEL_GFX12 1
 #define STRATA_SEL_GFX11 0
 #elif defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || defined(__gfx1150__) || \
-    defined(__gfx1151__)
+    defined(__gfx1151__) || defined(__gfx1152__)
 #define STRATA_SEL_GFX12 0
 #define STRATA_SEL_GFX11 1
 #else
@@ -101,7 +101,7 @@ __global__ void __launch_bounds__(128) block_scores_wmma_kernel(const float* __r
         const int64_t b0 = (((int64_t) blockIdx.x * WITER + it) * 4 + warp) * 16;
         if (b0 >= reach || b0 >= hi_nbid) break;          // warp-uniform; later tiles start higher
         const int64_t row = b0 + l16;
-        const bool rv = row < hi_nbid && row < max_blocks;
+        const bool rv = row < reach && row < hi_nbid && row < max_blocks;
         const float* kp = pooled + (rv ? row : 0) * IDX_DIM + SEL_KOFF(g);
         // acc: the hi*hi products; cor: the five smaller ones (<= 2^-8 of it). Kept apart and added once at the end: a
         // correction summed into the big accumulator is rounded to ITS ulp at every one of the 48 steps (measured: 8e-7
@@ -247,7 +247,7 @@ __global__ void __launch_bounds__(256, 2) block_scores_wmma_f16_r9700_kernel(
         const int64_t b0 = (((int64_t) blockIdx.y * WITER_R97 + it) * 8 + warp) * 16;
         if (b0 >= reach || b0 >= hi_nbid) break;
         const int64_t row = b0 + l16;
-        const bool rv = row < hi_nbid && row < max_blocks;
+        const bool rv = row < reach && row < hi_nbid && row < max_blocks;
         const _Float16* kp = pooled_f16 + (rv ? row : 0) * IDX_DIM + 8 * g;
         sel_f8 acc0[IDX_HEADS], acc1[IDX_HEADS];
 #pragma unroll
@@ -363,7 +363,7 @@ __global__ void __launch_bounds__(128, 2) block_scores_wmma_f16_2s_r9700_kernel(
         const int64_t b0 = (((int64_t) blockIdx.y * WITER_R97 + it) * 4 + warp) * 16;
         if (b0 >= reach || b0 >= hi_nbid) break;
         const int64_t row = b0 + l16;
-        const bool rv = row < hi_nbid && row < max_blocks;
+        const bool rv = row < reach && row < hi_nbid && row < max_blocks;
         const float* kp = pooled + (rv ? row : 0) * IDX_DIM + 8 * g;
         sel_f8 acc[IDX_HEADS], cor[IDX_HEADS];
 #pragma unroll

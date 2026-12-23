@@ -27,10 +27,17 @@ int expdec_dr() { return g_expdec_dr == 1 || g_expdec_dr == 2 ? g_expdec_dr : 4;
 
 bool expdec_gu_ok(const NativeExpertLayout& L) {
     const bool fmt = L.gu_type == 16 || L.gu_type == 17 || L.gu_type == 18 || L.gu_type == 21 || L.gu_type == 22;
+#ifdef STRATA_Q4_OPT
+    // the 64-block tile exists for the q4_lite shape; the paths of STRATA_Q4_OPT are on only where q4_opt_enabled() says so (on HIP the
+    // STRATA_RDNA23 cards): any other card keeps the old test, which a 2048-wide row never passed
+    if (!strata::core::q4_opt_enabled()) return false;
+#endif
     return fmt && L.had_block == 0 && L.tail_off == 0 && L.n_embd == 32 * ED_XB && L.n_ff % 64 == 0 && L.n_ff > 0;
 }
 bool expdec_down_ok(const NativeExpertLayout& L) {
-    return expdec_down_on() && L.had_block == 0 && L.tail_off == 0 && ((L.d_type == 20 && g_expdec_d20) || L.d_type == 42) && L.n_ff == 32 * ED_HB && L.n_embd % 128 == 0 &&
+    const bool iq_ok = (ED_HB == 16) && (L.d_type == 18 || L.d_type == 21 || L.d_type == 22) && strata::core::q4_opt_enabled();
+    const bool legacy_ok = (ED_HB == 20) && ((L.d_type == 20 && g_expdec_d20) || L.d_type == 42);
+    return expdec_down_on() && L.had_block == 0 && L.tail_off == 0 && (iq_ok || legacy_ok) && L.n_ff == 32 * ED_HB && L.n_embd % 128 == 0 &&
            L.n_embd > 0;
 }
 // rows per block: `knob` rounded up to the rows per pass, or (0) doubled from one pass while ceil(nrow / rb) x
@@ -138,8 +145,14 @@ bool expdec_down(const NativeExpertLayout& L, int64_t gy, int64_t cap_groups, cu
     if (!expdec_mode() || g_old_kernels) return false;
     if (!expdec_down_ok(L)) { expdec_note(L, false, false, s, gy, cap_groups); return false; }
     expdec_note(L, false, true, s, gy, cap_groups);
-    if (L.d_type == 20) expdec_down_t<20>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
-    else expdec_down_t<42>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+    switch (L.d_type) {
+        case 20: expdec_down_t<20>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+        case 42: expdec_down_t<42>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+        case 18: expdec_down_t<18>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+        case 21: expdec_down_t<21>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+        case 22: expdec_down_t<22>(gy, cap_groups, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out); break;
+        default: return false;
+    }
     return true;
 }
 
@@ -195,6 +208,18 @@ void launch_gu(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, con
     // the sub-16 rows (row_dot_80_sub16) assume 80 dots per row: (n_embd / qk) * ipb == 80. The APR trellis types
     // (qk 128, ipb 8: 160 dots at n_embd 2560) take the full-warp multi kernel, as before the sub-16 kernels.
     const bool g_no_sub16_gu = ::strata::kernels::g_no_sub16_gu || (L.n_embd / Fmt<TG>::qk) * Fmt<TG>::ipb != 80;
+#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+    // iq_sub64_on: the 64-call rows (n_embd 2048) as 16-lane rows too; the grid has 16 rows a block (gu_sub16_rows)
+    if constexpr (kSub64Gu<TG> && kStageIqGrid<TG>) {
+        if (!g_old_kernels && iq_sub64_gu(L)) {
+            if (!g_stage_grid || ((TG == 18 || TG == 21) && !stage_tables_on()))
+                native_gu_multi_kernel<TG, false, true, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
+            else
+                native_gu_multi_kernel<TG, true, true, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
+            return;
+        }
+    }
+#endif
     if constexpr (!kSplit<TG>) native_gu_kernel<TG><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
     else if (g_old_kernels || split_off<TG>()) native_gu_kernel<TG><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
     else if constexpr (kStageIqGrid<TG>) {
@@ -251,14 +276,25 @@ bool launch_gu_swiglu(const NativeExpertLayout& L, int64_t gy, cudaStream_t s, c
     if constexpr (!kSplit<TG>) {
         return false;
     } else {
-        if (g_old_kernels || split_off<TG>() || g_no_sub16_gu || L.had_block != 0 || L.n_embd != 2560 || L.n_ff % 32 != 0 || L.n_ff <= 0) return false;
+        if (g_old_kernels || split_off<TG>() || g_no_sub16_gu || L.had_block != 0 || L.n_ff % 32 != 0 || L.n_ff <= 0) return false;
+        const dim3 grid((unsigned) (L.n_ff / 32), (unsigned) gy);
+        bool stage = false;
+        if constexpr (kStageIqGrid<TG>) stage = g_stage_grid && !((TG == 18 || TG == 21) && !stage_tables_on()) && !(kTqType<TG> && !tq_stage_on());
+#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+        // iq_sub64_on: the 64-call rows of n_embd 2048 (the same 32-column blocks, row_dot2_80_sub16's 64-dot form)
+        if constexpr (kSub64Gu<TG> && kStageIqGrid<TG>) {
+            if (iq_sub64_gu(L)) {
+                if (stage) native_gu_swiglu_kernel<TG, true, 64><<<grid, 512, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
+                else native_gu_swiglu_kernel<TG, false, 64><<<grid, 512, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
+                return true;
+            }
+        }
+#endif
+        if (L.n_embd != 2560) return false;
         // the 16-lane rows assume 80 dots a row (as launch_gu): the 256-value K-quants and the APR trellis types (TQ2_T /
         // TQK6 gate/up: qk 128, ipb 8) have 160 at n_embd 2560 and take launch_gu's full-warp multi kernel.  Gyro-S (TQK6
         // gate/up) went through here on every 12.0 card from 147-verify on: half of each gate/up row, looping answers.
         if ((L.n_embd / Fmt<TG>::qk) * Fmt<TG>::ipb != 80) return false;
-        const dim3 grid((unsigned) (L.n_ff / 32), (unsigned) gy);
-        bool stage = false;
-        if constexpr (kStageIqGrid<TG>) stage = g_stage_grid && !((TG == 18 || TG == 21) && !stage_tables_on()) && !(kTqType<TG> && !tq_stage_on());
         if constexpr (kStageIqGrid<TG>) {
             if (stage) native_gu_swiglu_kernel<TG, true><<<grid, 512, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
             else native_gu_swiglu_kernel<TG, false><<<grid, 512, 0, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq);
@@ -282,6 +318,18 @@ void launch_down(dim3 grid, cudaStream_t s, const unsigned long long* grp_ptr, c
         }
         else native_down_multi_kernel<TD, true, false><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
     }
+#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+    else if constexpr (kSub64Down<TD>) {   // iq_sub64_on: the 16-call rows (FF 512) as 8-lane rows; the grid has 32 rows a block
+        if (iq_sub64_d(L)) {
+            if (g_stage_grid && !((TD == 18 || TD == 21) && !stage_tables_on()))
+                native_down_multi_kernel<TD, true, true, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+            else
+                native_down_multi_kernel<TD, true, false, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+        }
+        else if (g_no_sub16_gu) native_down_multi_kernel<TD, false><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+        else native_down_multi_kernel<TD, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
+    }
+#endif
     else if (g_no_sub16_gu) native_down_multi_kernel<TD, false><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
     else native_down_multi_kernel<TD, true><<<grid, 256, 0, s>>>(grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);
 }

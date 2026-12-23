@@ -80,6 +80,9 @@ template<int TY> inline bool split_off() {
 template<int TY> inline constexpr bool kTqType = (TY == 144 || TY == 145 || TY == 146);
 // the trellis types stage their int8 codebook (4 KB) too, but only where it pays: tq_stage_on() below (compute capability 6.0)
 template<int TY> inline constexpr bool kStageIqGrid = (TY == 16 || TY == 17 || TY == 18 || TY == 19 || TY == 21 || TY == 22 || TY == 29 || kTqType<TY>);
+// the gate/up and down types of the n_embd 2048 / FF 512 sub-warp rows (iq_sub64_on: ISTA-DASLab's GSQ-RCO Qwen4 GGUFs)
+template<int TY> inline constexpr bool kSub64Gu = (TY == 16 || TY == 17 || TY == 18 || TY == 19 || TY == 21 || TY == 22 || TY == 29);
+template<int TY> inline constexpr bool kSub64Down = (TY == 16 || TY == 17 || TY == 18 || TY == 21 || TY == 22);
 
 // LDS-only barrier (#3259, bsorensen110): the staging barriers of the grid / activation tables need the shared-memory stores to be
 // visible, not a global-memory fence; on gfx12 __syncthreads() is s_wait_loadcnt_dscnt 0; s_barrier; global_inv scope:SCOPE_SE.
@@ -87,7 +90,7 @@ __device__ __forceinline__ void iq_sync_lds() {
 #if defined(__gfx1200__) || defined(__gfx1201__)
     asm volatile("s_wait_dscnt 0x0\n\ts_barrier_signal -1\n\ts_barrier_wait -1" ::: "memory");
 #elif STRATA_IQ_W32 && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || \
-      defined(__gfx1150__) || defined(__gfx1151__))
+      defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__))
     strata::kernels::hip_unsloth::hip_lds_barrier();
 #else
     __syncthreads();   // every other target keeps the full barrier (the other HIP targets were not run for this change)
@@ -273,6 +276,13 @@ template<> struct Split<18> {   // IQ3_XXS
             const uint32_t s8 = iq_ksigns8(aux32 >> (7 * l0 / 2));
             r.g[l0 + 0] = iq_sign_negate4((uint32_t) grid_pos.x, s8);
             r.g[l0 + 1] = iq_sign_negate4((uint32_t) grid_pos.y, s8 >> 4);
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 1200
+            // Every iq3xxs_grid byte is >= 4, so SWAR negation is exact (same bytes as __vcmpne4 / __vsub4 and staged
+            // sign-mask tables). Guarded to < sm_120 because CUDA 13.2 adds a 24 B stack spill on sm_120/sm_121.
+            const uint32_t v = (aux32 >> (7 * l0 / 2)) & 0x7Fu;
+            const uint32_t s = v | ((__popc(v) & 1u) << 7);
+            r.g[l0 + 0] = iq2_swar_neg((uint32_t) grid_pos.x, s);
+            r.g[l0 + 1] = iq2_swar_neg((uint32_t) grid_pos.y, s >> 4);
 #else
             if constexpr (STAGE_GRID) {
                 // The staged tables hold one mask per 7-bit sign field; bit 7 of the field is the next group's
@@ -331,6 +341,12 @@ template<> struct Split<21> {   // IQ3_S
 #if STRATA_IQ_W32
             r.g[l0 + 0] = iq_sign_negate4((uint32_t) grid_pos.x, signs_packed_8[l0 / 2]);
             r.g[l0 + 1] = iq_sign_negate4((uint32_t) grid_pos.y, signs_packed_8[l0 / 2] >> 4);
+#elif defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 1200
+            // Every iq3s_grid byte is odd, so SWAR negation is exact (same bytes as __vcmpne4 / __vsub4 and staged
+            // sign-mask tables). Guarded to < sm_120 because CUDA 13.2 adds a 24 B stack spill on sm_120/sm_121.
+            const uint32_t sb = signs_packed_8[l0 / 2];
+            r.g[l0 + 0] = iq2_swar_neg((uint32_t) grid_pos.x, sb);
+            r.g[l0 + 1] = iq2_swar_neg((uint32_t) grid_pos.y, sb >> 4);
 #else
             if constexpr (STAGE_GRID) {
                 // The staged tables hold the byte masks of a sign byte's bits 0-3 and 4-7; every iq3s_grid byte is
@@ -952,9 +968,12 @@ __device__ __forceinline__ void row_dot_40_sub8(const uint8_t* row, const block_
 // 8-lane sub-warp row dot for K = nb * ipb == 20 (TD == 40, NVFP4 with n_ff == 640): 4 rows per warp (32 rows per
 // 256-thread block).  Bitwise row_dot_multi's tree: warp_sum adds lane i + 16 (terms k and k + 16; lanes 20-31 hold
 // +0) then i + 8, then 4, 2, 1 - so lane t here takes k = t (+ k = t + 16 for t < 4, else + 0) and k = t + 8 (+ 0).
-template<int TY, int NC, bool EXACT_N = false, int NITEMS = 20>
+// NITEMS = 16 (n_ff 512: NVFP4, and the IQ down rows of iq_sub64_on) drops the k = t + 16 term; STAGE_GRID reads the
+// codebook from s_grid (stage_iq_grid's layout), as row_dot_80_sub16.
+template<int TY, int NC, bool EXACT_N = false, int NITEMS = 20, bool STAGE_GRID = false>
 __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_q8_1* x, const int (&off)[NC], int n,
-                                                int t, float (&s)[NC], const short2* __restrict__ q2u = nullptr) {
+                                                int t, float (&s)[NC], const short2* __restrict__ q2u = nullptr,
+                                                const uint32_t* __restrict__ s_grid = nullptr) {
     using F = Fmt<TY>;
     using S = Split<TY>;
     auto app = [&](const typename S::W& w, int c, int kbx, int iqs) -> float {
@@ -968,7 +987,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
     for (int c = 0; c < NC; ++c) s[c] = 0.0f;
     {
         const int k = t, kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
-        const typename S::W w = S::load(row, kbx, iqs);
+        const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) s[c] += app(w, c, kbx, iqs);
@@ -979,7 +998,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
     if constexpr (NITEMS > 16) {
         if (t < 4) {
             const int k = t + 16, kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
-            const typename S::W w = S::load(row, kbx, iqs);
+            const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll
             for (int c = 0; c < NC; ++c)
                 if (EXACT_N || c < n) s16[c] += app(w, c, kbx, iqs);
@@ -990,7 +1009,7 @@ __device__ __forceinline__ void row_dot_20_sub8(const uint8_t* row, const block_
     for (int c = 0; c < NC; ++c) s8[c] = 0.0f;
     {
         const int k = t + 8, kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
-        const typename S::W w = S::load(row, kbx, iqs);
+        const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll
         for (int c = 0; c < NC; ++c)
             if (EXACT_N || c < n) s8[c] += app(w, c, kbx, iqs);
@@ -1039,14 +1058,16 @@ __device__ __forceinline__ void row_dot_20_sub16(const uint8_t* row, const block
 
 // 16-lane sub-warp row dot for K = nb * ipb == 80 (all kSplit gate/up formats with n_embd == 2560):
 // 2 rows per warp (16 rows per 256-thread block), 100% active lanes, bitwise identical addition tree to row_dot_multi.
-template<int TY, int NC, bool EXACT_N = false, bool STAGE_GRID = false>
+// NITEMS = 64 (n_embd 2048, iq_sub64_on): lane t takes k = t, t + 32 and k = t + 16, t + 48 - the same tree for 64 dots.
+template<int TY, int NC, bool EXACT_N = false, bool STAGE_GRID = false, int NITEMS = 80>
 __device__ __forceinline__ void row_dot_80_sub16(const uint8_t* row, const block_q8_1* x, const int (&off)[NC], int n,
                                                  int t, float (&s)[NC], const uint32_t* __restrict__ s_grid = nullptr) {
+    static_assert(NITEMS == 80 || NITEMS == 64, "row_dot_80_sub16: 80 or 64 dots a row");
     using F = Fmt<TY>;
     using S = Split<TY>;
 #pragma unroll
     for (int c = 0; c < NC; ++c) s[c] = 0.0f;
-    for (int k = t; k < 80; k += 32) {
+    for (int k = t; k < NITEMS; k += 32) {
         const int kbx = k / F::ipb, iqs = F::step * (k % F::ipb);
         const typename S::W w = S::template load<STAGE_GRID>(row, kbx, iqs, s_grid);
 #pragma unroll

@@ -62,15 +62,29 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
         // (decided once per device: this runs per layer when decode is not captured)
         const bool max4 = ct <= 4 && gr_down_max4();
         if (staged) {
+#if !defined(__HIPCC__)
+            // GB10 (sm_121): 1-warp-per-block streaming-weight down kernel (0 smem, 324 blocks, bitwise identical).
+            // Beats gr_down_staged_kernel by -18% (T=2), -10% (T=3), -35% (T=5), -21% (T=6); T=4 keeps staged TG=2.
+            if (exact_t && gb10_gr_down_w1_on() && (ct == 1 || ct == 2 || ct == 3 || ct == 5 || ct == 6)) {
+                const unsigned w1_grid = (unsigned) (LR + (c.a[0].w_inject != nullptr ? HC : 0));
+                if (ct == 1) gr_down_w1_cs_kernel<1, 4><<<w1_grid, 32, 0, st>>>(c);
+                else if (ct == 2) gr_down_w1_cs_kernel<2, 2><<<w1_grid, 32, 0, st>>>(c);
+                else if (ct == 3) gr_down_w1_cs_kernel<3, 2><<<w1_grid, 32, 0, st>>>(c);
+                else if (ct == 5) gr_down_w1_cs_kernel<5, 2><<<w1_grid, 32, 0, st>>>(c);
+                else gr_down_w1_cs_kernel<6, 2><<<w1_grid, 32, 0, st>>>(c);
+            } else
+#endif
             // #783 PR-g (stuchapin909): a launch of exactly ct <= 6 tokens is its own instantiation, the loop bounds
             // are compile-time (the same sums in the same order); STRATA_NO_MULTI_GR=1 keeps the generic kernels
+            {
             const int tg = down_tg(ct);
             if (exact_t && tg > 0 && tg < ct) {
                 const dim3 grid(DOWN_BLOCKS + 1, (unsigned) (ct / tg));
                 const size_t sm_g = (size_t) tg * per_tok;
                 if (tg == 1) gr_down_staged_kernel<1, true><<<grid, THREADS, sm_g, st>>>(c);
                 else if (tg == 2) gr_down_staged_kernel<2, true><<<grid, THREADS, sm_g, st>>>(c);
-                else gr_down_staged_kernel<3, true><<<grid, THREADS, sm_g, st>>>(c);
+                else if (tg == 3) gr_down_staged_kernel<3, true><<<grid, THREADS, sm_g, st>>>(c);
+                else gr_down_staged_kernel<4, true><<<grid, THREADS, sm_g, st>>>(c);
             } else
             if (exact_t && ct == 1) gr_down_staged_kernel<1, true><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
             else if (exact_t && ct == 2) gr_down_staged_kernel<2, true><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
@@ -80,6 +94,7 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
             else if (exact_t && ct == 6) gr_down_staged_kernel<6, true><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
             else if (max4) gr_down_staged_kernel<4><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
             else gr_down_staged_kernel<><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
+            }
         } else if (tv == (N / 2)) {
             if (q8w) {   // STRATA_HC_REQ8
                 if (max4) gr_down_multi_kernel<(N / 2), 4, true><<<DOWN_BLOCKS + 1, THREADS, smem, st>>>(c);
@@ -137,14 +152,28 @@ void launch_multi(const GrMulti& m, int variant, cudaStream_t st, unsigned long 
             default: gr_up_multi_kernel<kFusedGrMaxT, false, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
         }
     } else if (n_tok >= 3 && up75_on()) {   // T 1-2: gr_up_multi_kernel is as fast or faster (fused_gr_bench, cold)
-        switch (no_multi_gr ? kFusedGrMaxT : n_tok) {
-            case 1: gr_up75_kernel<1, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            case 2: gr_up75_kernel<2, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            case 3: gr_up75_kernel<3, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            case 4: gr_up75_kernel<4, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            case 5: gr_up75_kernel<5, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            case 6: gr_up75_kernel<6, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
-            default: gr_up75_kernel<kFusedGrMaxT, false><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+        if constexpr (LR == 256) {
+            switch (no_multi_gr ? 0 : n_tok) {
+                case 1: gr_up75_kernel<1, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 2: gr_up75_kernel<2, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 3: gr_up75_kernel<3, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 4: gr_up75_kernel<4, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 5: gr_up75_kernel<5, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 6: gr_up75_kernel<6, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 7: gr_up75_kernel<7, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 8: gr_up75_kernel<8, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                default: gr_up75_kernel<kFusedGrMaxT, false><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+            }
+        } else {
+            switch (no_multi_gr ? kFusedGrMaxT : n_tok) {
+                case 1: gr_up75_kernel<1, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 2: gr_up75_kernel<2, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 3: gr_up75_kernel<3, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 4: gr_up75_kernel<4, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 5: gr_up75_kernel<5, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                case 6: gr_up75_kernel<6, true><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+                default: gr_up75_kernel<kFusedGrMaxT, false><<<UPM_BLOCKS, THREADS, 0, st>>>(m); break;
+            }
         }
     } else
     switch (no_multi_gr ? kFusedGrMaxT : n_tok) {

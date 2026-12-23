@@ -75,7 +75,8 @@ __global__ void __launch_bounds__(THREADS) gr_down_q8_fast_kernel(GrMulti m, flo
 #if STRATA_GR_FAST_SSP_LOCKED
                 ssp[k] = gr_ssp4_locked(r);   // locked FMA order: NVVM must not re-contract or re-fold ssp[k] into the chain across CUDA toolkits; this runs once per thread (Q8_KC / 4 <= THREADS), so = matches the q4 and soa128 down kernels
 #else
-                ssp[k] += gr_ssp4_released(r);   // CUDA <= 13.1 / HIP: the released order (see STRATA_GR_FAST_SSP_LOCKED)
+                if constexpr (GR_SSP_X_FIRST && T == 2) ssp[k] += gr_ssp4_locked(r, true);
+                else ssp[k] += gr_ssp4_released(r);
 #endif
                 *reinterpret_cast<float4*>(&xs[k][4 * t]) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
             }
@@ -224,7 +225,7 @@ gr_down_q8_nospill_kernel(GrMulti m, float* __restrict__ part, float* __restrict
                             r.x = fmaf(b.x, gwk[j], r.x); r.y = fmaf(b.y, gwk[j], r.y);
                             r.z = fmaf(b.z, gwk[j], r.z); r.w = fmaf(b.w, gwk[j], r.w);
                         }
-                        if (rg == 0) ssp[k] = fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.x, r.x, __fmul_rn(r.y, r.y))));
+                        if (rg == 0) ssp[k] = gr_ssp4_locked(r, GR_SSP_X_FIRST && T == 2);
                         *reinterpret_cast<float4*>(&xs[k][4 * t]) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
                     }
                 }

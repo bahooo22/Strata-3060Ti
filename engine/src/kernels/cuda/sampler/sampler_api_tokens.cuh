@@ -61,7 +61,7 @@ bool sample_tokens_slots(const float* logits, int n_vocab, const SamplerSlotRow*
     if (n_blocks > kSplitMaxBlocks) return false;
     for (int i = 0; i < n_rows; ++i) {
         const auto& r = rows[i];
-        if (r.logits_row < 0 || r.out_idx < 0 || r.params.greedy || r.params.temperature <= 0.0f ||
+        if (r.logits_row < 0 || r.out_idx < 0 || r.params.greedy || sampler_temperature_greedy(r.params.temperature) ||
             (r.params.penalty_last_n > 0 && (!r.history || r.history_len <= 0))) return false;
     }
     const size_t entries = (size_t) n_rows * n_blocks * kSelMax;
@@ -94,7 +94,7 @@ void sample_tokens(const float* logits, int n_tokens, int n_vocab, const int* hi
     const unsigned shmem = (history != nullptr && history_len > 0 && p.penalty_last_n > 0)
                                ? (unsigned) ((n_vocab + 31) / 32) * sizeof(unsigned)   // the penalty bitmap
                                : 0;
-    if (p.greedy || p.temperature <= 0.0f) {
+    if (p.greedy || sampler_temperature_greedy(p.temperature)) {   // (a NaN or tiny temperature too: kSamplerMinTemperature)
         // Without penalties (shmem == 0: no window) on sm_90+, a cluster of CTAs per token - the same token; see
         // `sampler_greedy_cluster_kernel`.  STRATA_ARGMAX_MULTI=0: always the one-block kernel.
         static const bool multi = [] {

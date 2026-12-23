@@ -556,7 +556,6 @@ int main(int argc,char** argv) {
     ok &= test_fused_q8_epilogues();
     ok &= test_mqa16_and_256k_dsa_topk();
     ok &= test_mqa_tiled_tc_parity();
-    ok &= test_peer_direct_signal_mxfp4();
     ok &= test_q8_1_subnormal_zero();
     ok &= test_mxfp4_w1_grouped_non_mult16();
     ok &= test_router_topk_nonfinite_logits();
@@ -580,6 +579,7 @@ int main(int argc,char** argv) {
     ok &= test_rollback_copy();
     ok &= test_prefix_split_pos();
     ok &= test_decode_serve_path();
+    ok &= test_peer_direct_signal_mxfp4();
     std::printf("ALL UNIT TESTS: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

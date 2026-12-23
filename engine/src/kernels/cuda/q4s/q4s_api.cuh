@@ -143,6 +143,60 @@ void q4s_expert_grouped(const unsigned long long* grp_ptr, const int32_t* grp_st
     const int gy = static_cast<int>((grid_groups > 0 && grid_groups < cap_groups) ? grid_groups : cap_groups);
     const int cap_g = static_cast<int>(cap_groups);
 
+#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && defined(STRATA_RTX30_CUDA)
+    if (q4s_dp4a_decode_enabled(dev) && n_embd <= 2048 && n_ff <= 2048 &&
+        (n_embd & 255) == 0 && (n_ff & 127) == 0) {
+        const size_t dn_xs_off = ((static_cast<size_t>(cap_entries) * static_cast<size_t>(n_ff)) + 255u) & ~size_t(255);
+        // Stage 1: gu = W_gu . xr_f32 (zero-I2F dp4a, 2 rows/warp)
+        {
+            const dim3 grid((2 * n_ff + 7) / 8, gy);
+            k_q4s_grouped_dp4a<false><<<grid, 128, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, ent_dst, ent_tok,
+                xr_f32, 0, gu_scratch, 2 * n_ff, n_embd, e8p, trit);
+        }
+        // Stage 2: fused SwiGLU / S_xd -> FWHT-128 -> int8 + scale into act_scratch
+        {
+            const int nwarps = std::min(8, std::max(1, n_ff / 128));
+            k_q4s_grouped_act_dp4a<<<gy, nwarps * 32, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, gu_scratch, act_scratch, dn_xs_off, n_ff);
+        }
+        // Stage 3: out[ent_dst[e]] = W_dn . a_q8[e] (zero-I2F dp4a, 2 rows/warp)
+        {
+            const dim3 grid((n_embd + 7) / 8, gy);
+            k_q4s_grouped_dp4a<true><<<grid, 128, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, ent_dst, ent_tok,
+                act_scratch, dn_xs_off, out_f32, n_embd, n_ff, e8p, trit);
+        }
+        return;
+    }
+#endif
+
+#if defined(STRATA_USE_HIP) || defined(__HIPCC__)
+    // RDNA4 (gfx12) dedicated HIP-Graph-capturable TB=8 LDS sdot4 decode/verify path (strictly isolated from gfx11/gfx103x).
+    if (!q4s_force_exact_env() && q4s_r97_sdot4_env_enabled() && q4s_hw_arch_mode(dev) == 3 &&
+        n_embd <= 2048 && n_ff <= 2048 && (n_embd & 255) == 0 && (n_ff & 127) == 0) {
+        const size_t dn_xs_off = ((static_cast<size_t>(cap_entries) * static_cast<size_t>(n_ff)) + 255u) & ~size_t(255);
+        {
+            const dim3 grid((2 * n_ff + 7) / 8, gy);
+            k_q4s_grouped_sdot4_r97<false><<<grid, 128, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, ent_dst, ent_tok,
+                xr_f32, 0, gu_scratch, 2 * n_ff, n_embd, e8p, trit);
+        }
+        {
+            const int nwarps = std::min(8, std::max(1, n_ff / 128));
+            k_q4s_grouped_act_i8_r97<<<gy, nwarps * 32, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, gu_scratch, act_scratch, dn_xs_off, n_ff);
+        }
+        {
+            const dim3 grid((n_embd + 7) / 8, gy);
+            k_q4s_grouped_sdot4_r97<true><<<grid, 128, 0, s>>>(
+                grp_ptr, grp_start, n_groups_dev, cap_g, ent_dst, ent_tok,
+                act_scratch, dn_xs_off, out_f32, n_embd, n_ff, e8p, trit);
+        }
+        return;
+    }
+#endif
+
     // Stage 1: gu = W_gu . xr_f32
     {
         const dim3 grid((2 * n_ff + 3) / 4, gy);
@@ -184,14 +238,26 @@ void q4s_prefill_prep_x(const float* xr_f32, int n_tok, int n_embd, void* stream
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) return;
     if (!q4s_prefill_tc_available(dev)) return;
+    const int hw_mode = q4s_hw_arch_mode(dev);
     Q4sPrefillWork& w = g_pf_work[dev & (kMaxDevices - 1)];
     std::lock_guard<std::mutex> lk(w.mu);
     const size_t elems = static_cast<size_t>(n_tok) * static_cast<size_t>(n_embd);
-    if (!w.ensure_split_gu(elems)) return;
     const size_t n_groups = elems / 64;
     const unsigned blocks = static_cast<unsigned>((n_groups + 7) / 8);
-    k_q4s_hw_split_act<<<blocks, 256, 0, static_cast<cudaStream_t>(stream)>>>(
-        xr_f32, n_groups, w.xh_gu, w.xl_gu, w.xs_gu);
+    if (((hw_mode == 1 || hw_mode == 3) && q4s_hw_i8_enabled()) || (hw_mode == 2 && q4s_rdna2_sdot4_enabled())) {
+        if (!w.ensure_i8_gu(elems)) return;
+        k_q4s_hw_quant_i8<<<blocks, 256, 0, static_cast<cudaStream_t>(stream)>>>(
+            xr_f32, n_groups, w.xq_gu, w.xqs_gu);
+        return;
+    }
+    if (!w.ensure_split_gu(elems)) return;
+    if (hw_mode == 2) {
+        k_q4s_rdna2_act_f16<<<blocks, 256, 0, static_cast<cudaStream_t>(stream)>>>(
+            xr_f32, n_groups, w.xh_gu, w.xs_gu);
+    } else {
+        k_q4s_hw_split_act<<<blocks, 256, 0, static_cast<cudaStream_t>(stream)>>>(
+            xr_f32, n_groups, w.xh_gu, w.xl_gu, w.xs_gu);
+    }
 #else
     if (n_tok <= 0 || n_embd <= 0) return;
     int dev = 0;
@@ -253,12 +319,19 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
     const uint32_t dm = (dn_code_mask & kAllCodesMask) ? (dn_code_mask & kAllCodesMask) : kAllCodesMask;
 
     bool use_tc = false;
+#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+    bool use_hmma_4p8c = false;
+#endif
 #ifdef STRATA_RTX30_CUDA
     bool use_i8_tc = false;
 #endif  // STRATA_RTX30_CUDA
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
     const int cc = g_dev[slot].cc.load(std::memory_order_acquire);
-    if (!force_exact && !q4s_force_exact_env() && n_entries >= 32 && q4s_prefill_tc_available(dev)) {
+    if (!force_exact && !q4s_force_exact_env() && n_entries >= 64 && q4s_hmma_4p8c_enabled(dev) &&
+        (n_embd % hmma_grouped::kKS == 0) && (n_ff % hmma_grouped::kKS == 0)) {
+        use_tc = true;
+        use_hmma_4p8c = true;
+    } else if (!force_exact && !q4s_force_exact_env() && n_entries >= 32 && q4s_prefill_tc_available(dev)) {
         const size_t gu_elems = static_cast<size_t>(n_tok) * static_cast<size_t>(n_embd);
         const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
 #ifdef STRATA_RTX30_CUDA
@@ -283,16 +356,42 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
         }
     }
 #else
-    // HIP gfx11 / gfx12: the WMMA tile (same split buffers and tile lists as the CUDA Tensor-Core path)
+    // HIP: gfx12 (RDNA4, mode 3) dedicated 128x64 INT8 WMMA; gfx11 (RDNA3/3.5, mode 1) 64x64/64x32 INT8 WMMA;
+    //      gfx1030/1031/1032 (RDNA2, mode 2) INT8 sdot4 (or fdot2 if STRATA_Q4S_RDNA2_SDOT4=0).
+    int hip_hw_mode = 0;
+    bool hip_use_i8 = false;
+    bool hip_use_r2_sdot4 = false;
     if (!force_exact && n_entries >= 32 && q4s_prefill_tc_available(dev)) {
+        hip_hw_mode = q4s_hw_arch_mode(dev);
         const size_t gu_elems = static_cast<size_t>(n_tok) * static_cast<size_t>(n_embd);
         const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
-        if (w.ensure_split_gu(gu_elems) && w.ensure_split_dn(dn_elems)) {
+        if ((hip_hw_mode == 1 || hip_hw_mode == 3) && q4s_hw_i8_enabled() && w.ensure_i8_gu(gu_elems) && w.ensure_i8_dn(dn_elems)) {
+            use_tc = true;
+            hip_use_i8 = true;
+            if (prep_x) {
+                const size_t ng = gu_elems / 64;
+                k_q4s_hw_quant_i8<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    xr_f32, ng, w.xq_gu, w.xqs_gu);
+            }
+        } else if (hip_hw_mode == 2 && q4s_rdna2_sdot4_enabled() && w.ensure_i8_gu(gu_elems) && w.ensure_i8_dn(dn_elems)) {
+            use_tc = true;
+            hip_use_r2_sdot4 = true;
+            if (prep_x) {
+                const size_t ng = gu_elems / 64;
+                k_q4s_hw_quant_i8<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    xr_f32, ng, w.xq_gu, w.xqs_gu);
+            }
+        } else if (w.ensure_split_gu(gu_elems) && w.ensure_split_dn(dn_elems)) {
             use_tc = true;
             if (prep_x) {
                 const size_t ng = gu_elems / 64;
-                k_q4s_hw_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
-                    xr_f32, ng, w.xh_gu, w.xl_gu, w.xs_gu);
+                if (hip_hw_mode == 2) {
+                    k_q4s_rdna2_act_f16<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                        xr_f32, ng, w.xh_gu, w.xs_gu);
+                } else {
+                    k_q4s_hw_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                        xr_f32, ng, w.xh_gu, w.xl_gu, w.xs_gu);
+                }
             }
         }
     }
@@ -312,52 +411,87 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
             ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit);
     } else {
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
-        k_q4s_build_tiles<<<1, 256, 0, s>>>(
-            grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/0, /*by_code=*/1,
-            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp);
-        const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
-#ifdef STRATA_RTX30_CUDA
-        if (use_i8_tc) {
-            if (gm & (1u << 1)) launch_tc_i8_code<1, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 3)) launch_tc_i8_code<3, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 4)) launch_tc_i8_code<4, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 5)) launch_tc_i8_code<5, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 6)) launch_tc_i8_code<6, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 7)) launch_tc_i8_code<7, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-            if (gm & (1u << 8)) launch_tc_i8_code<8, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+        if (use_hmma_4p8c) {
+            k_q4s_build_tiles<<<1, 256, 0, s>>>(
+                grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/0, /*by_code=*/3,
+                max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp);
+            const int max_tiles_hmma = n_entries / hmma_grouped::kMCap + n_groups + 1;
+            if (gm & (1u << 1)) launch_hmma_4p8c_code<1, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 2)) launch_hmma_4p8c_code<2, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 3)) launch_hmma_4p8c_code<3, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 4)) launch_hmma_4p8c_code<4, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 5)) launch_hmma_4p8c_code<5, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 6)) launch_hmma_4p8c_code<6, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 7)) launch_hmma_4p8c_code<7, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 8)) launch_hmma_4p8c_code<8, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
         } else {
+            k_q4s_build_tiles<<<1, 256, 0, s>>>(
+                grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/0, /*by_code=*/2,
+                max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp);
+            const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
+#ifdef STRATA_RTX30_CUDA
+            if (use_i8_tc) {
+                if (gm & (1u << 1)) launch_tc_i8_code<1, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 2)) launch_tc_i8_code<2, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 3)) launch_tc_i8_code<3, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 4)) launch_tc_i8_code<4, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 5)) launch_tc_i8_code<5, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 6)) launch_tc_i8_code<6, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 7)) launch_tc_i8_code<7, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 8)) launch_tc_i8_code<8, false>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            } else {
+                if (gm & (1u << 1)) launch_tc_code<1, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 2)) launch_tc_code<2, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 3)) launch_tc_code<3, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 4)) launch_tc_code<4, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 5)) launch_tc_code<5, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 6)) launch_tc_code<6, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 7)) launch_tc_code<7, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+                if (gm & (1u << 8)) launch_tc_code<8, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            }
+#else  // not STRATA_RTX30_CUDA: the base text
             if (gm & (1u << 1)) launch_tc_code<1, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            if (gm & (1u << 2)) launch_tc_code<2, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 3)) launch_tc_code<3, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 4)) launch_tc_code<4, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 5)) launch_tc_code<5, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 6)) launch_tc_code<6, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 7)) launch_tc_code<7, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
             if (gm & (1u << 8)) launch_tc_code<8, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        }
-#else  // not STRATA_RTX30_CUDA: the base text
-        if (gm & (1u << 1)) launch_tc_code<1, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 3)) launch_tc_code<3, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 4)) launch_tc_code<4, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 5)) launch_tc_code<5, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 6)) launch_tc_code<6, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 7)) launch_tc_code<7, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        if (gm & (1u << 8)) launch_tc_code<8, false>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
 #endif  // STRATA_RTX30_CUDA
-        if (gm & (1u << 2)) {
-            const dim3 grid((2 * n_ff + 3) / 4, max_tiles_s);
-            k_q4s_scalar_tile<false><<<grid, 128, 0, s>>>(
-                grp_ptr, grp_start, w.tile_g + 2 * max_tiles_s, w.tile_j + 2 * max_tiles_s, w.code_ntiles + 2,
-                ent_dst, ent_tok, xr_f32, gu_scratch, 2 * n_ff, n_embd, e8p, trit);
         }
 #else
+        const int hip_tn = (hip_use_i8 && n_entries >= (hip_hw_mode == 3 ? 512 : 2048)) ? 64 : kTcN;
         k_q4s_build_tiles<<<1, 256, 0, s>>>(
             grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/0, /*by_code=*/1,
-            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp);
-        const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
+            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, w.ent_grp, hip_tn);
+        const int max_tiles_tc = n_entries / hip_tn + n_groups + 1;
+        if (hip_use_i8 && hip_hw_mode == 3) {
+#define Q4S_HWI8_R97_GU(CC) \
+            if (gm & (1u << CC)) launch_hw_i8_r97_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, hip_tn, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            Q4S_HWI8_R97_GU(1) Q4S_HWI8_R97_GU(3) Q4S_HWI8_R97_GU(4) Q4S_HWI8_R97_GU(5) Q4S_HWI8_R97_GU(6) Q4S_HWI8_R97_GU(7) Q4S_HWI8_R97_GU(8)
+#undef Q4S_HWI8_R97_GU
+        } else if (hip_use_i8) {
+#define Q4S_HWI8_GU(CC) \
+            if (gm & (1u << CC)) launch_hw_i8_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, hip_tn, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            Q4S_HWI8_GU(1) Q4S_HWI8_GU(3) Q4S_HWI8_GU(4) Q4S_HWI8_GU(5) Q4S_HWI8_GU(6) Q4S_HWI8_GU(7) Q4S_HWI8_GU(8)
+#undef Q4S_HWI8_GU
+        } else if (hip_use_r2_sdot4) {
+#define Q4S_R2I8_GU(CC) \
+            if (gm & (1u << CC)) launch_rdna2_sdot4_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_gu, w.xqs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            Q4S_R2I8_GU(1) Q4S_R2I8_GU(3) Q4S_R2I8_GU(4) Q4S_R2I8_GU(5) Q4S_R2I8_GU(6) Q4S_R2I8_GU(7) Q4S_R2I8_GU(8)
+#undef Q4S_R2I8_GU
+        } else if (hip_hw_mode == 2) {
+#define Q4S_R2_GU(CC) \
+            if (gm & (1u << CC)) launch_rdna2_fdot2_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            Q4S_R2_GU(1) Q4S_R2_GU(3) Q4S_R2_GU(4) Q4S_R2_GU(5) Q4S_R2_GU(6) Q4S_R2_GU(7) Q4S_R2_GU(8)
+#undef Q4S_R2_GU
+        } else {
 #define Q4S_HW_GU(CC) \
-        if (gm & (1u << CC)) launch_hw_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
-        Q4S_HW_GU(1) Q4S_HW_GU(3) Q4S_HW_GU(4) Q4S_HW_GU(5) Q4S_HW_GU(6) Q4S_HW_GU(7) Q4S_HW_GU(8)
+            if (gm & (1u << CC)) launch_hw_code<CC, false>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_gu, w.xl_gu, w.xs_gu, gu_scratch, 2 * n_ff, n_embd, e8p, trit, s);
+            Q4S_HW_GU(1) Q4S_HW_GU(3) Q4S_HW_GU(4) Q4S_HW_GU(5) Q4S_HW_GU(6) Q4S_HW_GU(7) Q4S_HW_GU(8)
 #undef Q4S_HW_GU
+        }
         if (gm & (1u << 2)) {
             const dim3 grid((2 * n_ff + 3) / 4, max_tiles_s);
             k_q4s_scalar_tile<false><<<grid, 128, 0, s>>>(
@@ -367,7 +501,15 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
 #endif
     }
 
-    // ---------------- Stage 2: SwiGLU / S_xd + FWHT-128 ----------------
+    // ---------------- Stage 2: SwiGLU / S_xd + FWHT-128 (+ fused INT8 quant on HIP when code 2 absent) ----------------
+#if defined(STRATA_USE_HIP) || defined(__HIPCC__)
+    const bool hip_fused_act_i8 = use_tc && (hip_use_i8 || hip_use_r2_sdot4) && ((dm & (1u << 2)) == 0);
+    if (hip_fused_act_i8) {
+        const int nwarps = std::min(8, std::max(1, n_ff / 128));
+        k_q4s_prefill_act_i8<<<n_entries, nwarps * 32, 0, s>>>(
+            grp_ptr, w.ent_grp, n_entries, gu_scratch, w.xq_dn, w.xqs_dn, n_ff);
+    } else
+#endif
     {
         const int nwarps = std::min(8, std::max(1, n_ff / 128));
         k_q4s_prefill_act<<<n_entries, nwarps * 32, 0, s>>>(
@@ -382,70 +524,115 @@ void q4s_prefill_grouped(const unsigned long long* grp_ptr, const int32_t* grp_s
             ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit);
     } else {
 #if !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
-        const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
-        const size_t ng = dn_elems / 64;
-#ifdef STRATA_RTX30_CUDA
-        if (use_i8_tc) {
-            k_q4s_quant_act_i8<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
-                act_scratch, ng, w.xq_dn, w.xqs_dn);
+        if (use_hmma_4p8c) {
+            k_q4s_build_tiles<<<1, 256, 0, s>>>(
+                grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/1, /*by_code=*/3,
+                max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, nullptr);
+            const int max_tiles_hmma = n_entries / hmma_grouped::kMCap + n_groups + 1;
+            if (dm & (1u << 1)) launch_hmma_4p8c_code<1, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 2)) launch_hmma_4p8c_code<2, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 3)) launch_hmma_4p8c_code<3, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 4)) launch_hmma_4p8c_code<4, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 5)) launch_hmma_4p8c_code<5, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 6)) launch_hmma_4p8c_code<6, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 7)) launch_hmma_4p8c_code<7, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 8)) launch_hmma_4p8c_code<8, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_hmma, ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit, s);
         } else {
+            const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
+            const size_t ng = dn_elems / 64;
+#ifdef STRATA_RTX30_CUDA
+            if (use_i8_tc) {
+                k_q4s_quant_act_i8<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    act_scratch, ng, w.xq_dn, w.xqs_dn);
+            } else {
+                k_q4s_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    act_scratch, ng, w.xh_dn, w.xl_dn, w.xs_dn);
+            }
+#else  // not STRATA_RTX30_CUDA: the base text
             k_q4s_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
                 act_scratch, ng, w.xh_dn, w.xl_dn, w.xs_dn);
-        }
-#else  // not STRATA_RTX30_CUDA: the base text
-        k_q4s_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
-            act_scratch, ng, w.xh_dn, w.xl_dn, w.xs_dn);
 #endif  // STRATA_RTX30_CUDA
-        k_q4s_build_tiles<<<1, 256, 0, s>>>(
-            grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/1, /*by_code=*/1,
-            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, nullptr);
-        const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
+            k_q4s_build_tiles<<<1, 256, 0, s>>>(
+                grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/1, /*by_code=*/2,
+                max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, nullptr);
+            const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
 #ifdef STRATA_RTX30_CUDA
-        if (use_i8_tc) {
-            if (dm & (1u << 1)) launch_tc_i8_code<1, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 3)) launch_tc_i8_code<3, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 4)) launch_tc_i8_code<4, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 5)) launch_tc_i8_code<5, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 6)) launch_tc_i8_code<6, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 7)) launch_tc_i8_code<7, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-            if (dm & (1u << 8)) launch_tc_i8_code<8, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        } else {
+            if (use_i8_tc) {
+                if (dm & (1u << 1)) launch_tc_i8_code<1, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 2)) launch_tc_i8_code<2, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 3)) launch_tc_i8_code<3, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 4)) launch_tc_i8_code<4, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 5)) launch_tc_i8_code<5, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 6)) launch_tc_i8_code<6, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 7)) launch_tc_i8_code<7, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 8)) launch_tc_i8_code<8, true>(w, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            } else {
+                if (dm & (1u << 1)) launch_tc_code<1, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 2)) launch_tc_code<2, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 3)) launch_tc_code<3, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 4)) launch_tc_code<4, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 5)) launch_tc_code<5, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 6)) launch_tc_code<6, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 7)) launch_tc_code<7, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+                if (dm & (1u << 8)) launch_tc_code<8, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            }
+#else  // not STRATA_RTX30_CUDA: the base text
             if (dm & (1u << 1)) launch_tc_code<1, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            if (dm & (1u << 2)) launch_tc_code<2, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 3)) launch_tc_code<3, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 4)) launch_tc_code<4, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 5)) launch_tc_code<5, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 6)) launch_tc_code<6, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 7)) launch_tc_code<7, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
             if (dm & (1u << 8)) launch_tc_code<8, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        }
-#else  // not STRATA_RTX30_CUDA: the base text
-        if (dm & (1u << 1)) launch_tc_code<1, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 3)) launch_tc_code<3, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 4)) launch_tc_code<4, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 5)) launch_tc_code<5, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 6)) launch_tc_code<6, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 7)) launch_tc_code<7, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        if (dm & (1u << 8)) launch_tc_code<8, true>(w, cc, grp_ptr, grp_start, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
 #endif  // STRATA_RTX30_CUDA
-        if (dm & (1u << 2)) {
-            const dim3 grid((n_embd + 3) / 4, max_tiles_s);
-            k_q4s_scalar_tile<true><<<grid, 128, 0, s>>>(
-                grp_ptr, grp_start, w.tile_g + 2 * max_tiles_s, w.tile_j + 2 * max_tiles_s, w.code_ntiles + 2,
-                ent_dst, ent_tok, act_scratch, out_f32, n_embd, n_ff, e8p, trit);
         }
 #else
-        const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
-        const size_t ng = dn_elems / 64;
-        k_q4s_hw_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
-            act_scratch, ng, w.xh_dn, w.xl_dn, w.xs_dn);
+        if (!hip_fused_act_i8) {
+            const size_t dn_elems = static_cast<size_t>(n_entries) * static_cast<size_t>(n_ff);
+            const size_t ng = dn_elems / 64;
+            if (hip_use_i8 || hip_use_r2_sdot4) {
+                k_q4s_hw_quant_i8<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    act_scratch, ng, w.xq_dn, w.xqs_dn);
+            } else if (hip_hw_mode == 2) {
+                k_q4s_rdna2_act_f16<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    act_scratch, ng, w.xh_dn, w.xs_dn);
+            } else {
+                k_q4s_hw_split_act<<<static_cast<unsigned>((ng + 7) / 8), 256, 0, s>>>(
+                    act_scratch, ng, w.xh_dn, w.xl_dn, w.xs_dn);
+            }
+        }
+        const int hip_tn = (hip_use_i8 && n_entries >= (hip_hw_mode == 3 ? 512 : 2048)) ? 64 : kTcN;
         k_q4s_build_tiles<<<1, 256, 0, s>>>(
             grp_ptr, grp_start, n_groups, n_entries, /*is_dn=*/1, /*by_code=*/1,
-            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, nullptr);
-        const int max_tiles_tc = n_entries / kTcN + n_groups + 1;
+            max_tiles_s, w.tile_g, w.tile_j, w.code_ntiles, nullptr, hip_tn);
+        const int max_tiles_tc = n_entries / hip_tn + n_groups + 1;
+        if (hip_use_i8 && hip_hw_mode == 3) {
+#define Q4S_HWI8_R97_DN(CC) \
+            if (dm & (1u << CC)) launch_hw_i8_r97_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, hip_tn, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            Q4S_HWI8_R97_DN(1) Q4S_HWI8_R97_DN(3) Q4S_HWI8_R97_DN(4) Q4S_HWI8_R97_DN(5) Q4S_HWI8_R97_DN(6) Q4S_HWI8_R97_DN(7) Q4S_HWI8_R97_DN(8)
+#undef Q4S_HWI8_R97_DN
+        } else if (hip_use_i8) {
+#define Q4S_HWI8_DN(CC) \
+            if (dm & (1u << CC)) launch_hw_i8_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, hip_tn, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            Q4S_HWI8_DN(1) Q4S_HWI8_DN(3) Q4S_HWI8_DN(4) Q4S_HWI8_DN(5) Q4S_HWI8_DN(6) Q4S_HWI8_DN(7) Q4S_HWI8_DN(8)
+#undef Q4S_HWI8_DN
+        } else if (hip_use_r2_sdot4) {
+#define Q4S_R2I8_DN(CC) \
+            if (dm & (1u << CC)) launch_rdna2_sdot4_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xq_dn, w.xqs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            Q4S_R2I8_DN(1) Q4S_R2I8_DN(3) Q4S_R2I8_DN(4) Q4S_R2I8_DN(5) Q4S_R2I8_DN(6) Q4S_R2I8_DN(7) Q4S_R2I8_DN(8)
+#undef Q4S_R2I8_DN
+        } else if (hip_hw_mode == 2) {
+#define Q4S_R2_DN(CC) \
+            if (dm & (1u << CC)) launch_rdna2_fdot2_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            Q4S_R2_DN(1) Q4S_R2_DN(3) Q4S_R2_DN(4) Q4S_R2_DN(5) Q4S_R2_DN(6) Q4S_R2_DN(7) Q4S_R2_DN(8)
+#undef Q4S_R2_DN
+        } else {
 #define Q4S_HW_DN(CC) \
-        if (dm & (1u << CC)) launch_hw_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
-        Q4S_HW_DN(1) Q4S_HW_DN(3) Q4S_HW_DN(4) Q4S_HW_DN(5) Q4S_HW_DN(6) Q4S_HW_DN(7) Q4S_HW_DN(8)
+            if (dm & (1u << CC)) launch_hw_code<CC, true>(grp_ptr, grp_start, w.tile_g, w.tile_j, w.code_ntiles, max_tiles_s, max_tiles_tc, ent_dst, ent_tok, w.xh_dn, w.xl_dn, w.xs_dn, out_f32, n_embd, n_ff, e8p, trit, s);
+            Q4S_HW_DN(1) Q4S_HW_DN(3) Q4S_HW_DN(4) Q4S_HW_DN(5) Q4S_HW_DN(6) Q4S_HW_DN(7) Q4S_HW_DN(8)
 #undef Q4S_HW_DN
+        }
         if (dm & (1u << 2)) {
             const dim3 grid((n_embd + 3) / 4, max_tiles_s);
             k_q4s_scalar_tile<true><<<grid, 128, 0, s>>>(

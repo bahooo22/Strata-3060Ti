@@ -9,7 +9,7 @@ template <int KV_MODE>
 __global__ void __launch_bounds__(THREADS) attn_chunk_slots64_r97_kernel(const float* __restrict__ q, STRATA_ATTN_GRID_CONSTANT QsaAttnSlotPtrs64 ps,
         const int32_t* __restrict__ ids, const int32_t* __restrict__ step, int n_kv_heads, int page_size, float scale,
         float* __restrict__ part_acc, float* __restrict__ part_m, float* __restrict__ part_l, int n_chunks, int cap, long long stride) {
-    const QsaAttnPools p = unpack_attn_slot<KV_MODE>(ps.p[blockIdx.z]);
+    const QsaAttnPools p = unpack_attn_slot<KV_MODE>(ps.p[blockIdx.z], ps.storage);
     attn_chunk_body<KV_MODE, false, false, true>(q, p, ids, step, n_kv_heads, page_size, scale,
                                                  part_acc, part_m, part_l, n_chunks, cap, stride);
 }
@@ -32,7 +32,7 @@ __global__ void __launch_bounds__(THREADS, 2) attn_flash_wmma_slots64_r97_kernel
     const int qi_b = (int) blockIdx.x;
     const int kvh  = (int) blockIdx.y;
     const int sp_i = (int) blockIdx.z;
-    const QsaAttnPools p = unpack_attn_slot<KV_MODE>(ps.p[qi_b]);
+    const QsaAttnPools p = unpack_attn_slot<KV_MODE>(ps.p[qi_b], ps.storage);
 
     q        += (size_t) qi_b * (size_t) (n_kv_heads * G) * HD;
     ids      += (size_t) qi_b * (size_t) cap;

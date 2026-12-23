@@ -254,7 +254,7 @@ gr_down_q8_soa128_kernel(GrMulti m, float* __restrict__ part, float* __restrict_
                         r.x = fmaf(b.x, gwk[j], r.x); r.y = fmaf(b.y, gwk[j], r.y);
                         r.z = fmaf(b.z, gwk[j], r.z); r.w = fmaf(b.w, gwk[j], r.w);
                     }
-                    if (rg == 0) ssp[k] = gr_ssp4_locked(r);   // locked FMA order (prevents CUDA 13.x contraction drift)
+                    if (rg == 0) ssp[k] = gr_ssp4_locked(r, GR_SSP_X_FIRST && T <= 2);   // locked FMA order (prevents CUDA 13.x contraction drift)
                     *reinterpret_cast<float4*>(&xs[k][4 * t]) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
                 }
             }

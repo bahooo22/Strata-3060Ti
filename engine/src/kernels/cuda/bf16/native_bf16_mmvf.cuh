@@ -59,7 +59,8 @@ __device__ __forceinline__ void mmvf_chk_note(float a, float b, int blk, int t, 
 
 template <int BLOCK_SIZE>
 __global__ void bf16_f32_mmvf_kernel(const float* __restrict__ x, const uint16_t* __restrict__ w,
-                                    float* __restrict__ y, int n_in, int fast) {
+                                    float* __restrict__ y, int n_in, int fast, int n_out) {
+    if (blockIdx.x >= unsigned(n_out)) return;   // grid_pad's empty blocks
     const int t = threadIdx.x;
     const uint16_t* row = w + (size_t) blockIdx.x * n_in;
     const uint32_t* weights2 = reinterpret_cast<const uint32_t*>(row);

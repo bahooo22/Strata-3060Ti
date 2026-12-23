@@ -96,7 +96,7 @@ gr_down_q8_q4_kernel(GrMulti m, float* __restrict__ part, float* __restrict__ ss
                         r.x = fmaf(b.x, gwk[j], r.x); r.y = fmaf(b.y, gwk[j], r.y);
                         r.z = fmaf(b.z, gwk[j], r.z); r.w = fmaf(b.w, gwk[j], r.w);
                     }
-                    if (rg == 0) ssp[k] = gr_ssp4_locked(r);   // locked FMA order matching reference RMS (0-ULP)
+                    if (rg == 0) ssp[k] = gr_ssp4_locked(r, GR_SSP_X_FIRST && T <= 2);   // locked FMA order matching reference RMS (0-ULP)
                     *reinterpret_cast<float4*>(&xs[k][4 * t]) = make_float4(r.x * gn.x, r.y * gn.y, r.z * gn.z, r.w * gn.w);
                 }
             }

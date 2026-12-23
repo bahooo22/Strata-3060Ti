@@ -2,10 +2,6 @@
 
 #pragma once
 
-namespace {
-
-constexpr int kVerifyShareMax = 9;
-constexpr int kVerifyMGrp = 2;   // 2 verify rows/CTA: 20-30 KiB SMEM, 0 reg spills, 2x less KV reads, full SM occupancy
 
 __device__ __forceinline__ float verify_reduce_g(const float (&part)[16], int lane) {
     float r8[8];
@@ -38,10 +34,10 @@ __device__ __forceinline__ int verify_head_of_lane(int lane) {
 template <int KV_MODE>
 __device__ __forceinline__ float load_v1_shared(const QsaAttnPools& p, long long row, int d) {
     if constexpr (KV_MODE == 0) {
-        return __half2float(__ushort_as_half(__ldg(p.v_pool + row * HD + d)));
-    } else if constexpr (KV_MODE == 1) {
+        return kv16::read(__ldg(p.v_pool + row * HD + d),p.storage);
+    } else if constexpr (KV_MODE == 1 || KV_MODE == kKvModeFp8) {
         const float sc = __half2float(__ushort_as_half(__ldg(p.v_scale + row * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP)));
-        return Q8_CODE(p, __ldg(p.v_q + row * HD + d)) * sc;
+        return q8_code<KV_MODE == kKvModeFp8>(__ldg(p.v_q + row * HD + d)) * sc;
     } else {
         constexpr int bytes_per_head = (HD / QK4_0) * sizeof(block_q4_0);
         const int b = d / QK4_0;

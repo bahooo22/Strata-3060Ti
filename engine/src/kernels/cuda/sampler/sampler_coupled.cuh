@@ -72,7 +72,7 @@ coupled_merge_kernel(const int2* __restrict__ cand, int n_blocks, int nv, int kp
         if (lane == 0) { sel_ids[i] = id < nv ? id : 0; sel_logit[i] = v; }
     });
     __syncwarp();
-    if (p.greedy || p.temperature <= 0.0f) {   // never launched for greedy requests; the argmax, defensively
+    if (p.greedy || sampler_temperature_greedy(p.temperature)) {   // never launched for greedy requests; the argmax, defensively
         if (lane == 0) { pick[0] = sel_ids[0]; prob[0] = 1.0f; }
     } else {
         sampled_tail_warp<true>(sel_ids, sel_logit, k, p, 0, pick, ex, prob, sub_to_id);
@@ -168,7 +168,7 @@ spec_draft_merge_kernel(const int2* __restrict__ cand, int n_blocks, int nv, int
     });
     __syncwarp();
     int n_keep = 1;
-    if (p.greedy || p.temperature <= 0.0f) {   // never launched for greedy requests; the argmax as a point mass
+    if (p.greedy || sampler_temperature_greedy(p.temperature)) {   // never launched for greedy requests; the argmax as a point mass
         if (lane == 0) { pick[0] = 0; prob[0] = 1.0f; ex[0] = 1.0; }
         __syncwarp();
     } else {

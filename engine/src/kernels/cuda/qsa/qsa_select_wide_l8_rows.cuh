@@ -194,7 +194,7 @@ __device__ __forceinline__ void block_scores_rows_body(const float* __restrict__
                                                        const int32_t* __restrict__ steps, int nq,
                                                        int64_t max_blocks, float* __restrict__ out) {
     __shared__ int64_t s_nkv[NQ], s_nbid[NQ];
-    if (threadIdx.x < nq) {
+    if ((int) threadIdx.x < nq) {
         s_nkv[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNKv];
         s_nbid[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNBid];
     }

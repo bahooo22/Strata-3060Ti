@@ -229,29 +229,29 @@ k_q4s_tc_i8(const unsigned long long* __restrict__ grp_ptr,
             const float effB = okB ? (DhB * div255(blkB[2 + g]) * kHalfScale) : 0.0f;
             {
                 const float s0 = Sx[0 + 2 * tq], s1 = Sx[0 + 2 * tq + 1];
-                t00 = fmaf(effA * s0, static_cast<float>(d00), t00);
-                t01 = fmaf(effA * s1, static_cast<float>(d01), t01);
-                t02 = fmaf(effB * s0, static_cast<float>(d02), t02);
-                t03 = fmaf(effB * s1, static_cast<float>(d03), t03);
+                t00 = fmaf(effA * s0, i2f_fast(d00), t00);
+                t01 = fmaf(effA * s1, i2f_fast(d01), t01);
+                t02 = fmaf(effB * s0, i2f_fast(d02), t02);
+                t03 = fmaf(effB * s1, i2f_fast(d03), t03);
             }
             {
                 const float s0 = Sx[8 + 2 * tq], s1 = Sx[8 + 2 * tq + 1];
-                t10 = fmaf(effA * s0, static_cast<float>(d10), t10);
-                t11 = fmaf(effA * s1, static_cast<float>(d11), t11);
-                t12 = fmaf(effB * s0, static_cast<float>(d12), t12);
-                t13 = fmaf(effB * s1, static_cast<float>(d13), t13);
+                t10 = fmaf(effA * s0, i2f_fast(d10), t10);
+                t11 = fmaf(effA * s1, i2f_fast(d11), t11);
+                t12 = fmaf(effB * s0, i2f_fast(d12), t12);
+                t13 = fmaf(effB * s1, i2f_fast(d13), t13);
             }
             if (16 < nt) {
                 const float s0 = Sx[16 + 2 * tq], s1 = Sx[16 + 2 * tq + 1];
-                t20 = fmaf(effA * s0, static_cast<float>(d20), t20);
-                t21 = fmaf(effA * s1, static_cast<float>(d21), t21);
-                t22 = fmaf(effB * s0, static_cast<float>(d22), t22);
-                t23 = fmaf(effB * s1, static_cast<float>(d23), t23);
+                t20 = fmaf(effA * s0, i2f_fast(d20), t20);
+                t21 = fmaf(effA * s1, i2f_fast(d21), t21);
+                t22 = fmaf(effB * s0, i2f_fast(d22), t22);
+                t23 = fmaf(effB * s1, i2f_fast(d23), t23);
                 const float s2 = Sx[24 + 2 * tq], s3 = Sx[24 + 2 * tq + 1];
-                t30 = fmaf(effA * s2, static_cast<float>(d30), t30);
-                t31 = fmaf(effA * s3, static_cast<float>(d31), t31);
-                t32 = fmaf(effB * s2, static_cast<float>(d32), t32);
-                t33 = fmaf(effB * s3, static_cast<float>(d33), t33);
+                t30 = fmaf(effA * s2, i2f_fast(d30), t30);
+                t31 = fmaf(effA * s3, i2f_fast(d31), t31);
+                t32 = fmaf(effB * s2, i2f_fast(d32), t32);
+                t33 = fmaf(effB * s3, i2f_fast(d33), t33);
             }
             __syncthreads();
             if (gi + 1 < nsb * 4) store_x();
@@ -289,3 +289,6 @@ k_q4s_tc_i8(const unsigned long long* __restrict__ grp_ptr,
 }
 
 #endif  // STRATA_RTX30_CUDA
+}  // namespace
+#include "../strata_hmma_grouped_experts.cuh"
+namespace {

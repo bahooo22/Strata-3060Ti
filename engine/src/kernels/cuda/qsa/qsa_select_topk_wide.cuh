@@ -251,6 +251,8 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
                     if (t == 0) s_n_gt = n_gt_all + 1;
                     __syncthreads();
                 } else if (n_eq_all > 1 && eq_budget > 0) {
+                    // The wide selector also reuses the count as a write cursor.
+                    __syncthreads();
                     if (t == 0) s_n_eq = 0;
                     __syncthreads();
                     for (int i = t; i < n_cand; i += W2_T) {
@@ -432,7 +434,127 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
 
 constexpr int TS_MAXQ = 4096;
 __device__ int g_tk_fail[TS_MAXQ];   // block_topk_sample_kernel: 1 = the query is block_topk_wide_kernel<true>'s
-template <bool ONLY_FAILED = false>
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+// The graph shape is fixed by max-context, not the active row. A warp owns
+// PER rows of 32 adjacent blocks. Hold each score key once across radix
+// passes, then emit by rank (not score order). The only short block is last.
+template<int PER>
+__device__ __forceinline__ void ad102_topk_rows(
+    const float* sc, int nb, int n_bid, int tail, int width, int32_t* out,
+    int (*hist)[256], int* s_gt, int* s_eq, int& s_digit, int& s_above) {
+    static_assert(TK_T == 1024 && PER <= 64 && R == 4);
+    const int t = threadIdx.x, warp = t / 32, lane = t & 31;
+    const int base = warp * (PER * 32) + lane;
+    uint32_t key[PER];
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        const int b = base + 32 * j;
+        // order_key maps NaN to 0; all other values are >= 0x007fffff.
+        // Use 1 as padding instead of carrying a live validity predicate per key.
+        key[j] = b < nb ? order_key(sc[b]) : 1u;
+    }
+    unsigned prefix = 0;
+    int above = 0;
+#pragma unroll 1
+    for (int shift = 24; shift >= 0; shift -= 8) {
+#pragma unroll
+        for (int d = lane; d < 256; d += 32) hist[warp][d] = 0;
+        __syncwarp();
+        const unsigned mask = shift == 24 ? 0u : 0xffffffffu << (shift + 8);
+#pragma unroll
+        for (int j = 0; j < PER; ++j) {
+            const int b = base + 32 * j;
+            const bool hit = key[j] != 1u && (key[j] & mask) == prefix;
+            const int d = hit ? int((key[j] >> shift) & 255u) : -1;
+#if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700
+            const unsigned same = __match_any_sync(0xffffffffu, d);
+            if (hit && lane == __ffs(same) - 1) atomicAdd(&hist[warp][d], __popc(same) * R);
+            if (hit && b == n_bid) atomicAdd(&hist[warp][d], tail - R);
+#else
+            if (hit) atomicAdd(&hist[warp][d], b == n_bid ? tail : R);
+#endif
+        }
+        __syncthreads();
+        // Sum the histograms and scan bins in descending order in 8 warps.
+        int v = 0, x = 0;
+        if (t < 256) {
+#pragma unroll 4
+            for (int w = 0; w < 32; ++w) v += hist[w][255 - t];
+            x = v;
+#pragma unroll
+            for (int o = 1; o < 32; o *= 2) {
+                const int p = __shfl_up_sync(0xffffffffu, x, o);
+                if (lane >= o) x += p;
+            }
+            if (lane == 31) s_gt[warp] = x;
+        }
+        __syncthreads();
+        if (t < 256) {
+            int before = above + x - v;
+            for (int w = 0; w < warp; ++w) before += s_gt[w];
+            if (before < width && before + v >= width) {
+                s_digit = 255 - t;
+                s_above = before;
+            }
+        }
+        __syncthreads();
+        prefix |= unsigned(s_digit) << shift;
+        above = s_above;
+        __syncthreads();
+    }
+    unsigned long long gt = 0, eq = 0;
+#pragma unroll
+    for (int j = 0; j < PER; ++j) {
+        if (key[j] != 1u) {
+            if (key[j] > prefix) gt |= 1ull << j;
+            if (key[j] == prefix) eq |= 1ull << j;
+        }
+    }
+    int g = __popcll(gt), e = __popcll(eq);
+#pragma unroll
+    for (int o = 16; o; o >>= 1) {
+        g += __shfl_xor_sync(0xffffffffu, g, o);
+        e += __shfl_xor_sync(0xffffffffu, e, o);
+    }
+    if (!lane) { s_gt[warp] = g; s_eq[warp] = e; }
+    __syncthreads();
+    if (!warp) {
+        const int g0 = s_gt[lane], e0 = s_eq[lane];
+        g = g0; e = e0;
+#pragma unroll
+        for (int o = 1; o < 32; o *= 2) {
+            const int a = __shfl_up_sync(0xffffffffu, g, o);
+            const int b = __shfl_up_sync(0xffffffffu, e, o);
+            if (lane >= o) { g += a; e += b; }
+        }
+        s_gt[lane] = g - g0; s_eq[lane] = e - e0;
+    }
+    __syncthreads();
+    // Every block strictly before a valid b has exactly R cells. Only
+    // the last can be short; equal-score cells fill from lowest index.
+    g = s_gt[warp]; e = s_eq[warp];
+    const unsigned lower = (1u << lane) - 1;
+    const int budget = width - above;
+#pragma unroll 1
+    for (int j = 0; j < PER && warp * PER * 32 + 32 * j < nb; ++j) {
+        const unsigned gm = __ballot_sync(0xffffffffu, int(gt & 1));
+        const unsigned em = __ballot_sync(0xffffffffu, int(eq & 1));
+        if ((gt | eq) & 1) {
+            const int b = base + 32 * j;
+            const int count = b == n_bid ? tail : R;
+            const int ge = (g + __popc(lower & gm)) * R;
+            const int ee = (e + __popc(lower & em)) * R;
+            const int take = (gt & 1) ? count : min(count, max(0, budget - ee));
+            const int pos = ge + min(ee, budget);
+            for (int c = 0; c < take; ++c) out[pos + c] = R * b + c;
+        }
+        gt >>= 1; eq >>= 1;
+        g += __popc(gm); e += __popc(em);
+    }
+}
+#endif
+
+template <bool ONLY_FAILED = false, bool AD102 = false>
 __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __restrict__ scores,
                                                                const int32_t* __restrict__ steps, int64_t max_blocks,
                                                                int64_t cap, int32_t* __restrict__ ids) {
@@ -450,6 +572,21 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
         return;
     }
     const float* sc = scores + qi * max_blocks;
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+    if constexpr (AD102) {
+        const int tail = int(n_kv - n_bid * R);
+        const int count = int(n_bid) + (tail != 0);
+        if (width > 0 && tail >= 0 && tail < R && count <= 33 * TK_T) {
+            if (count <= TK_T)
+                ad102_topk_rows<1>(sc, count, int(n_bid), tail, int(width), out, hist, s_gt, s_eq, s_digit, s_above);
+            else if (count <= 8 * TK_T)
+                ad102_topk_rows<8>(sc, count, int(n_bid), tail, int(width), out, hist, s_gt, s_eq, s_digit, s_above);
+            else
+                ad102_topk_rows<33>(sc, count, int(n_bid), tail, int(width), out, hist, s_gt, s_eq, s_digit, s_above);
+            return;
+        }
+    }
+#endif
     const int64_t nb = n_bid + 1;
     const int64_t per = (nb + TK_T - 1) / TK_T;       // rows of 32 blocks per warp
     auto weight = [&](int64_t b) -> int { return b < n_bid ? R : (int) (n_kv - n_bid * R); };
@@ -522,7 +659,7 @@ __global__ void __launch_bounds__(TK_T) block_topk_wide_kernel(const float* __re
         const int w = b < nb ? weight(b) : 0;
         const uint32_t k = w ? order_key(sc[b]) : 0u;
         const int my_gt = (w && k > thr) ? w : 0, my_eq = (w && k == thr) ? w : 0;
-        if (__ballot_sync(0xffffffffu, (my_gt | my_eq) != 0) == 0u) continue;   // a row without a selected block
+        if ((unsigned) __ballot_sync(0xffffffffu, (my_gt | my_eq) != 0) == 0u) continue;   // a row without a selected block
         int pe = my_eq;                               // tied cells up to and with this lane
 #pragma unroll
         for (int o = 1; o < 32; o <<= 1) {

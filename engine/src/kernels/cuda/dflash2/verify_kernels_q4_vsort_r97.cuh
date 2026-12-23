@@ -36,7 +36,7 @@ __global__ void __launch_bounds__(512) route_and_plan_256x8_vsort_r97_kernel(
     if (tid < n) {
         eid = s_ids[tid];
         const int32_t slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
-        if (slot < 0) s_err = 1;
+        if (slot < 0) atomicExch(&s_err, 1);
         else rank_in_grp = atomicAdd(&s_cnt[eid], 1);
     }
     __syncthreads();

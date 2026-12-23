@@ -459,6 +459,7 @@ struct GpuCtx {
     cudaStream_t copy_stream = nullptr;
     sm86::ahead::Packet *route_host = nullptr, *route_device = nullptr;
     cublasHandle_t cublas = nullptr;
+    void* d_cublas_ws = nullptr;
     cublasHandle_t wy_handle = nullptr;
     sm86::gdp::Block* wy_blocks = nullptr;
     size_t wy_bytes = 0, arena_bytes = 0, allocated = 0;

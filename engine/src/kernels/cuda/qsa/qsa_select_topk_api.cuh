@@ -18,18 +18,9 @@ void qsa_block_topk_ref(const float* scores, const int32_t* steps, int64_t nq, i
 #if !defined(__HIPCC__)
 // Only Turing has a retained model measurement for this CUDA dispatch. Other CUDA devices keep the capacity rule
 // (the RTX 5070 regression below). Cache the properties per calling thread; layer-split device switches are checked.
-static bool topk_active_turing_device() {
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess) return false;
-    static thread_local int cached_device = -1;
-    static thread_local bool turing = false;
-    if (dev != cached_device) {
-        cudaDeviceProp prop{};
-        if (cudaGetDeviceProperties(&prop, dev) != cudaSuccess) return false;
-        turing = (prop.major == 7 && prop.minor == 5) || sm70_default_on(prop.major, prop.minor);
-        cached_device = dev;
-    }
-    return turing;
+static bool topk_active_turing_device(const ::strata::operations::SelectorOp& op) {
+    const auto device=selector_device();
+    return op.active_bound(device.raw_cc,device.effective_cc);
 }
 #endif
 
@@ -107,7 +98,7 @@ bool qsa_block_topk_cluster(const float* scores, const int32_t* steps, int64_t n
 // digit from the complete histogram with block_topk_kernel's rule (the largest digit whose cells at or above it reach
 // the width; 0 when none) - pure functions of integer counts, so every CTA finds the same digit, and the threshold,
 // `above` and the emitted cells are block_topk_kernel's: identical ids.  STRATA_TOPK_SPLIT=0 keeps the wide kernel.
-constexpr int SP_T = 256, SP_W = SP_T / 32, SP_CH = 2048, SP_MAXQ = 16, SP_MAXCH = 512;
+constexpr int SP_T = 256, SP_W = SP_T / 32, SP_CH = kSplitTopkChunk, SP_MAXQ = kSplitTopkMaxQueries, SP_MAXCH = kSplitTopkMaxChunks;
 __device__ int g_sp_hist[SP_MAXQ][4][256];
 __device__ int g_sp_state[5][SP_MAXQ][2];          // after p digits: prefix, above
 __device__ int g_sp_cnt[SP_MAXQ][SP_MAXCH][2];     // per chunk: cells above the threshold, cells at it
@@ -315,19 +306,10 @@ __global__ void __launch_bounds__(SP_T) topk_split_emit_kernel(const float* __re
     }
 }
 
-bool topk_split_device() {
-    static int ok[64] = {};   // 0 unknown, 1 yes, 2 no
-    static const int env = [] { const char* v = std::getenv("STRATA_TOPK_SPLIT"); return v ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
-    if (env == 0) return false;
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
-    if (ok[dev] == 0) {
-        int major = 0, minor = 0;
-        cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
-        cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev);
-        ok[dev] = (env == 1 || strata::sm75_default(major, minor)) ? 1 : 2;   // Turing, STRATA_SM75_PERF=1
-    }
-    return ok[dev] == 1;
+bool topk_split_device(const ::strata::operations::SelectorOp& op) {
+    if (op.split==0) return false;
+    const int cc=selector_device().effective_cc;
+    return cc && (op.split==1 || (cc==75 && op.sm75_perf));
 }
 
 bool qsa_block_topk_split(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
@@ -545,7 +527,10 @@ __global__ void __launch_bounds__(TK_T) block_topk_sample_kernel(const float* __
         const int i = t * PER + r;
         if (sel[r] > 0) {
             const int64_t b = s_idx[i];
-            for (int c = 0; c < sel[r]; ++c) out[pos + c] = (int32_t) (b * R + c);
+            for (int c = 0; c < sel[r]; ++c) {
+                const int64_t oi = (int64_t) pos + c;
+                if (oi >= 0 && oi < cap) out[oi] = (int32_t) (b * R + c);
+            }
         }
         pos += sel[r];
     }
@@ -553,22 +538,21 @@ __global__ void __launch_bounds__(TK_T) block_topk_sample_kernel(const float* __
 
 // The prompt path's one-read top-k: STRATA_TOPK_SAMPLE=0 / 1 forces it off / on for any card; unset it is a Turing kernel
 // of the series (STRATA_SM75_PERF=1), or enabled on sm_80..sm_120 at >=128K context under STRATA_QSA_LSA_SCAN=1 / STRATA_Q4_ARCH=1.
-bool topk_sample_on() {
-    static const int env = [] { const char* v = std::getenv("STRATA_TOPK_SAMPLE"); return v ? (std::atoi(v) != 0 ? 1 : 0) : -1; }();
-    if (env >= 0) return env != 0;
-    static int ok[64] = {};   // 0 unknown, 1 yes (sm70/75), 2 no, 3 sm80+ (active when qsa_lsa_scan_enabled)
-    int dev = 0;
-    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) { cudaGetLastError(); return false; }
-    if (ok[dev] == 0) {
-        int major = 0, minor = 0;
-        cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
-        cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev);
-        if (strata::sm75_default(major, minor) || sm70_default_on(major, minor)) ok[dev] = 1;
-        else if (major >= 8 && major <= 12) ok[dev] = 3;
-        else ok[dev] = 2;
-    }
-    if (ok[dev] == 1) return true;
-    if (ok[dev] == 3) return qsa_lsa_scan_enabled();
-    return false;
+bool topk_sample_on(const ::strata::operations::SelectorOp& op) {
+    if (op.sample>=0) return op.sample!=0;
+    const auto device=selector_device();
+    return op.score_defaults(device.effective_cc) ||
+           (device.raw_cc>=80 && device.raw_cc<130 && op.lsa);
+}
+#endif
+
+#if !defined(__HIPCC__)
+bool qsa_try_split_topk(const float* scores, const int32_t* steps, int64_t nq, int64_t max_blocks, int64_t cap,
+                        const QsaShapes& s, int32_t* ids, void* stream) {
+    if (!qsa_split_capacity(max_blocks) || s.idx_block != R || cap < qsa_selection_width(kTopkMaxCells, s)) return false;
+    if (!qsa_block_topk_split(scores, steps, nq, max_blocks, cap, ids, (cudaStream_t) stream)) return false;
+    const cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk (split): %s\n", cudaGetErrorString(e)); std::exit(1); }
+    return true;
 }
 #endif

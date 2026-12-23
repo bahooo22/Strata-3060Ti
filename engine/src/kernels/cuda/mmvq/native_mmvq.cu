@@ -1,4 +1,7 @@
 // mmvq: native_mmvq
+#if defined(STRATA_PAIRED_Q8_BUILD) && STRATA_VERIFY_MAX_T == 32 && !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#include "../../../backends/cuda/paired_q8.hpp"
+#endif
 // Adapted from llama.cpp 3cf03257f219afbe7334045ff7c6a06ac68c627d:
 // ggml/src/ggml-cuda/{quantize.cu,vecdotq.cuh,mmvq.cu,common.cuh}
 // and ggml/src/ggml-common.h. See docs/native-mmvq.md for exact scope.
@@ -28,7 +31,9 @@
 #ifdef STRATA_RTX30_CUDA
 #include "strata/core/rtx30_q4.hpp"
 #endif  // STRATA_RTX30_CUDA
+#include "strata/kernels/q8_tc_exact_v2_contract.hpp"
 #include "strata/kernels/dense_i8_tc.hpp"
+#include <atomic>
 #include "strata/kernels/dp4a.hpp"
 #include "strata/kernels/q8_1_finite.hpp"
 #include "strata/kernels/iq_kernels.hpp"
@@ -38,6 +43,7 @@
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/nv8211.hpp"
 #include "strata/core/dispatch_stats.hpp"
+#include "strata/kernels/mmvq_wide_exact.hpp"
 #include "strata/core/defaults_026.hpp"
 #include "strata/core/rdna23_opt.hpp"
 #include "strata/core/halo_q4.hpp"
@@ -45,26 +51,42 @@
 #include "strata/core/kqp_amd.hpp"
 #include "strata/core/kqp_cuda.hpp"
 #include "strata/core/kqp_parallel.hpp"
+#include "strata/core/q4_opt.hpp"
 #include "../common/s26_tsum.cuh"
 #if !defined(STRATA_HIP_GFX906)
 #include "q8_1_il.cuh"
 #endif
 #include "strata/kernels/pdl.hpp"
+#include "strata/kernels/q8_tc_exact_contract.hpp"
+#include "strata/kernels/grid_pad.hpp"
+#if !defined(__HIPCC__)
+#include "../strata_ampere_i8.cuh"
+#include "../strata_pascal_dp4a.cuh"
+#endif
 
+#include <atomic>
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
+#include "../ad102_qsa.cuh"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <atomic>
+#include "strata/kernels/t32_dense_exact_contract.hpp"
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
+#include "strata/kernels/q8_tc_exact_w32_contract.hpp"
+#include "strata/program/batch_window_planner.hpp"
 #include <string>
 #include <unordered_map>
 #include <cstdio>
 #include <vector>
+#include <atomic>
+#include "strata/kernels/q6k_tc_exact_contract.hpp"
 
 namespace strata::kernels {
 
@@ -98,21 +120,25 @@ bool native_q8_0_packed_eligible(int n_in, int n_out) {
 }
 
 bool native_q8_0_inplace_enabled() {
-#if defined(__HIPCC__)
-    return false;
-#else
     return q8_inplace_on();
-#endif
 }
 
 bool native_q8_0_inplace_eligible(int n_in, int n_out) {
 #if defined(__HIPCC__)
-    (void) n_in; (void) n_out;
-    return false;
+    // HIP has no q8sm60 kernel: in place takes exactly the shapes STRATA_Q8_PACKED=1 copies, which
+    // native_q8_0_packed_kernel runs for every column count
+    return q8_packed_shape(n_in, n_out);
 #else
     return n_in >= 128 && n_in % 32 == 0 && n_out >= q8_inplace_min_out() &&
            q8sm60::smem_bytes(q8sm60::MAX_COLS, n_in) <= q8sm60::device_max_smem();
 #endif
+}
+
+bool native_q8_0_is_inplace(const void* weights) {
+    const auto& reg = q8_packed_registry();
+    if (reg.empty() || !weights) return false;
+    const auto it = reg.find(weights);
+    return it != reg.end() && static_cast<const void*>(it->second.qs) == weights;
 }
 
 bool native_q8_0_packed_lookup(const void* gguf_weights, const int8_t** qs, const void** d_half,
@@ -248,9 +274,69 @@ bool native_q8_0_sm60_pack_in_place(void* weights, int n_in, int n_out, const ch
 bool native_q6_k_packed_enabled() {
     static const bool enabled = [] {
         const char* v = std::getenv("STRATA_Q6_PACKED");
-        return v && v[0] == '1' && v[1] == '\0';
+        if (v != nullptr && v[0] != '\0') return v[0] == '1' && v[1] == '\0';
+#if !defined(__HIPCC__)
+        if (!strata::qwen_defaults_026() && strata::sm121_series()) {
+            int dev = 0, maj = 0, mnr = 0;
+            if (cudaGetDevice(&dev) == cudaSuccess &&
+                cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
+                cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess &&
+                strata::is_sm121(maj, mnr)) {
+                return true;
+            }
+            cudaGetLastError();
+        }
+#endif
+        return false;
     }();
     return enabled;
+}
+
+std::size_t native_q6_k_packed_bytes(int n_in, int n_out) {
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + nb * 64 + 255) & ~std::size_t(255);
+    const std::size_t o_d = (o_sc + nb * 16 + 255) & ~std::size_t(255);
+    return o_d + nb * 2;
+}
+
+void native_q6_k_pack_host(const void* gguf_blocks, void* out, int n_in, int n_out) {
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + nb * 64 + 255) & ~std::size_t(255);
+    const std::size_t o_d = (o_sc + nb * 16 + 255) & ~std::size_t(255);
+    const auto* src = static_cast<const Q6KBlock*>(gguf_blocks);
+    auto* dst = static_cast<uint8_t*>(out);
+    std::memset(dst + nb * 128, 0, o_qh - nb * 128);
+    std::memset(dst + o_qh + nb * 64, 0, o_sc - (o_qh + nb * 64));
+    std::memset(dst + o_sc + nb * 16, 0, o_d - (o_sc + nb * 16));
+    for (std::size_t b = 0; b < nb; ++b) {
+        std::memcpy(dst + b * 128, src[b].ql, 128);
+        std::memcpy(dst + o_qh + b * 64, src[b].qh, 64);
+        std::memcpy(dst + o_sc + b * 16, src[b].scales, 16);
+        std::memcpy(dst + o_d + b * 2, &src[b].d, 2);
+    }
+}
+
+void native_q6_k_packed_register(const void* gguf_weights, const void* packed, int n_in, int n_out) {
+    if (!gguf_weights || !packed || n_in <= 0 || n_in % 256 != 0 || n_out <= 0) return;
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + nb * 64 + 255) & ~std::size_t(255);
+    const std::size_t o_d = (o_sc + nb * 16 + 255) & ~std::size_t(255);
+    const auto* base = static_cast<const uint8_t*>(packed);
+    q6_packed_registry()[gguf_weights] = Q6Packed{nullptr, reinterpret_cast<const int*>(base),
+                                                  reinterpret_cast<const int*>(base + o_qh),
+                                                  reinterpret_cast<const int8_t*>(base + o_sc),
+                                                  reinterpret_cast<const half*>(base + o_d), n_in, n_out};
+}
+
+void native_q6_k_packed_unregister(const void* gguf_weights) {
+    auto& registry = q6_packed_registry();
+    const auto found = registry.find(gguf_weights);
+    if (found == registry.end()) return;
+    if (found->second.base != nullptr) cudaFree(found->second.base);
+    registry.erase(found);
 }
 
 bool native_q6_k_pack(const void* weights, int n_in, int n_out, const char* what) {
@@ -368,8 +454,129 @@ void native_q6_k_unpack(const void* weights) {
     auto& registry = q6_packed_registry();
     const auto found = registry.find(weights);
     if (found == registry.end()) return;
-    cudaFree(found->second.base);
+    if (found->second.base != nullptr) cudaFree(found->second.base);
     registry.erase(found);
+}
+
+bool native_q45_k_packed_enabled() {
+    static const bool enabled = [] {
+        const char* v = std::getenv("STRATA_Q45_PACKED");
+        if (v != nullptr && v[0] != '\0') return v[0] == '1' && v[1] == '\0';
+#if !defined(__HIPCC__)
+        if (!strata::qwen_defaults_026() && strata::sm121_series()) {
+            int dev = 0, maj = 0, mnr = 0;
+            if (cudaGetDevice(&dev) == cudaSuccess &&
+                cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
+                cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess &&
+                strata::is_sm121(maj, mnr)) {
+                return true;
+            }
+            cudaGetLastError();
+        }
+#endif
+        return false;
+    }();
+    return enabled;
+}
+
+std::size_t native_q45_k_packed_bytes(int ggml_type, int n_in, int n_out) {
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    if (ggml_type == 23) {
+        const std::size_t o_meta = (nb * 128 + 255) & ~std::size_t(255);
+        return o_meta + nb * 8;
+    }
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + (ggml_type == 13 ? nb * 32 : 0) + 255) & ~std::size_t(255);
+    const std::size_t o_dm = (o_sc + nb * 12 + 255) & ~std::size_t(255);
+    return o_dm + nb * 4;
+}
+
+void native_q45_k_pack_host(int ggml_type, const void* gguf_blocks, void* out, int n_in, int n_out) {
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    auto* dst = static_cast<uint8_t*>(out);
+    if (ggml_type == 23) {
+        const std::size_t o_meta = (nb * 128 + 255) & ~std::size_t(255);
+        std::memset(dst, 0, o_meta + nb * 8);
+        auto* qs_out = reinterpret_cast<uint4*>(dst);
+        auto* meta_out = reinterpret_cast<uint2*>(dst + o_meta);
+        const auto* src = static_cast<const IQ4XSBlock*>(gguf_blocks);
+        for (std::size_t b = 0; b < nb; ++b) {
+            std::memcpy(qs_out + b * 8, src[b].qs, 128);
+            std::memcpy(meta_out + b, &src[b], 8);   // {half d, uint16_t scales_h, uint8_t scales_l[4]}
+        }
+        return;
+    }
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + (ggml_type == 13 ? nb * 32 : 0) + 255) & ~std::size_t(255);
+    const std::size_t o_dm = (o_sc + nb * 12 + 255) & ~std::size_t(255);
+    std::memset(dst, 0, o_dm + nb * 4);
+    auto* qs_out = reinterpret_cast<uint2*>(dst);
+    auto* qh_out = reinterpret_cast<uint32_t*>(dst + o_qh);
+    auto* sc_out = reinterpret_cast<uint32_t*>(dst + o_sc);
+    auto* dm_out = reinterpret_cast<uint32_t*>(dst + o_dm);
+    if (ggml_type == 13) {
+        const auto* src = static_cast<const Q5KBlock*>(gguf_blocks);
+        for (std::size_t b = 0; b < nb; ++b) {
+            const auto* ql = reinterpret_cast<const uint32_t*>(src[b].qs);
+            for (int l16 = 0; l16 < 16; ++l16) {
+                const int bq8_off = 2 * (l16 >> 2), qp = l16 & 3;
+                qs_out[b * 16 + l16] = make_uint2(ql[4 * bq8_off + qp], ql[4 * bq8_off + qp + 4]);
+            }
+            std::memcpy(qh_out + b * 8, src[b].qh, 32);
+            std::memcpy(sc_out + b * 3, src[b].scales, 12);
+            std::memcpy(dm_out + b, &src[b].dm, 4);
+        }
+    } else if (ggml_type == 12) {
+        const auto* src = static_cast<const Q4KBlock*>(gguf_blocks);
+        for (std::size_t b = 0; b < nb; ++b) {
+            const auto* ql = reinterpret_cast<const uint32_t*>(src[b].qs);
+            for (int l16 = 0; l16 < 16; ++l16) {
+                const int bq8_off = 2 * (l16 >> 2), qp = l16 & 3;
+                qs_out[b * 16 + l16] = make_uint2(ql[4 * bq8_off + qp], ql[4 * bq8_off + qp + 4]);
+            }
+            std::memcpy(sc_out + b * 3, src[b].scales, 12);
+            std::memcpy(dm_out + b, &src[b].dm, 4);
+        }
+    }
+}
+
+void native_q45_k_packed_register(int ggml_type, const void* gguf_weights, const void* packed, int n_in, int n_out) {
+#if !defined(__HIPCC__)
+    if (!gguf_weights || !packed || (ggml_type != 12 && ggml_type != 13 && ggml_type != 23) || n_in <= 0 || n_in % 256 != 0 || n_out <= 0) return;
+    const std::size_t nb = std::size_t(n_in / 256) * std::size_t(n_out);
+    const auto* base = static_cast<const uint8_t*>(packed);
+    if (ggml_type == 23) {
+        const std::size_t o_meta = (nb * 128 + 255) & ~std::size_t(255);
+        q45_packed_registry()[gguf_weights] = Q45Packed{
+            23,
+            reinterpret_cast<const uint2*>(base),
+            nullptr,
+            reinterpret_cast<const uint32_t*>(base + o_meta),
+            nullptr,
+            n_in, n_out};
+        return;
+    }
+    const std::size_t o_qh = (nb * 128 + 255) & ~std::size_t(255);
+    const std::size_t o_sc = (o_qh + (ggml_type == 13 ? nb * 32 : 0) + 255) & ~std::size_t(255);
+    const std::size_t o_dm = (o_sc + nb * 12 + 255) & ~std::size_t(255);
+    q45_packed_registry()[gguf_weights] = Q45Packed{
+        ggml_type,
+        reinterpret_cast<const uint2*>(base),
+        ggml_type == 13 ? reinterpret_cast<const uint32_t*>(base + o_qh) : nullptr,
+        reinterpret_cast<const uint32_t*>(base + o_sc),
+        reinterpret_cast<const uint32_t*>(base + o_dm),
+        n_in, n_out};
+#else
+    (void) ggml_type; (void) gguf_weights; (void) packed; (void) n_in; (void) n_out;
+#endif
+}
+
+void native_q45_k_packed_unregister(const void* gguf_weights) {
+#if !defined(__HIPCC__)
+    q45_packed_registry().erase(gguf_weights);
+#else
+    (void) gguf_weights;
+#endif
 }
 
 void native_mmvq_set_multi_exact(bool exact) { g_multi_exact = exact; }
@@ -381,6 +588,19 @@ std::size_t native_q8_1_bytes(int n_in, int ncols) {
     validate_shape(n_in, ncols, Q8K, STRATA_VERIFY_MAX_T);
     return std::size_t(ncols) * std::size_t(n_in / Q8K) * sizeof(Q81Block);
 }
+
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP)
+bool ad102_qsa_gate_quantize(const float* a, const float* q, void* dst, int rows, int nh, int hd, void* stream) {
+    if (nh != 16 || hd != 256 || rows < 1 || rows > 6 || rows > STRATA_VERIFY_MAX_T ||
+        !ad102_qsa_enabled()) return false;
+    validate_pointer(a); validate_pointer(q); validate_pointer(dst); validate_stream(stream);
+    const int length = rows * nh * hd;
+    ad102_qsa_gate_quant_kernel<<<(length + QUANT_THREADS - 1) / QUANT_THREADS, QUANT_THREADS, 0,
+                                   static_cast<cudaStream_t>(stream)>>>(a, q, static_cast<Q81Block*>(dst), length);
+    launch_check();
+    return true;
+}
+#endif
 
 void native_quantize_q8_1(const float* x, void* x_q8_1, int n_in, int ncols, void* stream) {
     validate_shape(n_in, ncols, Q8K, STRATA_VERIFY_MAX_T);
@@ -413,6 +633,9 @@ void native_swiglu_quantize_q8_1(const float* gate, const float* up, void* x_q8_
 
 void native_q5_k_mmvq(const void* weights, const void* x_q8_1, float* y,
                       int n_in, int n_out, int ncols, void* stream) {
+#if !defined(__HIPCC__)
+    if (q45_packed_mmvq_dispatch<true>(weights, x_q8_1, nullptr, y, n_in, n_out, ncols, stream)) return;
+#endif
     validate_shape(n_in, ncols, QK);
     if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
     validate_pointer(weights);
@@ -432,9 +655,9 @@ void native_q5_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     const dim3 threads(WARP, WARPS);
     if (n_in / QK < VDR * WARPS * WARP / QI) {
         const unsigned blocks = unsigned((std::size_t(n_out) + WARPS - 1) / WARPS);
-        native_q5_k_mmvq_kernel<true><<<blocks, threads, 0, s>>>(w, x, y, n_in, n_out);
+        native_q5_k_mmvq_kernel<true><<<grid_pad(blocks, WARP * WARPS), threads, 0, s>>>(w, x, y, n_in, n_out);
     } else {
-        native_q5_k_mmvq_kernel<false><<<unsigned(n_out), threads, 0, s>>>(w, x, y, n_in, n_out);
+        native_q5_k_mmvq_kernel<false><<<grid_pad(unsigned(n_out), WARP * WARPS), threads, 0, s>>>(w, x, y, n_in, n_out);
     }
     launch_check();
 }
@@ -626,6 +849,9 @@ void native_iq4_xs_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(x_q8_1);
     validate_pointer(y);
     validate_stream(stream);
+#if !defined(__HIPCC__)
+    if (iq4_xs_packed_mmvq_dispatch(weights, x_q8_1, nullptr, y, n_in, n_out, ncols, stream)) return;
+#endif
     if (rdna_kq_mmvq(23, weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     STRATA_WAVE_MMVQ(IQ4XSTraits)
     if (ncols > 1) {
@@ -661,6 +887,26 @@ void native_iq4_xs_f32(const void* weights, const float* x, void* scratch_q8_1,
 
 void native_q4_k_mmvq(const void* weights, const void* x_q8_1, float* y,
                       int n_in, int n_out, int ncols, void* stream) {
+#if !defined(__HIPCC__)
+    if (q45_packed_mmvq_dispatch<false>(weights, x_q8_1, nullptr, y, n_in, n_out, ncols, stream)) return;
+    {
+        static strata::core::PerDeviceFlag<> is_pascal;
+        int dev = 0;
+        if (ncols >= 1 && ncols <= 4 && cudaGetDevice(&dev) == cudaSuccess &&
+            is_pascal.get(dev, [](int d) {
+                int mj = 0, mn = 0;
+                const bool ok = cudaDeviceGetAttribute(&mj, cudaDevAttrComputeCapabilityMajor, d) == cudaSuccess &&
+                                cudaDeviceGetAttribute(&mn, cudaDevAttrComputeCapabilityMinor, d) == cudaSuccess;
+                if (!ok) (void) cudaGetLastError();
+                const int cc = ok ? strata::cc_of(mj, mn) : 0;
+                return cc == 60 || cc == 61;
+            }) &&
+            pascal_dp4a::launch_pascal_q4k(weights, x_q8_1, y, n_in, n_out, ncols, static_cast<cudaStream_t>(stream))) {
+            launch_check();
+            return;
+        }
+    }
+#endif
     validate_shape(n_in, ncols, 256);
     if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
     validate_pointer(weights);
@@ -700,6 +946,8 @@ void native_q4_k_f32(const void* weights, const float* x, void* scratch_q8_1,
     native_q4_k_mmvq(weights, scratch_q8_1, y, n_in, n_out, ncols, stream);
 }
 
+#include "../q6k_tc_exact.cuh"
+
 void native_q6_k_mmvq(const void* weights, const void* x_q8_1, float* y,
                       int n_in, int n_out, int ncols, void* stream) {
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
@@ -712,6 +960,7 @@ void native_q6_k_mmvq(const void* weights, const void* x_q8_1, float* y,
     validate_pointer(x_q8_1);
     validate_pointer(y);
     validate_stream(stream);
+    if (q6k_tc_exact_launch(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q6K_TC_EXACT=1|2 (0-ULP)
     if (rdna_q6k_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     STRATA_WAVE_MMVQ(Q6KTraits)
     if (ncols > 1) {
@@ -765,15 +1014,32 @@ void native_q5_0_f32(const void* weights, const float* x, void* scratch_q8_1,
     small_f32<Q50Block, 4>(weights, x, scratch_q8_1, y, n_in, n_out, ncols, stream);
 }
 
+#include "../q8_tc_exact_v2.cuh"
+
+bool native_q8_0_tc_exact_v2_multi(const void* x_q8_1, int n_in, int ncols,
+                                   const void* w0, float* y0, int n0,
+                                   const void* w1, float* y1, int n1,
+                                   const void* w2, float* y2, int n2,
+                                   void* stream) {
+    if (!q8_tc_exact_v2_launch_impl(x_q8_1, n_in, ncols, w0, y0, n0, w1, y1, n1, w2, y2, n2, stream)) {
+        return false;
+    }
+    strata::dispatch::kernel(strata::dispatch::kDense, 0, 8, n_in, n0 + n1 + n2, ncols);
+    return true;
+}
+
 template<int NCOLS>
 void q8_0_pair_launch(const Q80Block* w1, const Q80Block* w2, const Q81Block* x, float* y1, float* y2, int n_in, int n_out,
                       cudaStream_t s) {
     using F = SmallTraits<Q80Block, 8>;
     const dim3 threads(WARP, WARPS);
+    const unsigned grid = grid_pad(unsigned(2 * n_out), WARP * WARPS);
     if (s26_tsum_on())
-        native_mmvq_multi_kernel<F, NCOLS, WARPS, 1, true, true><<<unsigned(2 * n_out), threads, 0, s>>>(w1, x, y1, n_in, n_out, w2, y2);
+        native_mmvq_multi_kernel<F, NCOLS, WARPS, 1, true, true><<<grid, threads, 0, s>>>(
+            w1, x, y1, n_in, n_out, w2, y2);
     else
-        native_mmvq_multi_kernel<F, NCOLS, WARPS, 1, false, true><<<unsigned(2 * n_out), threads, 0, s>>>(w1, x, y1, n_in, n_out, w2, y2);
+        native_mmvq_multi_kernel<F, NCOLS, WARPS, 1, false, true><<<grid, threads, 0, s>>>(
+            w1, x, y1, n_in, n_out, w2, y2);
 }
 
 bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void* x_q8_1, float* y1, float* y2,
@@ -843,6 +1109,14 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
         return true;
     }
 #endif
+#if !defined(__HIPCC__)
+    switch (ncols) {   // the unrolled kernel (q8_v70_on; sm_86 only), bitwise this one
+        case 2: if (q8_v70_pair_launch<2>(a, b, x, y1, y2, n_in, n_out, s)) { launch_check(); return true; } break;
+        case 3: if (q8_v70_pair_launch<3>(a, b, x, y1, y2, n_in, n_out, s)) { launch_check(); return true; } break;
+        case 4: if (q8_v70_pair_launch<4>(a, b, x, y1, y2, n_in, n_out, s)) { launch_check(); return true; } break;
+        default: break;
+    }
+#endif
     switch (ncols) {
         case 2: q8_0_pair_launch<2>(a, b, x, y1, y2, n_in, n_out, s); break;
         case 3: q8_0_pair_launch<3>(a, b, x, y1, y2, n_in, n_out, s); break;
@@ -867,16 +1141,17 @@ bool native_mmvq_pair(int ggml_type, const void* w1, const void* w2, const void*
     return true;
 }
 
+#include "../q8_tc_exact.cuh"
 void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
-    if (strata::core::halo_q4_fast()) {
+    if (strata::core::halo_q4_fast() && !native_q8_0_is_inplace(weights)) {   // (these read the GGUF blocks)
         if (ncols >= 8 && rdna_q80_wmma_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
         if (ncols >= 1 && ncols <= 7 && rdna_q80_dpp_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
     }
 #endif
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
-    if (strata::core::r9700_q4_active() && !strata::core::r9700_q4_exact()) {
+    if (strata::core::r9700_q4_active() && !strata::core::r9700_q4_exact() && !native_q8_0_is_inplace(weights)) {
         if (ncols >= 4 && strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_Q8_WMMA", false) &&
             rdna_q80_wmma_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream)) { launch_check(); return; }
         if (ncols >= 1 && ncols <= 3 && strata::core::r9700_q4_env_sub("STRATA_R9700_Q4_Q8_DPP", false) &&
@@ -895,6 +1170,7 @@ void native_q8_0_mmvq(const void* weights, const void* x_q8_1, float* y,
         return;
     }
 #endif
+    if (q8_tc_exact_launch(weights, x_q8_1, y, n_in, n_out, ncols, stream)) return;   // STRATA_Q8_TC_EXACT=1|2 (0-ULP)
     small_mmvq<Q80Block, 8>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
 }
 
@@ -914,7 +1190,8 @@ void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
         return;
     }
 #endif
-    if (!q8_packed_registry().empty() && q8_packed_registry().count(weights)) {
+    if ((!q8_packed_registry().empty() && q8_packed_registry().count(weights)) ||
+        (q8_tc_exact_mode() > 0 && ncols > 8 && ncols <= q8_tc_exact::kTileCols)) {
         validate_shape(n_in, ncols, 32);
         if (n_out <= 0) throw std::invalid_argument("native MMVQ requires n_out > 0");
         validate_pointer(weights);
@@ -929,6 +1206,30 @@ void native_q8_0_f32(const void* weights, const float* x, void* scratch_q8_1,
     small_f32<Q80Block, 8>(weights, x, scratch_q8_1, y, n_in, n_out, ncols, stream);
 }
 
+#if defined(STRATA_PAIRED_Q8_BUILD) && STRATA_VERIFY_MAX_T == 32 && !defined(STRATA_USE_HIP) && !defined(STRATA_GPU_METAL)
+#include "../paired.cuh"
+static thread_local bool paired_active=false;
+bool set_paired_capture(bool enable) {
+    const bool previous=paired_active;
+    if(enable) {
+        // Qualified for one physical device and one process-owned context.
+        static thread_local const bool ready=paired_q8::prepare<2048>() && paired_q8::prepare<4096>();
+        enable=ready;
+    }
+    paired_active=enable;
+    return previous;
+}
+#endif
+#include "../q8_tc_exact_w32.cuh"
+
+bool native_q8_0_tc_exact_w32_multi(const void* x_q8_1, int n_in, int ncols,
+                                    const void* w0, float* y0, int n0,
+                                    const void* w1, float* y1, int n1,
+                                    const void* w2, float* y2, int n2,
+                                    void* stream) {
+    return q8_tc_exact_w32_launch_impl(x_q8_1, n_in, ncols, w0, y0, n0, w1, y1, n1, w2, y2, n2, stream);
+}
+
 void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
                        int n_in, int n_out, int ncols, void* stream) {
     small_mmvq<IQ4NLBlock, 4>(weights, x_q8_1, y, n_in, n_out, ncols, stream);
@@ -937,6 +1238,16 @@ void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
 void native_iq4_nl_f32(const void* weights, const float* x, void* scratch_q8_1,
                       float* y, int n_in, int n_out, int ncols, void* stream) {
     small_f32<IQ4NLBlock, 4>(weights, x, scratch_q8_1, y, n_in, n_out, ncols, stream);
+}
+
+#include "../t32_dense_exact.cuh"
+
+bool native_t32_dense_exact_q8_multi(const void* x_q8_1, int n_in, int ncols,
+                                     const void* w0, float* y0, int n0,
+                                     const void* w1, float* y1, int n1,
+                                     const void* w2, float* y2, int n2,
+                                     void* stream) {
+    return t32_dense_exact_q8_multi_impl(x_q8_1, n_in, ncols, w0, y0, n0, w1, y1, n1, w2, y2, n2, stream);
 }
 
 bool native_mmvq_supported(int ggml_type) noexcept {
@@ -987,6 +1298,9 @@ static int dense_i8_tc_min_t() {
 }
 
 static bool dense_i8_tc_q8_only_allow(int ggml_type, int n_out, int ncols) {
+    if (q8_tc_exact_v2::blocks_dense_tc(q8_tc_exact_v2_mode(), g_multi_exact, ggml_type, n_out, ncols, MAX_NCOLS)) {
+        return false;
+    }
     static const bool q8_only = [] {
         const char* e = std::getenv("STRATA_DENSE_I8_TC_Q8_ONLY");
         return e != nullptr && e[0] != '\0' && std::atoi(e) != 0;
@@ -997,10 +1311,27 @@ static bool dense_i8_tc_q8_only_allow(int ggml_type, int n_out, int ncols) {
 
 void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                  int n_in, int n_out, int ncols, void* stream) {
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION) && (STRATA_VERIFY_MAX_T > 16)
+    if (ncols > 16 && ncols <= 32 && (ggml_type == 8 || ggml_type == 14) &&
+        t32_dense_exact_try_single(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 33, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+#endif
+    // Opt-in 0-ULP Q6_K INT8 Tensor Core wide path (STRATA_Q6K_TC_EXACT=1|2, ncols=9..16):
+    // tried directly before non-0-ULP dense_i8_tc so any declined shape (mode=2 n_out<1024,
+    // !g_multi_exact, sm_75, host-pinned ptrs, unaligned x) falls through cleanly without a gap.
+    if (q6k_tc_exact::blocks_dense_tc(q6k_tc_exact_mode(), g_multi_exact, ggml_type, n_out, ncols, MAX_NCOLS) &&
+        (q6_packed_registry().empty() || g_q6_bypass || q6_packed_registry().find(weights) == q6_packed_registry().end()) &&
+        q6k_tc_exact_launch(weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 0, ggml_type, n_in, n_out, ncols);
+        return;
+    }
 #if !defined(__HIPCC__)
-    // 0.000000-ULP exact CUDA path under STRATA_KQP_CUDA=1 / STRATA_KQP_PARALLEL=1 (EXACT):
-    // handles Q8_0 (dense/trunk/HC) and Q6_K (LM head) across T=8..128 bit-identically to T=1 DP4A.
-    const bool kqp_exact = strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact();
+    // 0.000000-ULP exact CUDA path under STRATA_KQP_CUDA=1 / STRATA_KQP_PARALLEL=1:
+    // handles Q8_0 (dense/trunk/HC) and Q6_K (LM head) across T=8..128 bit-identically to T=1 DP4A,
+    // preserving 100% lossless bit-exact speculative parity across T=1..17 even when STRATA_KQP_CUDA_FAST=1 is active.
+    const bool kqp_exact = strata::core::kqp_cuda_active() || strata::core::kqp_parallel_exact();
     if (kqp_exact) {
         if (n_out >= 256 && ncols >= 8 && ncols <= 128 &&
             (ggml_type == 8 || ggml_type == 14) && dense_i8_tc_decode_enabled()) {
@@ -1019,13 +1350,10 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
     // up to T=16 in a single coalesced smem-staged weight pass using mma.m16n8k32/k16.
     if (n_out >= 256 && ncols >= dense_i8_tc_min_t() && ncols <= 64 &&
         dense_i8_tc_type_ok(ggml_type) && dense_i8_tc_decode_enabled() &&
-        dense_i8_tc_q8_only_allow(ggml_type, n_out, ncols)) {
-        // In-place Q8 replaces the GGUF blocks with separate code and scale planes.
-        // Only a separate packed copy leaves the original usable by the TC reader.
-        const int8_t* qs = nullptr;
-        const bool inplace = ggml_type == 8 && native_q8_0_packed_lookup(weights, &qs, nullptr, nullptr, nullptr) &&
-                             qs == weights;
-        if (!inplace && dense_i8_tc_mmvq(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
+        dense_i8_tc_q8_only_allow(ggml_type, n_out, ncols) &&
+        !q8_tc_exact::blocks_dense_tc(q8_tc_exact_mode(), ggml_type, ncols, MAX_NCOLS) &&
+        !(ggml_type == 8 && native_q8_0_is_inplace(weights))) {   // an in-place Q8_0 matrix has no GGUF blocks for the TC reader
+        if (dense_i8_tc_mmvq(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
             strata::dispatch::kernel(strata::dispatch::kDense, 30, ggml_type, n_in, n_out, ncols);
             return;
         }
@@ -1033,7 +1361,8 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
     if (n_out >= 256 && ncols <= 128 &&
         ((strata::core::kqp_amd_wmma_dense() && ncols >= 4) ||
-         (strata::core::r9700_q4_dense_exact_wmma() && ncols >= strata::core::r9700_q4_dense_wmma_min_t() && ncols <= 64))) {
+         (strata::core::r9700_q4_dense_exact_wmma() && ncols >= strata::core::r9700_q4_dense_wmma_min_t() && ncols <= 64)) &&
+        !(ggml_type == 8 && native_q8_0_is_inplace(weights))) {
         if (dense_i8_tc_mmvq_exact_r97(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
             strata::dispatch::kernel(strata::dispatch::kDense, 30, ggml_type, n_in, n_out, ncols);
             return;
@@ -1061,6 +1390,13 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
     // multi-column pass is bitwise the single-column result (bench/micro/native_mmvq_multi.cpp), so the split changes no
     // arithmetic.  Column j starts at activation block j * (n_in / Q8K) and writes y + j * n_out.  (Never reached by a
     // window of up to 16 rows in a wide build, nor of up to 8 in a narrow one: a guard for a caller that asks for more.)
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION) && (STRATA_VERIFY_MAX_T > 16)
+    if (ggml_type == 8 && ncols > 16 && ncols <= 32 &&
+        q8_tc_exact_w32_try_single(weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 32, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+#endif
     if (ncols > MAX_NCOLS) {
         const std::size_t col_blocks = std::size_t(n_in / Q8K);
         for (int j = 0; j < ncols; j += MAX_NCOLS) {
@@ -1075,7 +1411,10 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
     case 2: native_q4_0_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
     case 6: native_q5_0_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
     case 7: iq_mmvq(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
-    case 8: native_q8_0_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
+    case 8:
+        if (q8_tc_exact_v2_launch(weights, x_q8_1, y, n_in, n_out, ncols, stream)) break;
+        native_q8_0_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream);
+        break;
     case 20: native_iq4_nl_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
     case 11: native_q3_k_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
     case 12: native_q4_k_mmvq(weights, x_q8_1, y, n_in, n_out, ncols, stream); break;
@@ -1274,6 +1613,31 @@ constexpr IlPf58 kIlPf58_86[] = {   // rows 4 runs as 2 at 5+ columns
     {14, {{0x00, 0x32, 0x02, 0x02, 0x02}, {0x00, 0x32, 0x32, 0x32, 0x32}, {0x31, 0x02, 0x02, 0x02, 0x02}, {0x00, 0x32, 0x02, 0x02, 0x02}}},   // Q6_K
 };
 #endif  // STRATA_RTX30_CUDA
+// GB10 (DGX Spark, sm_121): read off mmvq_il_parity --bench --emit-table --pf 0,3,6 --rounds 3 on this part (bitwise
+// identical to native_mmvq across T=1..8).  Every cell where kIlPf_121 / kIlPf58_121 won carries its winning row count
+// in kIlRows_121 / kIlRows58_121 so native_mmvq_il_supported() dispatches the prefetched interleaved kernel; STRATA_MMVQ_IL_121=0,
+// STRATA_SM121_PERF=0, or STRATA_DEFAULTS=026 falls back to the shared table and disables 5-8 / pf.
+constexpr IlRows kIlRows_121[] = {
+    {23, {{0, 0, 1, 1, 0}, {1, 0, 1, 1, 2}, {1, 1, 1, 2, 2}}},   // IQ4_XS
+    {12, {{0, 0, 0, 0, 0}, {0, 0, 0, 1, 1}, {0, 0, 4, 0, 0}}},   // Q4_K
+    {13, {{0, 0, 0, 1, 1}, {0, 0, 0, 0, 0}, {1, 0, 0, 1, 0}}},   // Q5_K
+    {14, {{1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}}},   // Q6_K
+    {11, {{0, 0, 2, 2, 2}, {0, 0, 1, 1, 1}, {1, 0, 4, 1, 1}}},   // Q3_K
+};
+constexpr IlPf kIlPf_121[] = {
+    {23, {{0x00, 0x00, 0x31, 0x31, 0x00}, {0x31, 0x00, 0x31, 0x61, 0x31}, {0x61, 0x61, 0x61, 0x31, 0x61}}},   // IQ4_XS
+    {12, {{0x00, 0x00, 0x00, 0x00, 0x00}, {0x00, 0x00, 0x00, 0x61, 0x61}, {0x00, 0x00, 0x04, 0x00, 0x00}}},   // Q4_K
+    {13, {{0x00, 0x00, 0x00, 0x31, 0x31}, {0x00, 0x00, 0x00, 0x00, 0x00}, {0x31, 0x00, 0x00, 0x61, 0x00}}},   // Q5_K
+    {14, {{0x61, 0x61, 0x61, 0x61, 0x61}, {0x61, 0x31, 0x31, 0x61, 0x31}, {0x31, 0x31, 0x31, 0x31, 0x31}}},   // Q6_K
+    {11, {{0x00, 0x00, 0x62, 0x02, 0x62}, {0x00, 0x00, 0x31, 0x61, 0x01}, {0x61, 0x00, 0x31, 0x61, 0x61}}},   // Q3_K
+};
+constexpr IlPf58 kIlPf58_121[] = {
+    {23, {{0x34, 0x02, 0x02, 0x62, 0x64}, {0x02, 0x31, 0x04, 0x04, 0x02}, {0x00, 0x04, 0x04, 0x02, 0x02}, {0x61, 0x31, 0x02, 0x04, 0x04}}},   // IQ4_XS
+    {12, {{0x04, 0x01, 0x01, 0x01, 0x01}, {0x04, 0x00, 0x04, 0x01, 0x01}, {0x01, 0x00, 0x01, 0x04, 0x04}, {0x04, 0x01, 0x01, 0x01, 0x01}}},   // Q4_K
+    {13, {{0x61, 0x00, 0x61, 0x61, 0x00}, {0x61, 0x00, 0x61, 0x31, 0x61}, {0x01, 0x00, 0x01, 0x01, 0x61}, {0x61, 0x61, 0x61, 0x01, 0x01}}},   // Q5_K
+    {14, {{0x31, 0x31, 0x61, 0x31, 0x31}, {0x31, 0x31, 0x61, 0x61, 0x61}, {0x61, 0x61, 0x61, 0x01, 0x01}, {0x31, 0x31, 0x31, 0x31, 0x31}}},   // Q6_K
+    {11, {{0x34, 0x32, 0x34, 0x34, 0x02}, {0x32, 0x64, 0x34, 0x02, 0x61}, {0x32, 0x62, 0x62, 0x34, 0x32}, {0x31, 0x61, 0x32, 0x62, 0x62}}},   // Q3_K
+};
 // Turing (sm_75): read off mmvq_il_parity --bench --emit-table on an RTX 2080 Ti 22 GB (SM 1650 MHz), the same 3% rule.
 // The plain multi-column kernels are bound by dp4a throughput on Turing from 2 columns on (IQ4_XS 2560x10240 at 4
 // columns 81.1 -> 37.4 us, the Q5_K head 1671 -> 1045 us); bitwise equal to native_mmvq.  No one-column table here:
@@ -1320,15 +1684,31 @@ constexpr IlRows58 kIlRows58_86[] = {   // RTX 3090 Ti (sm_86, STRATA_RTX30_Q4=1
     {11, {{0, 0, 2, 2, 4}, {0, 4, 1, 1, 1}, {0, 4, 4, 4, 4}, {0, 4, 4, 4, 4}}},   // Q3_K
 };
 #endif  // STRATA_RTX30_CUDA
+constexpr IlRows58 kIlRows58_121[] = {   // GB10 (DGX Spark, sm_121), mmvq_il_parity --bench --emit-table --pf 0,3,6
+    {23, {{4, 2, 2, 4, 4}, {2, 4, 4, 4, 2}, {0, 4, 4, 2, 2}, {1, 1, 2, 4, 4}}},   // IQ4_XS
+    {12, {{4, 1, 1, 1, 1}, {4, 0, 4, 1, 1}, {1, 0, 1, 4, 4}, {4, 1, 1, 1, 1}}},   // Q4_K
+    {13, {{2, 0, 2, 4, 0}, {1, 0, 1, 1, 1}, {1, 0, 1, 1, 1}, {2, 1, 2, 1, 1}}},   // Q5_K
+    {14, {{1, 1, 1, 2, 1}, {1, 1, 1, 1, 1}, {1, 4, 2, 1, 1}, {1, 1, 1, 1, 2}}},   // Q6_K
+    {11, {{4, 2, 4, 4, 2}, {2, 4, 4, 2, 1}, {2, 4, 2, 4, 4}, {1, 1, 2, 4, 2}}},   // Q3_K
+};
 struct Il58Arch { int cc; const IlRows58* t; size_t n; };
+constexpr IlRows58 kIlRows58_89[] = {   // Ada RTX 4070 (sm_89): mmvq_il_parity --bench --emit-table (bitwise)
+    {23, {{0, 4, 4, 2, 2}, {0, 4, 2, 2, 2}, {0, 2, 2, 2, 2}, {0, 1, 1, 1, 1}}},   // IQ4_XS
+    {12, {{0, 2, 2, 2, 2}, {0, 4, 2, 4, 4}, {0, 2, 2, 4, 4}, {0, 4, 2, 2, 2}}},   // Q4_K
+    {13, {{0, 2, 2, 2, 2}, {1, 4, 4, 4, 4}, {0, 4, 4, 2, 2}, {0, 1, 2, 2, 2}}},   // Q5_K
+    {14, {{0, 2, 1, 4, 4}, {0, 2, 4, 2, 2}, {2, 2, 4, 2, 2}, {0, 1, 1, 4, 4}}},   // Q6_K
+    {11, {{2, 4, 2, 2, 4}, {0, 1, 1, 1, 1}, {0, 1, 1, 1, 1}, {0, 4, 2, 4, 2}}},   // Q3_K
+};
 constexpr Il58Arch kIl58Arch[] = {
     {70, kIlRows58_70, sizeof(kIlRows58_70) / sizeof(IlRows58)},
     {80, kIlRows58_80, sizeof(kIlRows58_80) / sizeof(IlRows58)},
+    {89, kIlRows58_89, sizeof(kIlRows58_89) / sizeof(IlRows58)},
 #ifdef STRATA_RTX30_CUDA
     {861, kIlRows58_86, sizeof(kIlRows58_86) / sizeof(IlRows58)},   // sm_86 under STRATA_RTX30_Q4=1
 #endif  // STRATA_RTX30_CUDA
     {120, kIlRows58_120, sizeof(kIlRows58_120) / sizeof(IlRows58)},
     {1201, kIlRows58_120, sizeof(kIlRows58_120) / sizeof(IlRows58)},   // a 12.0 card with 80+ SMs (il_cc)
+    {121, kIlRows58_121, sizeof(kIlRows58_121) / sizeof(IlRows58)},   // GB10 (DGX Spark, sm_121)
 };
 // One column: rows a warp by n_out class, 0 = native_mmvq's single-column kernels (STRATA_MMVQ_IL_T1=0 turns this off).
 struct Il1Rows { int type; uint8_t r[5]; };
@@ -1397,6 +1777,7 @@ constexpr IlArch kIlArch[] = {
     // 147-verify: RTX PRO 5000 Blackwell (110 SMs).  Only 12.0 cards with 80+ SMs (il_cc's 1201) take it: the shared table
     // was measured on an RTX 5070 (48 SMs) and stays that card's
     {1201, kIlRows_120, sizeof(kIlRows_120) / sizeof(IlRows)},
+    {121, kIlRows_121, sizeof(kIlRows_121) / sizeof(IlRows)},         // GB10 (DGX Spark, sm_121)
 };
 // STRATA_MMVQ_IL_ROWS="type:ncols:r0,r1,r2,r3,r4;..." overrides single rows of the table for every card (type = ggml
 // type 23/12/13/14, ncols 2-4, r* = rows a warp 0/1/2/4 for the five n_out classes).  Parsed once.
@@ -1435,12 +1816,12 @@ const std::vector<IlEnvRow>& il_env_rows() {
 int native_mmvq_il_rows_for(int cc, int type, int ncols, int n_out) {
     if (ncols < 1 || ncols > 8) return 0;
     const int cls = n_out < 2048 ? 0 : n_out < 4096 ? 1 : n_out < 8192 ? 2 : n_out < 12288 ? 3 : 4;
-    if (ncols > 4) {   // 147-verify: 5..8 columns, only where a card measured its table
+    if (ncols > 4) {   // 147-verify: 5..8 columns, only where a card measured its table (sm_89 remains opt-in via STRATA_MMVQ_IL_89)
         static const bool wide = il_env_on("STRATA_MMVQ_IL_WIDE");
         if (!wide) return 0;
         if (type == 11 && !il_q3k_on()) return 0;
         for (const Il58Arch& a : kIl58Arch)
-            if (a.cc == cc)
+            if (a.cc == cc && (cc != 89 || il_89_opt_in()))
                 for (size_t i = 0; i < a.n; ++i)
                     if (a.t[i].type == type) return a.t[i].r[ncols - 5][cls];
         return 0;
@@ -1494,59 +1875,115 @@ int il_cc() {
 #endif  // STRATA_RTX30_CUDA
         // STRATA_MMVQ_IL_SM80=0: an sm_80 card takes the shared table as before kIlRows_80 (A/B)
         if (cc[dev] == 80 && !strata::sm80_default_on(std::getenv("STRATA_MMVQ_IL_SM80"), strata::qwen_defaults_026())) cc[dev] = 81;   // =0 or STRATA_DEFAULTS=026
+        // STRATA_MMVQ_IL_121=0 / STRATA_SM121_PERF=0 / STRATA_DEFAULTS=026: GB10 falls back to the shared table
+        if (cc[dev] == 121 && (!strata::sm121_series() || strata::qwen_defaults_026() || !il_env_on("STRATA_MMVQ_IL_121"))) cc[dev] = 1210;
         if (cc[dev] == 72) cc[dev] = 70;   // Jetson Xavier (sm_72) uses the Volta (sm_70) interleaved tables
         cudaGetLastError();
     }
     return cc[dev];
 #endif
 }
-int il_rows(int type, int ncols, int n_out) { return native_mmvq_il_rows_for(il_cc(), type, ncols, n_out); }
+int il_rows(int type, int ncols, int n_out) {
+    // the sm_86 Qwen4 cells carry their own rows (a cell may take the interleaved kernel where the rows table has 0,
+    // e.g. the Q6_K head at 2 columns); STRATA_MMVQ_IL_PF set (=0 included) keeps the rows table
+    if (const int t = il_pf_86_q4(type, ncols, n_out); t != 0) return t & 15;
+    return native_mmvq_il_rows_for(il_cc(), type, ncols, n_out);
+}
 int il_pf_table(int type, int ncols, int n_out) {
     const int cc = il_cc();
 #ifdef STRATA_RTX30_CUDA
-    if ((cc != 80 && cc != 70 && cc != 861 && cc != 1201) || ncols < 2 || ncols > 8) return 0;
+    if ((cc != 80 && cc != 70 && cc != 861 && cc != 1201 && cc != 121) || ncols < 2 || ncols > 8) return 0;
 #else  // not STRATA_RTX30_CUDA: the base text
-    if ((cc != 80 && cc != 70 && cc != 1201) || ncols < 2 || ncols > 8) return 0;
+    if ((cc != 80 && cc != 70 && cc != 1201 && cc != 121) || ncols < 2 || ncols > 8) return 0;
 #endif  // STRATA_RTX30_CUDA
     const int cls = n_out < 2048 ? 0 : n_out < 4096 ? 1 : n_out < 8192 ? 2 : n_out < 12288 ? 3 : 4;
     if (ncols <= 4) {
 #ifdef STRATA_RTX30_CUDA
-        const IlPf* tbl = cc == 70 ? kIlPf_70 : cc == 861 ? kIlPf_86 : cc == 1201 ? kIlPf_120 : kIlPf_80;
-        const size_t n = cc == 70 ? sizeof(kIlPf_70) / sizeof(IlPf) : cc == 861 ? sizeof(kIlPf_86) / sizeof(IlPf) : cc == 1201 ? sizeof(kIlPf_120) / sizeof(IlPf) : sizeof(kIlPf_80) / sizeof(IlPf);
+        const IlPf* tbl = cc == 70 ? kIlPf_70 : cc == 861 ? kIlPf_86 : cc == 1201 ? kIlPf_120 : cc == 121 ? kIlPf_121 : kIlPf_80;
+        const size_t n = cc == 70 ? sizeof(kIlPf_70) / sizeof(IlPf) : cc == 861 ? sizeof(kIlPf_86) / sizeof(IlPf)
+                       : cc == 1201 ? sizeof(kIlPf_120) / sizeof(IlPf) : cc == 121 ? sizeof(kIlPf_121) / sizeof(IlPf) : sizeof(kIlPf_80) / sizeof(IlPf);
 #else  // not STRATA_RTX30_CUDA: the base text
-        const IlPf* tbl = cc == 70 ? kIlPf_70 : cc == 1201 ? kIlPf_120 : kIlPf_80;
-        const size_t n = cc == 70 ? sizeof(kIlPf_70) / sizeof(IlPf) : cc == 1201 ? sizeof(kIlPf_120) / sizeof(IlPf) : sizeof(kIlPf_80) / sizeof(IlPf);
+        const IlPf* tbl = cc == 70 ? kIlPf_70 : cc == 1201 ? kIlPf_120 : cc == 121 ? kIlPf_121 : kIlPf_80;
+        const size_t n = cc == 70 ? sizeof(kIlPf_70) / sizeof(IlPf) : cc == 1201 ? sizeof(kIlPf_120) / sizeof(IlPf)
+                       : cc == 121 ? sizeof(kIlPf_121) / sizeof(IlPf) : sizeof(kIlPf_80) / sizeof(IlPf);
 #endif  // STRATA_RTX30_CUDA
         for (size_t i = 0; i < n; ++i)
             if (tbl[i].type == type) return tbl[i].v[ncols - 2][cls];
     } else {
 #ifdef STRATA_RTX30_CUDA
-        const IlPf58* tbl = cc == 70 ? kIlPf58_70 : cc == 861 ? kIlPf58_86 : cc == 1201 ? kIlPf58_120 : kIlPf58_80;
-        const size_t n = cc == 70 ? sizeof(kIlPf58_70) / sizeof(IlPf58) : cc == 861 ? sizeof(kIlPf58_86) / sizeof(IlPf58) : cc == 1201 ? sizeof(kIlPf58_120) / sizeof(IlPf58) : sizeof(kIlPf58_80) / sizeof(IlPf58);
+        const IlPf58* tbl = cc == 70 ? kIlPf58_70 : cc == 861 ? kIlPf58_86 : cc == 1201 ? kIlPf58_120 : cc == 121 ? kIlPf58_121 : kIlPf58_80;
+        const size_t n = cc == 70 ? sizeof(kIlPf58_70) / sizeof(IlPf58) : cc == 861 ? sizeof(kIlPf58_86) / sizeof(IlPf58)
+                       : cc == 1201 ? sizeof(kIlPf58_120) / sizeof(IlPf58) : cc == 121 ? sizeof(kIlPf58_121) / sizeof(IlPf58) : sizeof(kIlPf58_80) / sizeof(IlPf58);
 #else  // not STRATA_RTX30_CUDA: the base text
-        const IlPf58* tbl = cc == 70 ? kIlPf58_70 : cc == 1201 ? kIlPf58_120 : kIlPf58_80;
-        const size_t n = cc == 70 ? sizeof(kIlPf58_70) / sizeof(IlPf58) : cc == 1201 ? sizeof(kIlPf58_120) / sizeof(IlPf58) : sizeof(kIlPf58_80) / sizeof(IlPf58);
+        const IlPf58* tbl = cc == 70 ? kIlPf58_70 : cc == 1201 ? kIlPf58_120 : cc == 121 ? kIlPf58_121 : kIlPf58_80;
+        const size_t n = cc == 70 ? sizeof(kIlPf58_70) / sizeof(IlPf58) : cc == 1201 ? sizeof(kIlPf58_120) / sizeof(IlPf58)
+                       : cc == 121 ? sizeof(kIlPf58_121) / sizeof(IlPf58) : sizeof(kIlPf58_80) / sizeof(IlPf58);
 #endif  // STRATA_RTX30_CUDA
         for (size_t i = 0; i < n; ++i)
             if (tbl[i].type == type) return tbl[i].v[ncols - 5][cls];
     }
     return 0;
 }
+// sm_86 (RTX 3090), the Qwen4-35B-A3B UD-IQ4_XS shapes, STRATA_MMVQ_IL_86Q=1 (opt-in; a STRATA_MMVQ_IL_PF or
+// STRATA_MMVQ_IL_ROWS that is set and STRATA_MMVQ_IL_WIDE=0 win): the dense Q5_K ones (attn_gate 2048 -> 4096, class 2; attn_qkv
+// 2048 -> 8192, class 3), back-to-back calls, median of 3 passes, every variant x rows 1/2/4 checked bitwise against today's:
+//   2 columns: variant 4 (pf 0, 5 loads, exact) qkv 19.5 -> 17.0 us, gate 10.6 -> 9.8
+//   3 columns: today's kernel (no variant or rows count beat it)
+//   4 columns: variant 6 (pf 0, 4 loads)          qkv 22.2 -> 20.4 us, gate 13.6 -> 12.3
+// and the verify LM head (Q6_K 2048 -> 248320, class 4), one call each, median of 3: variant 3 at 2 rows a warp,
+//   2 columns 555 -> 483 us (today: b6_mmvq_rows, STRATA_B6_MMVQ_ROWS=1), 3 columns 534 -> 490, 4 columns 561 -> 511
+// (b6 is bitwise the default exact layout, the interleaved kernels bitwise native_mmvq: the same bits throughout)
+constexpr IlPf kIlPf_86_q4[] = {
+    {13, {{0, 0, 0x41, 0x41, 0}, {0, 0, 0, 0, 0}, {0, 0, 0x61, 0x61, 0}}},   // Q5_K
+    {14, {{0, 0, 0, 0, 0x32}, {0, 0, 0, 0, 0x32}, {0, 0, 0, 0, 0x32}}},      // Q6_K (the head)
+};
+// 5..8 columns (MTP windows of 5+, lookup windows, and the batch server's windows of 5..8 slots; without these cells
+// native_mmvq_il declines past 4 columns unless STRATA_MMVQ_IL_WIDE, and the call runs b6_mmvq_rows): today's kernel
+// (variant 0) at 2 rows a warp (launch_il_rows maps 4 to 2 past 4 columns; the bench rows 2 / 4 / 8 tie).  RTX 3090 at 350 W, lowt_bench (cold weights), median of 3, b6 rows -> il:
+//   Q5_K 2048 -> 4096  T5 14.9 -> 13.6 us, T6 18.2 -> 16.3, T7 19.8 -> 17.1, T8 24.0 -> 18.8
+//   Q5_K 2048 -> 8192  T5 27.1 -> 23.3,    T6 32.9 -> 28.1, T7 35.9 -> 29.5, T8 44.6 -> 31.8
+//   Q6_K head 248320   T5 987 -> 789,      T6 1145 -> 842,  T7 1240 -> 913,  T8 1475 -> 1021
+// (every hash equal: the interleaved kernels are bitwise native_mmvq, b6 bitwise its default layout)
+constexpr IlPf58 kIlPf58_86_q4[] = {
+    {13, {{0, 0, 0x02, 0x02, 0}, {0, 0, 0x02, 0x02, 0}, {0, 0, 0x02, 0x02, 0}, {0, 0, 0x02, 0x02, 0}}},   // Q5_K
+    {14, {{0, 0, 0, 0, 0x02}, {0, 0, 0, 0, 0x02}, {0, 0, 0, 0, 0x02}, {0, 0, 0, 0, 0x02}}},              // Q6_K (the head)
+};
 int g_tune_rows = 0;   // native_mmvq_il_tune (tests, benchmarks): rows a warp for every shape (0: the table)
+int il_pf_86_q4(int type, int ncols, int n_out) {
+    if (!strata::core::q4_opt_enabled()) return 0;
+    static const bool env = [] { const char* v = std::getenv("STRATA_MMVQ_IL_86Q"); return v != nullptr && std::atoi(v) != 0; }();
+    static const bool wide = il_env_on("STRATA_MMVQ_IL_WIDE");
+    if (!env || g_tune_rows != 0 || il_pf_env() >= 0 || (ncols > 4 && !wide) || ncols < 2 || ncols > 8 || il_cc() != 86) return 0;
+    for (const IlEnvRow& e : il_env_rows())   // a STRATA_MMVQ_IL_ROWS cell wins
+        if (e.type == type && e.ncols == ncols) return 0;
+    const int cls = n_out < 2048 ? 0 : n_out < 4096 ? 1 : n_out < 8192 ? 2 : n_out < 12288 ? 3 : 4;
+    if (ncols > 4) {
+        for (const IlPf58& t : kIlPf58_86_q4)
+            if (t.type == type) return t.v[ncols - 5][cls];
+        return 0;
+    }
+    for (const IlPf& t : kIlPf_86_q4)
+        if (t.type == type) return t.v[ncols - 2][cls];
+    return 0;
+}
 bool il_pf_default_on(int type, int ncols) {
-#ifdef STRATA_RTX30_CUDA
     if (g_tune_rows != 0) return false;
     const int cc = il_cc();
+    if (cc == 121) {
+        if (strata::qwen_defaults_026()) return false;
+        for (const IlEnvRow& e : il_env_rows())
+            if (e.type == type && e.ncols == ncols) return false;
+        return true;
+    }
+#ifdef STRATA_RTX30_CUDA
     if (cc == 861) {
         if (!strata::core::rtx30_q4_env_sub("STRATA_RTX30_Q4_MMVQ_PF", true)) return false;
         for (const IlEnvRow& e : il_env_rows())
             if (e.type == type && e.ncols == ncols) return false;
         return type == 14;   // Q6_K pf3 only (0-ULP bitwise equal, measured -16% to -44% on sm_86)
     }
-    if (cc != 1201 || strata::qwen_defaults_026() || !strata::sm120_series() || !strata::nv8211_current()) return false;
-#else  // not STRATA_RTX30_CUDA: the base text
-    if (g_tune_rows != 0 || il_cc() != 1201 || strata::qwen_defaults_026() || !strata::sm120_series() || !strata::nv8211_current()) return false;
 #endif  // STRATA_RTX30_CUDA
+    if (cc != 1201 || strata::qwen_defaults_026() || !strata::sm120_series() || !strata::nv8211_current()) return false;
     static const bool own120 = il_env_on("STRATA_MMVQ_IL_120");
     if (!own120) return false;
     for (const IlEnvRow& e : il_env_rows())
@@ -1556,6 +1993,15 @@ bool il_pf_default_on(int type, int ncols) {
 }  // namespace
 void native_mmvq_il_tune(int rows) { g_tune_rows = rows; }
 void native_mmvq_il_pf(int pf) { g_il_pf = pf; }
+bool native_mmvq_set_q8_unroll(int on) {
+#if !defined(__HIPCC__)
+    g_q8v_force = on;
+    return q8_v70_on() && !s26_tsum_on();
+#else
+    (void) on;
+    return false;
+#endif
+}
 
 namespace {
 // sm_80 and newer (measured on sm_86 and sm_120), Volta (sm_70) and Pascal (sm_60, sm_61), each with its own table
@@ -1617,6 +2063,24 @@ bool native_mmvq_il_supported(int ggml_type, int ncols, int n_out) {
 
 void native_mmvq_il(int ggml_type, const void* weights, const void* x_q8_1, const void* x_il, float* y, int n_in,
                     int n_out, int ncols, void* stream) {
+#if !defined(__HIPCC__)
+    if (ggml_type == 14 && q6_packed_mmvq_il(weights, x_q8_1, x_il, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 19, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+    if (ggml_type == 13 && q45_packed_mmvq_dispatch<true>(weights, x_q8_1, x_il, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 19, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+    if (ggml_type == 12 && q45_packed_mmvq_dispatch<false>(weights, x_q8_1, x_il, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 19, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+    if (ggml_type == 23 && iq4_xs_packed_mmvq_dispatch(weights, x_q8_1, x_il, y, n_in, n_out, ncols, stream)) {
+        strata::dispatch::kernel(strata::dispatch::kDense, 19, ggml_type, n_in, n_out, ncols);
+        return;
+    }
+#endif
     if (!native_mmvq_il_supported(ggml_type, ncols, n_out)) {
         native_mmvq(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream);
         return;
@@ -1655,6 +2119,7 @@ void native_mmvq_il(int ggml_type, const void* weights, const void* x_q8_1, cons
     native_mmvq(ggml_type, weights, x_q8_1, y, n_in, n_out, ncols, stream);
 }
 void native_mmvq_il_tune(int) {}
+bool native_mmvq_set_q8_unroll(int) { return false; }
 void native_mmvq_il_pf(int) {}
 #endif  // !STRATA_HIP_GFX906
 

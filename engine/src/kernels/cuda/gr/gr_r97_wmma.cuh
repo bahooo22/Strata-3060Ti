@@ -1499,25 +1499,25 @@ static bool fused_gr_q8_r97_coop_exact(const FusedGrArgs* a, int n_tok, void* st
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
     cudaStream_t st = (cudaStream_t) stream;
-    if (g_wide_gr_scr[dev].u_buf == nullptr || g_wide_gr_scr[dev].bar == nullptr) {
+    if (g_wide_gr_scr[dev].u_buf == nullptr || g_wide_gr_scr[dev].bar_exact == nullptr) {
         cudaStreamCaptureStatus cap_st = cudaStreamCaptureStatusNone;
         if (cudaStreamIsCapturing(st, &cap_st) == cudaSuccess && cap_st == cudaStreamCaptureStatusNone)
             wide_gr_ensure_scratch(dev);
     }
     WideGrScratch& scr = g_wide_gr_scr[dev];
-    if (scr.u_buf == nullptr || scr.bar == nullptr) return false;
+    if (scr.u_buf == nullptr || scr.bar_exact == nullptr) return false;
     float* part  = scr.u_buf;
     float* ssg_w = scr.u_buf + (size_t) 32 * Q8_NKC * PR;
     GrContigR97 g{a[0], has_inj, want_q8};
 
     if (n_tok <= 4) {
-        fused_gr_coop_exact_r97_kernel<4, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar, n_tok);
+        fused_gr_coop_exact_r97_kernel<4, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar_exact, n_tok);
     } else if (n_tok <= 8) {
-        fused_gr_coop_exact_r97_kernel<8, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar, n_tok);
+        fused_gr_coop_exact_r97_kernel<8, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar_exact, n_tok);
     } else if (n_tok <= 16) {
-        fused_gr_coop_exact_r97_kernel<16, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar, n_tok);
+        fused_gr_coop_exact_r97_kernel<16, 1><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar_exact, n_tok);
     } else {
-        fused_gr_coop_exact_r97_kernel<16, 2><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar, n_tok);
+        fused_gr_coop_exact_r97_kernel<16, 2><<<64u, 512u, 0, st>>>(g, part, ssg_w, scr.bar_exact, n_tok);
     }
     if (stamp_buf) {
         gpu_stamp(stamp_buf, stamp_i0, (void*) st);

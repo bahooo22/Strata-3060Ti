@@ -3,194 +3,413 @@
 #pragma once
 
 
-bool qsa_lsa_scan_enabled() {
-    const char* v = std::getenv("STRATA_QSA_LSA_SCAN");
-    if (v && v[0]) return lsa_env_truthy("STRATA_QSA_LSA_SCAN");
-#if defined(__HIPCC__)
-    if (strata::core::r9700_pf_fast() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_LSA", true)) return true;
-#endif
-    return lsa_env_truthy("STRATA_Q4_ARCH") || lsa_env_truthy("STRATA_Q4_ARCH_EXACT");
+std::atomic<int> g_ward_lsa_override{-1};   // -1 = env, 0 = off, 1 = on (--qsa-lsa)
+
+__device__ __forceinline__ uint16_t ward_f32_to_bf16(float x) {
+    const uint32_t bits = __float_as_uint(x);
+    const uint32_t lsb = (bits >> 16) & 1u;
+    return (uint16_t) ((bits + 0x7fffu + lsb) >> 16);
 }
 
-bool qsa_lsa_exact_mode() {
-    return lsa_env_truthy("STRATA_EXACT") || lsa_env_truthy("STRATA_Q4_ARCH_EXACT") ||
-           lsa_env_truthy("STRATA_QSA_LSA_SCAN_EXACT");
+__device__ __forceinline__ float ward_bf16_to_f32(uint16_t h) {
+    return __uint_as_float(((uint32_t) h) << 16);
 }
 
-int64_t qsa_lsa_min_blocks() {
-    const char* v = std::getenv("STRATA_QSA_LSA_MIN_TOK");
-#if defined(__HIPCC__)
-    const int64_t dflt_tok = (strata::core::r9700_pf_fast() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_LSA", true)) ? 2048 : 65536;
+// Parallel Mutual-Nearest-Neighbor Ward Clustering of one 512-token window (128 4-token blocks -> 64 BF16 centroids,
+// max 8 blocks/centroid). Window 0 pins the first 4 sink blocks (0..3) as exact unmerged singletons.
+// Grid: (n_windows), Block: 128 threads (1 thread per initial block).
+__global__ void __launch_bounds__(128)
+k_qsa_ward_cluster_window(const float* __restrict__ ix_pooled, int win0, int n_wins,
+                          const int32_t* __restrict__ d_step_opt, QsaWardState st) {
+    const int win = win0 + (int) blockIdx.x;
+    if (win < 0 || win >= st.max_wins) return;
+    if (d_step_opt != nullptr) {
+        const int n_bid = d_step_opt[kStepNBid];
+        const int want_wins = (n_bid >= kWardWinBlocks + kWardExactTailBlocks)
+                                  ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
+                                  : 0;
+        if (win >= want_wins) return;
+    }
+    if (win < *st.clustered_wins) return;
+
+    // 32 KiB BF16 keys + 4 KiB members + ~2 KiB metadata = ~38.5 KiB static SMEM (<= 48 KiB on all SMs)
+    __shared__ uint16_t s_key[kWardWinBlocks][IDX_DIM];
+    __shared__ float s_norm2[kWardWinBlocks];
+    __shared__ int32_t s_mem[kWardWinBlocks][kWardMaxMembers];
+    __shared__ uint8_t s_cnt[kWardWinBlocks];
+    __shared__ uint8_t s_alive[kWardWinBlocks];
+    __shared__ uint8_t s_pin[kWardWinBlocks];
+    __shared__ int16_t s_nn[kWardWinBlocks];
+    __shared__ float s_nn_cost[kWardWinBlocks];
+    __shared__ uint8_t s_merge[kWardWinBlocks];
+    __shared__ int s_active;
+
+    const int i = threadIdx.x;   // 0..127
+    const int b_base = win * kWardWinBlocks;
+
+    // Load 128 block keys into BF16 SMEM and compute L2 norm^2
+    const float* src = ix_pooled + (size_t) (b_base + i) * IDX_DIM;
+    float n2 = 0.0f;
+    for (int d = 0; d < IDX_DIM; ++d) {
+        const uint16_t h = ward_f32_to_bf16(src[d]);
+        s_key[i][d] = h;
+        const float v = ward_bf16_to_f32(h);
+        n2 = fmaf(v, v, n2);
+    }
+    s_norm2[i] = n2;
+    s_mem[i][0] = b_base + i;
+    for (int m = 1; m < kWardMaxMembers; ++m) s_mem[i][m] = -1;
+    s_cnt[i] = 1;
+    s_alive[i] = 1;
+    s_pin[i] = (win == 0 && i < kWardSinkBlocks) ? 1 : 0;
+    if (i == 0) s_active = kWardWinBlocks;
+    __syncthreads();
+
+    // Parallel Mutual-NN Ward Clustering rounds until exactly 64 centroids remain
+    for (int iter = 0; iter < kWardWinBlocks && s_active > kWardCentroids; ++iter) {
+        int best_j = -1;
+        float best_cost = FLT_MAX;
+        if (s_alive[i] && !s_pin[i] && s_cnt[i] < kWardMaxMembers) {
+            const float ni = (float) s_cnt[i];
+            const float n2i = s_norm2[i];
+            for (int j = 0; j < kWardWinBlocks; ++j) {
+                if (j == i || !s_alive[j] || s_pin[j]) continue;
+                const int sum_n = (int) s_cnt[i] + (int) s_cnt[j];
+                if (sum_n > kWardMaxMembers) continue;
+                float dot = 0.0f;
+#pragma unroll 4
+                for (int d = 0; d < IDX_DIM; ++d) {
+                    dot = fmaf(ward_bf16_to_f32(s_key[i][d]), ward_bf16_to_f32(s_key[j][d]), dot);
+                }
+                const float dist2 = fmaxf(0.0f, n2i + s_norm2[j] - 2.0f * dot);
+                const float cost = (ni * (float) s_cnt[j] / (float) sum_n) * dist2;
+                if (cost < best_cost || (cost == best_cost && (best_j < 0 || j < best_j))) {
+                    best_cost = cost;
+                    best_j = j;
+                }
+            }
+        }
+        s_nn[i] = (int16_t) best_j;
+        s_nn_cost[i] = best_cost;
+        s_merge[i] = 0;
+        __syncthreads();
+
+        if (i == 0) {
+            const int need = s_active - kWardCentroids;
+            int cand[kWardWinBlocks];
+            int nc = 0;
+            for (int a = 0; a < kWardWinBlocks; ++a) {
+                const int b = (int) s_nn[a];
+                if (b > a && s_alive[a] && s_alive[b] && (int) s_nn[b] == a) {
+                    cand[nc++] = a;
+                }
+            }
+            if (nc == 0) {
+                // Fallback when no mutual-NN pair remains: pick the single lowest-cost valid pair
+                int ga = -1;
+                float gc = FLT_MAX;
+                for (int a = 0; a < kWardWinBlocks; ++a) {
+                    if (s_alive[a] && s_nn[a] >= 0 && s_nn_cost[a] < gc) {
+                        gc = s_nn_cost[a];
+                        ga = a;
+                    }
+                }
+                if (ga >= 0) {
+                    s_merge[ga] = 1;
+                    s_active -= 1;
+                } else {
+                    s_active = kWardCentroids;   // no valid merge left (capacity cap)
+                }
+            } else if (nc <= need) {
+                for (int k = 0; k < nc; ++k) s_merge[cand[k]] = 1;
+                s_active -= nc;
+            } else {
+                // Select the `need` lowest-cost mutual-NN pairs (nc <= 64, simple partial selection)
+                for (int k = 0; k < need; ++k) {
+                    int bi = k;
+                    for (int m = k + 1; m < nc; ++m) {
+                        if (s_nn_cost[cand[m]] < s_nn_cost[cand[bi]]) bi = m;
+                    }
+                    const int tmp = cand[k]; cand[k] = cand[bi]; cand[bi] = tmp;
+                    s_merge[cand[k]] = 1;
+                }
+                s_active -= need;
+            }
+        }
+        __syncthreads();
+
+        // Execute selected mutual-NN merges in parallel (pairs are strictly disjoint!)
+        if (s_merge[i]) {
+            const int j = (int) s_nn[i];
+            const int ni = (int) s_cnt[i];
+            const int nj = (int) s_cnt[j];
+            const int nt = ni + nj;
+            const float wi = (float) ni / (float) nt;
+            const float wj = (float) nj / (float) nt;
+            float new_n2 = 0.0f;
+            for (int d = 0; d < IDX_DIM; ++d) {
+                const float v = wi * ward_bf16_to_f32(s_key[i][d]) + wj * ward_bf16_to_f32(s_key[j][d]);
+                const uint16_t h = ward_f32_to_bf16(v);
+                s_key[i][d] = h;
+                const float vh = ward_bf16_to_f32(h);
+                new_n2 = fmaf(vh, vh, new_n2);
+            }
+            s_norm2[i] = new_n2;
+            for (int m = 0; m < nj && (ni + m) < kWardMaxMembers; ++m) {
+                s_mem[i][ni + m] = s_mem[j][m];
+            }
+            s_cnt[i] = (uint8_t) nt;
+            s_alive[j] = 0;
+        }
+        __syncthreads();
+    }
+
+    // Compact remaining <= 64 alive centroids to global Ward state
+    __shared__ int s_out_idx[kWardWinBlocks];
+    if (i == 0) {
+        int out_c = 0;
+        for (int a = 0; a < kWardWinBlocks; ++a) {
+            if (s_alive[a] && out_c < kWardCentroids) s_out_idx[a] = out_c++;
+            else s_out_idx[a] = -1;
+        }
+    }
+    __syncthreads();
+
+    const int oc = s_out_idx[i];
+    if (oc >= 0) {
+        const size_t gid = (size_t) win * kWardCentroids + (size_t) oc;
+        uint16_t* dst_k = st.centroids + gid * IDX_DIM;
+        for (int d = 0; d < IDX_DIM; ++d) dst_k[d] = s_key[i][d];
+        int32_t* dst_m = st.members + gid * kWardMaxMembers;
+        for (int m = 0; m < kWardMaxMembers; ++m) dst_m[m] = s_mem[i][m];
+        st.member_cnt[gid] = s_cnt[i];
+    }
+    __syncthreads();
+    if (i == 0) atomicMax(st.clustered_wins, win + 1);
+}
+
+#if !defined(__HIPCC__)
+// BF16 Tensor Core scorer for Ward centroids (sm_80+): reads BF16 ward.centroids directly as uint2 (2x smaller loads,
+// 2x fewer items = 4x less HBM read traffic than base_tc, 0 key conversion, m16n8k16 BF16 MMA at 2x peak TC throughput!).
+__global__ void __launch_bounds__(128, 3)
+k_qsa_ward_score_tc(QsaWardState ward, const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
+                    int64_t nq, int64_t item_stride, float* __restrict__ item_scores) {
+#if !STRATA_SEL_SM80
+    (void) ward; (void) q_idx; (void) steps; (void) nq; (void) item_stride; (void) item_scores;
+    __trap();
 #else
-    const int64_t dflt_tok = 65536;
-#endif
-    int64_t min_tok = (v && v[0]) ? (int64_t) std::atoll(v) : dflt_tok;
-    if (min_tok < 2048) min_tok = 2048;
-    return (min_tok + R - 1) / R;
-}
+    __shared__ __align__(16) SmemTcV2F16 U;
+    const int t = threadIdx.x, lane = t & 31, h = t >> 5, gid = lane >> 2, tig = lane & 3;
+    const int64_t q0 = (int64_t) blockIdx.x * TCF_QT;
+    const int64_t b_first = (int64_t) blockIdx.y * TCF_ITER * TCF_NB;
 
-int64_t qsa_lsa_bucket_blocks(int64_t n_kv, int64_t max_blocks) {
-    if (max_blocks <= 0) return 1;
-    int64_t need = (n_kv >> 2) + 1;
-    if (need < 1) need = 1;
-    if (need >= max_blocks) return max_blocks;
-    if (need <= 256) return max_blocks < 256 ? max_blocks : 256;
-    int64_t p = 256;
-    while ((p << 1) <= need) p <<= 1;
-    const int64_t step = p >> 3;   // 0.125 * 2^e -> 1.000, 1.125, 1.250, ..., 2.000 * 2^e
-    int64_t bucket = ((need + step - 1) / step) * step;
-    if (bucket > max_blocks) bucket = max_blocks;
-    return bucket;
-}
-
-uint64_t qsa_lsa_scratch_bytes(int64_t nq) {
-    if (nq <= 0) return 0;
-    const auto al16 = [](uint64_t x) { return (x + 15ull) & ~15ull; };
-    return al16((uint64_t) nq * kLsaShortlistCap * sizeof(uint64_t)) +
-           al16((uint64_t) nq * sizeof(float)) +
-           al16((uint64_t) nq * sizeof(int32_t)) +
-           al16((uint64_t) nq * sizeof(int32_t));
-}
-
-bool qsa_block_select_lsa(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps,
-                          int64_t nq, int64_t max_blocks, int64_t cap, const QsaShapes& s, int32_t* ids,
-                          void* stream, int64_t active_blocks, void* scratch, uint64_t scratch_bytes,
-                          int64_t pooled_prep_blocks) {
-    if (nq <= 0) return true;
-    if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R ||
-        cap < qsa_selection_width(kTopkMaxCells, s) || !pooled || !dead || !q_idx || !steps || !ids) {
-        return false;
-    }
-    const int64_t reach = (active_blocks > 0 && active_blocks < max_blocks) ? active_blocks : max_blocks;
-#if defined(__HIPCC__)
-    // STRATA_R9700_Q4 (gfx1201): 2x-BW FP16-score WMMA + 4-CTA/CU FP16 top-k (halves 257 GB -> 128 GB at 128K!).
-    // Reuses caller's sel_scores buffer as uint16_t[nq, max_blocks] (half its FP32 size -> 0 extra VRAM!).
-    if (!qsa_lsa_exact_mode() && sel_gfx12_device() && strata::core::r9700_pf_fast() &&
-        strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_SEL_H16", true) &&
-        scratch != nullptr && scratch_bytes >= (uint64_t) nq * (uint64_t) ((reach + 7) & ~7) * sizeof(uint16_t)) {
-        const int64_t sc_ld = (reach + 7) & ~7;
-        static _Float16* s_h16_pf = nullptr;
-        static int64_t s_h16_pf_cap = 0;
-        const int64_t conv_blocks = pooled_prep_blocks > reach ? pooled_prep_blocks : reach;
-        const int64_t need_f16 = conv_blocks * IDX_DIM;
-        if (need_f16 > s_h16_pf_cap) {
-            if (s_h16_pf) (void) cudaFree(s_h16_pf);
-            s_h16_pf = nullptr; s_h16_pf_cap = 0;
-            if (cudaMalloc((void**) &s_h16_pf, (size_t) need_f16 * sizeof(_Float16)) == cudaSuccess) s_h16_pf_cap = need_f16;
-            else (void) cudaGetLastError();
+    const int cw_all = *ward.clustered_wins;
+    int my_ncent = 0;
+    if (q0 + lane < nq) {
+        const int32_t* st = steps + (q0 + lane) * kStepCount;
+        if (st[kStepNKv] > st[kStepWidth]) {
+            const int n_bid = st[kStepNBid];
+            const int cw_q = (n_bid >= kWardWinBlocks + kWardExactTailBlocks)
+                                 ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
+                                 : 0;
+            const int cw = cw_all < cw_q ? cw_all : cw_q;
+            my_ncent = cw * kWardCentroids;
         }
-        if (s_h16_pf != nullptr) {
-            cudaStream_t st = (cudaStream_t) stream;
-            if (pooled_prep_blocks >= 0) {
-                const int64_t nv8 = need_f16 / 8;
-                pooled_to_f16_r9700_kernel<<<(unsigned) ((nv8 + 255) / 256), 256, 0, st>>>(pooled, s_h16_pf, nv8);
+    }
+    int hi_ncent = my_ncent;
+#pragma unroll
+    for (int o = 16; o > 0; o >>= 1) hi_ncent = max(hi_ncent, __shfl_xor_sync(0xffffffffu, hi_ncent, o));
+    if (b_first >= hi_ncent || b_first >= item_stride) return;
+    const int64_t c_lim = (int64_t) hi_ncent < item_stride ? (int64_t) hi_ncent : item_stride;
+
+    uint32_t aq[2][8][4];
+#pragma unroll
+    for (int m = 0; m < 2; ++m) {
+        const int64_t row_a = q0 + m * 16 + gid;
+        const int64_t row_b = q0 + m * 16 + gid + 8;
+        const bool ra = row_a < nq, rb = row_b < nq;
+        const float2* qa2 = reinterpret_cast<const float2*>(q_idx + (ra ? row_a : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM);
+        const float2* qb2 = reinterpret_cast<const float2*>(q_idx + (rb ? row_b : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM);
+#pragma unroll
+        for (int s = 0; s < 8; ++s) {
+            const float2 va0 = ra ? qa2[8 * s + tig]     : make_float2(0.f, 0.f);
+            const float2 vb0 = rb ? qb2[8 * s + tig]     : make_float2(0.f, 0.f);
+            const float2 va1 = ra ? qa2[8 * s + 4 + tig] : make_float2(0.f, 0.f);
+            const float2 vb1 = rb ? qb2[8 * s + 4 + tig] : make_float2(0.f, 0.f);
+            aq[m][s][0] = pack_f16x2<true>(va0.x, va0.y);
+            aq[m][s][1] = pack_f16x2<true>(vb0.x, vb0.y);
+            aq[m][s][2] = pack_f16x2<true>(va1.x, va1.y);
+            aq[m][s][3] = pack_f16x2<true>(vb1.x, vb1.y);
+        }
+    }
+
+    for (int it = 0; it < TCF_ITER; ++it) {
+        const int64_t c0 = ((int64_t) blockIdx.y * TCF_ITER + it) * TCF_NB;
+        if (c0 >= c_lim) break;
+        __syncthreads();
+#pragma unroll 1
+        for (int i = t; i < TCF_NB * (IDX_DIM / 4); i += 128) {
+            const int r = i >> 5, c = i & 31;
+            uint2 raw = make_uint2(0u, 0u);
+            if (c0 + r < c_lim) {
+                raw = reinterpret_cast<const uint2*>(ward.centroids + (c0 + r) * IDX_DIM)[c];
             }
-            const int64_t per = (int64_t) 8 * WITER_R97 * 16;
-            const dim3 grid((unsigned) ((nq + WQT_R97 - 1) / WQT_R97), (unsigned) ((reach + per - 1) / per));
-            uint16_t* h16_sc = reinterpret_cast<uint16_t*>(scratch);
-            block_scores_wmma_h16_r9700_kernel<<<grid, 256, 0, st>>>(s_h16_pf, q_idx, steps, nq, sc_ld, reach, h16_sc);
-            block_topk_wide_h16_r9700_kernel<<<(unsigned) nq, 256, 0, st>>>(h16_sc, steps, sc_ld, cap, ids);
-            const cudaError_t e = cudaGetLastError();
-            if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_select_h16_r9700: %s\n", cudaGetErrorString(e)); std::exit(1); }
-            return true;
+            const int col_swz = (2 * c) ^ ((r & 7) << 2);
+            *reinterpret_cast<uint2*>(&U.sK[r][col_swz]) = raw;
         }
-    }
-#endif
-    const uint64_t need = qsa_lsa_scratch_bytes(nq);
-    uint8_t* base = nullptr;
-    if (scratch && scratch_bytes >= need) {
-        base = static_cast<uint8_t*>(scratch);
-    } else {
-        int dev = 0;
-        if (cudaGetDevice(&dev) != cudaSuccess) { cudaGetLastError(); return false; }
-        base = static_cast<uint8_t*>(lsa_get_scratch(dev, need));
-        if (!base) return false;
-    }
-    const auto al16 = [](uint64_t x) { return (x + 15ull) & ~15ull; };
-    uint64_t* d_shortlist = reinterpret_cast<uint64_t*>(base);
-    base += al16((uint64_t) nq * kLsaShortlistCap * sizeof(uint64_t));
-    float* d_theta = reinterpret_cast<float*>(base);
-    base += al16((uint64_t) nq * sizeof(float));
-    int32_t* d_cnt = reinterpret_cast<int32_t*>(base);
-    base += al16((uint64_t) nq * sizeof(int32_t));
-    int32_t* d_fail = reinterpret_cast<int32_t*>(base);
-
-    cudaStream_t st = (cudaStream_t) stream;
-    const bool exact = qsa_lsa_exact_mode();
-    const int target_cands = exact ? 1024 : 896;
-
-    // Pass 1: Floyd-Rivest stride-24 register/SMEM threshold estimation (0 HBM score writes!)
-    k_qsa_sample_threshold<<<(unsigned) nq, 256, 0, st>>>(
-        pooled, q_idx, steps, max_blocks, target_cands, d_theta, d_cnt, d_fail);
-
-    // Pass 2: Tiled scan filtering score >= theta_i - 1e-4 in registers -> global shortlist
-    bool use_tc = false;
-#if !defined(__HIPCC__)
-    if (!exact && nq >= 8 && std::getenv("STRATA_QSA_WARP") == nullptr) {
-        static int sm80_ok[64] = {};
-        int dev = 0;
-        if (cudaGetDevice(&dev) == cudaSuccess && dev >= 0 && dev < 64) {
-            if (sm80_ok[dev] == 0) {
-                int maj = 0;
-                cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
-                sm80_ok[dev] = (maj >= 8) ? 1 : 2;
+        __syncthreads();
+        float acc0[4][4], acc1[4][4];
+#pragma unroll
+        for (int n = 0; n < 4; ++n) {
+            acc0[n][0] = acc0[n][1] = acc0[n][2] = acc0[n][3] = 0.f;
+            acc1[n][0] = acc1[n][1] = acc1[n][2] = acc1[n][3] = 0.f;
+        }
+#pragma unroll
+        for (int s = 0; s < 8; ++s) {
+            const int swz = gid << 2;
+            const int k0_i = (8 * s + tig) ^ swz;
+            const int k1_i = (8 * s + 4 + tig) ^ swz;
+#pragma unroll
+            for (int n = 0; n < 4; ++n) {
+                const uint32_t* kr = &U.sK[n * 8 + gid][0];
+                const uint32_t k0 = kr[k0_i], k1 = kr[k1_i];
+                mma_f16_k16<true>(acc0[n], aq[0][s][0], aq[0][s][1], aq[0][s][2], aq[0][s][3], k0, k1);
+                mma_f16_k16<true>(acc1[n], aq[1][s][0], aq[1][s][1], aq[1][s][2], aq[1][s][3], k0, k1);
             }
-            use_tc = (sm80_ok[dev] == 1);
+        }
+        __syncthreads();
+#pragma unroll
+        for (int n = 0; n < 4; ++n) {
+            const int c = n * 8 + 2 * tig;
+            *reinterpret_cast<float2*>(&U.red[h][gid][c]) =
+                make_float2(fmaxf(acc0[n][0], 0.0f), fmaxf(acc0[n][1], 0.0f));
+            *reinterpret_cast<float2*>(&U.red[h][gid + 8][c]) =
+                make_float2(fmaxf(acc0[n][2], 0.0f), fmaxf(acc0[n][3], 0.0f));
+            *reinterpret_cast<float2*>(&U.red[h][16 + gid][c]) =
+                make_float2(fmaxf(acc1[n][0], 0.0f), fmaxf(acc1[n][1], 0.0f));
+            *reinterpret_cast<float2*>(&U.red[h][16 + gid + 8][c]) =
+                make_float2(fmaxf(acc1[n][2], 0.0f), fmaxf(acc1[n][3], 0.0f));
+        }
+        __syncthreads();
+        for (int e = t; e < TCF_QT * TCF_NB; e += 128) {
+            const int r = e >> 5, c = e & 31;
+            const int nc_r = __shfl_sync(0xffffffffu, my_ncent, r);
+            const int64_t qi = q0 + r, cid = c0 + c;
+            if (qi >= nq || cid >= nc_r || cid >= item_stride) continue;
+            float score = 0.0f;
+#pragma unroll
+            for (int h2 = 0; h2 < IDX_HEADS; ++h2) score += U.red[h2][r][c];
+            item_scores[qi * item_stride + cid] = score;
         }
     }
 #endif
-    bool hip_wmma_used = false;
-#if defined(__HIPCC__)
-    if (!exact && nq >= 8 && sel_gfx12_device() && strata::core::r9700_pf_fast()) {
-        static _Float16* s_lsa_pf16 = nullptr;
-        static int64_t s_lsa_pf16_cap = 0;
-        const int64_t need_f16 = reach * IDX_DIM;
-        if (need_f16 > s_lsa_pf16_cap) {
-            if (s_lsa_pf16) (void) cudaFree(s_lsa_pf16);
-            s_lsa_pf16 = nullptr; s_lsa_pf16_cap = 0;
-            if (cudaMalloc((void**) &s_lsa_pf16, (size_t) need_f16 * sizeof(_Float16)) == cudaSuccess) s_lsa_pf16_cap = need_f16;
-            else (void) cudaGetLastError();
-        }
-        if (s_lsa_pf16 != nullptr) {
-            const int64_t nv8 = need_f16 / 8;
-            pooled_to_f16_r9700_kernel<<<(unsigned) ((nv8 + 255) / 256), 256, 0, st>>>(pooled, s_lsa_pf16, nv8);
-            const int64_t per = (int64_t) 8 * WITER_R97 * 16;
-            const dim3 grid((unsigned) ((nq + WQT_R97 - 1) / WQT_R97), (unsigned) ((reach + per - 1) / per));
-            k_qsa_wmma_shortlist_r9700<<<grid, 256, 0, st>>>(
-                s_lsa_pf16, dead, q_idx, steps, nq, max_blocks, reach, d_theta, d_shortlist, d_cnt);
-            hip_wmma_used = true;
-        }
-    }
+}
 #endif
-#if !defined(__HIPCC__)
-    if (use_tc) {
-        const dim3 grid((unsigned) ((nq + TC_QT - 1) / TC_QT),
-                        (unsigned) ((reach + TC2_ITER * TC_NB - 1) / (TC2_ITER * TC_NB)));
-        k_qsa_tc_shortlist<<<grid, 128, 0, st>>>(
-            pooled, dead, q_idx, steps, nq, max_blocks, reach, d_theta, d_shortlist, d_cnt);
-    } else
-#endif
-    if (!hip_wmma_used) {
-        const dim3 grid((unsigned) ((reach + 255) / 256), (unsigned) nq);
-        k_qsa_fp32_shortlist<<<grid, 256, 0, st>>>(
-            pooled, dead, q_idx, steps, nq, max_blocks, reach, d_theta, d_shortlist, d_cnt);
-    }
 
-    // Pass 3: 4-pass 8-bit radix cutoff on packed (ordered_fp32(score) << 32) | (~block_id)
-    if (exact || hip_wmma_used) {
-        k_qsa_radix64_expand<true><<<(unsigned) nq, 256, 0, st>>>(d_shortlist, d_cnt, steps, cap, ids, d_fail);
+// Score exact recent tail blocks (cw*128 .. n_bid) per query (<= 256 blocks -> <10 us, 1 CTA per query)
+__global__ void __launch_bounds__(256)
+k_qsa_ward_score_tail(QsaWardState ward, const float* __restrict__ ix_pooled, const float* __restrict__ dead,
+                      const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
+                      int64_t max_blocks, int64_t item_stride, float* __restrict__ item_scores) {
+    const int64_t qi = blockIdx.x;
+    const int32_t* st = steps + qi * kStepCount;
+    const int64_t n_kv = st[kStepNKv];
+    const int64_t n_bid = st[kStepNBid];
+    const int64_t width = st[kStepWidth];
+    if (n_kv <= width) return;
+
+    const int cw_all = *ward.clustered_wins;
+    const int cw_q = (int) ((n_bid >= kWardWinBlocks + kWardExactTailBlocks)
+                                ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
+                                : 0);
+    const int cw = cw_all < cw_q ? cw_all : cw_q;
+    const int64_t n_cent = (int64_t) cw * kWardCentroids;
+    const int64_t b_exact0 = (int64_t) cw * kWardWinBlocks;
+    const int64_t n_exact = (n_bid + 1) - b_exact0;
+
+    const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+    const float* qb = q_idx + qi * IDX_HEADS * IDX_DIM + lane * 4;
+    float4 qh[IDX_HEADS];
+#pragma unroll
+    for (int h = 0; h < IDX_HEADS; ++h) qh[h] = *reinterpret_cast<const float4*>(qb + h * IDX_DIM);
+
+    for (int64_t j = warp; j < n_exact; j += 8) {
+        const int64_t idx = n_cent + j;
+        const int64_t b = b_exact0 + j;
+        if (idx >= item_stride || b >= max_blocks) break;
+        const float* key = (b == n_bid) ? dead : (ix_pooled + b * IDX_DIM);
+        const float4 k4 = *reinterpret_cast<const float4*>(key + lane * 4);
+        float score = 0.0f;
+#pragma unroll
+        for (int h = 0; h < IDX_HEADS; ++h) {
+            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
+#pragma unroll
+            for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
+            if (d > 0.0f) score += d;
+        }
+        if (lane == 0) {
+            if (b == n_bid && (n_kv % R) != 0) score += 1e9f;
+            item_scores[qi * item_stride + idx] = score;
+        }
+    }
+}
+
+// Generic warp fallback scorer (HIP / pre-sm80 / small nq < 8): scores centroids + exact recent tail
+__global__ void __launch_bounds__(256)
+k_qsa_ward_score_items(QsaWardState ward, const float* __restrict__ ix_pooled, const float* __restrict__ dead,
+                       const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
+                       int64_t nq, int64_t max_blocks, int64_t item_stride,
+                       float* __restrict__ item_scores) {
+    const int64_t qi = blockIdx.y;
+    if (qi >= nq) return;
+    const int32_t* st = steps + qi * kStepCount;
+    const int64_t n_kv = st[kStepNKv];
+    const int64_t n_bid = st[kStepNBid];
+    const int64_t width = st[kStepWidth];
+    if (n_kv <= width) return;
+
+    const int cw_all = *ward.clustered_wins;
+    const int cw_q = (int) ((n_bid >= kWardWinBlocks + kWardExactTailBlocks)
+                                ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
+                                : 0);
+    const int cw = cw_all < cw_q ? cw_all : cw_q;
+    const int64_t n_cent = (int64_t) cw * kWardCentroids;
+    const int64_t b_exact0 = (int64_t) cw * kWardWinBlocks;
+    const int64_t n_exact = (n_bid + 1) - b_exact0;
+    const int64_t n_items = n_cent + n_exact;
+
+    const int64_t idx = (int64_t) blockIdx.x * 8 + (threadIdx.x >> 5);
+    if (idx >= n_items || idx >= item_stride) return;
+    const int lane = threadIdx.x & 31;
+
+    float k4v[4];
+    bool is_tail_boost = false;
+    if (idx < n_cent) {
+        const uint16_t* ck = ward.centroids + idx * IDX_DIM + lane * 4;
+#pragma unroll
+        for (int j = 0; j < 4; ++j) k4v[j] = ward_bf16_to_f32(ck[j]);
     } else {
-        k_qsa_radix64_expand<false><<<(unsigned) nq, 256, 0, st>>>(d_shortlist, d_cnt, steps, cap, ids, d_fail);
+        const int64_t b = b_exact0 + (idx - n_cent);
+        if (b >= max_blocks) return;
+        const float* key = (b == n_bid) ? dead : (ix_pooled + b * IDX_DIM);
+        const float4 kv = *reinterpret_cast<const float4*>(key + lane * 4);
+        k4v[0] = kv.x; k4v[1] = kv.y; k4v[2] = kv.z; k4v[3] = kv.w;
+        is_tail_boost = (b == n_bid && (n_kv % R) != 0);
     }
 
-    // Automatic on-GPU fallback for any query that overflowed/underflowed shortlist (0 D2H sync!)
-    k_qsa_lsa_fallback<<<(unsigned) nq, 256, 0, st>>>(pooled, dead, q_idx, steps, max_blocks, cap, d_fail, ids);
-
-    const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) {
-        std::fprintf(stderr, "qsa_block_select_lsa: %s\n", cudaGetErrorString(e));
-        std::exit(1);
+    const float* qb = q_idx + qi * IDX_HEADS * IDX_DIM + lane * 4;
+    float score = 0.0f;
+#pragma unroll
+    for (int h = 0; h < IDX_HEADS; ++h) {
+        const float4 q4 = *reinterpret_cast<const float4*>(qb + h * IDX_DIM);
+        float d = k4v[0] * q4.x + k4v[1] * q4.y + k4v[2] * q4.z + k4v[3] * q4.w;
+#pragma unroll
+        for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
+        if (d > 0.0f) score += d;
     }
-    return true;
+    if (lane == 0) {
+        if (is_tail_boost) score += 1e9f;
+        item_scores[qi * item_stride + idx] = score;
+    }
 }
 

@@ -5,6 +5,40 @@
 
 // ---- qwen4-opt (alesha-pro/Strata 0d42d69f1a): the 256 x 8 router fused with the all-resident expert plan.
 // t1 and w64 kernels use zero __match_any_sync and work identically (0-ULP) on HIP gfx1201 (R9700)!
+// FAST_MATH=false (default, STRATA_AR_ROUTER_EXACT=0): stock IEEE expf / div (100% byte-identical).
+// FAST_MATH=true  (opt-in,  STRATA_AR_ROUTER_EXACT=1): .ftz subnormal flush + __expf + div.full.ftz.f32,
+//                 matching native_router.cu (--use_fast_math: --ftz=true --prec-div=false).
+__device__ __forceinline__ float ar_fast_ftz(float v) {
+#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+    float r;
+    asm("add.ftz.f32 %0, %1, %2;" : "=f"(r) : "f"(v), "f"(0.0f));
+    return r;
+#else
+    return (fabsf(v) < 1.175494351e-38f) ? 0.0f : v;
+#endif
+}
+
+__device__ __forceinline__ float ar_fast_sub_ftz(float a, float b) {
+#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+    float r;
+    asm("sub.ftz.f32 %0, %1, %2;" : "=f"(r) : "f"(a), "f"(b));
+    return r;
+#else
+    return ar_fast_ftz(a - b);
+#endif
+}
+
+__device__ __forceinline__ float ar_fast_div_ftz(float a, float b) {
+#if defined(__CUDA_ARCH__) && !defined(__HIPCC__)
+    float r;
+    asm("div.full.ftz.f32 %0, %1, %2;" : "=f"(r) : "f"(a), "f"(b));
+    return r;
+#else
+    return a / b;
+#endif
+}
+
+template <bool FAST_MATH = false>
 __device__ __forceinline__ int32_t topk_256x8_warp(const float* STRATA_PDL_RESTRICT logits,
                                                     int32_t* STRATA_PDL_RESTRICT ids,
                                                     float* STRATA_PDL_RESTRICT weights) {
@@ -13,7 +47,7 @@ __device__ __forceinline__ int32_t topk_256x8_warp(const float* STRATA_PDL_RESTR
 #pragma unroll
     for (int i = 0; i < 8; ++i) {
         float v = logits[lane + i * 32];
-        values[i] = __isnanf(v) ? -3.402823466e+38f : v;
+        values[i] = __isnanf(v) ? -3.402823466e+38f : (FAST_MATH ? ar_fast_ftz(v) : v);
     }
     float sel_logit = -3.402823466e+38f;
     float top0_logit = -3.402823466e+38f;
@@ -41,18 +75,21 @@ __device__ __forceinline__ int32_t topk_256x8_warp(const float* STRATA_PDL_RESTR
         }
         if (rank == lane) { sel_logit = best; sel_eid = expert; }
     }
-    const float w_raw = (lane < 8) ? expf(sel_logit - top0_logit) : 0.0f;
+    const float w_raw = (lane < 8)
+        ? (FAST_MATH ? __expf(ar_fast_sub_ftz(sel_logit, top0_logit)) : expf(sel_logit - top0_logit))
+        : 0.0f;
     float selected_sum = w_raw;
 #pragma unroll
     for (int mask = 16; mask; mask >>= 1) selected_sum += __shfl_xor_sync(0xffffffffu, selected_sum, mask, 32);
     selected_sum = fmaxf(selected_sum, 6.103515625e-5f);
     if (lane < 8) {
         ids[lane] = sel_eid;
-        weights[lane] = w_raw / selected_sum;
+        weights[lane] = FAST_MATH ? ar_fast_div_ftz(w_raw, selected_sum) : (w_raw / selected_sum);
     }
     return sel_eid;
 }
 
+template <bool FAST_MATH>
 __global__ void __launch_bounds__(32) route_and_plan_256x8_t1_kernel(
     const float* logits_, int32_t* ids_, float* weights_,
     const int32_t* res_, const uint8_t* cache_base,
@@ -66,7 +103,7 @@ __global__ void __launch_bounds__(32) route_and_plan_256x8_t1_kernel(
     const int32_t* STRATA_PDL_RESTRICT res = res_;
     int32_t* STRATA_PDL_RESTRICT pl = pl_;
     const int lane = threadIdx.x;
-    const int32_t eid = topk_256x8_warp(logits, ids, weights);
+    const int32_t eid = topk_256x8_warp<FAST_MATH>(logits, ids, weights);
     const int32_t slot = (lane < 8 && eid >= 0 && eid < 256) ? res[eid] : -1;
 #if defined(__HIPCC__)
     if (__any(lane < 8 && slot < 0)) {

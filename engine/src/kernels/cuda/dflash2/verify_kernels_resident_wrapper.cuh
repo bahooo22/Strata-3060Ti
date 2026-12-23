@@ -38,8 +38,14 @@ void resident_plan(const int32_t* ids, int n_entries, int k, const int32_t* res_
                                                                   blob, plan, capx, skip, ring, plan_err);
         }
     } else {
-#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__)
+#if defined(STRATA_Q4_OPT) && !defined(STRATA_HIP_GFX906)
+#if defined(__HIPCC__)
+        // wave32 HIP, as on CUDA, for the q4_lite shape only (k == 8): the kernel's n == k path takes one token's top-k as distinct, which
+        // the 256 x 8 router guarantees; another shape keeps the general kernel
+        if (n_entries <= 32 && k == 8 && hip_wave32_route_plan()) {
+#else
         if (n_entries <= 32 && route_and_plan_256x8_supported()) {   // qwen4-opt: one warp, no shared memory, no barriers (sm_70+, q4_lite)
+#endif
             resident_plan_warp_kernel<<<1, 32, 0, (cudaStream_t) stream>>>(
                 ids, n_entries, k, res_layer, n_expert, cache_base, slot_off, blob, plan, capx, skip, ring, plan_err);
         } else

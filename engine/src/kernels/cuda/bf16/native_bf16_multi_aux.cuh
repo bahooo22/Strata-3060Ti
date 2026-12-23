@@ -150,6 +150,47 @@ bool bf16_gemv_fp32_mmvf_multi_aux(const float* x, int64_t ldx, const uint16_t* 
         return true;
     }
 #endif
+#if STRATA_VERIFY_MAX_T > 8
+    {
+        const bool wide_on = strata::core::wide_lfuse_16_enabled();
+        const bool tc_on = wide_on && bf16_tc_enabled();
+        if (strata::core::wide_lfuse_16_aux_eligible(
+                wide_on, !rows, !tc_on,
+                n_tok, STRATA_VERIFY_MAX_T, n_out, n_in, ldx, mmvf_block_size(n_in)) &&
+            x != nullptr && w != nullptr && y != nullptr && w_aux != nullptr && y_aux != nullptr &&
+            (reinterpret_cast<uintptr_t>(x) & 7u) == 0 &&
+            (reinterpret_cast<uintptr_t>(w) & 3u) == 0 &&
+            (reinterpret_cast<uintptr_t>(w_aux) & 3u) == 0) {
+            const cudaStream_t st = (cudaStream_t) stream;
+            const int ni = (int) n_in, no = (int) n_out, f = mmvf_fast();
+            const dim3 grid((unsigned) (no + 1), (unsigned) strata::core::wide_lfuse_16_token_tiles(n_tok));
+            if (strata::nv8211_sm120_current()) {
+                launch_pdl(bf16_f32_mmvf_multi_aux_wide_cta_kernel<256, 8>, grid, dim3(256), 0, st,
+                           x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, n_tok, f);
+            } else {
+                bf16_f32_mmvf_multi_aux_wide_cta_kernel<256, 8><<<grid, 256, 0, st>>>(
+                    x, ldx, w, y, ldy, w_aux, y_aux, ldy_aux, ni, no, n_tok, f);
+            }
+            const cudaError_t result = cudaGetLastError();
+            if (result != cudaSuccess)
+                throw std::runtime_error(std::string("bf16_gemv_fp32_mmvf_multi_aux_wide launch: ") + cudaGetErrorString(result));
+            return true;
+        }
+        if (strata::core::wide_lfuse_16_tc_defer_eligible(
+                wide_on, !rows, tc_on,
+                n_tok, STRATA_VERIFY_MAX_T, n_out, n_in, ldx, ldy_aux) &&
+            x != nullptr && w != nullptr && y != nullptr && w_aux != nullptr && y_aux != nullptr &&
+            (reinterpret_cast<uintptr_t>(x) & 7u) == 0 &&
+            (reinterpret_cast<uintptr_t>(w) & 3u) == 0 &&
+            (reinterpret_cast<uintptr_t>(w_aux) & 3u) == 0) {
+            // Default SM80+ STRATA_BF16_TC=1: keep exact stock TC router + stock scalar aux gate on L2-hot x,
+            // returning true so shared_expert_multi skips launch_sigmoid_scale_rows and combine kind 3 folds it (0-ULP).
+            bf16_gemv_fp32_mmvf_multi(x, ldx, w, y, ldy, n_in, n_out, n_tok, stream);
+            bf16_gemv_fp32_mmvf_multi(x, ldx, w_aux, y_aux, ldy_aux, n_in, 1, n_tok, stream);
+            return true;
+        }
+    }
+#endif
     // exactly the conditions under which both calls would take the rows / multi kernels at the same block size
     if (!rows || n_out < 64 || n_tok < 2 || n_tok > 8 || n_in <= 0 || (n_in & 1) != 0 || (ldx & 1) != 0 || x == nullptr ||
         w == nullptr || y == nullptr || w_aux == nullptr || y_aux == nullptr || (reinterpret_cast<uintptr_t>(x) & 7u) != 0)

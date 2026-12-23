@@ -2,421 +2,6 @@
 
 #pragma once
 
-// =================================================================================================
-// PR 3.3 (--qsa-lsa / STRATA_QSA_WARD_LSA): Opt-in Semantic Mutual-NN Ward Clustering
-// =================================================================================================
-namespace {
-
-std::atomic<int> g_ward_lsa_override{-1};   // -1 = env, 0 = off, 1 = on (--qsa-lsa)
-
-__device__ __forceinline__ uint16_t ward_f32_to_bf16(float x) {
-    const uint32_t bits = __float_as_uint(x);
-    const uint32_t lsb = (bits >> 16) & 1u;
-    return (uint16_t) ((bits + 0x7fffu + lsb) >> 16);
-}
-
-__device__ __forceinline__ float ward_bf16_to_f32(uint16_t h) {
-    return __uint_as_float(((uint32_t) h) << 16);
-}
-
-// Parallel Mutual-Nearest-Neighbor Ward Clustering of one 512-token window (128 4-token blocks -> 64 BF16 centroids,
-// max 8 blocks/centroid). Window 0 pins the first 4 sink blocks (0..3) as exact unmerged singletons.
-// Grid: (n_windows), Block: 128 threads (1 thread per initial block).
-__global__ void __launch_bounds__(128)
-k_qsa_ward_cluster_window(const float* __restrict__ ix_pooled, int win0, int n_wins,
-                          const int32_t* __restrict__ d_step_opt, QsaWardState st) {
-    const int win = win0 + (int) blockIdx.x;
-    if (win < 0 || win >= st.max_wins) return;
-    if (d_step_opt != nullptr) {
-        const int n_bid = d_step_opt[kStepNBid];
-        const int want_wins = (n_bid >= kWardWinBlocks + kWardExactTailBlocks)
-                                  ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
-                                  : 0;
-        if (win >= want_wins) return;
-    }
-    if (win < *st.clustered_wins) return;
-
-    // 32 KiB BF16 keys + 4 KiB members + ~2 KiB metadata = ~38.5 KiB static SMEM (<= 48 KiB on all SMs)
-    __shared__ uint16_t s_key[kWardWinBlocks][IDX_DIM];
-    __shared__ float s_norm2[kWardWinBlocks];
-    __shared__ int32_t s_mem[kWardWinBlocks][kWardMaxMembers];
-    __shared__ uint8_t s_cnt[kWardWinBlocks];
-    __shared__ uint8_t s_alive[kWardWinBlocks];
-    __shared__ uint8_t s_pin[kWardWinBlocks];
-    __shared__ int16_t s_nn[kWardWinBlocks];
-    __shared__ float s_nn_cost[kWardWinBlocks];
-    __shared__ uint8_t s_merge[kWardWinBlocks];
-    __shared__ int s_active;
-
-    const int i = threadIdx.x;   // 0..127
-    const int b_base = win * kWardWinBlocks;
-
-    // Load 128 block keys into BF16 SMEM and compute L2 norm^2
-    const float* src = ix_pooled + (size_t) (b_base + i) * IDX_DIM;
-    float n2 = 0.0f;
-    for (int d = 0; d < IDX_DIM; ++d) {
-        const uint16_t h = ward_f32_to_bf16(src[d]);
-        s_key[i][d] = h;
-        const float v = ward_bf16_to_f32(h);
-        n2 = fmaf(v, v, n2);
-    }
-    s_norm2[i] = n2;
-    s_mem[i][0] = b_base + i;
-    for (int m = 1; m < kWardMaxMembers; ++m) s_mem[i][m] = -1;
-    s_cnt[i] = 1;
-    s_alive[i] = 1;
-    s_pin[i] = (win == 0 && i < kWardSinkBlocks) ? 1 : 0;
-    if (i == 0) s_active = kWardWinBlocks;
-    __syncthreads();
-
-    // Parallel Mutual-NN Ward Clustering rounds until exactly 64 centroids remain
-    for (int iter = 0; iter < kWardWinBlocks && s_active > kWardCentroids; ++iter) {
-        int best_j = -1;
-        float best_cost = FLT_MAX;
-        if (s_alive[i] && !s_pin[i] && s_cnt[i] < kWardMaxMembers) {
-            const float ni = (float) s_cnt[i];
-            const float n2i = s_norm2[i];
-            for (int j = 0; j < kWardWinBlocks; ++j) {
-                if (j == i || !s_alive[j] || s_pin[j]) continue;
-                const int sum_n = (int) s_cnt[i] + (int) s_cnt[j];
-                if (sum_n > kWardMaxMembers) continue;
-                float dot = 0.0f;
-#pragma unroll 4
-                for (int d = 0; d < IDX_DIM; ++d) {
-                    dot = fmaf(ward_bf16_to_f32(s_key[i][d]), ward_bf16_to_f32(s_key[j][d]), dot);
-                }
-                const float dist2 = fmaxf(0.0f, n2i + s_norm2[j] - 2.0f * dot);
-                const float cost = (ni * (float) s_cnt[j] / (float) sum_n) * dist2;
-                if (cost < best_cost || (cost == best_cost && (best_j < 0 || j < best_j))) {
-                    best_cost = cost;
-                    best_j = j;
-                }
-            }
-        }
-        s_nn[i] = (int16_t) best_j;
-        s_nn_cost[i] = best_cost;
-        s_merge[i] = 0;
-        __syncthreads();
-
-        if (i == 0) {
-            const int need = s_active - kWardCentroids;
-            int cand[kWardWinBlocks];
-            int nc = 0;
-            for (int a = 0; a < kWardWinBlocks; ++a) {
-                const int b = (int) s_nn[a];
-                if (b > a && s_alive[a] && s_alive[b] && (int) s_nn[b] == a) {
-                    cand[nc++] = a;
-                }
-            }
-            if (nc == 0) {
-                // Fallback when no mutual-NN pair remains: pick the single lowest-cost valid pair
-                int ga = -1;
-                float gc = FLT_MAX;
-                for (int a = 0; a < kWardWinBlocks; ++a) {
-                    if (s_alive[a] && s_nn[a] >= 0 && s_nn_cost[a] < gc) {
-                        gc = s_nn_cost[a];
-                        ga = a;
-                    }
-                }
-                if (ga >= 0) {
-                    s_merge[ga] = 1;
-                    s_active -= 1;
-                } else {
-                    s_active = kWardCentroids;   // no valid merge left (capacity cap)
-                }
-            } else if (nc <= need) {
-                for (int k = 0; k < nc; ++k) s_merge[cand[k]] = 1;
-                s_active -= nc;
-            } else {
-                // Select the `need` lowest-cost mutual-NN pairs (nc <= 64, simple partial selection)
-                for (int k = 0; k < need; ++k) {
-                    int bi = k;
-                    for (int m = k + 1; m < nc; ++m) {
-                        if (s_nn_cost[cand[m]] < s_nn_cost[cand[bi]]) bi = m;
-                    }
-                    const int tmp = cand[k]; cand[k] = cand[bi]; cand[bi] = tmp;
-                    s_merge[cand[k]] = 1;
-                }
-                s_active -= need;
-            }
-        }
-        __syncthreads();
-
-        // Execute selected mutual-NN merges in parallel (pairs are strictly disjoint!)
-        if (s_merge[i]) {
-            const int j = (int) s_nn[i];
-            const int ni = (int) s_cnt[i];
-            const int nj = (int) s_cnt[j];
-            const int nt = ni + nj;
-            const float wi = (float) ni / (float) nt;
-            const float wj = (float) nj / (float) nt;
-            float new_n2 = 0.0f;
-            for (int d = 0; d < IDX_DIM; ++d) {
-                const float v = wi * ward_bf16_to_f32(s_key[i][d]) + wj * ward_bf16_to_f32(s_key[j][d]);
-                const uint16_t h = ward_f32_to_bf16(v);
-                s_key[i][d] = h;
-                const float vh = ward_bf16_to_f32(h);
-                new_n2 = fmaf(vh, vh, new_n2);
-            }
-            s_norm2[i] = new_n2;
-            for (int m = 0; m < nj && (ni + m) < kWardMaxMembers; ++m) {
-                s_mem[i][ni + m] = s_mem[j][m];
-            }
-            s_cnt[i] = (uint8_t) nt;
-            s_alive[j] = 0;
-        }
-        __syncthreads();
-    }
-
-    // Compact remaining <= 64 alive centroids to global Ward state
-    __shared__ int s_out_idx[kWardWinBlocks];
-    if (i == 0) {
-        int out_c = 0;
-        for (int a = 0; a < kWardWinBlocks; ++a) {
-            if (s_alive[a] && out_c < kWardCentroids) s_out_idx[a] = out_c++;
-            else s_out_idx[a] = -1;
-        }
-    }
-    __syncthreads();
-
-    const int oc = s_out_idx[i];
-    if (oc >= 0) {
-        const size_t gid = (size_t) win * kWardCentroids + (size_t) oc;
-        uint16_t* dst_k = st.centroids + gid * IDX_DIM;
-        for (int d = 0; d < IDX_DIM; ++d) dst_k[d] = s_key[i][d];
-        int32_t* dst_m = st.members + gid * kWardMaxMembers;
-        for (int m = 0; m < kWardMaxMembers; ++m) dst_m[m] = s_mem[i][m];
-        st.member_cnt[gid] = s_cnt[i];
-    }
-    __syncthreads();
-    if (i == 0) atomicMax(st.clustered_wins, win + 1);
-}
-
-#if !defined(__HIPCC__)
-// BF16 Tensor Core scorer for Ward centroids (sm_80+): reads BF16 ward.centroids directly as uint2 (2x smaller loads,
-// 2x fewer items = 4x less HBM read traffic than base_tc, 0 key conversion, m16n8k16 BF16 MMA at 2x peak TC throughput!).
-__global__ void __launch_bounds__(128, 3)
-k_qsa_ward_score_tc(QsaWardState ward, const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
-                    int64_t nq, int64_t item_stride, float* __restrict__ item_scores) {
-#if !STRATA_SEL_SM80
-    (void) ward; (void) q_idx; (void) steps; (void) nq; (void) item_stride; (void) item_scores;
-    __trap();
-#else
-    __shared__ __align__(16) SmemTcV2F16 U;
-    const int t = threadIdx.x, lane = t & 31, h = t >> 5, gid = lane >> 2, tig = lane & 3;
-    const int64_t q0 = (int64_t) blockIdx.x * TCF_QT;
-    const int64_t b_first = (int64_t) blockIdx.y * TCF_ITER * TCF_NB;
-
-    const int cw_all = *ward.clustered_wins;
-    int my_ncent = 0;
-    if (q0 + lane < nq) {
-        const int32_t* st = steps + (q0 + lane) * kStepCount;
-        if (st[kStepNKv] > st[kStepWidth]) {
-            const int n_bid = st[kStepNBid];
-            const int cw_q = (n_bid >= kWardWinBlocks + kWardExactTailBlocks)
-                                 ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
-                                 : 0;
-            const int cw = cw_all < cw_q ? cw_all : cw_q;
-            my_ncent = cw * kWardCentroids;
-        }
-    }
-    int hi_ncent = my_ncent;
-#pragma unroll
-    for (int o = 16; o > 0; o >>= 1) hi_ncent = max(hi_ncent, __shfl_xor_sync(0xffffffffu, hi_ncent, o));
-    if (b_first >= hi_ncent || b_first >= item_stride) return;
-    const int64_t c_lim = (int64_t) hi_ncent < item_stride ? (int64_t) hi_ncent : item_stride;
-
-    uint32_t aq[2][8][4];
-#pragma unroll
-    for (int m = 0; m < 2; ++m) {
-        const int64_t row_a = q0 + m * 16 + gid;
-        const int64_t row_b = q0 + m * 16 + gid + 8;
-        const bool ra = row_a < nq, rb = row_b < nq;
-        const float2* qa2 = reinterpret_cast<const float2*>(q_idx + (ra ? row_a : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM);
-        const float2* qb2 = reinterpret_cast<const float2*>(q_idx + (rb ? row_b : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM);
-#pragma unroll
-        for (int s = 0; s < 8; ++s) {
-            const float2 va0 = ra ? qa2[8 * s + tig]     : make_float2(0.f, 0.f);
-            const float2 vb0 = rb ? qb2[8 * s + tig]     : make_float2(0.f, 0.f);
-            const float2 va1 = ra ? qa2[8 * s + 4 + tig] : make_float2(0.f, 0.f);
-            const float2 vb1 = rb ? qb2[8 * s + 4 + tig] : make_float2(0.f, 0.f);
-            aq[m][s][0] = pack_f16x2<true>(va0.x, va0.y);
-            aq[m][s][1] = pack_f16x2<true>(vb0.x, vb0.y);
-            aq[m][s][2] = pack_f16x2<true>(va1.x, va1.y);
-            aq[m][s][3] = pack_f16x2<true>(vb1.x, vb1.y);
-        }
-    }
-
-    for (int it = 0; it < TCF_ITER; ++it) {
-        const int64_t c0 = ((int64_t) blockIdx.y * TCF_ITER + it) * TCF_NB;
-        if (c0 >= c_lim) break;
-        __syncthreads();
-#pragma unroll 1
-        for (int i = t; i < TCF_NB * (IDX_DIM / 4); i += 128) {
-            const int r = i >> 5, c = i & 31;
-            uint2 raw = make_uint2(0u, 0u);
-            if (c0 + r < c_lim) {
-                raw = reinterpret_cast<const uint2*>(ward.centroids + (c0 + r) * IDX_DIM)[c];
-            }
-            const int col_swz = (2 * c) ^ ((r & 7) << 2);
-            *reinterpret_cast<uint2*>(&U.sK[r][col_swz]) = raw;
-        }
-        __syncthreads();
-        float acc0[4][4], acc1[4][4];
-#pragma unroll
-        for (int n = 0; n < 4; ++n) {
-            acc0[n][0] = acc0[n][1] = acc0[n][2] = acc0[n][3] = 0.f;
-            acc1[n][0] = acc1[n][1] = acc1[n][2] = acc1[n][3] = 0.f;
-        }
-#pragma unroll
-        for (int s = 0; s < 8; ++s) {
-            const int swz = gid << 2;
-            const int k0_i = (8 * s + tig) ^ swz;
-            const int k1_i = (8 * s + 4 + tig) ^ swz;
-#pragma unroll
-            for (int n = 0; n < 4; ++n) {
-                const uint32_t* kr = &U.sK[n * 8 + gid][0];
-                const uint32_t k0 = kr[k0_i], k1 = kr[k1_i];
-                mma_f16_k16<true>(acc0[n], aq[0][s][0], aq[0][s][1], aq[0][s][2], aq[0][s][3], k0, k1);
-                mma_f16_k16<true>(acc1[n], aq[1][s][0], aq[1][s][1], aq[1][s][2], aq[1][s][3], k0, k1);
-            }
-        }
-        __syncthreads();
-#pragma unroll
-        for (int n = 0; n < 4; ++n) {
-            const int c = n * 8 + 2 * tig;
-            *reinterpret_cast<float2*>(&U.red[h][gid][c]) =
-                make_float2(fmaxf(acc0[n][0], 0.0f), fmaxf(acc0[n][1], 0.0f));
-            *reinterpret_cast<float2*>(&U.red[h][gid + 8][c]) =
-                make_float2(fmaxf(acc0[n][2], 0.0f), fmaxf(acc0[n][3], 0.0f));
-            *reinterpret_cast<float2*>(&U.red[h][16 + gid][c]) =
-                make_float2(fmaxf(acc1[n][0], 0.0f), fmaxf(acc1[n][1], 0.0f));
-            *reinterpret_cast<float2*>(&U.red[h][16 + gid + 8][c]) =
-                make_float2(fmaxf(acc1[n][2], 0.0f), fmaxf(acc1[n][3], 0.0f));
-        }
-        __syncthreads();
-        for (int e = t; e < TCF_QT * TCF_NB; e += 128) {
-            const int r = e >> 5, c = e & 31;
-            const int nc_r = __shfl_sync(0xffffffffu, my_ncent, r);
-            const int64_t qi = q0 + r, cid = c0 + c;
-            if (qi >= nq || cid >= nc_r || cid >= item_stride) continue;
-            float score = 0.0f;
-#pragma unroll
-            for (int h2 = 0; h2 < IDX_HEADS; ++h2) score += U.red[h2][r][c];
-            item_scores[qi * item_stride + cid] = score;
-        }
-    }
-#endif
-}
-#endif
-
-// Score exact recent tail blocks (cw*128 .. n_bid) per query (<= 256 blocks -> <10 us, 1 CTA per query)
-__global__ void __launch_bounds__(256)
-k_qsa_ward_score_tail(QsaWardState ward, const float* __restrict__ ix_pooled, const float* __restrict__ dead,
-                      const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
-                      int64_t max_blocks, int64_t item_stride, float* __restrict__ item_scores) {
-    const int64_t qi = blockIdx.x;
-    const int32_t* st = steps + qi * kStepCount;
-    const int64_t n_kv = st[kStepNKv];
-    const int64_t n_bid = st[kStepNBid];
-    const int64_t width = st[kStepWidth];
-    if (n_kv <= width) return;
-
-    const int cw_all = *ward.clustered_wins;
-    const int cw_q = (int) ((n_bid >= kWardWinBlocks + kWardExactTailBlocks)
-                                ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
-                                : 0);
-    const int cw = cw_all < cw_q ? cw_all : cw_q;
-    const int64_t n_cent = (int64_t) cw * kWardCentroids;
-    const int64_t b_exact0 = (int64_t) cw * kWardWinBlocks;
-    const int64_t n_exact = (n_bid + 1) - b_exact0;
-
-    const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
-    const float* qb = q_idx + qi * IDX_HEADS * IDX_DIM + lane * 4;
-    float4 qh[IDX_HEADS];
-#pragma unroll
-    for (int h = 0; h < IDX_HEADS; ++h) qh[h] = *reinterpret_cast<const float4*>(qb + h * IDX_DIM);
-
-    for (int64_t j = warp; j < n_exact; j += 8) {
-        const int64_t idx = n_cent + j;
-        const int64_t b = b_exact0 + j;
-        if (idx >= item_stride || b >= max_blocks) break;
-        const float* key = (b == n_bid) ? dead : (ix_pooled + b * IDX_DIM);
-        const float4 k4 = *reinterpret_cast<const float4*>(key + lane * 4);
-        float score = 0.0f;
-#pragma unroll
-        for (int h = 0; h < IDX_HEADS; ++h) {
-            float d = k4.x * qh[h].x + k4.y * qh[h].y + k4.z * qh[h].z + k4.w * qh[h].w;
-#pragma unroll
-            for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
-            if (d > 0.0f) score += d;
-        }
-        if (lane == 0) {
-            if (b == n_bid && (n_kv % R) != 0) score += 1e9f;
-            item_scores[qi * item_stride + idx] = score;
-        }
-    }
-}
-
-// Generic warp fallback scorer (HIP / pre-sm80 / small nq < 8): scores centroids + exact recent tail
-__global__ void __launch_bounds__(256)
-k_qsa_ward_score_items(QsaWardState ward, const float* __restrict__ ix_pooled, const float* __restrict__ dead,
-                       const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
-                       int64_t nq, int64_t max_blocks, int64_t item_stride,
-                       float* __restrict__ item_scores) {
-    const int64_t qi = blockIdx.y;
-    if (qi >= nq) return;
-    const int32_t* st = steps + qi * kStepCount;
-    const int64_t n_kv = st[kStepNKv];
-    const int64_t n_bid = st[kStepNBid];
-    const int64_t width = st[kStepWidth];
-    if (n_kv <= width) return;
-
-    const int cw_all = *ward.clustered_wins;
-    const int cw_q = (int) ((n_bid >= kWardWinBlocks + kWardExactTailBlocks)
-                                ? ((n_bid - kWardExactTailBlocks) / kWardWinBlocks)
-                                : 0);
-    const int cw = cw_all < cw_q ? cw_all : cw_q;
-    const int64_t n_cent = (int64_t) cw * kWardCentroids;
-    const int64_t b_exact0 = (int64_t) cw * kWardWinBlocks;
-    const int64_t n_exact = (n_bid + 1) - b_exact0;
-    const int64_t n_items = n_cent + n_exact;
-
-    const int64_t idx = (int64_t) blockIdx.x * 8 + (threadIdx.x >> 5);
-    if (idx >= n_items || idx >= item_stride) return;
-    const int lane = threadIdx.x & 31;
-
-    float k4v[4];
-    bool is_tail_boost = false;
-    if (idx < n_cent) {
-        const uint16_t* ck = ward.centroids + idx * IDX_DIM + lane * 4;
-#pragma unroll
-        for (int j = 0; j < 4; ++j) k4v[j] = ward_bf16_to_f32(ck[j]);
-    } else {
-        const int64_t b = b_exact0 + (idx - n_cent);
-        if (b >= max_blocks) return;
-        const float* key = (b == n_bid) ? dead : (ix_pooled + b * IDX_DIM);
-        const float4 kv = *reinterpret_cast<const float4*>(key + lane * 4);
-        k4v[0] = kv.x; k4v[1] = kv.y; k4v[2] = kv.z; k4v[3] = kv.w;
-        is_tail_boost = (b == n_bid && (n_kv % R) != 0);
-    }
-
-    const float* qb = q_idx + qi * IDX_HEADS * IDX_DIM + lane * 4;
-    float score = 0.0f;
-#pragma unroll
-    for (int h = 0; h < IDX_HEADS; ++h) {
-        const float4 q4 = *reinterpret_cast<const float4*>(qb + h * IDX_DIM);
-        float d = k4v[0] * q4.x + k4v[1] * q4.y + k4v[2] * q4.z + k4v[3] * q4.w;
-#pragma unroll
-        for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
-        if (d > 0.0f) score += d;
-    }
-    if (lane == 0) {
-        if (is_tail_boost) score += 1e9f;
-        item_scores[qi * item_stride + idx] = score;
-    }
-}
-
 constexpr int kWardTkT = 512;
 constexpr int kWardTkWarps = kWardTkT / 32;
 constexpr int kWardTkBins = 4096;
@@ -755,3 +340,1018 @@ void* ward_get_scratch(int dev, uint64_t need) {
 }
 
 }  // namespace
+
+void qsa_ward_lsa_set(bool on) { g_ward_lsa_override.store(on ? 1 : 0, std::memory_order_release); }
+
+bool qsa_ward_lsa_enabled() {
+    // Strictly opt-in ONLY (default OFF even under STRATA_Q4_ARCH=1; disabled in EXACT mode)
+    if (lsa_env_truthy("STRATA_EXACT") || lsa_env_truthy("STRATA_Q4_ARCH_EXACT") ||
+        lsa_env_truthy("STRATA_QSA_WARD_LSA_EXACT")) {
+        return false;
+    }
+    const int ov = g_ward_lsa_override.load(std::memory_order_acquire);
+    if (ov >= 0) return ov != 0;
+    return lsa_env_truthy("STRATA_QSA_WARD_LSA");
+}
+
+uint64_t qsa_ward_state_bytes(int max_ctx) {
+    const int max_pages = max_ctx / R;
+    const int max_wins = max_pages / kWardWinBlocks;
+    if (max_wins <= 0) return 64;
+    const auto al16 = [](uint64_t x) { return (x + 15ull) & ~15ull; };
+    const uint64_t n_cent = (uint64_t) max_wins * kWardCentroids;
+    return al16(n_cent * IDX_DIM * sizeof(uint16_t)) +
+           al16(n_cent * kWardMaxMembers * sizeof(int32_t)) +
+           al16(n_cent * sizeof(uint8_t)) + 16ull;
+}
+
+bool qsa_ward_state_assign(int max_ctx, void* base, QsaWardState& out) {
+    out = QsaWardState{};
+    if (!base) return false;
+    const int max_pages = max_ctx / R;
+    const int max_wins = max_pages / kWardWinBlocks;
+    out.max_wins = max_wins;
+    if (max_wins <= 0) {
+        out.clustered_wins = reinterpret_cast<int32_t*>(base);
+        return true;
+    }
+    const auto al16 = [](uint64_t x) { return (x + 15ull) & ~15ull; };
+    const uint64_t n_cent = (uint64_t) max_wins * kWardCentroids;
+    uint8_t* p = static_cast<uint8_t*>(base);
+    out.centroids = reinterpret_cast<uint16_t*>(p); p += al16(n_cent * IDX_DIM * sizeof(uint16_t));
+    out.members = reinterpret_cast<int32_t*>(p);    p += al16(n_cent * kWardMaxMembers * sizeof(int32_t));
+    out.member_cnt = p;                              p += al16(n_cent * sizeof(uint8_t));
+    out.clustered_wins = reinterpret_cast<int32_t*>(p);
+    return true;
+}
+
+void qsa_ward_state_reset(const QsaWardState& st, void* stream) {
+    if (st.clustered_wins) cudaMemsetAsync(st.clustered_wins, 0, sizeof(int32_t), (cudaStream_t) stream);
+}
+
+void qsa_ward_cluster_range(const float* ix_pooled, int n_blocks_completed, const QsaWardState& st, void* stream) {
+    if (!ix_pooled || !st.centroids || !st.clustered_wins || st.max_wins <= 0) return;
+    const int want_wins = (n_blocks_completed >= kWardWinBlocks + kWardExactTailBlocks)
+                              ? ((n_blocks_completed - kWardExactTailBlocks) / kWardWinBlocks)
+                              : 0;
+    const int lim = want_wins < st.max_wins ? want_wins : st.max_wins;
+    if (lim <= 0) return;
+    // Launch across [0..lim-1]; already-clustered windows return on thread 0 in <100 ns (zero D2H sync)
+    k_qsa_ward_cluster_window<<<(unsigned) lim, 128, 0, (cudaStream_t) stream>>>(ix_pooled, 0, lim, nullptr, st);
+}
+
+void qsa_ward_cluster_dev_step(const float* ix_pooled, const int32_t* d_step, const QsaWardState& st, void* stream) {
+    if (!ix_pooled || !d_step || !st.centroids || !st.clustered_wins || st.max_wins <= 0) return;
+    // Check latest possible window inside graph without host sync; returns immediately if already clustered
+    k_qsa_ward_cluster_window<<<(unsigned) st.max_wins, 128, 0, (cudaStream_t) stream>>>(
+        ix_pooled, 0, st.max_wins, d_step, st);
+}
+
+bool qsa_block_select_ward_lsa(const QsaWardState& ward, const float* ix_pooled, const float* dead,
+                               const float* q_idx, const int32_t* steps, int64_t nq, int64_t max_blocks,
+                               int64_t cap, const QsaShapes& s, int32_t* ids, void* stream,
+                               int64_t active_blocks) {
+    if (nq <= 0) return true;
+    if (!ward.centroids || !ward.clustered_wins || ward.max_wins <= 0 ||
+        s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R ||
+        cap < qsa_selection_width(kTopkMaxCells, s) || !ix_pooled || !dead || !q_idx || !steps || !ids) {
+        return false;
+    }
+    const int64_t reach = (active_blocks > 0 && active_blocks < max_blocks) ? active_blocks : max_blocks;
+    if (reach < kWardWinBlocks + kWardExactTailBlocks) return false;
+    // Upper bound on items per query: est_wins * 64 + exact tail (approx reach/2 + 256)
+    const int64_t est_wins = (reach - kWardExactTailBlocks) / kWardWinBlocks;
+    const int64_t max_cent = est_wins * kWardCentroids;
+    const int64_t item_stride = max_cent + (reach - est_wins * kWardWinBlocks) + 16;
+    const auto al16 = [](uint64_t x) { return (x + 15ull) & ~15ull; };
+    const uint64_t sc_bytes = al16((uint64_t) nq * (uint64_t) item_stride * sizeof(float));
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess) { cudaGetLastError(); return false; }
+    float* d_sc = static_cast<float*>(ward_get_scratch(dev, sc_bytes));
+    if (!d_sc) return false;
+    cudaStream_t st = (cudaStream_t) stream;
+
+    bool use_tc = false;
+#if !defined(__HIPCC__)
+    if (nq >= 8 && max_cent > 0 && std::getenv("STRATA_QSA_WARP") == nullptr) {
+        static int sm80_ok[64] = {};
+        if (dev >= 0 && dev < 64) {
+            if (sm80_ok[dev] == 0) {
+                int maj = 0;
+                cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
+                sm80_ok[dev] = (maj >= 8) ? 1 : 2;
+            }
+            use_tc = (sm80_ok[dev] == 1);
+        }
+    }
+#endif
+#if !defined(__HIPCC__)
+    if (use_tc) {
+        const dim3 gtc((unsigned) ((nq + TCF_QT - 1) / TCF_QT),
+                       (unsigned) ((max_cent + TCF_ITER * TCF_NB - 1) / (TCF_ITER * TCF_NB)));
+        k_qsa_ward_score_tc<<<gtc, 128, 0, st>>>(ward, q_idx, steps, nq, item_stride, d_sc);
+        k_qsa_ward_score_tail<<<(unsigned) nq, 256, 0, st>>>(
+            ward, ix_pooled, dead, q_idx, steps, max_blocks, item_stride, d_sc);
+    } else
+#endif
+    {
+        const dim3 gscore((unsigned) ((item_stride + 7) / 8), (unsigned) nq);
+        k_qsa_ward_score_items<<<gscore, 256, 0, st>>>(
+            ward, ix_pooled, dead, q_idx, steps, nq, max_blocks, item_stride, d_sc);
+    }
+    k_qsa_ward_topk_expand<<<(unsigned) nq, kWardTkT, 0, st>>>(
+        ward, d_sc, steps, item_stride, cap, ids);
+
+    const cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) {
+        std::fprintf(stderr, "qsa_block_select_ward_lsa: %s\n", cudaGetErrorString(e));
+        std::exit(1);
+    }
+    return true;
+}
+
+// ==== STRATA_E12_DECODE v4 (0-ULP split-plane INT8/FP16 decode QSA 2-kernel pipeline) ====
+#if !defined(__HIPCC__)
+namespace {
+
+constexpr int kE12MaxGroupTok = 4;
+
+struct E12DecodeGroups {
+    const float* pooled[kScoreMaxGroups] = {};
+    const float* dead[kScoreMaxGroups] = {};
+    const int8_t* pooled_q8[kScoreMaxGroups] = {};
+    const uint32_t* pooled_q8_meta[kScoreMaxGroups] = {};
+    int32_t sh_rows[kScoreMaxGroups] = {};
+    int first[kScoreMaxGroups] = {};
+    int ntok[kScoreMaxGroups] = {};
+    uint8_t is_host[kScoreMaxGroups] = {};
+    int ng = 0;
+};
+static_assert(sizeof(E12DecodeGroups) <= 3072, "E12DecodeGroups fits sm_86 4KB kernel param limit");
+
+template <int E12_MODE, int MAX_NT>
+__global__ void __launch_bounds__(SCORE_WARPS * 32) e12_decode_pass1_hist_kernel(
+    E12DecodeGroups groups, const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
+    int64_t max_blocks, int64_t min_blocks, float* __restrict__ out,
+    uint32_t* __restrict__ bounds_bf16, int32_t* __restrict__ q_mode,
+    e12_decode::E12QueryHist* __restrict__ qhist) {
+    static_assert(MAX_NT == 2 || MAX_NT == 4, "MAX_NT bounds static SMEM <= 41 KiB");
+    __shared__ __align__(16) float qs[MAX_NT * IDX_HEADS * IDX_DIM];
+    __shared__ int64_t s_nkv[MAX_NT], s_nbid[MAX_NT], s_width[MAX_NT];
+    __shared__ int s_exact[MAX_NT];
+    __shared__ float s_qhn[MAX_NT][IDX_HEADS];
+    __shared__ int s_qbad[MAX_NT];
+    __shared__ int32_t s_hist_lo[MAX_NT][e12_decode::kHistBins];
+    __shared__ int32_t s_hist_hi[MAX_NT][e12_decode::kHistBins];
+
+    const int g = (int) blockIdx.y;
+    const int first = groups.first[g];
+    const int ntok = groups.ntok[g];
+    const float* pooled = groups.pooled[g];
+    const float* dead = groups.dead[g];
+    const int8_t* q8 = groups.pooled_q8[g];
+    const uint32_t* meta = groups.pooled_q8_meta[g];
+    const int64_t sh_rows = (int64_t) groups.sh_rows[g];
+    const int is_host = (int) groups.is_host[g];
+    const int tid = (int) threadIdx.x;
+
+    if (tid < ntok) {
+        const int32_t* stp = steps + (int64_t) (first + tid) * kStepCount;
+        const int64_t nkv = stp[kStepNKv];
+        const int64_t nbid = stp[kStepNBid];
+        const int64_t width = stp[kStepWidth];
+        s_nkv[tid] = nkv;
+        s_nbid[tid] = nbid;
+        s_width[tid] = width;
+        const bool ex = (q8 == nullptr || meta == nullptr || nkv <= 0 || width <= 0 || nkv <= width ||
+                         nbid < 0 || nbid >= max_blocks || nbid >= sh_rows ||
+                         (is_host == 0 && nbid < min_blocks));
+        s_exact[tid] = ex ? 1 : 0;
+        s_qbad[tid] = 0;
+        if (blockIdx.x == 0) {
+            q_mode[first + tid] = ex ? e12_decode::kModeExactDone : e12_decode::kModeTwoPass;
+        }
+    }
+    __syncthreads();
+
+    int64_t top = -1;
+    bool any_twopass = false;
+    for (int qi = 0; qi < ntok; ++qi) {
+        if (s_nbid[qi] > top) top = s_nbid[qi];
+        if (!s_exact[qi]) any_twopass = true;
+    }
+    if (top < 0 || (int64_t) blockIdx.x * SCORE_WARPS > top) return;
+
+    const float* q_base = q_idx + (size_t) first * IDX_HEADS * IDX_DIM;
+    for (int i = tid; i < ntok * IDX_HEADS * IDX_DIM; i += blockDim.x) qs[i] = q_base[i];
+    if (any_twopass) {
+        for (int qi = 0; qi < ntok; ++qi) {
+            if (s_exact[qi]) continue;
+            for (int b = tid; b < e12_decode::kHistBins; b += blockDim.x) {
+                s_hist_lo[qi][b] = 0;
+                s_hist_hi[qi][b] = 0;
+            }
+        }
+    }
+    __syncthreads();
+
+    const int warp = tid >> 5;
+    const int lane = tid & 31;
+    constexpr bool kIsFp16 = (E12_MODE == e12_decode::kE12ModeFp16);
+    constexpr float kMaxSafeQ = kIsFp16 ? e12_decode::kMaxSafeQNormFp16 : e12_decode::kMaxSafeQNormScale;
+    if (any_twopass) {
+        // Pure FP32 directed-rounding per-head query norm upper bounds (zero 1/64-rate FP64 on Blackwell).
+        const int total_qh = ntok * IDX_HEADS;
+        for (int idx = warp; idx < total_qh; idx += SCORE_WARPS) {
+            const int qi = idx / IDX_HEADS;
+            const int h = idx % IDX_HEADS;
+            if (s_exact[qi]) continue;
+            const float4 q4 = *reinterpret_cast<const float4*>(
+                qs + ((size_t) qi * IDX_HEADS + (size_t) h) * IDX_DIM + lane * 4);
+            const bool fin = e12_decode::is_finite_f32(q4.x) && e12_decode::is_finite_f32(q4.y) &&
+                             e12_decode::is_finite_f32(q4.z) && e12_decode::is_finite_f32(q4.w);
+            const unsigned bad = __ballot_sync(0xffffffffu, !fin);
+            float sq = e12_decode::fmul_ru(q4.x, q4.x);
+            sq = e12_decode::fma_ru(q4.y, q4.y, sq);
+            sq = e12_decode::fma_ru(q4.z, q4.z, sq);
+            sq = e12_decode::fma_ru(q4.w, q4.w, sq);
+#pragma unroll
+            for (int o = 16; o > 0; o >>= 1) sq = e12_decode::fadd_ru(sq, __shfl_xor_sync(0xffffffffu, sq, o));
+            if (lane == 0) {
+                const float nrm = (bad != 0u || !e12_decode::is_finite_f32(sq))
+                    ? e12_decode::bits_to_float(0x7f800000u)
+                    : e12_decode::fsqrt_ru(sq);
+                s_qhn[qi][h] = nrm;
+                if (bad != 0u || !e12_decode::is_finite_f32(nrm) || !(nrm <= kMaxSafeQ)) {
+                    atomicExch(&s_qbad[qi], 1);
+                }
+            }
+        }
+        __syncthreads();
+        if (blockIdx.x == 0 && tid < ntok && !s_exact[tid] && s_qbad[tid] != 0) {
+            atomicExch(&qhist[first + tid].fail, 1);
+        }
+    }
+
+    const bool hi16 = (lane & 16) != 0;
+    const bool hi8 = (lane & 8) != 0;
+    const int64_t wstride = (int64_t) gridDim.x * SCORE_WARPS;
+    for (int64_t b = (int64_t) blockIdx.x * SCORE_WARPS + warp; b <= top && b < max_blocks; b += wstride) {
+        bool need_shadow = false;
+        bool need_fp32_pooled = false;
+        bool need_dead = false;
+        for (int qi = 0; qi < ntok; ++qi) {
+            const int64_t nb = s_nbid[qi];
+            if (b > nb) continue;
+            if (b == nb) need_dead = true;
+            else if (s_exact[qi]) need_fp32_pooled = true;
+            else need_shadow = true;
+        }
+        float c0 = 0.0f, c1 = 0.0f, c2 = 0.0f, c3 = 0.0f;
+        float k_scale = 1.0f, r_eff = 0.0f;
+        uint16_t reff_bf16 = e12_decode::kBf16PosInf;
+        if (need_shadow) {
+            if constexpr (kIsFp16) {
+                const uint2 pk2 = *reinterpret_cast<const uint2*>(
+                    reinterpret_cast<const uint16_t*>(q8) + (size_t) b * IDX_DIM + lane * 4);
+                const __half2 h01 = __halves2half2(__ushort_as_half(static_cast<unsigned short>(pk2.x & 0xffffu)),
+                                                   __ushort_as_half(static_cast<unsigned short>(pk2.x >> 16)));
+                const __half2 h23 = __halves2half2(__ushort_as_half(static_cast<unsigned short>(pk2.y & 0xffffu)),
+                                                   __ushort_as_half(static_cast<unsigned short>(pk2.y >> 16)));
+                const float2 f01 = __half22float2(h01);
+                const float2 f23 = __half22float2(h23);
+                c0 = f01.x; c1 = f01.y; c2 = f23.x; c3 = f23.y;
+                const uint32_t m = meta[b];
+                reff_bf16 = e12_decode::meta_reff_bf16(m);
+                r_eff = e12_decode::unpack_bf16(reff_bf16);
+            } else {
+                const uint32_t pk = *reinterpret_cast<const uint32_t*>(q8 + (size_t) b * IDX_DIM + lane * 4);
+                c0 = static_cast<float>(static_cast<int8_t>(pk & 0xffu));
+                c1 = static_cast<float>(static_cast<int8_t>((pk >> 8) & 0xffu));
+                c2 = static_cast<float>(static_cast<int8_t>((pk >> 16) & 0xffu));
+                c3 = static_cast<float>(static_cast<int8_t>((pk >> 24) & 0xffu));
+                const uint32_t m = meta[b];
+                k_scale = e12_decode::unpack_f16(e12_decode::meta_scale_f16(m));
+                reff_bf16 = e12_decode::meta_reff_bf16(m);
+                r_eff = e12_decode::unpack_bf16(reff_bf16);
+            }
+        }
+        const float4 kp = need_fp32_pooled
+            ? *reinterpret_cast<const float4*>(pooled + (size_t) b * IDX_DIM + lane * 4)
+            : make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+        const float4 kd = need_dead
+            ? *reinterpret_cast<const float4*>(dead + lane * 4)
+            : make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+
+        for (int qi = 0; qi < ntok; ++qi) {
+            const int64_t nb = s_nbid[qi];
+            if (b > nb) continue;
+            const float* q = qs + (size_t) qi * IDX_HEADS * IDX_DIM + lane * 4;
+            if (b < nb && !s_exact[qi]) {
+                float d[IDX_HEADS];
+#pragma unroll
+                for (int h = 0; h < IDX_HEADS; ++h) {
+                    const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
+                    d[h] = c0 * q4.x + c1 * q4.y + c2 * q4.z + c3 * q4.w;
+                }
+                float r2[2];
+                r2[0] = (hi16 ? d[2] : d[0]) + __shfl_xor_sync(0xffffffffu, hi16 ? d[0] : d[2], 16);
+                r2[1] = (hi16 ? d[3] : d[1]) + __shfl_xor_sync(0xffffffffu, hi16 ? d[1] : d[3], 16);
+                float r = (hi8 ? r2[1] : r2[0]) + __shfl_xor_sync(0xffffffffu, hi8 ? r2[0] : r2[1], 8);
+                r += __shfl_xor_sync(0xffffffffu, r, 4);
+                r += __shfl_xor_sync(0xffffffffu, r, 2);
+                r += __shfl_xor_sync(0xffffffffu, r, 1);
+                if constexpr (!kIsFp16) r *= k_scale;
+                const float h1 = __shfl_sync(0xffffffffu, r, 8);
+                const float h2 = __shfl_sync(0xffffffffu, r, 16);
+                const float h3 = __shfl_sync(0xffffffffu, r, 24);
+                if (lane == 0) {
+                    const float dots[IDX_HEADS] = {r, h1, h2, h3};
+                    const float qhn[IDX_HEADS] = {s_qhn[qi][0], s_qhn[qi][1], s_qhn[qi][2], s_qhn[qi][3]};
+                    float score = 0.0f;
+                    uint32_t bd = e12_decode::kBoundsFailClosed;
+                    const bool ok = e12_decode::compute_relu_bounds(
+                        dots, qhn, r_eff, reff_bf16, k_scale, kIsFp16, s_qbad[qi] == 0, score, bd);
+                    out[(size_t) (first + qi) * max_blocks + b] = score;
+                    bounds_bf16[(size_t) (first + qi) * max_blocks + b] = bd;
+                    if (ok) {
+                        const float lo_b = e12_decode::unpack_bf16(e12_decode::bounds_lo_bf16(bd));
+                        const float hi_b = e12_decode::unpack_bf16(e12_decode::bounds_hi_bf16(bd));
+                        atomicAdd(&s_hist_lo[qi][e12_decode::hist_bin_of(lo_b)], R);
+                        atomicAdd(&s_hist_hi[qi][e12_decode::hist_bin_of(hi_b)], R);
+                    } else {
+                        atomicExch(&qhist[first + qi].fail, 1);
+                    }
+                }
+            } else {
+                const float4 k4 = (b == nb) ? kd : kp;
+                float score = 0.0f;
+#pragma unroll
+                for (int h = 0; h < IDX_HEADS; ++h) {
+                    const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
+                    float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+#pragma unroll
+                    for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
+                    score += d > 0.0f ? d : 0.0f;
+                }
+                if (lane == 0) {
+                    if (b == nb && s_nkv[qi] % R != 0) score += 1e9f;
+                    out[(size_t) (first + qi) * max_blocks + b] = score;
+                    if (!s_exact[qi]) {
+                        const int w_tail = (int) (s_nkv[qi] - nb * R);
+                        if (w_tail > 0) {
+                            if (e12_decode::is_finite_f32(score) && score >= 0.0f) {
+                                const int bin = e12_decode::hist_bin_of(score);
+                                atomicAdd(&s_hist_lo[qi][bin], w_tail);
+                                atomicAdd(&s_hist_hi[qi][bin], w_tail);
+                            } else {
+                                atomicExch(&qhist[first + qi].fail, 1);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (any_twopass) {
+        __syncthreads();
+        for (int qi = 0; qi < ntok; ++qi) {
+            if (s_exact[qi]) continue;
+            int32_t* glo = qhist[first + qi].hist_lo;
+            int32_t* ghi = qhist[first + qi].hist_hi;
+            for (int b = tid; b < e12_decode::kHistBins; b += blockDim.x) {
+                const int32_t vlo = s_hist_lo[qi][b];
+                const int32_t vhi = s_hist_hi[qi][b];
+                if (vlo != 0) atomicAdd(&glo[b], vlo);
+                if (vhi != 0) atomicAdd(&ghi[b], vhi);
+            }
+        }
+    }
+}
+
+// Parallel 256-thread descending prefix-sum over kHistBins (1024 = 256 * 4) bins.
+// Returns the largest bin b in [0, 1023] with sum_{j >= b} hist[j] >= width, or -1 if total < width.
+__device__ __forceinline__ int e12_scan_hist_desc(const int32_t* __restrict__ hist, int width,
+                                                  int tid, int32_t* s_wscan, int32_t* s_bin) {
+    const int lane = tid & 31;
+    const int warp = tid >> 5;
+    const int base = e12_decode::kHistBins - 1 - tid * 4;
+    const int v0 = hist[base];
+    const int v1 = hist[base - 1];
+    const int v2 = hist[base - 2];
+    const int v3 = hist[base - 3];
+    const int sum4 = v0 + v1 + v2 + v3;
+    int x = sum4;
+#pragma unroll
+    for (int o = 1; o < 32; o <<= 1) {
+        const int y = __shfl_up_sync(0xffffffffu, x, o);
+        if (lane >= o) x += y;
+    }
+    if (lane == 31) s_wscan[warp] = x;
+    if (tid == 0) *s_bin = -1;
+    __syncthreads();
+    if (warp == 0) {
+        int wv = lane < SCORE_WARPS ? s_wscan[lane] : 0;
+#pragma unroll
+        for (int o = 1; o < SCORE_WARPS; o <<= 1) {
+            const int y = __shfl_up_sync(0xffffffffu, wv, o);
+            if (lane >= o) wv += y;
+        }
+        if (lane < SCORE_WARPS) s_wscan[lane] = wv;
+    }
+    __syncthreads();
+    const int excl = (x - sum4) + (warp > 0 ? s_wscan[warp - 1] : 0);
+    if (excl < width && excl + sum4 >= width) {
+        if (excl + v0 >= width) *s_bin = base;
+        else if (excl + v0 + v1 >= width) *s_bin = base - 1;
+        else if (excl + v0 + v1 + v2 >= width) *s_bin = base - 2;
+        else *s_bin = base - 3;
+    }
+    __syncthreads();
+    const int res = *s_bin;
+    __syncthreads();
+    return res;
+}
+
+// Fused multi-CTA parallel band-finder + warp-ballot slot-query union FP32 rescore.
+// Eliminates the single-CTA band bottleneck and kMaxAmbig overflow cliff completely.
+__global__ void __launch_bounds__(SCORE_WARPS * 32) e12_decode_band_rescore_kernel(
+    E12DecodeGroups groups, const float* __restrict__ q_idx, const int32_t* __restrict__ steps,
+    const uint32_t* __restrict__ bounds_bf16, const int32_t* __restrict__ q_mode,
+    const e12_decode::E12QueryHist* __restrict__ qhist, int64_t max_blocks, float* __restrict__ out) {
+    __shared__ __align__(16) float qs[kE12MaxGroupTok * IDX_HEADS * IDX_DIM];
+    __shared__ int64_t s_nbid[kE12MaxGroupTok];
+    __shared__ int s_width[kE12MaxGroupTok], s_skip[kE12MaxGroupTok], s_full[kE12MaxGroupTok];
+    __shared__ float s_tlo[kE12MaxGroupTok], s_thi[kE12MaxGroupTok];
+    __shared__ int32_t s_wscan[SCORE_WARPS], s_bin;
+
+    const int g = (int) blockIdx.y;
+    const int first = groups.first[g];
+    const int ntok = groups.ntok[g];
+    const float* pooled = groups.pooled[g];
+    const int tid = (int) threadIdx.x;
+
+    if (tid < ntok) {
+        const int32_t* stp = steps + (int64_t) (first + tid) * kStepCount;
+        const int64_t nbid = stp[kStepNBid];
+        const int64_t clamped = nbid < max_blocks ? nbid : max_blocks;
+        s_nbid[tid] = clamped > 0 ? clamped : 0;
+        s_width[tid] = stp[kStepWidth];
+        const bool skip = (q_mode[first + tid] == e12_decode::kModeExactDone) || (s_nbid[tid] <= 0) || (s_width[tid] <= 0);
+        s_skip[tid] = skip ? 1 : 0;
+        s_full[tid] = (!skip && qhist[first + tid].fail != 0) ? 1 : 0;
+        s_tlo[tid] = 0.0f;
+        s_thi[tid] = e12_decode::bits_to_float(0x7f7fffffu);
+    }
+    __syncthreads();
+
+    int64_t top_nbid = 0;
+    bool any_active = false;
+    for (int qi = 0; qi < ntok; ++qi) {
+        if (s_skip[qi] == 0) {
+            any_active = true;
+            if (s_nbid[qi] > top_nbid) top_nbid = s_nbid[qi];
+        }
+    }
+    if (!any_active || top_nbid <= 0) return;
+
+    for (int qi = 0; qi < ntok; ++qi) {
+        if (s_skip[qi] != 0 || s_full[qi] != 0) continue;
+        const int w = s_width[qi];
+        const int b_lo = e12_scan_hist_desc(qhist[first + qi].hist_lo, w, tid, s_wscan, &s_bin);
+        const int b_hi = e12_scan_hist_desc(qhist[first + qi].hist_hi, w, tid, s_wscan, &s_bin);
+        if (tid == 0) {
+            if (b_lo < 0 || b_hi < 0) {
+                s_full[qi] = 1;
+            } else {
+                const float t_lo = e12_decode::hist_bin_floor(b_lo);
+                const float t_hi = e12_decode::hist_bin_ceil(b_hi);
+                if (t_lo > t_hi) {
+                    s_full[qi] = 1;
+                } else {
+                    s_tlo[qi] = t_lo;
+                    s_thi[qi] = t_hi;
+                }
+            }
+        }
+        __syncthreads();
+    }
+
+    const float* q_base = q_idx + (size_t) first * IDX_HEADS * IDX_DIM;
+    for (int i = tid; i < ntok * IDX_HEADS * IDX_DIM; i += blockDim.x) qs[i] = q_base[i];
+    __syncthreads();
+
+    const int lane = tid & 31;
+    const int warp = tid >> 5;
+    const int64_t b_chunk_stride = (int64_t) gridDim.x * SCORE_WARPS * 32;
+    for (int64_t b0 = ((int64_t) blockIdx.x * SCORE_WARPS + warp) * 32; b0 < top_nbid; b0 += b_chunk_stride) {
+        const int64_t b = b0 + lane;
+        unsigned qmask = 0u;
+        if (b < top_nbid) {
+            for (int qi = 0; qi < ntok; ++qi) {
+                if (s_skip[qi] != 0 || b >= s_nbid[qi]) continue;
+                bool amb = (s_full[qi] != 0);
+                if (!amb) {
+                    const uint32_t bd = bounds_bf16[(size_t) (first + qi) * max_blocks + b];
+                    const uint16_t lo16 = e12_decode::bounds_lo_bf16(bd);
+                    const uint16_t hi16 = e12_decode::bounds_hi_bf16(bd);
+                    if (lo16 == e12_decode::kBf16PosInf || hi16 == e12_decode::kBf16PosInf) {
+                        amb = true;
+                    } else {
+                        const float lo_b = e12_decode::unpack_bf16(lo16);
+                        const float hi_b = e12_decode::unpack_bf16(hi16);
+                        amb = (hi_b >= s_tlo[qi]) && (lo_b <= s_thi[qi]);
+                    }
+                }
+                if (amb) qmask |= (1u << qi);
+            }
+        }
+        unsigned any_mask = __ballot_sync(0xffffffffu, qmask != 0u);
+        while (any_mask != 0u) {
+            const int bit = __ffs(any_mask) - 1;
+            any_mask &= (any_mask - 1u);
+            const int64_t bm = b0 + bit;
+            const unsigned bm_qmask = __shfl_sync(0xffffffffu, qmask, bit);
+            const float4 k4 = *reinterpret_cast<const float4*>(pooled + (size_t) bm * IDX_DIM + lane * 4);
+            for (int qi = 0; qi < ntok; ++qi) {
+                if ((bm_qmask & (1u << qi)) == 0u) continue;
+                const float* q = qs + (size_t) qi * IDX_HEADS * IDX_DIM + lane * 4;
+                float score = 0.0f;
+#pragma unroll
+                for (int h = 0; h < IDX_HEADS; ++h) {
+                    const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
+                    float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+#pragma unroll
+                    for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
+                    score += d > 0.0f ? d : 0.0f;
+                }
+                if (lane == 0) out[(size_t) (first + qi) * max_blocks + bm] = score;
+            }
+        }
+    }
+}
+
+struct E12StreamScratch {
+    void* stream = nullptr;
+    void* ptr = nullptr;
+    uint64_t bytes = 0;
+    std::vector<void*> retired;   // prior buffers kept alive until stream/graph-set release (prevents graph UAF)
+};
+struct E12ScratchPool {
+    std::mutex mu;
+    std::vector<E12StreamScratch> dev[64];
+};
+E12ScratchPool& e12_scratch_pool() {
+    static E12ScratchPool* p = new E12ScratchPool;
+    return *p;
+}
+thread_local void* tls_e12_capture_key = nullptr;
+
+void* e12_get_scratch_for_launch(int64_t nq_total, int64_t max_blocks, cudaStream_t st) {
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) {
+        (void) cudaGetLastError();
+        return nullptr;
+    }
+    const uint64_t need = e12_decode::e12_decode_scratch_bytes(nq_total, max_blocks);
+    if (need == 0) return nullptr;
+    cudaStreamCaptureStatus cap = cudaStreamCaptureStatusNone;
+    const cudaError_t cap_err = cudaStreamIsCapturing(st, &cap);
+    const bool capturing = (cap_err == cudaSuccess && cap != cudaStreamCaptureStatusNone);
+    if (cap_err != cudaSuccess) (void) cudaGetLastError();
+    void* key = (capturing && tls_e12_capture_key != nullptr) ? tls_e12_capture_key : static_cast<void*>(st);
+    {
+        E12ScratchPool& pool = e12_scratch_pool();
+        std::lock_guard<std::mutex> lk(pool.mu);
+        for (const auto& entry : pool.dev[dev]) {
+            if (entry.stream == key && entry.ptr != nullptr && entry.bytes >= need) return entry.ptr;
+        }
+    }
+    if (cap_err != cudaSuccess || capturing) {
+        return nullptr;   // never cudaMalloc during graph capture
+    }
+    if (!qsa_e12_decode_prepare_scratch(dev, key, nq_total, max_blocks)) return nullptr;
+    E12ScratchPool& pool = e12_scratch_pool();
+    std::lock_guard<std::mutex> lk(pool.mu);
+    for (const auto& entry : pool.dev[dev]) {
+        if (entry.stream == key && entry.ptr != nullptr && entry.bytes >= need) return entry.ptr;
+    }
+    return nullptr;
+}
+
+bool launch_e12_decode_groups(const E12DecodeGroups& eg, int nq_total, const float* q_idx, const int32_t* steps,
+                              int64_t max_blocks, const QsaShapes& s, float* scores, void* stream) {
+    if (eg.ng <= 0 || nq_total <= 0 || max_blocks <= 0) return false;
+    if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R) return false;
+    const int e12_mode = e12_decode::e12_decode_mode();
+    if (e12_mode == e12_decode::kE12ModeOff) return false;
+    int max_nt = 0;
+    for (int g = 0; g < eg.ng; ++g) {
+        if (eg.ntok[g] < 1 || eg.ntok[g] > kE12MaxGroupTok) return false;
+        if (eg.ntok[g] > max_nt) max_nt = eg.ntok[g];
+    }
+    const cudaStream_t st = static_cast<cudaStream_t>(stream);
+    void* sc_ptr = e12_get_scratch_for_launch(nq_total, max_blocks, st);
+    if (sc_ptr == nullptr) return false;
+    strata::dispatch::note("qsa_select_e12_decode");
+    if (e12_mode == e12_decode::kE12ModeFp16) strata::dispatch::note("qsa_select_e12_decode_fp16");
+    const e12_decode::E12ScratchView sv = e12_decode::e12_scratch_view(sc_ptr, nq_total, max_blocks);
+    const int64_t min_blocks = e12_decode::e12_decode_min_blocks();
+    const int64_t need_ctas = (max_blocks + SCORE_WARPS - 1) / SCORE_WARPS;
+    const unsigned bx = (unsigned) (need_ctas > 256 ? 256 : (need_ctas < 1 ? 1 : need_ctas));
+    const int64_t rescore_chunks = (max_blocks + SCORE_WARPS * 32 - 1) / (SCORE_WARPS * 32);
+    const int rx_target = eg.ng == 1 ? 128 : (256 / eg.ng < 16 ? 16 : (256 / eg.ng > 128 ? 128 : 256 / eg.ng));
+    const unsigned rx = (unsigned) (rescore_chunks < rx_target ? (rescore_chunks < 1 ? 1 : rescore_chunks) : rx_target);
+
+    // Zero per-query histograms + fail flags in one capturable L2 memset (8 KiB/query).
+    if (cudaMemsetAsync(sv.qhist, 0, (size_t) nq_total * sizeof(e12_decode::E12QueryHist), st) != cudaSuccess) {
+        std::fprintf(stderr, "qsa_block_scores_e12_decode: qhist memset failed\n");
+        std::exit(1);
+    }
+    if (e12_mode == e12_decode::kE12ModeFp16) {
+        if (max_nt <= 2) {
+            e12_decode_pass1_hist_kernel<e12_decode::kE12ModeFp16, 2><<<dim3(bx, (unsigned) eg.ng), SCORE_WARPS * 32, 0, st>>>(
+                eg, q_idx, steps, max_blocks, min_blocks, scores, sv.bounds_bf16, sv.q_mode, sv.qhist);
+        } else {
+            e12_decode_pass1_hist_kernel<e12_decode::kE12ModeFp16, 4><<<dim3(bx, (unsigned) eg.ng), SCORE_WARPS * 32, 0, st>>>(
+                eg, q_idx, steps, max_blocks, min_blocks, scores, sv.bounds_bf16, sv.q_mode, sv.qhist);
+        }
+    } else {
+        if (max_nt <= 2) {
+            e12_decode_pass1_hist_kernel<e12_decode::kE12ModeInt8, 2><<<dim3(bx, (unsigned) eg.ng), SCORE_WARPS * 32, 0, st>>>(
+                eg, q_idx, steps, max_blocks, min_blocks, scores, sv.bounds_bf16, sv.q_mode, sv.qhist);
+        } else {
+            e12_decode_pass1_hist_kernel<e12_decode::kE12ModeInt8, 4><<<dim3(bx, (unsigned) eg.ng), SCORE_WARPS * 32, 0, st>>>(
+                eg, q_idx, steps, max_blocks, min_blocks, scores, sv.bounds_bf16, sv.q_mode, sv.qhist);
+        }
+    }
+    e12_decode_band_rescore_kernel<<<dim3(rx, (unsigned) eg.ng), SCORE_WARPS * 32, 0, st>>>(
+        eg, q_idx, steps, sv.bounds_bf16, sv.q_mode, sv.qhist, max_blocks, scores);
+    const cudaError_t e = cudaGetLastError();
+    if (e != cudaSuccess) {
+        std::fprintf(stderr, "qsa_block_scores_e12_decode: %s\n", cudaGetErrorString(e));
+        std::exit(1);
+    }
+    return true;
+}
+
+}  // namespace
+
+bool qsa_e12_decode_prepare_scratch(int device, void* stream, int64_t nq_cap, int64_t max_blocks) {
+    if (!e12_decode::e12_decode_enabled()) return true;
+    const uint64_t need = e12_decode::e12_decode_scratch_bytes(nq_cap, max_blocks);
+    if (need == 0) return true;
+    if (device < 0 || device >= 64) return false;
+    E12ScratchPool& pool = e12_scratch_pool();
+    std::lock_guard<std::mutex> lk(pool.mu);
+    auto& slots = pool.dev[device];
+    for (const auto& entry : slots) {
+        if (entry.stream == stream && entry.ptr != nullptr && entry.bytes >= need) return true;
+    }
+    int prev = 0;
+    const bool have_prev = cudaGetDevice(&prev) == cudaSuccess;
+    if (have_prev && prev != device && cudaSetDevice(device) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return false;
+    }
+    void* p = nullptr;
+    const cudaError_t ae = cudaMalloc(&p, need);
+    if (ae == cudaSuccess) {
+        bool updated = false;
+        for (auto& entry : slots) {
+            if (entry.stream == stream) {
+                if (entry.ptr != nullptr) {
+                    // Never cudaFree in place: an earlier captured cudaGraphExec_t on this stream may reference entry.ptr.
+                    entry.retired.push_back(entry.ptr);
+                }
+                entry.ptr = p;
+                entry.bytes = need;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated) slots.push_back({stream, p, need, {}});
+    } else {
+        (void) cudaGetLastError();
+    }
+    if (have_prev && prev != device) (void) cudaSetDevice(prev);
+    return ae == cudaSuccess;
+}
+
+void qsa_e12_decode_release_scratch(int device, void* stream) {
+    if (device < 0 || device >= 64) return;
+    std::vector<void*> to_free;
+    {
+        E12ScratchPool& pool = e12_scratch_pool();
+        std::lock_guard<std::mutex> lk(pool.mu);
+        auto& slots = pool.dev[device];
+        for (size_t i = 0; i < slots.size(); ++i) {
+            if (slots[i].stream == stream) {
+                if (slots[i].ptr != nullptr) to_free.push_back(slots[i].ptr);
+                for (void* rp : slots[i].retired) {
+                    if (rp != nullptr) to_free.push_back(rp);
+                }
+                if (i + 1 < slots.size()) slots[i] = std::move(slots.back());
+                slots.pop_back();
+                break;
+            }
+        }
+    }
+    if (to_free.empty()) return;
+    int prev = 0;
+    const bool have_prev = cudaGetDevice(&prev) == cudaSuccess;
+    if (!have_prev || prev == device || cudaSetDevice(device) == cudaSuccess) {
+        for (void* ptr : to_free) (void) cudaFree(ptr);
+        if (have_prev && prev != device) (void) cudaSetDevice(prev);
+    } else {
+        (void) cudaGetLastError();
+    }
+}
+
+void* qsa_e12_decode_set_capture_key(void* key) {
+    void* prev = tls_e12_capture_key;
+    tls_e12_capture_key = key;
+    return prev;
+}
+
+bool qsa_block_scores_e12_slot_groups(const QsaScoreGroups& groups, const float* q_idx, const int32_t* steps,
+                                      int64_t max_blocks, const QsaShapes& s, float* scores, void* stream) {
+    if (groups.ng <= 0 || groups.ng > kScoreMaxGroups) return false;
+    E12DecodeGroups eg{};
+    int expect = 0;
+    for (int g = 0; g < groups.ng; ++g) {
+        if (groups.first[g] != expect || groups.ntok[g] < 1 || !groups.pooled[g] || !groups.dead[g]) return false;
+        E12PooledShadow sh{};
+        if (!e12_decode_lookup_pooled(groups.pooled[g], sh)) return false;
+        const int32_t rows32 = sh.rows > INT32_MAX ? INT32_MAX : (int32_t) sh.rows;
+        for (int off = 0; off < groups.ntok[g]; off += kE12MaxGroupTok) {
+            if (eg.ng >= kScoreMaxGroups) return false;
+            const int chunk = (groups.ntok[g] - off < kE12MaxGroupTok) ? (groups.ntok[g] - off) : kE12MaxGroupTok;
+            const int idx = eg.ng++;
+            eg.pooled[idx] = groups.pooled[g];
+            eg.dead[idx] = groups.dead[g];
+            eg.pooled_q8[idx] = sh.q8;
+            eg.pooled_q8_meta[idx] = sh.meta;
+            eg.sh_rows[idx] = rows32;
+            eg.first[idx] = groups.first[g] + off;
+            eg.ntok[idx] = chunk;
+            eg.is_host[idx] = sh.host_fp32 ? 1u : 0u;
+        }
+        expect += groups.ntok[g];
+    }
+    return launch_e12_decode_groups(eg, expect, q_idx, steps, max_blocks, s, scores, stream);
+}
+
+bool qsa_block_scores_e12_slots(const float* const* pooled, const float* const* dead, const float* q_idx,
+                                const int32_t* steps, int64_t nq, int64_t max_blocks, const QsaShapes& s,
+                                float* scores, void* stream) {
+    if (nq <= 0 || nq > kScoreMaxGroups) return false;
+    E12DecodeGroups eg{};
+    for (int i = 0; i < (int) nq; ++i) {
+        if (!pooled[i] || !dead[i]) return false;
+        E12PooledShadow sh{};
+        if (!e12_decode_lookup_pooled(pooled[i], sh)) return false;
+        eg.pooled[i] = pooled[i];
+        eg.dead[i] = dead[i];
+        eg.pooled_q8[i] = sh.q8;
+        eg.pooled_q8_meta[i] = sh.meta;
+        eg.sh_rows[i] = sh.rows > INT32_MAX ? INT32_MAX : (int32_t) sh.rows;
+        eg.first[i] = i;
+        eg.ntok[i] = 1;
+        eg.is_host[i] = sh.host_fp32 ? 1u : 0u;
+    }
+    eg.ng = (int) nq;
+    return launch_e12_decode_groups(eg, (int) nq, q_idx, steps, max_blocks, s, scores, stream);
+}
+
+bool qsa_block_scores_e12_rows(const QsaScoreRows& rows, const float* q_idx, const int32_t* steps, int64_t nq,
+                               int64_t max_blocks, const QsaShapes& s, float* scores, void* stream) {
+    if (nq <= 0 || nq > MQ || rows.n != nq) return false;
+    E12DecodeGroups eg{};
+    for (int i = 0; i < (int) nq; ) {
+        if (!rows.pooled[i] || !rows.dead[i]) return false;
+        int j = i + 1;
+        while (j < (int) nq && rows.pooled[j] == rows.pooled[i] && rows.dead[j] == rows.dead[i] &&
+               (j - i) < kE12MaxGroupTok) ++j;
+        if (eg.ng >= kScoreMaxGroups) return false;
+        E12PooledShadow sh{};
+        if (!e12_decode_lookup_pooled(rows.pooled[i], sh)) return false;
+        const int g = eg.ng++;
+        eg.pooled[g] = rows.pooled[i];
+        eg.dead[g] = rows.dead[i];
+        eg.pooled_q8[g] = sh.q8;
+        eg.pooled_q8_meta[g] = sh.meta;
+        eg.sh_rows[g] = sh.rows > INT32_MAX ? INT32_MAX : (int32_t) sh.rows;
+        eg.first[g] = i;
+        eg.ntok[g] = j - i;
+        eg.is_host[g] = sh.host_fp32 ? 1u : 0u;
+        i = j;
+    }
+    return launch_e12_decode_groups(eg, (int) nq, q_idx, steps, max_blocks, s, scores, stream);
+}
+
+bool qsa_block_scores_e12_single(const float* pooled, const float* dead, const float* q_idx, const int32_t* steps,
+                                 int64_t nq, int64_t max_blocks, const QsaShapes& s, float* scores, void* stream) {
+    if (nq <= 0 || nq > kScoreMaxGroups || !pooled || !dead) return false;
+    E12PooledShadow sh{};
+    if (!e12_decode_lookup_pooled(pooled, sh)) return false;
+    E12DecodeGroups eg{};
+    for (int first = 0; first < (int) nq; first += kE12MaxGroupTok) {
+        if (eg.ng >= kScoreMaxGroups) return false;
+        const int g = eg.ng++;
+        eg.pooled[g] = pooled;
+        eg.dead[g] = dead;
+        eg.pooled_q8[g] = sh.q8;
+        eg.pooled_q8_meta[g] = sh.meta;
+        eg.sh_rows[g] = sh.rows > INT32_MAX ? INT32_MAX : (int32_t) sh.rows;
+        eg.first[g] = first;
+        eg.ntok[g] = ((int) nq - first < kE12MaxGroupTok) ? ((int) nq - first) : kE12MaxGroupTok;
+        eg.is_host[g] = sh.host_fp32 ? 1u : 0u;
+    }
+    return launch_e12_decode_groups(eg, (int) nq, q_idx, steps, max_blocks, s, scores, stream);
+}
+#else
+bool qsa_e12_decode_prepare_scratch(int, void*, int64_t, int64_t) { return true; }
+void qsa_e12_decode_release_scratch(int, void*) {}
+void* qsa_e12_decode_set_capture_key(void*) { return nullptr; }
+#endif  // !__HIPCC__
+
+// ==== B2: STRATA_SHARED_IDX_POOL=1 (Pooled CoW Paged idx_pooled Readers & Prefill Gather, 0-ULP) ====
+#if !defined(__HIPCC__)
+namespace {
+
+struct ScoreRowPts {
+    const int32_t* pt[MQ] = {};
+};
+
+struct ScoreSlotKeysPaged {
+    const float* pooled[MQ] = {};
+    const float* dead[MQ] = {};
+    const int32_t* pt[MQ] = {};
+};
+
+__global__ void __launch_bounds__(256) idx_gather_paged_kernel(float* __restrict__ dst_linear,
+                                                               const float* __restrict__ pooled_arena,
+                                                               const int32_t* __restrict__ page_table,
+                                                               int64_t n_completed, const float* __restrict__ dead) {
+    const int warp = (int) (threadIdx.x >> 5);
+    const int lane = (int) (threadIdx.x & 31);
+    const int64_t wstride = (int64_t) gridDim.x * 8;
+    const int64_t total_rows = dead != nullptr ? (n_completed + 1) : n_completed;
+    for (int64_t b = (int64_t) blockIdx.x * 8 + warp; b < total_rows; b += wstride) {
+        float4 v = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+        if (b == n_completed) {
+            v = *reinterpret_cast<const float4*>(dead + lane * 4);
+        } else {
+            const int32_t pb = page_table[b];
+            if (pb >= 0) v = *reinterpret_cast<const float4*>(pooled_arena + (size_t) pb * IDX_DIM + lane * 4);
+        }
+        *reinterpret_cast<float4*>(dst_linear + (size_t) b * IDX_DIM + lane * 4) = v;
+    }
+}
+
+// Exact bit-for-bit replica of block_scores_multi_body reading pooled[page_table[b]] for b < n_bid
+// and dead for b == n_bid (never dereferencing page_table[n_bid]).
+__device__ __forceinline__ void block_scores_multi_paged_body(const float* __restrict__ pooled,
+                                                              const float* __restrict__ dead,
+                                                              const int32_t* __restrict__ page_table,
+                                                              const float* __restrict__ q_idx,
+                                                              const int32_t* __restrict__ steps, int nq,
+                                                              int64_t max_blocks, float* __restrict__ out,
+                                                              bool early_exit, const QsaScoreRows& srow,
+                                                              const ScoreRowPts& row_pts) {
+    __shared__ __align__(16) float qs[MQ * IDX_HEADS * IDX_DIM];
+    __shared__ int64_t s_nkv[MQ], s_nbid[MQ];
+    if (!early_exit)
+        for (int i = threadIdx.x; i < nq * IDX_HEADS * IDX_DIM; i += blockDim.x) qs[i] = q_idx[i];
+    if ((int) threadIdx.x < nq) {
+        s_nkv[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNKv];
+        s_nbid[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNBid];
+    }
+    __syncthreads();
+    int64_t top = 0;
+    for (int q = 0; q < nq; ++q) top = s_nbid[q] > top ? s_nbid[q] : top;
+    if (early_exit) {
+        if ((int64_t) blockIdx.x * SCORE_WARPS > top) return;
+        for (int i = (int) threadIdx.x; i < nq * IDX_HEADS * IDX_DIM; i += (int) blockDim.x) qs[i] = q_idx[i];
+        __syncthreads();
+    }
+    const int lane = threadIdx.x & 31;
+    const int64_t wstride = (int64_t) gridDim.x * SCORE_WARPS;
+    for (int64_t b = (int64_t) blockIdx.x * SCORE_WARPS + (threadIdx.x >> 5); b <= top && b < max_blocks; b += wstride) {
+        const bool own = srow.n > 0;
+        float4 kp = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+        if (!own && b < top) {
+            const int32_t pb = page_table != nullptr ? page_table[b] : (int32_t) b;
+            if (pb >= 0) kp = *reinterpret_cast<const float4*>(pooled + (size_t) pb * IDX_DIM + lane * 4);
+        }
+        const float4 kd = own ? make_float4(0.0f, 0.0f, 0.0f, 0.0f)
+                              : *reinterpret_cast<const float4*>(dead + lane * 4);
+        for (int qi = 0; qi < nq; ++qi) {
+            const int64_t n_bid = s_nbid[qi];
+            if (b > n_bid) continue;
+            float4 k4;
+            if (!own) {
+                k4 = (b == n_bid) ? kd : kp;
+            } else if (b == n_bid) {
+                k4 = *reinterpret_cast<const float4*>(srow.dead[qi] + lane * 4);
+            } else {
+                const int32_t pb = row_pts.pt[qi] != nullptr ? row_pts.pt[qi][b] : (int32_t) b;
+                k4 = pb >= 0 ? *reinterpret_cast<const float4*>(srow.pooled[qi] + (size_t) pb * IDX_DIM + lane * 4)
+                             : make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+            }
+            const float* q = qs + qi * IDX_HEADS * IDX_DIM + lane * 4;
+            float score = 0.0f;
+#pragma unroll
+            for (int h = 0; h < IDX_HEADS; ++h) {
+                const float4 q4 = *reinterpret_cast<const float4*>(q + h * IDX_DIM);
+                float d = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+#pragma unroll
+                for (int o = 16; o > 0; o >>= 1) d += __shfl_xor_sync(0xffffffffu, d, o);
+                score += d > 0.0f ? d : 0.0f;
+            }
+            if (lane == 0) {
+                if (b == n_bid && s_nkv[qi] % R != 0) score += 1e9f;
+                out[qi * max_blocks + b] = score;
+            }
+        }
+    }
+}
+
+// Exact bit-for-bit replica of block_scores_rows_body<NQ> (QSAROWS 6-shuffle reduce-scatter) for paged idx_pooled.
+template <int NQ>
+__device__ __forceinline__ void block_scores_rows_paged_body(const float* __restrict__ pooled,
+                                                             const float* __restrict__ dead,
+                                                             const int32_t* __restrict__ page_table,
+                                                             const float* __restrict__ q_idx,
+                                                             const int32_t* __restrict__ steps, int nq,
+                                                             int64_t max_blocks, float* __restrict__ out) {
+    __shared__ int64_t s_nkv[NQ], s_nbid[NQ];
+    if ((int) threadIdx.x < nq) {
+        s_nkv[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNKv];
+        s_nbid[threadIdx.x] = steps[threadIdx.x * kStepCount + kStepNBid];
+    }
+    __syncthreads();
+    int64_t top = 0;
+    for (int q = 0; q < nq; ++q) top = s_nbid[q] > top ? s_nbid[q] : top;
+    if ((int64_t) blockIdx.x * SCORE_WARPS > top) return;
+    const int lane = threadIdx.x & 31;
+    float4 qr[NQ][IDX_HEADS];
+#pragma unroll
+    for (int qi = 0; qi < NQ; ++qi)
+#pragma unroll
+        for (int h = 0; h < IDX_HEADS; ++h)
+            qr[qi][h] = qi < nq ? *reinterpret_cast<const float4*>(q_idx + qi * IDX_HEADS * IDX_DIM + h * IDX_DIM + lane * 4)
+                                : make_float4(0.f, 0.f, 0.f, 0.f);
+    const float4 kd = *reinterpret_cast<const float4*>(dead + lane * 4);
+    const bool hi16 = (lane & 16) != 0, hi8 = (lane & 8) != 0;
+    const int64_t wstride = (int64_t) gridDim.x * SCORE_WARPS;
+    for (int64_t b = (int64_t) blockIdx.x * SCORE_WARPS + (threadIdx.x >> 5); b <= top && b < max_blocks; b += wstride) {
+        float4 kp = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+        if (b < top) {
+            const int32_t pb = page_table != nullptr ? page_table[b] : (int32_t) b;
+            if (pb >= 0) kp = *reinterpret_cast<const float4*>(pooled + (size_t) pb * IDX_DIM + lane * 4);
+        }
+#pragma unroll
+        for (int qi = 0; qi < NQ; ++qi) {
+            if (qi >= nq) break;
+            const int64_t n_bid = s_nbid[qi];
+            if (b > n_bid) continue;
+            const float4 k4 = (b == n_bid) ? kd : kp;
+            float d[IDX_HEADS];
+#pragma unroll
+            for (int h = 0; h < IDX_HEADS; ++h) {
+                const float4 q4 = qr[qi][h];
+                d[h] = k4.x * q4.x + k4.y * q4.y + k4.z * q4.z + k4.w * q4.w;
+            }
+            float r2[2];
+#pragma unroll
+            for (int i = 0; i < 2; ++i)
+                r2[i] = (hi16 ? d[i + 2] : d[i]) + __shfl_xor_sync(0xffffffffu, hi16 ? d[i] : d[i + 2], 16);
+            float r = (hi8 ? r2[1] : r2[0]) + __shfl_xor_sync(0xffffffffu, hi8 ? r2[0] : r2[1], 8);
+            r += __shfl_xor_sync(0xffffffffu, r, 4);
+            r += __shfl_xor_sync(0xffffffffu, r, 2);
+            r += __shfl_xor_sync(0xffffffffu, r, 1);
+            const float s1 = __shfl_sync(0xffffffffu, r, 8);
+            const float s2 = __shfl_sync(0xffffffffu, r, 16);
+            const float s3 = __shfl_sync(0xffffffffu, r, 24);
+            if (lane == 0) {
+                float score = 0.0f;
+                score += r > 0.0f ? r : 0.0f;
+                score += s1 > 0.0f ? s1 : 0.0f;
+                score += s2 > 0.0f ? s2 : 0.0f;
+                score += s3 > 0.0f ? s3 : 0.0f;
+                if (b == n_bid && s_nkv[qi] % R != 0) score += 1e9f;
+                out[qi * max_blocks + b] = score;
+            }
+        }
+    }
+}
+
+__global__ void __launch_bounds__(SCORE_WARPS * 32) block_scores_multi_paged_kernel(
+    const float* __restrict__ pooled, const float* __restrict__ dead, const int32_t* __restrict__ page_table,
+    const float* __restrict__ q_idx, const int32_t* __restrict__ steps, int nq, int64_t max_blocks,
+    float* __restrict__ out, bool early_exit, QsaScoreRows srow = {}, ScoreRowPts row_pts = {}) {
+    block_scores_multi_paged_body(pooled, dead, page_table, q_idx, steps, nq, max_blocks, out, early_exit, srow, row_pts);
+#endif

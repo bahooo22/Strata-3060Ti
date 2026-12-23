@@ -124,7 +124,9 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
                 return launch_wmma_halo_kv<2>(q, pools, ids, steps, cap, s, attn, n_q, (cudaStream_t) stream);
             if (pools.k_q != nullptr && pools.k_scale != nullptr && pools.v_q4 != nullptr)
                 return launch_wmma_halo_kv<3>(q, pools, ids, steps, cap, s, attn, n_q, (cudaStream_t) stream);
-            if (pools.k_pool != nullptr && pools.v_pool != nullptr && pools.k_q == nullptr && pools.k_q4 == nullptr)
+            // Halo's 16-bit WMMA path loads raw FP16. Keep BF16 on the format-aware fallback.
+            if (pools.storage == memory::KvFormat::Fp16 && pools.k_pool != nullptr && pools.v_pool != nullptr &&
+                pools.k_q == nullptr && pools.k_q4 == nullptr)
                 return launch_wmma_halo_kv<0>(q, pools, ids, steps, cap, s, attn, n_q, (cudaStream_t) stream);
         }
     }
@@ -192,6 +194,29 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
             g_pa_imma = v == nullptr ? 2 : (v[0] == '1' ? 1 : 0);   // 2: the default (on where the kernel can run)
         }
         if (!turing && (g_pa_imma == 1 || (g_pa_imma == 2 && strata::prompt_attn_imma_default(false, 80, strata::qwen_defaults_026())))) {
+#if !defined(__HIPCC__)
+            if constexpr (G == 8) {
+                static const int union_env = [] {
+                    const char* v = std::getenv("STRATA_PA_I8_UNION");
+                    return (v != nullptr && v[0] != '\0') ? std::atoi(v) : 0;
+                }();
+                const bool try_union = (union_env > 0);
+                if (try_union && launch_i8_union(q, pools, ids, steps, cap, s, attn, n_q, st)) return true;
+                static const int tr_mode = [] {
+                    const char* v = std::getenv("STRATA_PA_I8_TR");
+                    return v != nullptr ? std::atoi(v) : 0;
+                }();
+                if (tr_mode > 0) {
+                    const bool use_ca = (tr_mode == 2 || tr_mode == 3);
+                    const bool use_swz = (tr_mode == 2 || tr_mode == 4);
+                    if (use_ca) {
+                        if (launch_i8v3_tr_impl<false, true>(q, pools, ids, steps, cap, s, attn, n_q, st, use_swz, nullptr, nullptr, 0, nullptr, nullptr)) return true;
+                    } else {
+                        if (launch_i8v3_tr_impl<false, false>(q, pools, ids, steps, cap, s, attn, n_q, st, use_swz, nullptr, nullptr, 0, nullptr, nullptr)) return true;
+                    }
+                }
+            }
+#endif
 #ifdef STRATA_RTX30_CUDA
             static const int p2_env = [] { const char* v = std::getenv("STRATA_PROMPT_ATTN_P2"); return (v && v[0]) ? std::atoi(v) : -1; }();
             const int p2_mode = p2_env >= 0 ? p2_env : (strata::prefill::rtx30_q4_pf_exp() ? 3 : 0);
@@ -206,11 +231,36 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
 #else
             (void) p2_mode;
 #endif
+            strata::dispatch::Stats::get().note("kv_prompt_int8_imma");
+#if !defined(__HIPCC__) && defined(STRATA_Q4_OPT)
+            if (cuda_provider::active_schedule.int8_staged && strata::core::q4_opt_enabled() &&
+                p2_mode == 0 && s.page_size == 4 && s.n_head_kv == 2 && cap > 0 && cap <= 2051 &&
+                n_q >= 128 && n_q <= 65535 && pa_device_cc_v3() == 120) {
+                static thread_local int configured=-1;
+                int dev=-1;
+                if (cudaGetDevice(&dev)==cudaSuccess && dev!=configured) {
+                    if (cudaFuncSetAttribute(staged_attention<false>,cudaFuncAttributeMaxDynamicSharedMemorySize,sizeof(Stripe))==cudaSuccess &&
+                        cudaFuncSetAttribute(staged_attention<false>,cudaFuncAttributePreferredSharedMemoryCarveout,100)==cudaSuccess)
+                        configured=dev;
+                    else cudaGetLastError();
+                }
+                if (dev>=0 && dev==configured) {
+                    strata::dispatch::Stats::get().note("qsa_prompt_staged");
+                    const float scale=1.4426950408889634f/sqrtf((float)HD);
+                    staged_attention<false><<<dim3((unsigned)n_q,2),THREADS,sizeof(Stripe),st>>>(
+                        q,pools,ids,steps,2,4,scale,attn,(int)cap,nullptr,nullptr,0);
+                    if (cudaGetLastError()!=cudaSuccess) std::abort();
+                    return true;
+                }
+            }
+#endif
             return launch_i8v3(q, pools, ids, steps, cap, s, attn, n_q, st);
         }
+        strata::dispatch::Stats::get().note("kv_prompt_int8");
         return launch_i8(q, pools, ids, steps, cap, s, attn, n_q, st);
     }
     if (!pools.k_pool || !pools.v_pool) return false;
+    if (volta && pools.storage==memory::KvFormat::Bf16)return false;
     if (volta) return launch70<0>(q, pools, ids, steps, cap, s, attn, n_q, st);
 #if !defined(__HIPCC__)
     if constexpr (G == 8) {
@@ -222,6 +272,8 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
         }
     }
 #endif
+    // Return to the format-aware decode fallback. The legacy v1 kernel interprets every word as FP16.
+    if(pools.storage==memory::KvFormat::Bf16)return false;
     return launch<0>(q, pools, ids, steps, cap, s, attn, n_q, st);
 }
 

@@ -71,4 +71,12 @@ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_s
                        const QsaShapes& s, uint16_t* k_scratch, uint16_t* v_scratch, void* stream,
                        bool fp8 = kv_fp8_enabled());
 
+struct QsaAttnPools;  // qsa_decode_attn.hpp
+
+/// Single-launch indirect INT8/FP8 KV append across `n_tokens` slots (token `t` reads `pools_d[t]`).
+/// Bit-identical to `n_tokens` calls to `kv_append_q8_step` (VRAM-only, no host spill).
+void kv_append_q8_indirect(const QsaAttnPools* pools_d, const int32_t* steps, int step_stride,
+                           const float* kcur, const float* vcur, int cur_stride, int n_tokens,
+                           const QsaShapes& s, void* stream);
+
 }  // namespace strata::kernels

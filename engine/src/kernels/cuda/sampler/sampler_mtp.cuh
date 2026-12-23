@@ -182,7 +182,7 @@ spec_draft_merge_select_kernel(const int2* __restrict__ cand, int n_blocks, int 
         });
         __syncwarp();
         int n_keep = 1;
-        if (p.greedy || p.temperature <= 0.0f) {
+        if (p.greedy || sampler_temperature_greedy(p.temperature)) {
             if (lane == 0) { pick[0] = 0; prob[0] = 1.0f; ex[0] = 1.0; }
             __syncwarp();
         } else {

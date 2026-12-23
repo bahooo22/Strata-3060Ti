@@ -44,7 +44,7 @@
 #undef __device__
 #define __device__
 #include "../../third_party/ggml/ggml-common-tq.h"   // (a HIP build compiles this file as HIP: the empty __device__ keeps both tables host data)
-#include "../../src/kernels/cuda/tq_lut_i8.cuh"
+#include "../../src/kernels/cuda/iq/tq_lut_i8.cuh"
 #pragma pop_macro("__device__")
 
 namespace {

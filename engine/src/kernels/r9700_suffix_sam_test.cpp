@@ -400,7 +400,9 @@ int main(int argc, char** argv) {
         std::vector<int32_t> adv(131072);
         for (size_t i = 0; i < adv.size(); ++i) {
             // Thue-Morse parity mixed with periodic 3-gram collisions
-            const int pop = __builtin_popcountll((unsigned long long) i) & 1;
+            unsigned long long tv = (unsigned long long) i;
+            tv ^= tv >> 32; tv ^= tv >> 16; tv ^= tv >> 8; tv ^= tv >> 4; tv ^= tv >> 2; tv ^= tv >> 1;
+            const int pop = (int) (tv & 1ull);
             adv[i] = (i % 4 == 0) ? 7 : (pop ? 13 : 17);
         }
         // Plant a unique 14-token motif near position 128 and repeat at tail

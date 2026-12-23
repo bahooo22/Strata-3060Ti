@@ -19,7 +19,8 @@ struct WideGrScratch {
     uint8_t* lo_q8 = nullptr;   // kFusedGrWideT * (LR / 32) * 36
     float* u_buf = nullptr;     // kFusedGrWideT * D
     float* down_part = nullptr; // kWideDownKS * kFusedGrWideT * LR
-    uint32_t* bar = nullptr;    // 64 uint32s (4 cache-line-isolated monotonic barrier counters)
+    uint32_t* bar = nullptr;    // 64 uint32s (4 cache-line-isolated monotonic barrier counters for fused_gr_coop_r97_kernel)
+    uint32_t* bar_exact = nullptr; // 64 uint32s (separate barrier bank for fused_gr_coop_exact_r97_kernel — #10247)
     bool attempted = false;
 };
 WideGrScratch g_wide_gr_scr[64];
@@ -37,16 +38,19 @@ static void wide_gr_ensure_scratch(int dev) {
         cudaMalloc(&s.lo_q8, b_lo) != cudaSuccess ||
         cudaMalloc(&s.u_buf, b_u) != cudaSuccess ||
         cudaMalloc(&s.down_part, b_dp) != cudaSuccess ||
-        cudaMalloc(&s.bar, 64u * sizeof(uint32_t)) != cudaSuccess) {
+        cudaMalloc(&s.bar, 64u * sizeof(uint32_t)) != cudaSuccess ||
+        cudaMalloc(&s.bar_exact, 64u * sizeof(uint32_t)) != cudaSuccess) {
         if (s.xn_q8) cudaFree(s.xn_q8);
         if (s.lo_q8) cudaFree(s.lo_q8);
         if (s.u_buf) cudaFree(s.u_buf);
         if (s.down_part) cudaFree(s.down_part);
         if (s.bar) cudaFree(s.bar);
-        s.xn_q8 = nullptr; s.lo_q8 = nullptr; s.u_buf = nullptr; s.down_part = nullptr; s.bar = nullptr;
+        if (s.bar_exact) cudaFree(s.bar_exact);
+        s.xn_q8 = nullptr; s.lo_q8 = nullptr; s.u_buf = nullptr; s.down_part = nullptr; s.bar = nullptr; s.bar_exact = nullptr;
         (void) cudaGetLastError();
     } else {
         (void) cudaMemset(s.bar, 0, 64u * sizeof(uint32_t));
+        (void) cudaMemset(s.bar_exact, 0, 64u * sizeof(uint32_t));
     }
 }
 
@@ -418,6 +422,7 @@ __global__ void __launch_bounds__(256) gr_wide_norm_q8_smem_kernel(
 
     float ss = 0.0f;
     for (int i = tid * 4; i < N; i += 256 * 4) {
+        const float4 g = __ldg(reinterpret_cast<const float4*>(wnp + i));
         float4 r = *reinterpret_cast<const float4*>(Rp + i);
         if (apply) {
             const float4 b = *reinterpret_cast<const float4*>(bop + i);
@@ -426,7 +431,6 @@ __global__ void __launch_bounds__(256) gr_wide_norm_q8_smem_kernel(
             *reinterpret_cast<float4*>(Rop + i) = r;
         }
         ss += r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w;
-        const float4 g = *reinterpret_cast<const float4*>(wnp + i);
         *reinterpret_cast<float4*>(s_x + i) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
     }
     ss = warp_sum(ss);
@@ -1163,7 +1167,9 @@ static int hc_wide_fused_mode() {
         int ma = 0, mi = 0;
         const bool ok = cudaDeviceGetAttribute(&ma, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
                         cudaDeviceGetAttribute(&mi, cudaDevAttrComputeCapabilityMinor, dev) == cudaSuccess &&
-                        strata::is_sm120(ma, mi) && !strata::qwen_defaults_026() && strata::nv8211_device(dev);
+                        !strata::qwen_defaults_026() &&
+                        ((strata::is_sm120(ma, mi) && strata::nv8211_device(dev)) ||
+                         (ma == 8 && (mi == 6 || mi == 9)));
         if (!ok) (void) cudaGetLastError();
         dev_ok[dev] = ok ? 1 : -1;
     }

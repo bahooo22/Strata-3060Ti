@@ -114,6 +114,161 @@ union SmemTcV2 {
     float red[IDX_HEADS][TC_QT][TC_NB + 1];    //  8,448 B (epilogue): per-head ReLU partial scores
 };
 
+// Opt-in STRATA_TILECERT_QSA=1 (+0 B SMEM union, 0-ULP):
+//   - TC-1: STS.128-preserving quarter-warp rotated uint4 writes into sK[32][64] (2-way -> 1-way);
+//   - TC-2: red[4][16][40] (TC_NB + 8 = 40; 10,240 B <= 16,384 B sK union) + float2 STS.64 (4-way -> 1-way).
+union SmemTcV2Clean {
+    uint2 sK[TC_NB][TC2_BK];                   // 16,384 B (identical XOR-swizzled layout)
+    float red[IDX_HEADS][TC_QT][TC_NB + 8];    // 10,240 B <= 16,384 B (+0 B SMEM, 1-way STS.64)
+};
+static_assert(sizeof(SmemTcV2Clean) == sizeof(SmemTcV2), "SmemTcV2Clean must add 0 B SMEM");
+
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+__global__ void __launch_bounds__(128, 3)
+#else
+__global__ void __launch_bounds__(128, 2)
+#endif
+block_scores_tc_v2_tc_kernel(const float* __restrict__ pooled, const float* __restrict__ q_idx,
+                             const int32_t* __restrict__ steps, int64_t nq, int64_t max_blocks, int64_t reach,
+                             float* __restrict__ out) {
+#if !STRATA_SEL_SM80
+    (void) pooled; (void) q_idx; (void) steps; (void) nq; (void) max_blocks; (void) reach; (void) out;
+    __trap();
+#else
+    __shared__ __align__(16) SmemTcV2Clean U;
+    const int t = threadIdx.x, lane = t & 31, h = t >> 5, gid = lane >> 2, tig = lane & 3;
+    const int64_t q0 = (int64_t) blockIdx.x * TC_QT;
+    const int64_t b_first = (int64_t) blockIdx.y * TC2_ITER * TC_NB;
+    const int my_nbid = (lane < TC_QT && q0 + lane < nq) ? steps[(q0 + lane) * kStepCount + kStepNBid] : 0;
+    int hi_nbid = my_nbid;
+#pragma unroll
+    for (int o = 8; o > 0; o >>= 1) hi_nbid = max(hi_nbid, __shfl_xor_sync(0xffffffffu, hi_nbid, o));
+    hi_nbid = __shfl_sync(0xffffffffu, hi_nbid, 0);
+    if (b_first >= reach || b_first >= hi_nbid) return;
+
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+    float qv[16][4];
+    {
+        const bool r0 = q0 + gid < nq, r1 = q0 + gid + 8 < nq;
+        const float* qa = q_idx + (r0 ? q0 + gid : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM + tig;
+        const float* qb = q_idx + (r1 ? q0 + gid + 8 : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM + tig;
+#pragma unroll
+        for (int s = 0; s < 16; ++s) {
+            qv[s][0] = r0 ? qa[8 * s] : 0.f;
+            qv[s][1] = r1 ? qb[8 * s] : 0.f;
+            qv[s][2] = r0 ? qa[8 * s + 4] : 0.f;
+            qv[s][3] = r1 ? qb[8 * s + 4] : 0.f;
+        }
+    }
+#else
+    uint32_t qh[16][4], ql[16][4];
+    {
+        const bool r0 = q0 + gid < nq, r1 = q0 + gid + 8 < nq;
+        const float* qa = q_idx + (r0 ? q0 + gid : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM + tig;
+        const float* qb = q_idx + (r1 ? q0 + gid + 8 : 0) * (IDX_HEADS * IDX_DIM) + h * IDX_DIM + tig;
+#pragma unroll
+        for (int s = 0; s < 16; ++s) {
+            const float f0 = r0 ? qa[8 * s] : 0.f;
+            const float f1 = r1 ? qb[8 * s] : 0.f;
+            const float f2 = r0 ? qa[8 * s + 4] : 0.f;
+            const float f3 = r1 ? qb[8 * s + 4] : 0.f;
+            qh[s][0] = tf32_hi(f0); ql[s][0] = tf32_hi(f0 - __uint_as_float(qh[s][0]));
+            qh[s][1] = tf32_hi(f1); ql[s][1] = tf32_hi(f1 - __uint_as_float(qh[s][1]));
+            qh[s][2] = tf32_hi(f2); ql[s][2] = tf32_hi(f2 - __uint_as_float(qh[s][2]));
+            qh[s][3] = tf32_hi(f3); ql[s][3] = tf32_hi(f3 - __uint_as_float(qh[s][3]));
+        }
+    }
+#endif
+    for (int it = 0; it < TC2_ITER; ++it) {
+        const int64_t b0 = ((int64_t) blockIdx.y * TC2_ITER + it) * TC_NB;
+        if (b0 >= reach || b0 >= hi_nbid) break;
+        float acc[4][4];
+#pragma unroll
+        for (int n = 0; n < 4; ++n) acc[n][0] = acc[n][1] = acc[n][2] = acc[n][3] = 0.f;
+#pragma unroll
+        for (int kh = 0; kh < 2; ++kh) {
+            __syncthreads();
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+#pragma unroll
+#else
+#pragma unroll 1
+#endif
+            for (int i = t; i < TC_NB * (TC2_BK / 4); i += 128) {
+                const int r = i >> 4, c = i & 15;
+                float4 v = make_float4(0.f, 0.f, 0.f, 0.f);
+                if (b0 + r < hi_nbid && b0 + r < max_blocks)
+                    v = reinterpret_cast<const float4*>(pooled + (b0 + r) * IDX_DIM + kh * TC2_BK)[c];
+                const int c_swz = strata::kernels::tilecert_qsa::sk_c_swz(r, c);
+                const uint32_t h0 = tf32_hi(v.x), h1 = tf32_hi(v.y), h2 = tf32_hi(v.z), h3 = tf32_hi(v.w);
+                const uint32_t l0 = tf32_hi(v.x - __uint_as_float(h0)), l1 = tf32_hi(v.y - __uint_as_float(h1));
+                const uint32_t l2 = tf32_hi(v.z - __uint_as_float(h2)), l3 = tf32_hi(v.w - __uint_as_float(h3));
+                // TC-1: provably 16B-aligned branchless STS.128 rotated uint4 half stores (2-way -> 1-way).
+                const uint4 v_lo = make_uint4(h0, l0, h1, l1);
+                const uint4 v_hi = make_uint4(h2, l2, h3, l3);
+                const bool flip = strata::kernels::tilecert_qsa::sk_u4_flip_first(c);
+                const int idx0 = flip ? 1 : 0;
+                uint4* dst4 = reinterpret_cast<uint4*>(&U.sK[r][0]) + (c_swz >> 1);
+                dst4[idx0] = flip ? v_hi : v_lo;
+                dst4[idx0 ^ 1] = flip ? v_lo : v_hi;
+            }
+            __syncthreads();
+#pragma unroll
+            for (int s = 0; s < 8; ++s) {
+                const int sg = kh * 8 + s;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+                uint32_t ah_s[4], al_s[4];
+                ah_s[0] = tf32_hi(qv[sg][0]); ah_s[1] = tf32_hi(qv[sg][1]);
+                ah_s[2] = tf32_hi(qv[sg][2]); ah_s[3] = tf32_hi(qv[sg][3]);
+                al_s[0] = tf32_hi(qv[sg][0] - __uint_as_float(ah_s[0]));
+                al_s[1] = tf32_hi(qv[sg][1] - __uint_as_float(ah_s[1]));
+                al_s[2] = tf32_hi(qv[sg][2] - __uint_as_float(ah_s[2]));
+                al_s[3] = tf32_hi(qv[sg][3] - __uint_as_float(ah_s[3]));
+#endif
+                const int swz = (gid & 3) << 2;
+                const int c0 = (8 * s + tig) ^ swz, c1 = (8 * s + 4 + tig) ^ swz;
+#pragma unroll
+                for (int n = 0; n < 4; ++n) {
+                    const uint2* kr = &U.sK[n * 8 + gid][0];
+                    const uint2 k0 = kr[c0], k1 = kr[c1];
+                    const uint32_t bh[2] = {k0.x, k1.x};
+                    const uint32_t bl[2] = {k0.y, k1.y};
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 1000
+                    mma_tf32(acc[n], al_s, bh);
+                    mma_tf32(acc[n], ah_s, bl);
+                    mma_tf32(acc[n], ah_s, bh);
+#else
+                    mma_tf32(acc[n], ql[sg], bh);
+                    mma_tf32(acc[n], qh[sg], bl);
+                    mma_tf32(acc[n], qh[sg], bh);
+#endif
+                }
+            }
+        }
+        __syncthreads();
+        // TC-2: provably 8B-aligned 1-way float2 STS.64 epilogue stores into red[4][16][40] (NaN/-0 0-ULP).
+        float2* r0 = reinterpret_cast<float2*>(&U.red[h][gid][0]);
+        float2* r1 = reinterpret_cast<float2*>(&U.red[h][gid + 8][0]);
+#pragma unroll
+        for (int n = 0; n < 4; ++n) {
+            const int c2 = n * 4 + tig;
+            r0[c2] = make_float2(acc[n][0] > 0.0f ? acc[n][0] : 0.0f, acc[n][1] > 0.0f ? acc[n][1] : 0.0f);
+            r1[c2] = make_float2(acc[n][2] > 0.0f ? acc[n][2] : 0.0f, acc[n][3] > 0.0f ? acc[n][3] : 0.0f);
+        }
+        __syncthreads();
+        for (int e = t; e < TC_QT * TC_NB; e += 128) {
+            const int r = e >> 5, c = e & 31;
+            const int nbid_r = __shfl_sync(0xffffffffu, my_nbid, r);
+            const int64_t qi = q0 + r, b = b0 + c;
+            if (qi >= nq || b >= nbid_r || b >= max_blocks) continue;
+            float score = 0.0f;
+#pragma unroll
+            for (int h2 = 0; h2 < IDX_HEADS; ++h2) score += U.red[h2][r][c];
+            out[qi * max_blocks + b] = score;
+        }
+    }
+#endif
+}
+
 // V2 exact 3xTF32 tensor-core block scorer (sm_80+, default ON, opt-out STRATA_SELECT_TC_V2=0):
 // Bit-for-bit identical scores to block_scores_tc_kernel:
 //   (1) early CTA exit before loading q_idx when b_first >= hi_nbid;

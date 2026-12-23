@@ -3,7 +3,7 @@
 
 #pragma once
 
-#if !defined(__HIPCC__)
+#if !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)   // wave32 HIP as m4/m8
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
 __global__ void __launch_bounds__(32) resident_plan_warp_kernel(const int32_t* __restrict__ ids, int n, int k,
                                                                 const int32_t* __restrict__ res, int n_expert,
@@ -98,7 +98,9 @@ __global__ void __launch_bounds__(32) resident_plan_warp_kernel(const int32_t* _
                                                                 uint32_t*, uint32_t,
                                                                 volatile uint32_t*) {}
 #endif
+#endif   // !__HIPCC__ || !STRATA_HIP_GFX906 for resident_plan_warp_kernel
 
+#if !defined(__HIPCC__)
 // Opt-in single-launch 65-CTA 0-ULP fused router GEMV (+ aux CTA) + top-8 (+ optional all-resident plan)
 // for q4_lite (N=2048, NE=256, K=8, NT in {1, 5, 6, 7, 8}; STRATA_ROUTER_FUSED=1).
 // - R=4 rows/CTA -> 64 router CTAs + 1 aux CTA = 65 CTAs (64 if w_aux == nullptr); 4x less X L2 traffic.
@@ -125,7 +127,7 @@ __device__ __forceinline__ int32_t topk_256x8_warp_cg(const float* STRATA_PDL_RE
 #pragma unroll
     for (int i = 0; i < 8; ++i) {
         const float v = __ldcg(logits + lane + i * 32);
-        values[i] = __isnanf(v) ? -3.402823466e+38f : v;
+        values[i] = __isnanf(v) ? -3.402823466e+38f : (FAST_MATH ? ar_fast_ftz(v) : v);
     }
     float sel_logit = -3.402823466e+38f;
     float top0_logit = -3.402823466e+38f;
@@ -154,7 +156,7 @@ __device__ __forceinline__ int32_t topk_256x8_warp_cg(const float* STRATA_PDL_RE
         if (rank == lane) { sel_logit = best; sel_eid = expert; }
     }
     const float w_raw = (lane < 8)
-        ? (FAST_MATH ? __expf(sel_logit - top0_logit) : expf(sel_logit - top0_logit))
+        ? (FAST_MATH ? __expf(ar_fast_sub_ftz(sel_logit, top0_logit)) : expf(sel_logit - top0_logit))
         : 0.0f;
     float selected_sum = w_raw;
 #pragma unroll
@@ -162,12 +164,12 @@ __device__ __forceinline__ int32_t topk_256x8_warp_cg(const float* STRATA_PDL_RE
     selected_sum = fmaxf(selected_sum, 6.103515625e-5f);
     if (lane < 8) {
         ids[lane] = sel_eid;
-        weights[lane] = FAST_MATH ? q81_div(w_raw, selected_sum) : (w_raw / selected_sum);
+        weights[lane] = FAST_MATH ? ar_fast_div_ftz(w_raw, selected_sum) : (w_raw / selected_sum);
     }
     return sel_eid;
 }
 
-template <int NT, int R, bool PLAN>
+template <int NT, int R, bool PLAN, bool FAST_MATH = !PLAN>
 __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
     const float* x_, int64_t ldx,
     const uint16_t* w_, float* y_, int64_t ldy,
@@ -314,8 +316,8 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
         (void) res_; (void) cache_base; (void) slot_off; (void) blob;
         (void) pl_; (void) capx; (void) plan_err;
         if (warp < NT) {
-            topk_256x8_warp_cg<true>(y + (size_t) warp * ldy, ids + (size_t) warp * 8,
-                                     weights + (size_t) warp * 8, lane);
+            topk_256x8_warp_cg<FAST_MATH>(y + (size_t) warp * ldy, ids + (size_t) warp * 8,
+                                          weights + (size_t) warp * 8, lane);
         }
         return;
     } else {
@@ -331,7 +333,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
 
         if constexpr (NT == 1) {
             if (warp != 0) return;
-            const int32_t eid = topk_256x8_warp_cg<false>(y, ids, weights, lane);
+            const int32_t eid = topk_256x8_warp_cg<FAST_MATH>(y, ids, weights, lane);
             const int32_t slot = (lane < 8 && eid >= 0 && eid < 256) ? res[eid] : -1;
             if (__any_sync(0xffffffffu, lane < 8 && slot < 0)) {
                 if (lane == 0) {
@@ -364,8 +366,8 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             if (t == 0) smem.plan.s_err = 0;
 
             if (warp < NT) {
-                const int32_t sel_eid = topk_256x8_warp_cg<false>(y + (size_t) warp * ldy, ids + (size_t) warp * 8,
-                                                                   weights + (size_t) warp * 8, lane);
+                const int32_t sel_eid = topk_256x8_warp_cg<FAST_MATH>(y + (size_t) warp * ldy, ids + (size_t) warp * 8,
+                                                                       weights + (size_t) warp * 8, lane);
                 if (lane < 8) smem.plan.s_ids[warp * 8 + lane] = sel_eid;
             }
             __syncthreads();
@@ -376,7 +378,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             if (t < n) {
                 eid = smem.plan.s_ids[t];
                 slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
-                if (slot < 0) smem.plan.s_err = 1;
+                if (slot < 0) atomicExch(&smem.plan.s_err, 1);
                 else atomicMin(&smem.plan.s_first[eid], t);
             }
             __syncthreads();
@@ -450,4 +452,4 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
     (void) slot_off; (void) blob; (void) pl_; (void) capx; (void) plan_err; (void) ctr_;
 #endif
 }
-#endif   // !__HIPCC__ for resident_plan_warp_kernel and router_gemv_and_plan_256x8_kernel
+#endif   // !__HIPCC__ for router_gemv_and_plan_256x8_kernel

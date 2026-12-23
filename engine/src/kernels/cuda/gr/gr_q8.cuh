@@ -36,10 +36,11 @@ __device__ __forceinline__ float4 q8_four(uint32_t q, float d) {
 
 // Locked FP32 sum-of-squares contraction order matching gr_down_q8_fast_kernel's reference NVVM order:
 // prevents CUDA 13.x / cross-toolkit FMA re-association drift (1-2 ULP) in RMS norm rs[c].
-__device__ __forceinline__ float gr_ssp4_locked(float4 r) {
+__device__ __forceinline__ float gr_ssp4_locked(float4 r, bool x_first = false) {
 #if defined(__HIPCC__)
     return fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.x, r.x, r.y * r.y)));
 #else
+    if (x_first) return fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.y, r.y, __fmul_rn(r.x, r.x))));
     return fmaf(r.w, r.w, fmaf(r.z, r.z, fmaf(r.x, r.x, __fmul_rn(r.y, r.y))));
 #endif
 }
@@ -52,6 +53,14 @@ __device__ __forceinline__ float gr_ssp4_locked(float4 r) {
 #define STRATA_GR_FAST_SSP_LOCKED 1
 #else
 #define STRATA_GR_FAST_SSP_LOCKED 0
+#endif
+
+// On sm_89 before CUDA 13.2, the released one-row read rounds x*x first.
+// Match it for two-row decode and the corresponding FAST and SoA128 reads.
+#if defined(STRATA_Q4_OPT) && !defined(__HIPCC__) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ == 890 && !STRATA_GR_FAST_SSP_LOCKED
+static constexpr bool GR_SSP_X_FIRST = true;
+#else
+static constexpr bool GR_SSP_X_FIRST = false;
 #endif
 
 // the released order (0.1.75.1 .. 0.1.79): the plain sum, which NVVM contracts into the `ssp[k] +=` at the call site

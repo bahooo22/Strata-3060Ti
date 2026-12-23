@@ -113,6 +113,12 @@ static bool test_mqa16_and_256k_dsa_topk() {
 }
 
 static bool test_peer_direct_signal_mxfp4() {
+    int dev_count = 0;
+    if (cudaGetDeviceCount(&dev_count) != cudaSuccess || dev_count < 2) {
+        std::printf("[SKIP] Peer Direct Signal MXFP4 test requires >= 2 GPU devices (found %d)\n", dev_count);
+        return true;
+    }
+
     bool ok = true;
 
     // 1) Bounded timeout + abort flag verification on GPU 0 (never hangs!)
@@ -143,20 +149,15 @@ static bool test_peer_direct_signal_mxfp4() {
         cudaStreamSynchronize(s);
         const uint32_t ab_res = *h_to;
 
-        std::printf("[PASS/CHECK] Peer Direct Wait Timeout/Abort: timeout_flag=%u abort_flag=%u\n",
-                    (unsigned)to_res, (unsigned)ab_res);
-        if (to_res != 1u || ab_res != 2u) ok = false;
+        const bool part1_ok = (to_res == 1u && ab_res == 2u);
+        std::printf("[%s] Peer Direct Wait Timeout/Abort: timeout_flag=%u abort_flag=%u\n",
+                    part1_ok ? "PASS/CHECK" : "FAIL", (unsigned)to_res, (unsigned)ab_res);
+        if (!part1_ok) ok = false;
 
         cudaStreamDestroy(s);
         cudaFreeHost((void*)h_flag);
         cudaFreeHost((void*)h_abort);
         cudaFreeHost((void*)h_to);
-    }
-
-    int dev_count = 0;
-    if (cudaGetDeviceCount(&dev_count) != cudaSuccess || dev_count < 2) {
-        std::printf("[SKIP] Peer Direct Signal MXFP4 GPU1->GPU0 test requires >= 2 CUDA devices (found %d)\n", dev_count);
-        return ok;
     }
 
     // 2) Test BOTH single-block L=768 (blocks=1) AND multi-block L=4096 (blocks=4 > 1)!

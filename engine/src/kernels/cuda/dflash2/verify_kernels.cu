@@ -8,6 +8,7 @@
 #include "strata/core/bw_dense_defaults.hpp"
 #include "strata/core/geometry.hpp"
 #include "strata/core/q4_opt.hpp"
+#include "strata/core/ar_router_exact.hpp"
 #include "strata/core/emulate.hpp"
 #include "strata/core/sm120_series.hpp"
 #include "strata/core/nv8211.hpp"
@@ -88,6 +89,19 @@ namespace {
 #include "verify_kernels_resident2.cuh"
 }  // namespace
 
+#if defined(STRATA_Q4_OPT) && defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+// wave32 HIP cards that q4_opt_enabled() switches on (STRATA_RDNA23, the Strix Halo, STRATA_XTX_Q4, STRATA_Q4_ARCH), except the R9700, which has
+// its own route_and_plan_256x8 below: the fused router / plan kernels run as on CUDA, plain launches (no PDL).  A wave64 device keeps the
+// two-launch path.
+static bool hip_wave32_route_plan() {
+    if (strata::core::r9700_q4_active()) return false;
+    if (!strata::core::q4_opt_enabled()) return false;
+    int dev = 0, warp = 0;
+    if (hipGetDevice(&dev) != hipSuccess) return false;
+    if (hipDeviceGetAttribute(&warp, hipDeviceAttributeWarpSize, dev) != hipSuccess) return false;
+    return warp == 32;
+}
+#endif
 #include "verify_kernels_resident_wrapper.cuh"
 #include "verify_kernels_q4_mtp_route.cuh"
 #include "verify_kernels_plan_wrappers.cuh"

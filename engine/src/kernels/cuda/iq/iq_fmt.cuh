@@ -80,7 +80,7 @@ template<> struct Fmt<40> { static constexpr int qk = 64, ipb = 2, step = 4;    
 
 // STRATA_HIP_WAVE32_KERNELS only: DPP row_xmask / permlanex16 butterflies on gfx11/115x/12 (OFF: upstream's shuffles).
 #if STRATA_IQ_W32 && (defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || \
-    defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1200__) || defined(__gfx1201__))
+    defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1152__) || defined(__gfx1200__) || defined(__gfx1201__))
 #define STRATA_IQ_W32_DPP 1
 #else
 #define STRATA_IQ_W32_DPP 0

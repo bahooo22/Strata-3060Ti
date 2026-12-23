@@ -385,8 +385,8 @@ static int mode() {
     if (e != nullptr && e[0] != '\0') {
         want = std::atoi(e);
         if (want <= 0) return 0;
-    } else if (strata::core::kqp_cuda_exact() || strata::core::kqp_parallel_exact()) {
-        // In 0-ULP EXACT mode, skip non-0-ULP sh_w64_tc so T>=24 falls through to 0-ULP exact Q8_0 TC in native_mmvq.
+    } else if (strata::core::kqp_cuda_active() || strata::core::kqp_parallel_exact()) {
+        // In 0-ULP exact / KQP_CUDA mode, skip non-0-ULP sh_w64_tc so wide windows stay bit-exact with T<=8.
         return 0;
     }
     int dev = 0;
@@ -410,7 +410,10 @@ static int mode() {
         cap[dev].store(c, std::memory_order_release);
     }
     if (c <= 0) return 0;
-    return want > 0 ? want : (c == 2 ? 1 : 0);
+    if (want > 0) return want;
+    if (!strata::program::batch_window_planner::allow_tier2_w64_tc(
+            want, strata::program::batch_window_planner::planner_mode())) return 0;
+    return c == 2 ? 1 : 0;
 }
 
 static bool enabled() { return mode() > 0; }

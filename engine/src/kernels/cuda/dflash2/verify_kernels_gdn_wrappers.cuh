@@ -78,6 +78,55 @@ void gdn_conv_commit_groups(const GdnConvCommitGroups& groups, const float* qkv,
     check("gdn_conv_commit_groups");
 }
 
+#if !defined(__HIPCC__)
+void gdn_conv_commit_groups(const GdnGroups& groups, int64_t conv_off, const float* qkv, int channels, void* stream) {
+    if (groups.n < 1 || groups.n > kGdnGroupsMax || conv_off < 0 || !qkv || channels <= 0) {
+        std::fprintf(stderr, "gdn_conv_commit_groups: invalid arguments\n");
+        std::exit(1);
+    }
+    for (int i = 0; i < groups.n; ++i) {
+        if (!groups.state[i] || !groups.keep[i] || groups.first[i] < 0) {
+            std::fprintf(stderr, "gdn_conv_commit_groups: invalid group %d\n", i);
+            std::exit(1);
+        }
+    }
+    gdn_conv_commit_groups_kernel<<<dim3((unsigned) ((channels + 255) / 256), (unsigned) groups.n), 256, 0,
+                                    (cudaStream_t) stream>>>(groups, (long long) conv_off, qkv, channels);
+    check("gdn_conv_commit_groups");
+}
+#endif  // !__HIPCC__
+
+__global__ void __launch_bounds__(32 * RG) gdn_commit_slots_kernel(GdnGroups groups, int64_t stride, int64_t offset,
+        const float* qkv, const float* hidden, const float* gate, const float* beta, int channels, int keys, int heads, int rows, int layers) {
+    const int slot = blockIdx.z / layers;
+    const int layer = blockIdx.z % layers;
+    const int count = *groups.keep[slot];
+    if (count <= 0 || count > groups.ntok[slot]) return;
+    float* state = groups.state[slot] + layer * stride;
+    const int row = layer * rows + groups.first[slot];
+    if (blockIdx.y < 4) {
+        gdn_step_commit_body(state, hidden + row * channels, channels, gate + row * heads, beta + row * heads, keys, heads, count);
+        return;
+    }
+    for (int channel = blockIdx.x * 32 * RG + threadIdx.y * 32 + threadIdx.x; channel < channels; channel += heads * 32 * RG) {
+        float* history = state + offset + channel * 3;
+        float values[3];
+#pragma unroll
+        for (int step = 0; step < 3; ++step) {
+            const int source = count + step;
+            values[step] = source < 3 ? history[source] : qkv[(row + source - 3) * channels + channel];
+        }
+#pragma unroll
+        for (int step = 0; step < 3; ++step) history[step] = values[step];
+    }
+}
+
+void gdn_commit_slots(GdnGroups groups, int64_t stride, int64_t offset, const float* qkv, const float* hidden,
+                      const float* gate, const float* beta, int channels, int keys, int heads, int rows, int layers, void* stream) {
+    gdn_commit_slots_kernel<<<dim3(heads, 5, layers * groups.n), dim3(32, RG), 0, (cudaStream_t)stream>>>(
+        groups, stride, offset, qkv, hidden, gate, beta, channels, keys, heads, rows, layers);
+    check("gdn_commit_slots");
+}
 bool gdn_commit_layers(float* state, int64_t state_stride, int64_t conv_off, const float* qkv, int64_t qkv_stride,
                        const float* h, int64_t h_stride, const float* gate, const float* beta, int64_t gb_stride,
                        int conv_channels, int h_k, int h_v, int n_max, int n_layers, const int32_t* n_keep, void* stream) {
@@ -169,6 +218,12 @@ void gdn_ab_multi(const float* x, const uint16_t* w_alpha, const uint16_t* w_bet
     }
     const unsigned blocks = (unsigned) ((2 * h_v + 1) / 2);
     cudaStream_t st = (cudaStream_t) stream;
+    static const bool slots = [] { const char* flag = std::getenv("STRATA_AD102_GDN_COMMIT"); return flag && flag[0] == '1'; }();
+    if (slots && n_tok == 8 && n_embd == 2048) {
+        gdn_ab_slots_kernel<<<dim3(blocks, 4), 64, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, h_v);
+        check("gdn_ab_slots");
+        return;
+    }
     switch (n_tok) {
         case 1: gdn_ab_multi_kernel<1, true><<<blocks, 64, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok, gdn_ab_fast()); break;
         case 2: gdn_ab_multi_kernel<2, true><<<blocks, 64, 0, st>>>(x, w_alpha, w_beta, dt, ssm_a, gate, beta, n_embd, h_v, n_tok, gdn_ab_fast()); break;

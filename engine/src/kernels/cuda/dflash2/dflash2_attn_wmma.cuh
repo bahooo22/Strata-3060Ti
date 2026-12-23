@@ -396,14 +396,22 @@ __global__ void __launch_bounds__(128) attn_part_wmma_gfx12_kernel(
 }
 
 static bool df2_attn_wmma_g12_enabled() {
-    if (!strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_WMMA", true)) return false;
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_DFLASH_WMMA");
+        if (v == nullptr || v[0] == '\0') return -1;
+        return v[0] != '0' ? 1 : 0;
+    }();
+    if (env == 0) return false;
     static strata::core::PerDeviceFlag<> g12_dev;
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) { (void) cudaGetLastError(); return false; }
-    return g12_dev.get(dev, [](int d) {
+    const bool g12 = g12_dev.get(dev, [](int d) {
         cudaDeviceProp p;
         return cudaGetDeviceProperties(&p, d) == cudaSuccess && strata::kernels::gfx_arch_is_gfx12(p.gcnArchName);
     });
+    if (!g12) return false;
+    if (env > 0) return true;
+    return strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_DF2_WMMA", true);
 }
 
 static bool df2_attn_wmma_enabled() {

@@ -250,6 +250,80 @@ __global__ void __launch_bounds__(THREADS) gr_down_staged_kernel(GrMulti m) {
     }
 }
 
+#if !defined(__HIPCC__)
+// GB10 (sm_121) 1-warp-per-block streaming-weight down projection (0 shared memory, 0 __syncthreads):
+// Each of the LR + HC blocks owns 1 output row, streaming w_down/w_inject with ld.global.cs.v4.u32 so the 6.6 MB
+// weights do not evict xn (40-240 KB, read via __ldg) from L1/L2.  Visits the exact same 8-element chunks in the
+// exact same ascending order as gr_down_staged_kernel -> bitwise identical.  Controlled by STRATA_GB10_GR_DOWN_W1
+// (default on for sm_121 unless STRATA_GB10_GR_DOWN_W1=0, STRATA_SM121_PERF=0, or STRATA_DEFAULTS=026).
+__device__ __forceinline__ uint4 gr_ld_cs_u4(const uint4* p) {
+    uint4 v;
+    asm volatile("ld.global.cs.v4.u32 {%0,%1,%2,%3}, [%4];"
+                 : "=r"(v.x), "=r"(v.y), "=r"(v.z), "=r"(v.w) : "l"(p));
+    return v;
+}
+
+template <int MAX_T, int UNR = 2>
+__global__ void __launch_bounds__(32) gr_down_w1_cs_kernel(GrMulti m) {
+    constexpr int N_CHUNKS = D / 256;
+    const int lane = threadIdx.x;
+    const bool inject_block = (int) blockIdx.x >= LR;
+    const int row = inject_block ? ((int) blockIdx.x - LR) : (int) blockIdx.x;
+    if (inject_block && (m.a[0].w_inject == nullptr || row >= HC)) return;
+    const uint16_t* wrow = (inject_block ? m.a[0].w_inject : m.a[0].w_down) + (size_t) row * D;
+    const uint4* w4 = reinterpret_cast<const uint4*>(wrow);
+    float acc[MAX_T];
+#pragma unroll
+    for (int k = 0; k < MAX_T; ++k) acc[k] = 0.0f;
+#pragma unroll UNR
+    for (int j = 0; j < N_CHUNKS; ++j) {
+        const int idx = j * 32 + lane;
+        const Bf16x8 wvq = unpack8(gr_ld_cs_u4(w4 + idx));
+#pragma unroll
+        for (int k = 0; k < MAX_T; ++k) {
+            const float* pk = m.xn + (size_t) k * D + (size_t) idx * 8;
+            const float4 x0 = __ldg(reinterpret_cast<const float4*>(pk));
+            const float4 x1 = __ldg(reinterpret_cast<const float4*>(pk + 4));
+            acc[k] += dot8u(wvq, x0, x1);
+        }
+    }
+    float s[MAX_T];
+#pragma unroll
+    for (int k = 0; k < MAX_T; ++k) s[k] = warp_sum(acc[k]);
+#pragma unroll
+    for (int k = 0; k < MAX_T; ++k) {
+        if (lane != k) continue;
+        if (inject_block) {
+            m.a[k].inject_out[row] = s[k];
+        } else {
+            const float x = s[k] / (float) HC;
+            m.a[k].lo[row] = x / (1.0f + __expf(-x));
+        }
+    }
+}
+
+bool gb10_gr_down_w1_on() {
+    static const int env = [] {
+        const char* v = std::getenv("STRATA_GB10_GR_DOWN_W1");
+        if (v == nullptr || v[0] == '\0') return -1;
+        return std::atoi(v) != 0 ? 1 : 0;
+    }();
+    if (env == 0) return false;
+    if (env == 1) return true;
+    if (strata::qwen_defaults_026() || !strata::sm121_series()) return false;
+    static int per_dev[64];
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
+    if (!per_dev[dev]) {
+        int maj = 0, mnr = 0;
+        cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
+        cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, dev);
+        per_dev[dev] = strata::is_sm121(maj, mnr) ? 2 : 1;
+    }
+    return per_dev[dev] == 2;
+}
+#endif
+
 // the current device is Volta (sm_70): the fast norm/up is its default
 bool cur_dev_volta() {
 #if defined(__HIPCC__)

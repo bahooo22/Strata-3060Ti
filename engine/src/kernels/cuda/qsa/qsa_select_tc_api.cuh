@@ -60,6 +60,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
         if (simt_v == 2) {
             const dim3 grid((unsigned) ((reach + 127) / 128), (unsigned) ((nq + 31) / 32));
             if (grid.y > 65535) return false;
+            strata::dispatch::Stats::get().note("qsa_pf_simt2");
             block_scores_simt2_kernel<32, 128><<<grid, 256, 0, (cudaStream_t) stream>>>(pooled, q_idx, steps, nq,
                                                                                        max_blocks, reach, scores);
             block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks,
@@ -68,34 +69,41 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
             if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores (simt2): %s\n", cudaGetErrorString(e)); std::exit(1); }
             return true;
         }
+        strata::dispatch::Stats::get().note("qsa_pf_simt1");
         return block_scores_simt(pooled, dead, q_idx, steps, nq, max_blocks, reach, scores, (cudaStream_t) stream, rdna2);
     }
     if (!wmma_on || !sel_gfx12_device()) return false;
     {
         const int64_t reach = active_blocks > 0 && active_blocks < max_blocks ? active_blocks : max_blocks;
-        int dev = 0;
-        const bool r97_on = (cudaGetDevice(&dev) == cudaSuccess) && strata::core::r9700_pf_active(dev);
+        strata::dispatch::Stats::get().note("qsa_pf_wmma");
+        int dev = -1;
+        const bool dev_ok = (cudaGetDevice(&dev) == cudaSuccess && dev >= 0 && dev < 64);
+        if (!dev_ok) (void) cudaGetLastError();
+        const bool r97_on = dev_ok && strata::core::r9700_pf_active(dev);
         static const int sel_f16_env = [] {
             const char* e = std::getenv("STRATA_R9700_Q4_PF_SEL_F16");
             return (e != nullptr && e[0] != '\0') ? std::atoi(e) : -1;
         }();
         const int sel_f16 = r97_on ? (sel_f16_env >= 0 ? sel_f16_env : (strata::core::r9700_pf_fast(dev) ? 1 : 0)) : 0;
         if (sel_f16 == 1) {
-            static _Float16* s_pf16 = nullptr;
-            static int64_t s_pf16_cap = 0;
+            static strata::core::PerDeviceScratch<_Float16> s_pf16;
             const int64_t need = reach * IDX_DIM;
-            if (need > s_pf16_cap) {
-                if (s_pf16) cudaFree(s_pf16);
-                s_pf16 = nullptr; s_pf16_cap = 0;
-                if (cudaMalloc((void**) &s_pf16, (size_t) need * sizeof(_Float16)) == cudaSuccess) s_pf16_cap = need;
-                else (void) cudaGetLastError();
-            }
-            if (s_pf16 != nullptr) {
+            const int64_t alloc_n = (max_blocks > reach ? max_blocks : reach) * IDX_DIM;
+            const auto pf16_res = s_pf16.ensure(
+                dev, need, alloc_n,
+                [&] { (void) cudaStreamSynchronize((cudaStream_t) stream); },
+                [](_Float16* p) { (void) cudaFree(p); },
+                [](_Float16** p, int64_t elems) {
+                    if (cudaMalloc((void**) p, (size_t) elems * sizeof(_Float16)) == cudaSuccess) return true;
+                    (void) cudaGetLastError();
+                    return false;
+                });
+            if (pf16_res.ptr != nullptr) {
                 const int64_t nv8 = need / 8;
-                pooled_to_f16_r9700_kernel<<<(unsigned) ((nv8 + 255) / 256), 256, 0, (cudaStream_t) stream>>>(pooled, s_pf16, nv8);
+                pooled_to_f16_r9700_kernel<<<(unsigned) ((nv8 + 255) / 256), 256, 0, (cudaStream_t) stream>>>(pooled, pf16_res.ptr, nv8);
                 const int64_t per = (int64_t) 8 * WITER_R97 * 16;
                 const dim3 grid((unsigned) ((nq + WQT_R97 - 1) / WQT_R97), (unsigned) ((reach + per - 1) / per));
-                block_scores_wmma_f16_r9700_kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(s_pf16, q_idx, steps, nq, max_blocks, reach, scores);
+                block_scores_wmma_f16_r9700_kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(pf16_res.ptr, q_idx, steps, nq, max_blocks, reach, scores);
             } else {
                 const int64_t per = (int64_t) 4 * WITER_R97 * 16;
                 const dim3 grid((unsigned) ((nq + WQT - 1) / WQT), (unsigned) ((reach + per - 1) / per));
@@ -150,11 +158,13 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
                 if (tile != 2) {
                     const dim3 grid((unsigned) ((reach + 127) / 128), (unsigned) ((nq + 31) / 32));
                     if (grid.y > 65535) return false;
+                    strata::dispatch::Stats::get().note("qsa_pf_simt2");
                     block_scores_simt2_kernel<32, 128><<<grid, 256, 0, (cudaStream_t) stream>>>(pooled, q_idx, steps, nq,
                                                                                                max_blocks, reach, scores);
                 } else {
                     const dim3 grid((unsigned) ((reach + 63) / 64), (unsigned) ((nq + 63) / 64));
                     if (grid.y > 65535) return false;
+                    strata::dispatch::Stats::get().note("qsa_pf_simt2");
                     block_scores_simt2_kernel<64, 64><<<grid, 256, 0, (cudaStream_t) stream>>>(pooled, q_idx, steps, nq,
                                                                                               max_blocks, reach, scores);
                 }
@@ -164,6 +174,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
                 if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores (simt): %s\n", cudaGetErrorString(e)); std::exit(1); }
                 return true;
             }
+            strata::dispatch::Stats::get().note("qsa_pf_simt1");
             return block_scores_simt(pooled, dead, q_idx, steps, nq, max_blocks, reach, scores, (cudaStream_t) stream,
                                      false);
         }
@@ -210,6 +221,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
                 carve_fp16x3[adev].store(true, std::memory_order_release);
             }
             const dim3 grid((unsigned) ((nq + TC_QT - 1) / TC_QT), (unsigned) btiles_v2);
+            strata::dispatch::Stats::get().note("qsa_pf_f16x3");
             block_scores_tc_v2_fp16x3_kernel<<<grid, 128, 0, (cudaStream_t) stream>>>(
                 pooled, q_idx, steps, nq, max_blocks, reach, scores);
             block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(
@@ -232,9 +244,11 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
             }
             const dim3 grid((unsigned) ((nq + TCF_QT - 1) / TCF_QT), (unsigned) btiles_f16);
             if (f16_sel == 2) {
+                strata::dispatch::Stats::get().note("qsa_pf_bf16");
                 block_scores_tc_v2_f16_kernel<true><<<grid, 128, 0, (cudaStream_t) stream>>>(
                     pooled, q_idx, steps, nq, max_blocks, reach, scores);
             } else {
+                strata::dispatch::Stats::get().note("qsa_pf_f16");
                 block_scores_tc_v2_f16_kernel<false><<<grid, 128, 0, (cudaStream_t) stream>>>(
                     pooled, q_idx, steps, nq, max_blocks, reach, scores);
             }
@@ -246,6 +260,28 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
     }
     const int64_t per_v2 = (int64_t) TC_NB * TC2_ITER;
     const int64_t btiles_v2 = (reach + per_v2 - 1) / per_v2;
+#if !defined(STRATA_GPU_METAL)
+    static const bool tilecert_qsa_on = [] {
+        const char* v = std::getenv("STRATA_TILECERT_QSA");
+        return v != nullptr && strata::kernels::tilecert_qsa::parse_mode(v) == 1;
+    }();
+    if (bok > 0 && tc_v2_on && tilecert_qsa_on && btiles_v2 <= 65535) {
+        static std::atomic<bool> carve_v2_tc[64];
+        if (!carve_v2_tc[adev].load(std::memory_order_acquire)) {
+            cudaFuncSetAttribute(block_scores_tc_v2_tc_kernel, cudaFuncAttributePreferredSharedMemoryCarveout, 100);
+            cudaGetLastError();
+            carve_v2_tc[adev].store(true, std::memory_order_release);
+        }
+        const dim3 grid((unsigned) ((nq + TC_QT - 1) / TC_QT), (unsigned) btiles_v2);
+        strata::dispatch::Stats::get().note("tilecert_qsa_tc_v2");
+        block_scores_tc_v2_tc_kernel<<<grid, 128, 0, (cudaStream_t) stream>>>(
+            pooled, q_idx, steps, nq, max_blocks, reach, scores);
+        block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks, scores);
+        const cudaError_t e = cudaGetLastError();
+        if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_scores_tc (v2-tc): %s\n", cudaGetErrorString(e)); std::exit(1); }
+        return true;
+    }
+#endif
     if (bok > 0 && tc_v2_on && btiles_v2 <= 65535) {
         static std::atomic<bool> carve_v2[64];
         if (!carve_v2[adev].load(std::memory_order_acquire)) {
@@ -254,6 +290,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
             carve_v2[adev].store(true, std::memory_order_release);
         }
         const dim3 grid((unsigned) ((nq + TC_QT - 1) / TC_QT), (unsigned) btiles_v2);
+        strata::dispatch::Stats::get().note("qsa_pf_tc_v2");
         block_scores_tc_v2_kernel<<<grid, 128, 0, (cudaStream_t) stream>>>(
             pooled, q_idx, steps, nq, max_blocks, reach, scores);
         block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks, scores);
@@ -273,6 +310,7 @@ bool qsa_block_scores_tc(const float* pooled, const float* dead, const float* q_
     }
     const int64_t per = (int64_t) TC_NB * TC_ITER;
     const dim3 grid((unsigned) ((reach + per - 1) / per), (unsigned) ((nq + TC_QT - 1) / TC_QT));
+    strata::dispatch::Stats::get().note("qsa_pf_tc_v1");
     block_scores_tc_kernel<<<grid, 128, bytes, (cudaStream_t) stream>>>(pooled, q_idx, steps, nq, max_blocks, reach,
                                                                          scores);
     block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks, scores);

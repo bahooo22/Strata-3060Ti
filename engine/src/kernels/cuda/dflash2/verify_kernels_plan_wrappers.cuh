@@ -27,6 +27,28 @@ void resident_hits_plan(const int32_t* ids, int n_entries, int k, const int32_t*
     }
     check("resident_hits_plan");
 }
+void resident_plan_pcie(const int32_t* ids, int n_entries, int k, const int32_t* res_layer, int n_expert,
+                        const uint8_t* cache_base, const unsigned long long* slot_off, long long blob,
+                        const unsigned long long* host_alias_layer, int max_m, int32_t* plan, long long capx,
+                        long long dst2_off, uint32_t* skip, uint32_t ring, uint32_t* dev_skip_host, void* stream) {
+    cudaStream_t st = (cudaStream_t) stream;
+    if (n_expert <= 0 || n_entries < 0 || n_entries > kResidentPlanMax || n_entries > capx || k <= 0 || max_m < 0 ||
+        res_layer == nullptr || host_alias_layer == nullptr || plan == nullptr) {
+        resident_plan_pcie_fallback_kernel<<<1, 1, 0, st>>>(skip, dev_skip_host);
+        check("resident_plan_pcie_fallback");
+        return;
+    }
+    if (n_entries > kResidentPlanNarrow) {
+        resident_plan_pcie_kernel<kResidentPlanMax><<<1, kResidentPlanMax, 0, st>>>(
+            ids, n_entries, k, res_layer, n_expert, cache_base, slot_off, blob, host_alias_layer, max_m,
+            plan, capx, dst2_off, skip, ring, dev_skip_host);
+    } else {
+        resident_plan_pcie_kernel<kResidentPlanNarrow><<<1, kResidentPlanNarrow, 0, st>>>(
+            ids, n_entries, k, res_layer, n_expert, cache_base, slot_off, blob, host_alias_layer, max_m,
+            plan, capx, dst2_off, skip, ring, dev_skip_host);
+    }
+    check("resident_plan_pcie");
+}
 void route_tail_renorm(const int32_t* ids, float* weights, const int32_t* res_layer, int n_tok, int k, int n_expert,
                        int tail_rank, void* stream) {
     const int n_entries = n_tok * k;

@@ -586,6 +586,37 @@ bool tq_sub8_on() {
     return on && g_stage_grid && !g_no_sub16_gu && !tq_stage_on();
 #endif
 }
+// The 16-lane gate/up rows (64 calls a row) and the 8-lane down rows (16 calls) for the IQ expert packs of n_embd 2048 /
+// expert FF 512 (ISTA-DASLab's GSQ-RCO Qwen4-35B-A3B GGUFs; kSub64Gu / kSub64Down): native_gu_multi_kernel's SUB64,
+// native_gu_swiglu_kernel's XB = 64, native_down_multi_kernel's NV16_SUB8, and in mode 7 / 8 native_gu_fused_kernel's
+// NV64_SUB16 and native_down_lds_kernel's NV16_SUB8.  The full-warp rows left the lanes of the 16-call down rows half idle;
+// the sub-warp rows add the same calls in the same tree, so the outputs are bitwise the same (iq_multi_parity).  Measured
+// on compute capability 8.6 (RTX 3060 Ti, GSQ-RCO-IQ3_XXS 256K A/B: new-code 164.4 -> 168.2 tok/s, cached-rewrite 256K
+// Kept strictly opt-in (default off on all CUDA architectures, including sm_86) so the default path stays
+// bitwise identical to #10198; STRATA_IQ_SUB64=1 turns it on for any CUDA card, =0 off. Never on HIP.
+bool iq_sub64_on() {
+#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+    return false;
+#else
+    if (g_old_kernels || g_no_sub16_gu) return false;
+    static const bool env = [] {
+        const char* v = std::getenv("STRATA_IQ_SUB64");
+        return v != nullptr && v[0] != '\0' && v[0] != '0';
+    }();
+    return env;
+#endif
+}
+// the layer's gate/up (64 calls a row at n_embd 2048) and down (16 calls at FF 512) take those rows; launch_gu /
+// launch_gu_swiglu / launch_down and native_expert_grouped's grids test the same functions, so kernel and grid agree
+bool iq_sub64_gu(const NativeExpertLayout& L) {
+    const int t = L.gu_type;
+    return (t == 16 || t == 17 || t == 18 || t == 19 || t == 21 || t == 22 || t == 29) && L.n_embd == 2048 &&
+           gu_split(t) && gu_calls(t, L.n_embd) == 64 && iq_sub64_on();
+}
+bool iq_sub64_d(const NativeExpertLayout& L) {
+    const int t = L.d_type;
+    return (t == 16 || t == 17 || t == 18 || t == 21 || t == 22) && L.n_ff == 512 && L.n_embd % 32 == 0 && iq_sub64_on();
+}
 // row chunks per block of the staged trellis gate/up and down kernels (STRATA_TQ_ROWCH, default 4)
 int tq_row_chunks() {
     static const int n = [] {
