@@ -11010,7 +11010,7 @@
     },
     "W13-UPSTREAM-2026-12-23": {
       "taskId": "W13-UPSTREAM-2026-12-23",
-      "gate": "G3",
+      "gate": "UPSTREAM_PR_CHECK",
       "baseSha": "29e3d914ee2ededeb4bac91ec55c44aebb6b5b23",
       "branch": "task/W13-UPSTREAM-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11070,21 +11070,172 @@
           "sha256": "a100e55a92228cc19e5892acb76a2d2be572923e0639a27eb0d5eb5ec0153d9c",
           "status": null,
           "recordedAt": "2026-12-23T05:53:02+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "6f4087e84d0f8cf2ccd825e4219ac60f4120ca57f649f67f4e4af0a3ddb6fe05",
+          "status": null,
+          "recordedAt": "2026-12-23T09:09:27+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "cbcdecee1000d8d0f25543680b787cb7fa52023b7e710a1a6a3e94a40af12c51",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-23T09:09:36+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "185700485ed672eaec05ff33ba1658c010c60e01eb344b665b4d9cd24fd299d6",
+          "status": null,
+          "recordedAt": "2026-12-23T09:09:36+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "8f6252597ed5b5b27cbd8e6bdf2acd463d78bf101d2429028f5abfbe1ef50f2c",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-23T09:09:48+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "61e4476fe31c99808b0c775e4cc1bad17d10f64742c0c02719b329fc41fea06a",
+          "status": "pass",
+          "recordedAt": "2026-12-23T09:09:48+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "07b669f955084d6ca65fb5ae82ec86ef4076b9c6b7a70b7e3cfdd8bb093fa2b0",
+          "status": null,
+          "recordedAt": "2026-12-23T09:09:36+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, 942ef1dda)",
+          "baseline": {
+            "window": "32k",
+            "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, 942ef1dda)",
+            "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+            "note": "якорь W1/W11/W14/W15 fast32k"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 1,
+              "rc": 0,
+              "pp_tok_s": 363.0,
+              "prompt_total_s": 88.15,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+              "note": "первый прогон холодный"
+            },
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 2,
+              "rc": 0,
+              "pp_tok_s": 1289.7,
+              "prompt_total_s": 24.81,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+            },
+            {
+              "window": "32k",
+              "side": "final",
+              "run": 3,
+              "rc": 0,
+              "pp_tok_s": 1289.4,
+              "prompt_total_s": 24.82,
+              "tg_step_median_s": 0.02,
+              "gen_count": 64,
+              "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+          "baseline": {
+            "window": "160k",
+            "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+            "note": "W10 s1kv-full-160k-on-1: pp 996.0, tg 25.1, gen_sha 3d6bf9c2…"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "3d6bf9c25e3c159928c1dbd5a0b549bc539c473d9fe154975442d6634c5af5f4",
+              "prompt_tokens": 163840,
+              "prompt_ms": 139236.7,
+              "decode_ms": 383.9,
+              "pp_tok_s": 1176.7,
+              "tg_tok_s": 41.7,
+              "finish": "length",
+              "wall_s": 189.1
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (s1kv-full/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+          "baseline": {
+            "window": "200k",
+            "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (s1kv-full/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+            "note": "W10 s1kv-full-200k-on-1: pp 687.6, tg 20.1, gen_sha d430de5c… (resident-флаги; не bit-exact)"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "rc": 0,
+              "gen_count": 16,
+              "gen_sha256": "3d6807bd1a26b6d3882d5d86d4e5a691cf2cce8505b0c3f762be4c3c4e5ad365",
+              "prompt_tokens": 204800,
+              "prompt_ms": 178929.6,
+              "decode_ms": 642.9,
+              "pp_tok_s": 1144.6,
+              "tg_tok_s": 24.9,
+              "finish": "length",
+              "wall_s": 228.4
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-23T09:09:48+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-23T05:51:04+00:00",
-      "updatedAt": "2026-12-23T05:53:03+00:00"
+      "updatedAt": "2026-12-23T09:09:48+00:00"
     }
   }
 }

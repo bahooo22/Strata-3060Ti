@@ -2,50 +2,98 @@
   "taskId": "W13-UPSTREAM-2026-12-23",
   "metrics": {
     "32k": {
-      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, merge 6acdff174)",
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, 942ef1dda)",
       "baseline": {
         "window": "32k",
-        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, merge 6acdff174)",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, 942ef1dda)",
         "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
         "note": "якорь W1/W11/W14/W15 fast32k"
       },
       "runs": [
         {
           "window": "32k",
-          "side": "new",
+          "side": "final",
           "run": 1,
           "rc": 0,
-          "pp_tok_s": 408.9,
-          "prompt_total_s": 78.26,
+          "pp_tok_s": 363.0,
+          "prompt_total_s": 88.15,
           "tg_step_median_s": 0.02,
           "gen_count": 64,
           "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
-          "note": "первый прогон после загрузки — холодный (прогрев модели)"
+          "note": "первый прогон холодный"
         },
         {
           "window": "32k",
-          "side": "new",
+          "side": "final",
           "run": 2,
           "rc": 0,
-          "pp_tok_s": 1271.4,
-          "prompt_total_s": 25.17,
+          "pp_tok_s": 1289.7,
+          "prompt_total_s": 24.81,
           "tg_step_median_s": 0.02,
           "gen_count": 64,
           "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
         },
         {
           "window": "32k",
-          "side": "new",
+          "side": "final",
           "run": 3,
           "rc": 0,
-          "pp_tok_s": 1257.9,
-          "prompt_total_s": 25.44,
+          "pp_tok_s": 1289.4,
+          "prompt_total_s": 24.82,
           "tg_step_median_s": 0.02,
           "gen_count": 64,
           "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
         }
       ],
       "decision": "pass"
+    },
+    "160k": {
+      "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+      "baseline": {
+        "window": "160k",
+        "profile": "qwen4-abiray IQ4_XS; окно 160k; prompt 163840 ids (s1kv-full/prompt160k-id.txt); ctx 165000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+        "note": "W10 s1kv-full-160k-on-1: pp 996.0, tg 25.1, gen_sha 3d6bf9c2…"
+      },
+      "runs": [
+        {
+          "window": "160k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "3d6bf9c25e3c159928c1dbd5a0b549bc539c473d9fe154975442d6634c5af5f4",
+          "prompt_tokens": 163840,
+          "prompt_ms": 139236.7,
+          "decode_ms": 383.9,
+          "pp_tok_s": 1176.7,
+          "tg_tok_s": 41.7,
+          "finish": "length",
+          "wall_s": 189.1
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (s1kv-full/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+      "baseline": {
+        "window": "200k",
+        "profile": "qwen4-abiray IQ4_XS; окно 200k; prompt 204800 ids (s1kv-full/prompt200k-id.txt); ctx 206000; max-new 16; greedy; fp8-микс (STRATA_Q4_KV_MIX=fp8, --kv fp16) + --vram-reserve-mib 256; expert-cache auto; spec 2; prefill 4096; serve-протокол; exe F:/tmp/build-w13-up/strata.exe (942ef1dda)",
+        "note": "W10 s1kv-full-200k-on-1: pp 687.6, tg 20.1, gen_sha d430de5c… (resident-флаги; не bit-exact)"
+      },
+      "runs": [
+        {
+          "window": "200k",
+          "rc": 0,
+          "gen_count": 16,
+          "gen_sha256": "3d6807bd1a26b6d3882d5d86d4e5a691cf2cce8505b0c3f762be4c3c4e5ad365",
+          "prompt_tokens": 204800,
+          "prompt_ms": 178929.6,
+          "decode_ms": 642.9,
+          "pp_tok_s": 1144.6,
+          "tg_tok_s": 24.9,
+          "finish": "length",
+          "wall_s": 228.4
+        }
+      ],
+      "decision": "progress"
     }
   }
 }
