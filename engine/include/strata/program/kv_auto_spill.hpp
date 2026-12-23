@@ -34,8 +34,9 @@ namespace strata::program::kv_auto_spill {
 
 /// Default ON (zero env vars). Explicit STRATA_KV_AUTO_RESIDENT=0 opts out cleanly.
 inline bool auto_resident_enabled(const char* env) noexcept {
-    if (env != nullptr && env[0] == '0' && env[1] == '\0') return false;
-    return true;
+    // W13 (fork): opt-in - upstream 0.2.37 auto KV-spill turns KV streaming on at 16k of 200k cells and that streaming path returns partial answers on the 200k needle (hit 0 vs 1).
+    if (env != nullptr && env[0] == '1' && env[1] == '\0') return true;
+    return false;
 }
 
 /// Computes the effective host pinned-memory ceiling available for KV spill copies,
