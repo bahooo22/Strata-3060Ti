@@ -280,6 +280,15 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         impl_ = new Impl();
         if (batch_cap_ > 0) impl_->batch_cap = std::min(Impl::kMaxBatch, std::max(1, batch_cap_));
     Impl& I = *impl_;
+        const bool mem_prof = std::getenv("STRATA_NEMOTRON_MEM_PROF") != nullptr;
+        auto mp = [&](const char* tag) {
+            if (!mem_prof) return;
+            size_t fb = 0, tb = 0;
+            cudaMemGetInfo(&fb, &tb);
+            std::fprintf(stderr, "nemotron gpu mem[%s]: free %zu MiB of %zu MiB, dense %.1f MiB\n", tag, fb >> 20, tb >> 20,
+                         (double)I.dense_bytes / 1048576.0);
+        };
+        mp("start");
         I.g = &g;
         I.w = &w;
         I.f = w.file;
@@ -413,10 +422,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.has_nextn = true;
         }
 
+        mp("dense");
         {
             // pinned-RAM expert cache (second tier, see stage.cu): STRATA_NEMO_HCACHE_MB MiB of whole expert blobs
-            // (default 4096); halved until the pinned allocation succeeds, so a small host still starts
-            int64_t hc_mb = 4096;
+            // (default 6144; 12288 on the 32 GiB host with the 17 GiB model swapped, 6144 measured without swapping);
+            // halved until the pinned allocation succeeds, so a small host still starts
+            int64_t hc_mb = 6144;
             if (const char* hce = std::getenv("STRATA_NEMO_HCACHE_MB")) hc_mb = std::atoll(hce);
             int64_t hc_n = 0;
             uint8_t* h_cache = nullptr;
@@ -489,6 +500,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.prof_ev.resize((size_t)g.n_trunk + 1);
             for (auto& e : I.prof_ev) cu(cudaEventCreate(&e), "event create");
         }
+        mp("pre-batch");
         {
             const int nb = I.batch_cap;
             cu(cudaMalloc((void**)&I.d_qh, (size_t)nb * (size_t)g.n_head * (size_t)g.key_len * sizeof(__half)), "d_qh");
@@ -540,9 +552,11 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.idx_host_b.assign((size_t)nb * (size_t)g.n_expert_used, 0);
             I.route_pins((int64_t)((size_t)nb * (size_t)g.n_expert_used));
         }
+        mp("batch");
         I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
         cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
         cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
+        mp("kv");
 
         // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
         const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
@@ -550,6 +564,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
         I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
 
+        mp("pre-slots");
         // expert slots from the free VRAM
         size_t free_b = 0, total_b = 0;
         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
@@ -638,6 +653,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         logits_.assign((size_t)g.n_vocab, 0.0f);
 
         // warm the kernels' lazy bits once
+        mp("end");
         cu(cudaStreamSynchronize(I.st), "sync after init");
         (void)e;
         return true;
