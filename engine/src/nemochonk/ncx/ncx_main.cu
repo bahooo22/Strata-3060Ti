@@ -9,4 +9,4 @@
 #include "ncx_main_layers.cuh"
 #include "ncx_main_forward.cuh"
 #include "ncx_main_entry.cuh"
-#include "ncx_main_entry_tail.cuh"
+#include "ncx_main_cmds.cuh"
