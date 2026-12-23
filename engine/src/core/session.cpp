@@ -409,7 +409,7 @@ uint64_t session_init(const ModelGeometry& g, int64_t max_cells, int64_t k, void
         if (qsa_state_init(g, max_cells, qp + qsa_offs[(size_t) j],
                            s.qsa_states[ord], rope_src, 0,
                            ext_kv ? shared_kv->arena : nullptr, ext_kv ? &binding : nullptr,
-                           ext_kv ? (int32_t) j : -1, fmt) == 0) {
+                           ext_kv ? (int32_t) j : -1, /*with_indexer=*/true, fmt) == 0) {
             for (int64_t r = 0; r < j; ++r) qsa_kv_host_release(s.qsa_states[s.qsa_ord0 + r]);
             return 0;
         }
