@@ -587,7 +587,6 @@ struct GpuCtx {
     GpuGroupPacket* h_group_pkt = nullptr;
     int             group_pkt_cur = 0;
     cudaEvent_t     ev_router = nullptr;
-
     // --cuda-graph: one executable graph per (block, T, GDP-history, q8) decode / verify segment; keys whose capture
     // failed run eagerly from then on.
     std::unordered_map<uint64_t, cudaGraphExec_t> seg_graphs;

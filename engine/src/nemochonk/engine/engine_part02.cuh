@@ -575,7 +575,6 @@ struct NcEngine::Impl {
                 checkpoints.end());
         }
     }
-
     static constexpr size_t kMaxCheckpoints = 4;
     std::vector<PrefixCheckpoint> checkpoints;
     NcPrefixKvTracker prefix_kv;
@@ -584,7 +583,6 @@ struct NcEngine::Impl {
     double mtp_accept_ema = 0.70;
     int mtp_eff_depth = 3;
     int mtp_cooldown = 0;
-
     void sync_suffix_and_append(const std::vector<int>& committed, int pending_token) {
         if (!suffix_drafter) return;
         if (committed.size() < suffix_synced_len) {
@@ -600,4 +598,3 @@ struct NcEngine::Impl {
             suffix_synced_len += 1;
         }
     }
-

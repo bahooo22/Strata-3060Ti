@@ -516,7 +516,6 @@ static bool test_auto_cpu_threads() {
                 usable, hc, pool.num_threads(), ok ? "OK" : "FAIL");
     return ok;
 }
-
 // --peer-auto decision (no GPU needed): 2x RTX 3090, M.2 PCIe 4.0 x4 (~6.5 GB/s) vs Thunderbolt PCIe 3.0 x4 (~2.6 GB/s).
 // MTP verify rollback (nc_rollback_copy): each descriptor gets exactly its history slot `accepted`, for aligned
 // (uint4 path) and misaligned / odd-sized (byte path) buffers, every accepted index of a 6-slot history.
@@ -559,7 +558,6 @@ static bool test_rollback_copy() {
                 ok ? "OK" : "FAIL");
     return ok;
 }
-
 // MTP / --lookup drafts must fit one verify chunk (drafts + 1 <= max_chunk); --chunk 1 means plain decode.
 static bool test_max_verify_drafts() {
     const int cases[][3] = {   // requested, max_chunk, expected
@@ -570,7 +568,6 @@ static bool test_max_verify_drafts() {
     std::printf("[PASS/CHECK] MTP / lookup drafts clamped to one verify chunk (11 cases incl. --chunk 1): %s\n", ok ? "OK" : "FAIL");
     return ok;
 }
-
 static bool test_peer_link_decision() {
     auto link = [](double gbs, double us, size_t mem = 24ull << 30, int sm = 86) {
         NcHostLink l; l.ok = true; l.h2d_gbs = gbs; l.d2h_small_us = us; l.total_mem = mem; l.sm_version = sm; return l;
@@ -594,7 +591,6 @@ static bool test_peer_link_decision() {
                 ok ? "OK" : "FAIL");
     return ok;
 }
-
 static bool test_dsa_kv_quant_parity() {
     if (nc_kv_row_bytes(256, NcKvType::BF16) != 512 ||
         nc_kv_row_bytes(256, NcKvType::Q8_0) != 272 ||
@@ -602,4 +598,3 @@ static bool test_dsa_kv_quant_parity() {
         std::printf("[FAIL] nc_kv_row_bytes mismatch\n");
         return false;
     }
-

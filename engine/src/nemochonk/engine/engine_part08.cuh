@@ -447,10 +447,8 @@
             }
         } else {
             std::string mpref = "layers." + std::to_string(spec.mixer_sublayer);
-
             if (!impl_->upload_bf16(g, mpref + ".attention_norm.weight", H, bw.attn_norm, err)) return false;
             if (!impl_->load_wide_conn(g, mpref + ".attention_connection", bw.attn_conn, err)) return false;
-
             if (spec.mixer == MixerKind::GDP) {
                 std::string ap = mpref + ".attention";
                 std::vector<std::pair<std::string, int>> gdp_items = {
@@ -479,7 +477,6 @@
                 if (!impl_->upload_f32(g, ap + ".decay.dt_bias", cfg_.gdp_n_v_heads, bw.gdp.dt_bias, err)) return false;
                 if (!impl_->upload_bf16(g, ap + ".o_norm.weight", cfg_.gdp_o_dim(), bw.gdp.o_norm, err)) return false;
                 if (!impl_->upload_linear(g, ap + ".wo.weight", H, cfg_.gdp_o_dim(), bw.gdp.wo, err)) return false;
-
                 auto& gs = impl_->gdp_states[(size_t)spec.gdp_idx];
                 if (!(gs.q_conv = g.dev_alloc<__nv_bfloat16>((size_t)cfg_.gdp_q_dim() * 3, err))) return false;
                 if (!(gs.k_conv = g.dev_alloc<__nv_bfloat16>((size_t)cfg_.gdp_k_dim() * 3, err))) return false;
@@ -496,7 +493,6 @@
                 auto& dc = impl_->dsa_caches[(size_t)spec.dsa_idx];
                 if (!impl_->alloc_dsa_cache(g, dc, cfg_, opts, err)) return false;
             }
-
             if (spec.ffn == FfnKind::DENSE) {
                 std::string fpref = "layers." + std::to_string(spec.ffn_sublayer);
                 if (!impl_->upload_bf16(g, fpref + ".ffn_norm.weight", H, bw.ffn_norm, err)) return false;
@@ -511,20 +507,17 @@
                 impl_->max_eb_total = std::max(impl_->max_eb_total, bw.moe.eb.total());
             }
         }
-
         size_t fb1 = 0;
         cudaMemGetInfo(&fb1, &tb);
         const size_t used_b = (fb0 > fb1) ? (fb0 - fb1) : 0;
         placement_.dense_gib[(size_t)gi] += (double)used_b / (1024.0 * 1024.0 * 1024.0);
         g.block_bytes=g.allocated-g.scratch;
     }
-
     {
         auto& gl = impl_->gpus[(size_t)(n_gpus - 1)];
         NC_CUDA_CHECK(cudaSetDevice(gl.dev_id));
         size_t fb0 = 0, tb = 0;
         cudaMemGetInfo(&fb0, &tb);
-
         if (impl_->is_gguf) {
             if (!impl_->gguf_upload_f32(gl, "hc_head_read.weight", (size_t)R, gl.d_readout_logit, err)) return false;
             if (!impl_->gguf_upload_bf16(gl, "output_norm.weight", (size_t)H, gl.d_final_norm_w, err)) return false;
@@ -543,7 +536,6 @@
         if (!(gl.d_cand_cnt     = gl.dev_alloc<int32_t>(1, err))) return false;
         if (!(gl.d_cand_val     = gl.dev_alloc<float>(1024, err))) return false;
         if (!(gl.d_cand_id      = gl.dev_alloc<int32_t>(1024 + 64, err))) return false;
-
         const bool embedded_mtp = cfg_.gguf_mtp_block >= 0 && opts.mtp_dir.empty();
         const bool use_gguf_mtp = impl_->has_mtp_gguf || embedded_mtp;
         if (opts.load_mtp && cfg_.has_mtp && (use_gguf_mtp || impl_->st.find("mtp_linear.weight"))) {
@@ -581,13 +573,11 @@
             placement_.mtp_loaded = true;
             gl.draft_bytes=gl.allocated-gl.block_bytes-gl.scratch-gl.head_bytes;
         }
-
         size_t fb1 = 0;
         cudaMemGetInfo(&fb1, &tb);
         const size_t used_b = (fb0 > fb1) ? (fb0 - fb1) : 0;
         placement_.dense_gib[(size_t)(n_gpus - 1)] += (double)used_b / (1024.0 * 1024.0 * 1024.0);
     }
-
     // Allocate reusable FP8/K-quant prefill dequant scratch (sm_80+), Turing sm_75 FP16-TC scratch, or Pascal sm_61 FP32-SIMT scratch + promo ring
     for (int gi = 0; gi < n_gpus; ++gi) {
         auto& g = impl_->gpus[(size_t)gi];

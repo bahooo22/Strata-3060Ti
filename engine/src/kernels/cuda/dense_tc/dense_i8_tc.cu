@@ -590,6 +590,7 @@ static bool dense_i8_tc_k512_ok() {
 #include "dense_i8_tc_kqp_exact.cuh"
 
 #include "dense_i8_tc_k256_cpasync.cuh"
+#include "dense_i8_tc_w8a8_row.cuh"
 
 bool dense_i8_tc_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* y,
                       int n_in, int n_out, int T, void* stream) {

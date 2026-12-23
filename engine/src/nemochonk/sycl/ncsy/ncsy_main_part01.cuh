@@ -598,4 +598,3 @@ static void bench_graph() {
         std::printf("[graph] not available: %s\n", e.what());
     }
 }
-

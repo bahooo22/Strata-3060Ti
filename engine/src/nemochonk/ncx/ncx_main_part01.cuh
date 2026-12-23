@@ -446,7 +446,6 @@ static bool want_elastic_kv_budget(double budget_gib, int ctx) {
     return (budget_gib > 0.0 && budget_gib <= 24.5) || ctx > 131072;
 #endif
 }
-
 struct Engine;
 static Engine* g_prof_engine = nullptr;
 struct Engine {
