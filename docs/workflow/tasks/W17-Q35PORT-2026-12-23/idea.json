@@ -1,0 +1,19 @@
+{
+  "taskId": "W17-Q35PORT-2026-12-23",
+  "title": "W17 Q35-PORT: перенос улучшений qwen4/nemotron в qwen35moe (q36) — KV_FP8 (E4M3), --kv fp8",
+  "nodes": [
+    {"id": "start", "label": "Старт: q36_engine.cu 6091 строк; свои аналоги MTP/reuse/expert cache/pinned/профиль/F16LO/FDEC; KV: F32/Q8/Q4/Q5/Q51", "shape": "start"},
+    {"id": "gap", "label": "gap: нет fp8-KV (у qwen4 STRATA_Q4_KV_MIX, у nemotron STRATA_NEMO_KV_MIX)"},
+    {"id": "impl", "label": "KV_FP8=58 (E4M3): блок 34Б (8 x fp16 scale + коды); kv_store/kv_load/kv_dot/kv_vec; switch'и; k_kv_f16_kv"},
+    {"id": "cli", "label": "CLI: --kv-type/--kv fp8 (kv_of); дефолт q4_0 не тронут"},
+    {"id": "gates", "label": "Гейты: build28 RC=0; KAT 32k q4_0 3/3 5bdc04e8…; fp8 == q4_0 (16 токенов бит-в-бит)"},
+    {"id": "end", "label": "MERGE: 77e9af01a; workflow G0..MERGED; KAT в сетке не прогоняется", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "gap"},
+    {"from": "gap", "to": "impl"},
+    {"from": "impl", "to": "cli"},
+    {"from": "cli", "to": "gates"},
+    {"from": "gates", "to": "end"}
+  ]
+}

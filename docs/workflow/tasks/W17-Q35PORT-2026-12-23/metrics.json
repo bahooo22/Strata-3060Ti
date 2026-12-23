@@ -1,0 +1,37 @@
+{
+  "taskId": "W17-Q35PORT-2026-12-23",
+  "metrics": {
+    "32k": {
+      "profile": "KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS; окно 32k; serve: --fa all --mtp 0 --kv q4_0 --chunk 128 --batch 1 --prefill 2048 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512; max-new 16; exe F:/tmp/build-w13-up/strata-q36.exe (W17 77e9af01a)",
+      "baseline": {
+        "window": "32k",
+        "profile": "KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS; окно 32k; serve: --fa all --mtp 0 --kv q4_0 --chunk 128 --batch 1 --prefill 2048 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512; max-new 16; exe F:/tmp/build-w13-up/strata-q36.exe (W17 77e9af01a)",
+        "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+        "note": "KAT 32k q4_0 gen-16"
+      },
+      "runs": [
+        {"window": "32k", "run": 1, "rc": 0, "pp_tok_s": 1460.4, "tg_tok_s": 20.1, "gen_count": 16,
+         "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "run": 2, "rc": 0, "pp_tok_s": 1460.3, "tg_tok_s": 20.5, "gen_count": 16,
+         "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "run": 3, "rc": 0, "pp_tok_s": 1460.6, "tg_tok_s": 21.0, "gen_count": 16,
+         "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+         "fp8_side": {"gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d", "pp_tok_s": 1460.2, "tg_tok_s": 19.0},
+         "note": "--kv fp8: gen_sha == q4_0 (16 токенов бит-в-бит), VRAM-free 2.95 -> 2.78 GiB"}
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)",
+      "baseline": {"window": "160k", "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)"},
+      "runs": [{"window": "160k", "skipped": true, "note": "full not run: default path unchanged; fast 32k 3/3 bit-exact"}],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)",
+      "baseline": {"window": "200k", "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)"},
+      "runs": [{"window": "200k", "skipped": true, "note": "full not run: default path unchanged; fast 32k 3/3 bit-exact"}],
+      "decision": "progress"
+    }
+  }
+}

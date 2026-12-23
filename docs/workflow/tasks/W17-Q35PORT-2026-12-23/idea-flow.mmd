@@ -1,0 +1,13 @@
+flowchart TD
+  start(["Старт: q36_engine.cu 6091 строк; свои аналоги MTP/reuse/expert cache/pinned/профиль/F16LO/FDEC; KV: F32/Q8/Q4/Q5/Q51"])
+  gap["gap: нет fp8-KV (у qwen4 STRATA_Q4_KV_MIX, у nemotron STRATA_NEMO_KV_MIX)"]
+  impl["KV_FP8=58 (E4M3): блок 34Б (8 x fp16 scale + коды); kv_store/kv_load/kv_dot/kv_vec; switch&#x27;и; k_kv_f16_kv"]
+  cli["CLI: --kv-type/--kv fp8 (kv_of); дефолт q4_0 не тронут"]
+  gates["Гейты: build28 RC=0; KAT 32k q4_0 3/3 5bdc04e8…; fp8 == q4_0 (16 токенов бит-в-бит)"]
+  end(["MERGE: 77e9af01a; workflow G0..MERGED; KAT в сетке не прогоняется"])
+
+  start --> gap
+  gap --> impl
+  impl --> cli
+  cli --> gates
+  gates --> end

@@ -1,0 +1,124 @@
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index 248695373..f799029be 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -22,6 +22,7 @@
+ #include "strata/kernels/fused_gdn.hpp"
+ #include "strata/kernels/iq_kernels.hpp"
+ #include "strata/kernels/native_mmvq.hpp"
++#include "strata/kernels/kv_fp8.hpp"
+ #include "strata/kernels/native_moe.hpp"
+ #include "strata/kernels/q36_prompt_route.hpp"
+ #include "strata/kernels/native_router.hpp"
+@@ -277,7 +278,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
+ /// slot[t] at cell[t]; its rotary position is cell[t] + delta[t].  Every field null: one session, the rows are its
+ /// consecutive cells *pos0 + t (the prompt, a verify window, a decode step).
+ /// KV cache quantization: fp32 or a 32-value block format (see kv_block_bytes).
+-enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51 };
++enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51, KV_FP8 = 58 };   // KV_FP8: E4M3 codes (kv_fp8.hpp), 34-byte block like q8_0
+ static_assert(KV_Q4 == kFdecQ4Type, "the FDEC header spells the q4 KV type value");
+ 
+ struct RowSel {
+@@ -297,6 +298,7 @@ struct RowSel {
+ __host__ __device__ inline int kv_block_bytes(int t) {
+     switch (t) {
+     case KV_Q8: return 34;
++    case KV_FP8: return 34;
+     case KV_Q4: return 18;
+     case KV_Q5: return 22;
+     case KV_Q51: return 24;
+@@ -310,6 +312,7 @@ __host__ __device__ inline int kv_block_bytes(int t) {
+ __host__ __device__ inline int kv_head_bytes(int t) {   // служебная часть строки (8 блоков)
+     switch (t) {
+     case KV_Q8: return 16;                  // 8 x fp16 d
++    case KV_FP8: return 16;                 // 8 x fp16 d
+     case KV_Q4: return 16;                  // 8 x fp16 d
+     case KV_Q5: return 48;                  // 8 x fp16 d + 8 x uint32 qh
+     case KV_Q51: return 64;                 // 8 x (fp16 d, fp16 m) + 8 x uint32 qh
+@@ -319,6 +322,7 @@ __host__ __device__ inline int kv_head_bytes(int t) {   // служебная ч
+ __host__ __device__ inline int kv_code_step(int t) {    // байт кодов одного блока
+     switch (t) {
+     case KV_Q8: return 32;
++    case KV_FP8: return 32;
+     case KV_Q4: return 16;
+     case KV_Q5: return 16;
+     case KV_Q51: return 16;
+@@ -363,6 +367,14 @@ template <> __device__ inline void kv_store<KV_Q8>(uint8_t* row, int blk, int i,
+     if (lane == 0) ((__half*) row)[blk] = __float2half(d);
+     kv_code_ptr(row, KV_Q8, blk)[lane] = (uint8_t) (int8_t) lrintf(d > 0.f ? v / d : 0.f);
+ }
++template <> __device__ inline void kv_store<KV_FP8>(uint8_t* row, int blk, int i, float v) {
++    const int lane = i & 31;
++    const float amax = warp_max_all(fabsf(v));
++    const __half dh = __float2half(amax > 0.f ? amax / strata::kernels::kKvFp8Max : 0.f);
++    if (lane == 0) ((__half*) row)[blk] = dh;
++    const float d = __half2float(dh);
++    kv_code_ptr(row, KV_FP8, blk)[lane] = d > 0.f ? strata::kernels::kv_fp8_from_f32(v / d) : (uint8_t) 0;
++}
+ template <> __device__ inline void kv_store<KV_Q4>(uint8_t* row, int blk, int i, float v) {
+     const int lane = i & 31;
+     float peak;
+@@ -409,6 +421,9 @@ template <int T> __device__ inline float kv_load(const uint8_t* row, int blk, in
+ template <> __device__ inline float kv_load<KV_Q8>(const uint8_t* row, int blk, int i) {
+     return (float) (int8_t) kv_code_ptr(row, KV_Q8, blk)[i] * __half2float(((__half*) row)[blk]);
+ }
++template <> __device__ inline float kv_load<KV_FP8>(const uint8_t* row, int blk, int i) {
++    return strata::kernels::kv_fp8_to_f32(kv_code_ptr(row, KV_FP8, blk)[i]) * __half2float(((__half*) row)[blk]);
++}
+ template <> __device__ inline float kv_load<KV_Q4>(const uint8_t* row, int blk, int i) {
+     const uint8_t b = kv_code_ptr(row, KV_Q4, blk)[i >> 1];
+     const int q = (i & 1) ? (b >> 4) : (b & 0xF);
+@@ -507,6 +522,10 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
+                 kv_store<KV_Q8>(krow, blk, i, v);
+                 kv_store<KV_Q8>(vrow, blk, i, vv);
+                 break;
++            case KV_FP8:
++                kv_store<KV_FP8>(krow, blk, i, v);
++                kv_store<KV_FP8>(vrow, blk, i, vv);
++                break;
+             case KV_Q4:
+                 kv_store<KV_Q4>(krow, blk, i, v);
+                 kv_store<KV_Q4>(vrow, blk, i, vv);
+@@ -847,6 +866,7 @@ __global__ void k_attn_part(const float* q, const float* kc, const float* vc, co
+             const uint8_t* rowk = kq + ((size_t) kvh * ctx + p) * (HD / 32) * kv_block_bytes(rs.kv);
+             switch (rs.kv) {
+             case KV_Q8: a = kv_dot<KV_Q8>(qs, rowk, HD); break;
++            case KV_FP8: a = kv_dot<KV_FP8>(qs, rowk, HD); break;
+             case KV_Q4: a = kv_dot<KV_Q4>(qs, rowk, HD); break;
+             case KV_Q5: a = kv_dot<KV_Q5>(qs, rowk, HD); break;
+             default: a = kv_dot<KV_Q51>(qs, rowk, HD); break;
+@@ -867,6 +887,7 @@ __global__ void k_attn_part(const float* q, const float* kc, const float* vc, co
+         const uint8_t* rowv = vq + ((size_t) kvh * ctx + p0) * (HD / 32) * kv_block_bytes(rs.kv);
+         switch (rs.kv) {
+         case KV_Q8: acc = kv_vec<KV_Q8>(rowv, j, sc, n); break;
++        case KV_FP8: acc = kv_vec<KV_FP8>(rowv, j, sc, n); break;
+         case KV_Q4: acc = kv_vec<KV_Q4>(rowv, j, sc, n); break;
+         case KV_Q5: acc = kv_vec<KV_Q5>(rowv, j, sc, n); break;
+         default: acc = kv_vec<KV_Q51>(rowv, j, sc, n); break;
+@@ -3001,6 +3022,9 @@ struct Engine {
+                     case KV_Q8:
+                         k_kv_f16_kv<KV_Q8><<<grid1(nkv), kThreads, 0, st>>>(kq[li], vq[li], k16, v16, ctx, P, HD, HKV);
+                         break;
++                    case KV_FP8:
++                        k_kv_f16_kv<KV_FP8><<<grid1(nkv), kThreads, 0, st>>>(kq[li], vq[li], k16, v16, ctx, P, HD, HKV);
++                        break;
+                     case KV_Q4:
+                         k_kv_f16_kv<KV_Q4><<<grid1(nkv), kThreads, 0, st>>>(kq[li], vq[li], k16, v16, ctx, P, HD, HKV);
+                         break;
+@@ -5757,6 +5781,7 @@ int strata::qwen35::run(int argc, char** argv) {
+     // fp16 cache here, so f16 lands on fp32
+     auto kv_of = [](const std::string& v) -> int {
+         if (v == "q8_0" || v == "q8" || v == "int8") return KV_Q8;
++        if (v == "fp8" || v == "fp8_e4m3" || v == "e4m3") return KV_FP8;
+         if (v == "q5_1" || v == "q51") return KV_Q51;
+         if (v == "q5_0" || v == "q5") return KV_Q5;
+         if (v == "q4_0" || v == "q4") return KV_Q4;
+@@ -5817,7 +5842,7 @@ int strata::qwen35::run(int argc, char** argv) {
+                 return 2;
+             }
+             if ((kv_type = kv_of(v)) < 0) {
+-                std::fprintf(stderr, "strata-q36: --kv-type takes fp32, q8_0, q5_1, q5_0 or q4_0\n");
++                std::fprintf(stderr, "strata-q36: --kv-type takes fp32, q8_0, q5_1, q5_0, q4_0 or fp8\n");
+                 return 2;
+             }
+             if (v == "fp16" || v == "f16")

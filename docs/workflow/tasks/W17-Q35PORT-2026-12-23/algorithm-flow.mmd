@@ -1,0 +1,12 @@
+flowchart TD
+  start(["--kv fp8: kv_of -&gt; KV_FP8 (блок 34 Б = 8 x fp16 d + 32 кода E4M3)"])
+  store["k_attn_prep: switch(rs.kv) -&gt; kv_store&lt;KV_FP8&gt;(krow/vrow): d=fp16(amax/448), код=kv_fp8_from_f32(v/d)"]
+  dot["split-K внимание: kv_dot&lt;KV_FP8&gt;(qs,rowk,HD) / kv_vec&lt;KV_FP8&gt;(rowv,j,sc,n)"]
+  gemm["GEMM/FA-путь: k_kv_f16_kv&lt;KV_FP8&gt; -&gt; k16/v16 (fp16 декавант)"]
+  gates(["KAT 32k: q4_0 3/3 5bdc04e8…; fp8 == q4_0; build RC=0"])
+
+  start --> store
+  store --> dot
+  store --> gemm
+  dot --> gates
+  gemm --> gates

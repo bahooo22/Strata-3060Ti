@@ -11793,6 +11793,216 @@
       },
       "createdAt": "2026-12-23T21:32:58+00:00",
       "updatedAt": "2026-12-23T21:40:56+00:00"
+    },
+    "W17-Q35PORT-2026-12-23": {
+      "taskId": "W17-Q35PORT-2026-12-23",
+      "gate": "MERGED",
+      "baseSha": "e7862a0ff2077bde54a42f3d27eecf8ac9573073",
+      "branch": "task/W17-Q35PORT-2026-12-23",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/idea.json",
+          "author": "A",
+          "sha256": "b9e28b3d4c75b32c2c52c568b9e8a8b36727d02d54e77d23f48b5ada56767feb",
+          "status": "generated",
+          "recordedAt": "2026-12-23T21:52:24+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/idea-flow.mmd",
+          "author": "A",
+          "sha256": "d0823e7fd54eaaa1c5a210df8809980115764812751bfd76b028413144661b56",
+          "status": "generated",
+          "recordedAt": "2026-12-23T21:52:24+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "05d218d1a8071663837bf8730a76dd05c604ef6c5ecbef0d76d3425acd315bac",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "b8170b9dedb0d76d84b70b405b4db82b9ed93edda95469b772abcc7ecdf0ff33",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/algorithm.json",
+          "author": "H",
+          "sha256": "b7ef515850538bf29485f445e640d190dcc9bb1108aa4616d8de80863adeaf84",
+          "status": "generated",
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "75a1c9174c0440aaac0daccec340137fae734f314abaa1a1636c620254671afe",
+          "status": "generated",
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/PATCH.diff",
+          "author": "H",
+          "sha256": "61bbf4b6dfdd2f3ae5891f04e47b8150416f74c99a025eb37227de0df3779aa7",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "57e8f46c0face02a01e4313fb1af1e5a8766c4c0b793102db6ba2230f37c9d27",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:25+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "2bf4f7e55b021ddc7cecdd2703e5f2601702f4e8be5be408aaecaaaf15cbd4be",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:29+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "99c1ea0391ff44209e857a8109d3528ad71ccc4b2d38f21a8c274f03ba98e55a",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:30+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "e5fd4fae85a468be1ee1df5f8dbb7ff50f79e7dd5630bfc6994d54caa9dd2d05",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-23T21:52:30+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "94b0b6408f36e6a9555534c31ce6e8e472b1f4c5ed96f8a4c1de7ab975a5b340",
+          "status": "pass",
+          "recordedAt": "2026-12-23T21:52:30+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "6f57629d3d0dc2952097e46782b0c995095859074b6d5c0a5fe0f45db70db2a3",
+          "status": null,
+          "recordedAt": "2026-12-23T21:52:30+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "73ed83e9bf1ed544fead61c64115851ea5d33e780df764478775d7b09354273a",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-23T21:52:30+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS; окно 32k; serve: --fa all --mtp 0 --kv q4_0 --chunk 128 --batch 1 --prefill 2048 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512; max-new 16; exe F:/tmp/build-w13-up/strata-q36.exe (W17 77e9af01a)",
+          "baseline": {
+            "window": "32k",
+            "profile": "KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS; окно 32k; serve: --fa all --mtp 0 --kv q4_0 --chunk 128 --batch 1 --prefill 2048 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512; max-new 16; exe F:/tmp/build-w13-up/strata-q36.exe (W17 77e9af01a)",
+            "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+            "note": "KAT 32k q4_0 gen-16"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "run": 1,
+              "rc": 0,
+              "pp_tok_s": 1460.4,
+              "tg_tok_s": 20.1,
+              "gen_count": 16,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "run": 2,
+              "rc": 0,
+              "pp_tok_s": 1460.3,
+              "tg_tok_s": 20.5,
+              "gen_count": 16,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "run": 3,
+              "rc": 0,
+              "pp_tok_s": 1460.6,
+              "tg_tok_s": 21.0,
+              "gen_count": 16,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+              "fp8_side": {
+                "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d",
+                "pp_tok_s": 1460.2,
+                "tg_tok_s": 19.0
+              },
+              "note": "--kv fp8: gen_sha == q4_0 (16 токенов бит-в-бит), VRAM-free 2.95 -> 2.78 GiB"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)",
+          "baseline": {
+            "window": "160k",
+            "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "skipped": true,
+              "note": "full not run: default path unchanged; fast 32k 3/3 bit-exact"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)",
+          "baseline": {
+            "window": "200k",
+            "profile": "KAT-Coder Q35; full not run: default path unchanged (KV_FP8 opt-in --kv fp8)"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "skipped": true,
+              "note": "full not run: default path unchanged; fast 32k 3/3 bit-exact"
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-23T21:52:31+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-23T21:51:36+00:00",
+      "updatedAt": "2026-12-23T21:52:31+00:00"
     }
   }
 }

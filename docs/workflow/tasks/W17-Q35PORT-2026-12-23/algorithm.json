@@ -1,0 +1,18 @@
+{
+  "taskId": "W17-Q35PORT-2026-12-23",
+  "title": "Алгоритм KV_FP8 в q36: запись E4M3, чтение, dot/vec, декавант в k16/v16, CLI",
+  "nodes": [
+    {"id": "start", "label": "--kv fp8: kv_of -> KV_FP8 (блок 34 Б = 8 x fp16 d + 32 кода E4M3)", "shape": "start"},
+    {"id": "store", "label": "k_attn_prep: switch(rs.kv) -> kv_store<KV_FP8>(krow/vrow): d=fp16(amax/448), код=kv_fp8_from_f32(v/d)"},
+    {"id": "dot", "label": "split-K внимание: kv_dot<KV_FP8>(qs,rowk,HD) / kv_vec<KV_FP8>(rowv,j,sc,n)"},
+    {"id": "gemm", "label": "GEMM/FA-путь: k_kv_f16_kv<KV_FP8> -> k16/v16 (fp16 декавант)"},
+    {"id": "gates", "label": "KAT 32k: q4_0 3/3 5bdc04e8…; fp8 == q4_0; build RC=0", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "store"},
+    {"from": "store", "to": "dot"},
+    {"from": "store", "to": "gemm"},
+    {"from": "dot", "to": "gates"},
+    {"from": "gemm", "to": "gates"}
+  ]
+}
