@@ -10801,7 +10801,7 @@
     },
     "SERVE-BATCH-2026-12-23": {
       "taskId": "SERVE-BATCH-2026-12-23",
-      "gate": "G2",
+      "gate": "G3",
       "baseSha": "66d240b46d1a57017d78f651e91ff1eed192f621",
       "branch": "task/SERVE-BATCH-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -10833,6 +10833,34 @@
           "sha256": "05d1e504472e899d574a6a60d07cf0a494699d37022ac4a604e853e18ab62d40",
           "status": null,
           "recordedAt": "2026-12-23T03:43:10+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/algorithm.json",
+          "author": "H",
+          "sha256": "9f2c8c6dc00303fe4a9b21d43746913f1a39faa027199a46c27862f859fdb4c6",
+          "status": "generated",
+          "recordedAt": "2026-12-23T04:06:24+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "62304fb553088ca80539ec682bb8d2db9382648add03827d2033b4bfe56fb1d2",
+          "status": "generated",
+          "recordedAt": "2026-12-23T04:06:24+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/PATCH.diff",
+          "author": "H",
+          "sha256": "e3a7a6b53b6ce577ff3b13c0e4f3d7433425589b2edede63d80742caf1f16379",
+          "status": null,
+          "recordedAt": "2026-12-23T04:06:24+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "e27a55f52b696a4502dea2bfea5fefcbc11a87de5156dc0d74149122838646fd",
+          "status": null,
+          "recordedAt": "2026-12-23T04:06:24+00:00"
         }
       },
       "metrics": {},
@@ -10847,7 +10875,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T03:42:33+00:00",
-      "updatedAt": "2026-12-23T03:43:10+00:00"
+      "updatedAt": "2026-12-23T04:06:24+00:00"
     }
   }
 }

@@ -1,22 +1,17 @@
 {
-  "taskId": "SERVE-BATCH-2026-12-23",
-  "title": "Алгоритм реализации",
-  "nodes": [
-    {
-      "id": "start",
-      "label": "Старт",
-      "shape": "start"
-    },
-    {
-      "id": "finish",
-      "label": "Завершение",
-      "shape": "end"
-    }
-  ],
-  "edges": [
-    {
-      "from": "start",
-      "to": "finish"
-    }
-  ]
+ "taskId": "SERVE-BATCH-2026-12-23",
+ "title": "W15 SERVE-BATCH: алгоритм полного перечита nemotron --serve",
+ "nodes": [
+  {"id": "start", "label": "serve.cpp:112 bn = min(8, prompt.size()-i) — 4000 вызовов step_many на 32k (~500 мс/батч)", "shape": "start"},
+  {"id": "step", "label": "step_many: n<=batch_cap (1024) batched шаг; n>cap -> prefill band-major (decode.cu:223)", "shape": "process"},
+  {"id": "change", "label": "kServePromptBatch=1024; set_batch_cap(kServePromptBatch); bn=min(kServePromptBatch, остаток)", "shape": "process"},
+  {"id": "measure", "label": "8000 ids: OFF 339.1 s -> ON 23.41 s (14.5x); gen-ids OFF==ON; 32000 ids ON 97.8 s", "shape": "process"},
+  {"id": "finish", "label": "DONE ... length; путь resume W14 и не-serve пути не тронуты", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "step"},
+  {"from": "step", "to": "change"},
+  {"from": "change", "to": "measure"},
+  {"from": "measure", "to": "finish"}
+ ]
 }

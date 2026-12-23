@@ -1,0 +1,11 @@
+flowchart TD
+  start(["serve.cpp:112 bn = min(8, prompt.size()-i) — 4000 вызовов step_many на 32k (~500 мс/батч)"])
+  step["step_many: n&lt;=batch_cap (1024) batched шаг; n&gt;cap -&gt; prefill band-major (decode.cu:223)"]
+  change["kServePromptBatch=1024; set_batch_cap(kServePromptBatch); bn=min(kServePromptBatch, остаток)"]
+  measure["8000 ids: OFF 339.1 s -&gt; ON 23.41 s (14.5x); gen-ids OFF==ON; 32000 ids ON 97.8 s"]
+  finish(["DONE ... length; путь resume W14 и не-serve пути не тронуты"])
+
+  start --> step
+  step --> change
+  change --> measure
+  measure --> finish

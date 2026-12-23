@@ -985,3 +985,7 @@
 {"time": "2026-12-23T03:42:50+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
 {"time": "2026-12-23T03:43:10+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/IMPL_PLAN.md", "status": null}
 {"time": "2026-12-23T03:43:10+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
+{"time": "2026-12-23T04:06:24+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/algorithm.json", "output": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
+{"time": "2026-12-23T04:06:24+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/PATCH.diff", "status": null}
+{"time": "2026-12-23T04:06:24+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/DOC_IMPL.md", "status": null}
+{"time": "2026-12-23T04:06:24+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
