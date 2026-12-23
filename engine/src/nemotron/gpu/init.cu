@@ -16,6 +16,10 @@ GpuForward::~GpuForward() {
         if (I.d_blist) cudaFree(I.d_blist);
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
+        if (I.d_kc8) cudaFree(I.d_kc8);
+        if (I.d_vc8) cudaFree(I.d_vc8);
+        if (I.d_ksc) cudaFree(I.d_ksc);
+        if (I.d_vsc) cudaFree(I.d_vsc);
         if (I.h_cache) cudaFreeHost(I.h_cache);
         for (auto& ev : I.hc_ev) if (ev) cudaEventDestroy(ev);
         for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
@@ -553,9 +557,65 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.route_pins((int64_t)((size_t)nb * (size_t)g.n_expert_used));
         }
         mp("batch");
-        I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
-        cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
-        cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
+        // STRATA_NEMO_KV_MIX: comma-separated "fmt[@a-b]" items, fmt = fp16 | fp8, applied in order (later items
+        // win); an item without a range covers every attention layer (ordinals 0..attn_slot-1).  "fp8" alone is
+        // the whole cache in E4M3 (the qwen4 fp8 mix).  A bad spec leaves the fp16 cache.
+        I.kv8_slot.assign((size_t)attn_slot, 0);
+        if (const char* km = std::getenv("STRATA_NEMO_KV_MIX")) {
+            std::string s(km);
+            for (size_t p = 0; p < s.size() && !s.empty();) {
+                size_t q = s.find(',', p);
+                if (q == std::string::npos) q = s.size();
+                std::string item = s.substr(p, q - p);
+                p = q + 1;
+                while (!item.empty() && item.front() == ' ') item.erase(item.begin());
+                const size_t at = item.find('@');
+                const std::string name = at == std::string::npos ? item : item.substr(0, at);
+                if (name != "fp16" && name != "fp8") {
+                    err = "STRATA_NEMO_KV_MIX: bad format '" + name + "'";
+                    return false;
+                }
+                int lo = 0, hi = attn_slot - 1;
+                if (at != std::string::npos) {
+                    const std::string rng = item.substr(at + 1);
+                    const size_t dash = rng.find('-');
+                    try {
+                        lo = std::stoi(dash == std::string::npos ? rng : rng.substr(0, dash));
+                        hi = dash == std::string::npos ? lo : std::stoi(rng.substr(dash + 1));
+                    } catch (...) {
+                        err = "STRATA_NEMO_KV_MIX: bad range '" + rng + "'";
+                        return false;
+                    }
+                }
+                if (lo < 0 || hi > attn_slot - 1 || lo > hi) {
+                    err = "STRATA_NEMO_KV_MIX: range out of 0.." + std::to_string(attn_slot - 1);
+                    return false;
+                }
+                for (int s2 = lo; s2 <= hi; ++s2) I.kv8_slot[(size_t)s2] = name == "fp8" ? 1 : 0;
+            }
+        }
+        I.kv8_n = 0;
+        I.kv16_n = 0;
+        I.kv8_ord.assign((size_t)attn_slot, -1);
+        I.kv16_ord.assign((size_t)attn_slot, -1);
+        for (int s2 = 0; s2 < attn_slot; ++s2) {
+            if (I.kv8_slot[(size_t)s2]) I.kv8_ord[(size_t)s2] = I.kv8_n++;
+            else I.kv16_ord[(size_t)s2] = I.kv16_n++;
+        }
+        I.kv_bytes = (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half) * 2 + (size_t)I.kv8_n * (size_t)I.kv_stride * 2;
+        if (I.kv16_n > 0) {
+            cu(cudaMalloc((void**)&I.d_kc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_kc");
+            cu(cudaMalloc((void**)&I.d_vc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_vc");
+        }
+        if (I.kv8_n > 0) {
+            cu(cudaMalloc((void**)&I.d_kc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_kc8");
+            cu(cudaMalloc((void**)&I.d_vc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_vc8");
+            const size_t sc_bytes = (size_t)I.kv8_n * (size_t)max_ctx * (size_t)kvh0 * sizeof(__half);
+            cu(cudaMalloc((void**)&I.d_ksc, sc_bytes), "d_ksc");
+            cu(cudaMalloc((void**)&I.d_vsc, sc_bytes), "d_vsc");
+            std::fprintf(stderr, "nemotron gpu: KV mix: %d fp8 + %d fp16 attention layers (kv %.1f MiB)\n",
+                         I.kv8_n, I.kv16_n, (double)I.kv_bytes / 1048576.0);
+        }
         mp("kv");
 
         // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]

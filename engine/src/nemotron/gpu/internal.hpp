@@ -205,6 +205,18 @@ struct GpuForward::Impl {
 
     __half* d_kc = nullptr;   // n_attn * max_ctx * kv_dim
     __half* d_vc = nullptr;
+    // STRATA_NEMO_KV_MIX (the qwen4 STRATA_Q4_KV_MIX grammar: "fp8", "fp8@0-4,fp16@5"): the fp8 attention slots
+    // live in d_kc8/d_vc8 (E4M3, one byte per value) with a per (position, kv head) fp16 scale = fp16(amax/448);
+    // the fp16 slots stay in d_kc/d_vc.  kv8_ord / kv16_ord map an attn_slot to its own pool index.
+    std::vector<uint8_t> kv8_slot;
+    std::vector<int> kv8_ord;
+    std::vector<int> kv16_ord;
+    int kv8_n = 0;
+    int kv16_n = 0;
+    uint8_t* d_kc8 = nullptr;
+    uint8_t* d_vc8 = nullptr;
+    __half* d_ksc = nullptr;
+    __half* d_vsc = nullptr;
     __half* d_qh = nullptr;   // n_batch * n_head * head_dim, the half activations for the TC attention
     __half* d_kpack = nullptr;  // kv head * max_ctx * head_dim: the visible prefix packed for that kernel
     __half* d_vpack = nullptr;

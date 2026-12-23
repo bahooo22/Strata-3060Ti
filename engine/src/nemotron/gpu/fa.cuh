@@ -54,6 +54,7 @@
 // the per-phase counters are STRATA_Q36_FA_PROF, the parity check against cuBLAS is STRATA_Q36_FA_CHECK.
 
 #pragma once
+#include "strata/kernels/kv_fp8.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -118,6 +119,11 @@ struct Args {
     const __half* Q;            // q16
     const __half* K;            // k16 (head kvh at kvh * stride_kv_h)
     const __half* V;            // v16
+    // STRATA_NEMO_KV_MIX: E4M3 bytes + fp16 scale per (position, kv head); non-null K8 switches the decode load
+    const uint8_t* K8 = nullptr;
+    const uint8_t* V8 = nullptr;
+    const __half* KSc = nullptr;
+    const __half* VSc = nullptr;
     float* O;                   // att
     int T;                      // query rows of this sub-chunk
     int P;                      // p0 + T: the visible prefix, any value (the tail of a slice is masked)
@@ -243,9 +249,24 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
         for (int x = t; x < kSlice * (kHD / 8); x += kThreads) {
             const int r = x / (kHD / 8), c8 = (x % (kHD / 8)) * 8;
             uint4 kv0 = make_uint4(0, 0, 0, 0);
-            if (r < ncol)
-                kv0 = __ldg(reinterpret_cast<const uint4*>(
-                    a.K + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
+            if (r < ncol) {
+                if (a.K8) {
+                    const uint8_t* kp = a.K8 + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride;
+                    const float sc = __half2float(a.KSc[(size_t) (c0 + r) * (a.H / kG) + kvh]);
+                    uint32_t w[4];
+#pragma unroll
+                    for (int e = 0; e < 4; ++e) {
+                        const __half lo = __float2half(strata::kernels::kv_fp8_to_f32(kp[2 * e]) * sc);
+                        const __half hi = __float2half(strata::kernels::kv_fp8_to_f32(kp[2 * e + 1]) * sc);
+                        const __half2 h2 = __halves2half2(lo, hi);
+                        w[e] = *reinterpret_cast<const uint32_t*>(&h2);
+                    }
+                    kv0 = make_uint4(w[0], w[1], w[2], w[3]);
+                } else {
+                    kv0 = __ldg(reinterpret_cast<const uint4*>(
+                        a.K + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
+                }
+            }
             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = kv0;
         }
         __syncthreads();
@@ -278,9 +299,24 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
         for (int x = t; x < kSlice * (kHD / 8); x += kThreads) {
             const int r = x / (kHD / 8), c8 = (x % (kHD / 8)) * 8;
             uint4 vv = make_uint4(0, 0, 0, 0);
-            if (r < ncol)
-                vv = __ldg(reinterpret_cast<const uint4*>(
-                    a.V + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
+            if (r < ncol) {
+                if (a.V8) {
+                    const uint8_t* vp = a.V8 + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride;
+                    const float sc = __half2float(a.VSc[(size_t) (c0 + r) * (a.H / kG) + kvh]);
+                    uint32_t w[4];
+#pragma unroll
+                    for (int e = 0; e < 4; ++e) {
+                        const __half lo = __float2half(strata::kernels::kv_fp8_to_f32(vp[2 * e]) * sc);
+                        const __half hi = __float2half(strata::kernels::kv_fp8_to_f32(vp[2 * e + 1]) * sc);
+                        const __half2 h2 = __halves2half2(lo, hi);
+                        w[e] = *reinterpret_cast<const uint32_t*>(&h2);
+                    }
+                    vv = make_uint4(w[0], w[1], w[2], w[3]);
+                } else {
+                    vv = __ldg(reinterpret_cast<const uint4*>(
+                        a.V + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
+                }
+            }
             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = vv;
         }
         FA_PHASE(2);
@@ -544,7 +580,9 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* 
                           const __half* V, float* O, int T, int P, int p0, int H, int HKV, int HD, int ctx,
                           float scale, Variant v = k4x32, unsigned long long* prof = nullptr,
                           int kv_row_stride = 0, int kv_head_stride = 0, int c_per = 0,
-                          float* part_acc = nullptr, float* part_m = nullptr, float* part_l = nullptr) {
+                          float* part_acc = nullptr, float* part_m = nullptr, float* part_l = nullptr,
+                          const uint8_t* K8 = nullptr, const uint8_t* V8 = nullptr,
+                          const __half* KSc = nullptr, const __half* VSc = nullptr) {
     if (!nemofa_geometry(H, HKV, HD) || (int) v < 0 || (int) v >= kVariantCount) return false;
     if (P <= 0 || P > ctx) return false;
     if (!nemofa_available()) return false;
@@ -560,6 +598,7 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half* 
     sh.shared = need;
     Args a;
     a.Q = Q; a.K = K; a.V = V; a.O = O;
+    a.K8 = K8; a.V8 = V8; a.KSc = KSc; a.VSc = VSc;
     a.T = T; a.P = P; a.p0 = p0; a.H = H; a.HD = HD;
     a.stride_kv_h = P * HD;
     a.kv_row_stride = kv_row_stride > 0 ? kv_row_stride : HD;

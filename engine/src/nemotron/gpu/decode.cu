@@ -42,17 +42,30 @@ void GpuForward::Impl::attn(uint64_t il) {
     const int64_t vlen = (int64_t)g->value_len;
     const int64_t kvd = kvh * klen;
     const int64_t n_pos = pos + 1;
-    __half* kc = d_kc + (size_t)L.attn_slot * (size_t)kv_stride;
-    __half* vc = d_vc + (size_t)L.attn_slot * (size_t)kv_stride;
-    __half* kc_pos = kc + (size_t)pos * (size_t)kvd;
-    __half* vc_pos = vc + (size_t)pos * (size_t)kvd;
+    const int as = (int)L.attn_slot;
+    const bool kv8 = kv8_slot[(size_t)as] != 0;
+    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
+    __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
+    __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
+    __half* kc_pos = kv8 ? nullptr : kc + (size_t)pos * (size_t)kvd;
+    __half* vc_pos = kv8 ? nullptr : vc + (size_t)pos * (size_t)kvd;
+    uint8_t* kc8 = kv8 ? d_kc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
+    uint8_t* vc8 = kv8 ? d_vc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
+    __half* ksc = kv8 ? d_ksc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
+    __half* vsc = kv8 ? d_vsc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
 
     mmvq_q1(L.aq, d_q);
     mmvq_q1(L.ak, d_k);
     mmvq_q1(L.av, d_v);
-    k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
+    if (kv8) {
+        k_kv_store8<<<(unsigned)kvh, 128, 0, st>>>(d_k, d_v, kc8 + (size_t)pos * (size_t)kvd, vc8 + (size_t)pos * (size_t)kvd,
+                                                   ksc + (size_t)pos * (size_t)kvh, vsc + (size_t)pos * (size_t)kvh,
+                                                   (int)klen);
+    } else {
+        k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
+    }
     const float kq_scale = 1.0f / std::sqrt((float)klen);
-    if (std::getenv("STRATA_NEMOTRON_OLD_DEC") != nullptr) {
+    if (!kv8 && std::getenv("STRATA_NEMOTRON_OLD_DEC") != nullptr) {
         const unsigned int tb = (unsigned int)((n_pos + 127) / 128);
         k_attn_scores<<<dim3((unsigned int)n_head, tb), 128, 0, st>>>(d_q, kc, d_scores, (int)n_head, (int)kvh, (int)klen,
                                                                      (int)n_pos, kq_scale);
@@ -77,8 +90,10 @@ void GpuForward::Impl::attn(uint64_t il) {
             k_f32_to_f16<<<(unsigned)((n_head * klen + 255) / 256), 256, 0, st>>>(d_q, d_qh, (int)(n_head * klen));
             fa_dec = nemofa::nemofa_launch(dim3((unsigned)dec_split, (unsigned)kvh), dim3(64), st, d_qh, kc, vc, d_attn, 1,
                                            (int)n_pos, (int)pos, (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
-                                           nemofa::k1x64, nullptr, (int)kvd, (int)klen, per, d_dec_acc, d_dec_m, d_dec_l);
+                                           nemofa::k1x64, nullptr, (int)kvd, (int)klen, per, d_dec_acc, d_dec_m, d_dec_l,
+                                           kc8, vc8, ksc, vsc);
         }
+        if (!fa_dec && kv8) throw std::runtime_error("nemotron gpu: KV fp8 needs the flash-attention decode path");
         if (!fa_dec) {
             k_decode_attn_split<<<dim3((unsigned)dec_split, (unsigned)kvh), 256, 0, st>>>(d_q, kc, vc, (int)kvd, (int)n_pos,
                                                                                           dec_split, kq_scale, d_dec_acc,

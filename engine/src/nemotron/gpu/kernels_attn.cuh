@@ -1,5 +1,6 @@
 // gpu: attention and KV kernels (store, scores/softmax/out, decode split+combine, pack, f32->f16, fa_batched)
 #pragma once
+#include "strata/kernels/kv_fp8.hpp"
 
 namespace strata::nemotron {
 namespace {
@@ -20,6 +21,52 @@ __global__ void k_kv_store_b(const float* k, const float* v, __half* kc, __half*
     if (idx >= total) return;
     kc[idx] = __float2half(k[idx]);
     vc[idx] = __float2half(v[idx]);
+}
+
+// E4M3 KV store (STRATA_NEMO_KV_MIX): each kv head's HD values get scale = fp16(amax / 448) and
+// code = kv_fp8_from_f32(x / scale); the scale is rounded to fp16 first so the decode multiplies by it exactly.
+__device__ __forceinline__ void kv8_quant(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc,
+                                          __half* vsc, int idx, int d, int kvh, size_t sc_off, float* sh_k, float* sh_v,
+                                          int nthreads) {
+    sh_k[d] = fabsf(k[idx]);
+    sh_v[d] = fabsf(v[idx]);
+    __syncthreads();
+    for (int off = nthreads >> 1; off > 0; off >>= 1) {
+        if (d < off) {
+            sh_k[d] = fmaxf(sh_k[d], sh_k[d + off]);
+            sh_v[d] = fmaxf(sh_v[d], sh_v[d + off]);
+        }
+        __syncthreads();
+    }
+    const float ks = sh_k[0] > 0.0f ? sh_k[0] / strata::kernels::kKvFp8Max : 1.0f;
+    const float vs = sh_v[0] > 0.0f ? sh_v[0] / strata::kernels::kKvFp8Max : 1.0f;
+    const __half ksh = __float2half(ks);
+    const __half vsh = __float2half(vs);
+    const float ksf = __half2float(ksh);
+    const float vsf = __half2float(vsh);
+    kc[idx] = ksf > 0.0f ? strata::kernels::kv_fp8_from_f32(k[idx] / ksf) : 0;
+    vc[idx] = vsf > 0.0f ? strata::kernels::kv_fp8_from_f32(v[idx] / vsf) : 0;
+    if (d == 0) {
+        ksc[sc_off + kvh] = ksh;
+        vsc[sc_off + kvh] = vsh;
+    }
+}
+
+// one token: grid = (kv heads), block = HD (128)
+__global__ void k_kv_store8(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc, __half* vsc,
+                            int HD) {
+    const int kvh = blockIdx.x;
+    const int d = threadIdx.x;
+    __shared__ float sh_k[128], sh_v[128];
+    kv8_quant(k, v, kc, vc, ksc, vsc, kvh * HD + d, d, kvh, 0, sh_k, sh_v, 128);
+}
+
+// batched: grid = (tokens, kv heads), block = HD (128); the scales are indexed [token][kv head]
+__global__ void k_kv_store8_b(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc, __half* vsc,
+                              int kv_dim, int HD) {
+    const int i = blockIdx.x, kvh = blockIdx.y, d = threadIdx.x;
+    __shared__ float sh_k[128], sh_v[128];
+    kv8_quant(k, v, kc, vc, ksc, vsc, i * kv_dim + kvh * HD + d, d, kvh, (size_t)i * gridDim.y, sh_k, sh_v, 128);
 }
 
 __global__ void k_attn_scores(const float* q, const __half* kc, float* scores, int n_head, int kvh, int klen,
@@ -215,6 +262,17 @@ __global__ void k_pack_kv(const __half* src, __half* dst, int kv_dim, int HKV, i
     if (kvh >= HKV) return;
     // the visible prefix starts at position 0, so the source is read from the first position
     dst[idx] = src[(size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD + (size_t)d];
+}
+
+// STRATA_NEMO_KV_MIX: the same pack from the E4M3 cache, decoding with the per (position, kv head) fp16 scale
+__global__ void k_pack_kv8(const uint8_t* src, const __half* sc, __half* dst, int kv_dim, int HKV, int HD, int P) {
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int d = idx % HD;
+    const int j = (idx / HD) % P;
+    const int kvh = idx / (HD * P);
+    if (kvh >= HKV) return;
+    const uint8_t q = src[(size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD + (size_t)d];
+    dst[idx] = __float2half(strata::kernels::kv_fp8_to_f32(q) * __half2float(sc[(size_t)j * (size_t)HKV + kvh]));
 }
 
 __global__ void k_f32_to_f16(const float* src, __half* dst, int n) {

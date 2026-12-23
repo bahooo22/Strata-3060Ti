@@ -88,8 +88,15 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     const int64_t vlen = (int64_t)g->value_len;
     const int64_t kvd = kvh * klen;
     const int64_t qdim = n_head * klen;
-    __half* kc = d_kc + (size_t)L.attn_slot * (size_t)kv_stride;
-    __half* vc = d_vc + (size_t)L.attn_slot * (size_t)kv_stride;
+    const int as = (int)L.attn_slot;
+    const bool kv8 = kv8_slot[(size_t)as] != 0;
+    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
+    __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
+    __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
+    uint8_t* kc8 = kv8 ? d_kc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
+    uint8_t* vc8 = kv8 ? d_vc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
+    __half* ksc = kv8 ? d_ksc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
+    __half* vsc = kv8 ? d_vsc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
 
     mmvq_cols(L.aq, d_xqb, d_qb, n);
     mmvq_cols(L.ak, d_xqb, d_kb, n);
@@ -111,7 +118,12 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             dmp(d_vb, (size_t)n * (size_t)kvd, "attn_v");
         }
     }
-    {
+    if (kv8) {
+        k_kv_store8_b<<<dim3((unsigned)n, (unsigned)kvh), 128, 0, st>>>(d_kb, d_vb, kc8 + (size_t)pos * (size_t)kvd,
+                                                                        vc8 + (size_t)pos * (size_t)kvd,
+                                                                        ksc + (size_t)pos * (size_t)kvh,
+                                                                        vsc + (size_t)pos * (size_t)kvh, (int)kvd, (int)klen);
+    } else {
         const size_t total = (size_t)n * (size_t)kvd;
         k_kv_store_b<<<(unsigned)((total + 255) / 256), 256, 0, st>>>(d_kb, d_vb, kc + (size_t)pos * (size_t)kvd,
                                                                       vc + (size_t)pos * (size_t)kvd, (int)kvd, n);
@@ -133,8 +145,13 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
         }
         if (fa_on) {
-            k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
-            k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
+            if (kv8) {
+                k_pack_kv8<<<pg, 256, 0, st>>>(kc8, ksc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
+                k_pack_kv8<<<pg, 256, 0, st>>>(vc8, vsc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
+            } else {
+                k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
+                k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
+            }
             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
         }
         static const nemofa::Variant fa_tile = [] {
@@ -220,6 +237,7 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
             cu(cudaEventRecord(fa_ev, st), "fa prof ev");
             fa_pending = true;
         }
+        if (!ok && kv8) throw std::runtime_error("nemotron gpu: KV fp8 needs the flash-attention prefill path");
         if (!ok) {
             // the kernel could not serve this geometry: the per-token path stays as the fallback
             for (int i = 0; i < n; ++i) {
