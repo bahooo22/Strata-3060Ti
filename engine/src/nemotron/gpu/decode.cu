@@ -92,6 +92,7 @@ void GpuForward::Impl::attn(uint64_t il) {
 }
 
 void GpuForward::Impl::moe(uint64_t il) {
+    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
     const Layer& L = layers[(size_t)il];
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
@@ -113,6 +114,19 @@ void GpuForward::Impl::moe(uint64_t il) {
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
     if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
+    // STRATA_NEMOTRON_ROUTE_LOG=path: one line "layer ex ex ex ex ex ex" per decode MoE layer (router analysis)
+    static const char* rlog = std::getenv("STRATA_NEMOTRON_ROUTE_LOG");
+    static FILE* rfp = nullptr;
+    static bool rl_open = false;
+    if (rlog && !rl_open) {
+        rl_open = true;
+        rfp = std::fopen(rlog, "w");
+    }
+    if (rfp) {
+        std::fprintf(rfp, "%llu", (unsigned long long)il);
+        for (int64_t i = 0; i < used; ++i) std::fprintf(rfp, " %d", idx_host[(size_t)i]);
+        std::fputc('\n', rfp);
+    }
     if (live_on) gpolicy.observe((int)(il * n_exp), idx_host.data(), (int)used, 1, false);
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The

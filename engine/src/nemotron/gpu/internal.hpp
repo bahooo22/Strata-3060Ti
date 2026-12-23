@@ -223,6 +223,14 @@ struct GpuForward::Impl {
     std::vector<uint64_t> slot_stamp;
     std::unordered_map<int, int> slot_map;
     uint64_t tick = 0;
+    // global request count per (layer, expert), n_layers * n_expert entries: the LFU rank of both the VRAM
+    // slots and the pinned cache.  A slot eviction takes the resident expert with the lowest count (ties
+    // broken by the LRU stamp), so the VRAM pool converges to the hottest set seen so far.  slot_epochs marks
+    // the slots reserved or hit in the current layer: those are in use by the queued kernels and are never
+    // evicted (a pure LFU would drop a just-used slot whose count is still below the pool's average).
+    std::vector<uint32_t> heat;
+    uint64_t slot_epoch = 0;
+    std::vector<uint64_t> slot_epochs;
     // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
     // nemotron's native slot_key/slot_map; STRATA_NEMO_LIVE=1 (default 0) switches slot_reserve from the min LRU
     // tick to GlobalPolicy::victim. Async promotion (Policy::submit/poll) is V2 (step 5) - nemotron has no ring yet.

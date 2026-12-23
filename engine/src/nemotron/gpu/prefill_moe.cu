@@ -6,6 +6,7 @@
 namespace strata::nemotron {
 
 void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
+    ++slot_epoch;   // same epoch guard as the grouped path: this layer's slots are never its own victims
     const Layer& L = layers[(size_t)il];
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
@@ -47,6 +48,7 @@ void GpuForward::Impl::moe_batch_old(uint64_t il, int n) {
 void GpuForward::Impl::moe_batch(uint64_t il, int n) {
     static const int moe_mode = std::getenv("STRATA_NEMOTRON_MOE_MODE") ? std::atoi(std::getenv("STRATA_NEMOTRON_MOE_MODE")) : 1;
     if (moe_mode == 0) return moe_batch_old(il, n);
+    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
     {
         // diagnostic: router input dump (gpu_lNN_xn.bin) and CPU-input force (STRATA_NEMOTRON_GATE_FORCE_X=DIR)
         const char* ls = std::getenv("STRATA_NEMOTRON_MOE_DUMP_LAYERS");

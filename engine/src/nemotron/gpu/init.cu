@@ -243,12 +243,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
                 }
                 slot_key.resize((size_t)n_slots, -1);
                 slot_stamp.resize((size_t)n_slots, 0);
+                slot_epochs.resize((size_t)n_slots, 0);
                 n_loaded = keep_n;
             } else {
                 slot_map.clear();
                 n_loaded = 0;
                 slot_key.assign((size_t)n_slots, -1);
                 slot_stamp.assign((size_t)n_slots, 0);
+                slot_epochs.assign((size_t)n_slots, 0);
                 tick = 0;
             }
         }
@@ -595,7 +597,9 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         I.slot_key.assign((size_t)I.n_slots, -1);
         I.slot_stamp.assign((size_t)I.n_slots, 0);
+        I.slot_epochs.assign((size_t)I.n_slots, 0);
         I.gpolicy.init((int64_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * g.n_expert);
+        I.heat.assign((size_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * (size_t)g.n_expert, 0);
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
         slots_ = (uint64_t)I.n_slots;
 

@@ -1,23 +1,29 @@
-// gpu: expert slot LRU and the pinned-RAM expert cache staging
+// gpu: expert slot LFU and the pinned-RAM expert cache staging
 //
-// Two tiers feed the VRAM expert slots (d_slots): a pinned-RAM LRU cache of whole expert blobs keyed by
+// Two tiers feed the VRAM expert slots (d_slots): a pinned-RAM cache of whole expert blobs keyed by
 // (layer, expert) (h_cache, sized by STRATA_NEMO_HCACHE_MB) and the mmap-ed pack file behind it.  A missed
 // expert whose blob is already in the cache goes VRAM-ward with one H2D DMA (no host memcpy); otherwise the
 // copy workers stage it from the pack into the cache and the same DMA follows.  A repeated miss of an expert
-// evicted from VRAM is therefore served from RAM, not from the pack again.
+// evicted from VRAM is therefore served from RAM, not from the pack again.  Both tiers rank their evictions
+// by the global request count (heat): the VRAM slots converge to the hottest experts seen so far and the
+// pinned cache keeps the next hottest ones.
 
 #include "internal.hpp"
 #include "stats_log.hpp"
 
 namespace strata::nemotron {
 
-/// Picks the slot for (il, ex) and books it in the LRU; a hit leaves the maps untouched and sets *fresh=false.
+/// Picks the slot for (il, ex) and books it in the LFU rank; a hit leaves the slot in place and sets
+/// *fresh=false.  A miss evicts the resident expert with the lowest global request count (ties: oldest LRU
+/// stamp).  A hit also frees the now-redundant pinned copy of the expert when its buffer is idle.
 int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     const int key = (int)il * (int)g->n_expert + ex;
+    ++heat[(size_t)key];
     auto it = slot_map.find(key);
     if (it != slot_map.end()) {
         ++hits;
         slot_stamp[(size_t)it->second] = ++tick;
+        slot_epochs[(size_t)it->second] = slot_epoch;
         *fresh = false;
         BlockStatsLog::log_reserve(key, true);  // S4 step 1: hit event for the indexer's offline training
         return it->second;
@@ -28,29 +34,56 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     if (n_loaded < n_slots) {
         s = (int)n_loaded++;
     } else {
-        // step 3 (STRATA_NEMO_LIVE=1): rank the evict by policy heat instead of the min LRU tick; fall back to the
-        // tick when no resident expert is colder than the candidate (gpolicy.victim returns -1).
+        // step 3 (STRATA_NEMO_LIVE=1): rank the evict by policy heat instead of the global count; fall back to
+        // the count when no resident expert is colder than the candidate (gpolicy.victim returns -1).
         int victim = live_on ? gpolicy.victim(slot_key, n_loaded, key) : -1;
         if (victim >= 0) {
             s = slot_map[victim];
             slot_map.erase(victim);
         } else {
-            s = (int)(std::min_element(slot_stamp.begin(), slot_stamp.end()) - slot_stamp.begin());
+            // LFU: the resident expert with the lowest global request count (ties: oldest LRU stamp); a slot
+            // used in this layer's epoch is never a victim while an older one exists.  The saved slot is the
+            // queue position in g_slot/the hit list, so the kernels of this layer keep reading what they expect.
+            int bs = -1;
+            uint32_t bh = UINT32_MAX;
+            uint64_t bt = UINT64_MAX;
+            for (int64_t i = 0; i < n_loaded; ++i) {
+                if (slot_epochs[(size_t)i] == slot_epoch) continue;
+                const uint32_t h = heat[(size_t)slot_key[(size_t)i]];
+                if (h < bh || (h == bh && slot_stamp[(size_t)i] < bt)) {
+                    bs = (int)i;
+                    bh = h;
+                    bt = slot_stamp[(size_t)i];
+                }
+            }
+            if (bs < 0) {   // every slot belongs to this epoch (n_slots below the layer's width): plain LFU
+                for (int64_t i = 0; i < n_loaded; ++i) {
+                    const uint32_t h = heat[(size_t)slot_key[(size_t)i]];
+                    if (h < bh || (h == bh && slot_stamp[(size_t)i] < bt)) {
+                        bs = (int)i;
+                        bh = h;
+                        bt = slot_stamp[(size_t)i];
+                    }
+                }
+            }
+            s = bs;
             slot_map.erase(slot_key[(size_t)s]);
         }
     }
     slot_key[(size_t)s] = key;
     slot_map[key] = s;
     slot_stamp[(size_t)s] = ++tick;
+    slot_epochs[(size_t)s] = slot_epoch;
     *fresh = true;
     BlockStatsLog::log_reserve(key, false);  // S4 step 1: miss event (the slot had to be loaded)
     return s;
 }
 
 /// Takes the pinned-RAM cache buffer of the (layer, expert) key: a hit only refreshes its LRU stamp; a miss
-/// takes a free buffer, or evicts the least recently used one whose last H2D DMA completed.  Only the buffers
-/// in hc_pending are probed with cudaEventQuery, so a miss stays plain-array work; when every buffer has an
-/// upload in flight the oldest one is waited for.
+/// takes a free buffer, or evicts the buffer whose expert has the lowest global request count (ties: oldest
+/// LRU stamp) and whose last H2D DMA completed.  Only the buffers in hc_pending are probed with
+/// cudaEventQuery, so a miss stays plain-array work; when every buffer has an upload in flight the coldest
+/// one is waited for.
 int GpuForward::Impl::hc_acquire(int key, bool* hit) {
     *hit = false;
     if (hc_n <= 0) return -1;
@@ -78,15 +111,27 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
                 ++pi;
             }
         }
-        uint64_t best = UINT64_MAX;
+        uint32_t bh = UINT32_MAX;
+        uint64_t bt = UINT64_MAX;
         for (int64_t i = 0; i < hc_n; ++i) {
             if (hc_used[(size_t)i]) continue;   // upload in flight
-            if (hc_stamp[(size_t)i] < best) { best = hc_stamp[(size_t)i]; c = (int)i; }
+            const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
+            if (h < bh || (h == bh && hc_stamp[(size_t)i] < bt)) {
+                bh = h;
+                bt = hc_stamp[(size_t)i];
+                c = (int)i;
+            }
         }
-        if (c < 0) {   // every buffer has an upload in flight: take the oldest and wait for its DMA
-            uint64_t oldest = UINT64_MAX;
+        if (c < 0) {   // every buffer has an upload in flight: take the coldest and wait for its DMA
+            uint32_t oh = UINT32_MAX;
+            uint64_t ot = UINT64_MAX;
             for (int64_t i = 0; i < hc_n; ++i) {
-                if (hc_stamp[(size_t)i] < oldest) { oldest = hc_stamp[(size_t)i]; c = (int)i; }
+                const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
+                if (h < oh || (h == oh && hc_stamp[(size_t)i] < ot)) {
+                    oh = h;
+                    ot = hc_stamp[(size_t)i];
+                    c = (int)i;
+                }
             }
             cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
             hc_used[(size_t)c] = 0;
