@@ -1,0 +1,21 @@
+flowchart TD
+  start(["git merge --no-ff --no-commit upstream/main (715c2c3b1) от main 29e3d914e; merge-base 1503ce9f3b2b -&gt; MERGING, 51 конфликт"])
+  classify["Классификация (merge-tree): 31 content (гибрид) + 20 modify/delete (15 kernels/cuda + 3 nemochonk + 2 workflows)"]
+  content["31 content: upstream-текст как база + наши дельты W9/W10/nemotron в его точках; settings-register.json пересобран (2696, --check rc=0)"]
+  recon["kernels/cuda: реконструкция entry+части (in-place include exchange) == blob 1503ce9 на 100% (drift +1 шапка учитывается)"]
+  hunks["Хунки git diff -U0 1503ce9 upstream/main: base-строка -&gt; (часть, строка); 1021 хунк в 14 монолитах; cross-files: new в 1-й файл, слоты прочих удаляются"]
+  dense["dense_i8_tc: 8 хунков точечно (entry + новая часть dense_i8_tc_k256_cpasync.cuh 622 стр.: k256 cp.async, verify_w8a8, kqp_cuda_active)"]
+  ncx["ncx/ncsy 13: upstream-монолиты -&gt; nemo_split_layout.py apply (verify byte-identical), шапки LAYOUT; include -&gt; kernels/kernels.hpp, kernels/pdl.cuh"]
+  fix["Доводка сборки: include-пути (20 в 8 файлах), #if/#endif баланс 4 qsa-границ (C1070), литерал generate.cpp, parity-loop, tq_lut_i8 -&gt; iq/"]
+  build["ninja -k 0 (1255 целей, 3 прохода: 15 -&gt; 3 -&gt; 0 FAILED), BUILD_RC=0; git rm монолитов; unmerged=0; merge-коммит 6acdff174"]
+  finish(["Гейты: fast 32k nemotron 3/3 == da2814...; needle 200k qwen4; full 160k/200k; ритуал -&gt; ff-merge main -&gt; CLEANUP"])
+
+  start --> classify
+  classify --> content
+  content --> recon
+  recon --> hunks
+  hunks --> dense
+  dense --> ncx
+  ncx --> fix
+  fix --> build
+  build --> finish

@@ -1,0 +1,17 @@
+flowchart TD
+  start(["Старт: main 29e3d914e, upstream/main 715c2c3b1 (197 коммитов после 1503ce9/v0.2.35); git merge -&gt; 51 конфликт (31 content + 20 modify/delete)"])
+  recon["Разведка: manifest-map — части kernels/cuda == blob 1503ce9 (100% equal); drift у 64 частей = +1 шапка (8a80f1111)"]
+  hybrid["31 content: гибрид upstream + наши дельты W9/W10/nemotron (layer, session, mtp, verify, prefill, generate, settings-register, ...)"]
+  manifest["kernels/cuda 15 DU: 1021 хунк -&gt; части (реконструкция); dense_i8_tc 8 хунков точечно (+k256_cpasync.cuh); nemochonk 3 DU -&gt; части"]
+  split["ncx/ncsy 13: upstream-монолиты -&gt; nemo_split_layout.py (verify byte-identical), шапки LAYOUT; 6 ncx = upstream + шапка"]
+  build["Гейт: ninja -k 0 — 1255 целей, 3 прохода (15-&gt;3-&gt;0 FAILED), BUILD_RC=0; strata.exe 105043456 B"]
+  gates["Гейт: fast 32k nemotron 3/3 == da2814...; qwen4 4096/32000 (дефолт изменён апстримом 0.2.37); needle 200k qwen4 3/3"]
+  finish(["Итог: merge-коммит 6acdff174 -&gt; артефакты -&gt; ff-merge main -&gt; CLEANUP; push по слову хозяина"])
+
+  start --> recon
+  recon --> hybrid
+  hybrid --> manifest
+  manifest --> split
+  split --> build
+  build --> gates
+  gates --> finish

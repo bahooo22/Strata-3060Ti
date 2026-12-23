@@ -1,0 +1,86 @@
+{
+  "taskId": "W13-UPSTREAM-2026-12-23",
+  "title": "W13 UPSTREAM-MERGE: алгоритм разрешения 51 конфликта и переноса хунков в части",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "git merge --no-ff --no-commit upstream/main (715c2c3b1) от main 29e3d914e; merge-base 1503ce9f3b2b -> MERGING, 51 конфликт",
+      "shape": "start"
+    },
+    {
+      "id": "classify",
+      "label": "Классификация (merge-tree): 31 content (гибрид) + 20 modify/delete (15 kernels/cuda + 3 nemochonk + 2 workflows)"
+    },
+    {
+      "id": "content",
+      "label": "31 content: upstream-текст как база + наши дельты W9/W10/nemotron в его точках; settings-register.json пересобран (2696, --check rc=0)"
+    },
+    {
+      "id": "recon",
+      "label": "kernels/cuda: реконструкция entry+части (in-place include exchange) == blob 1503ce9 на 100% (drift +1 шапка учитывается)"
+    },
+    {
+      "id": "hunks",
+      "label": "Хунки git diff -U0 1503ce9 upstream/main: base-строка -> (часть, строка); 1021 хунк в 14 монолитах; cross-files: new в 1-й файл, слоты прочих удаляются"
+    },
+    {
+      "id": "dense",
+      "label": "dense_i8_tc: 8 хунков точечно (entry + новая часть dense_i8_tc_k256_cpasync.cuh 622 стр.: k256 cp.async, verify_w8a8, kqp_cuda_active)"
+    },
+    {
+      "id": "ncx",
+      "label": "ncx/ncsy 13: upstream-монолиты -> nemo_split_layout.py apply (verify byte-identical), шапки LAYOUT; include -> kernels/kernels.hpp, kernels/pdl.cuh"
+    },
+    {
+      "id": "fix",
+      "label": "Доводка сборки: include-пути (20 в 8 файлах), #if/#endif баланс 4 qsa-границ (C1070), литерал generate.cpp, parity-loop, tq_lut_i8 -> iq/"
+    },
+    {
+      "id": "build",
+      "label": "ninja -k 0 (1255 целей, 3 прохода: 15 -> 3 -> 0 FAILED), BUILD_RC=0; git rm монолитов; unmerged=0; merge-коммит 6acdff174"
+    },
+    {
+      "id": "finish",
+      "label": "Гейты: fast 32k nemotron 3/3 == da2814...; needle 200k qwen4; full 160k/200k; ритуал -> ff-merge main -> CLEANUP",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "classify"
+    },
+    {
+      "from": "classify",
+      "to": "content"
+    },
+    {
+      "from": "content",
+      "to": "recon"
+    },
+    {
+      "from": "recon",
+      "to": "hunks"
+    },
+    {
+      "from": "hunks",
+      "to": "dense"
+    },
+    {
+      "from": "dense",
+      "to": "ncx"
+    },
+    {
+      "from": "ncx",
+      "to": "fix"
+    },
+    {
+      "from": "fix",
+      "to": "build"
+    },
+    {
+      "from": "build",
+      "to": "finish"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "taskId": "W13-UPSTREAM-2026-12-23",
+  "metrics": {
+    "32k": {
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, merge 6acdff174)",
+      "baseline": {
+        "window": "32k",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w13-up/strata.exe (ветка task/W13-UPSTREAM-2026-12-23, merge 6acdff174)",
+        "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+        "note": "якорь W1/W11/W14/W15 fast32k"
+      },
+      "runs": [
+        {
+          "window": "32k",
+          "side": "new",
+          "run": 1,
+          "rc": 0,
+          "pp_tok_s": 408.9,
+          "prompt_total_s": 78.26,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
+          "note": "первый прогон после загрузки — холодный (прогрев модели)"
+        },
+        {
+          "window": "32k",
+          "side": "new",
+          "run": 2,
+          "rc": 0,
+          "pp_tok_s": 1271.4,
+          "prompt_total_s": 25.17,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+        },
+        {
+          "window": "32k",
+          "side": "new",
+          "run": 3,
+          "rc": 0,
+          "pp_tok_s": 1257.9,
+          "prompt_total_s": 25.44,
+          "tg_step_median_s": 0.02,
+          "gen_count": 64,
+          "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+        }
+      ],
+      "decision": "pass"
+    }
+  }
+}
