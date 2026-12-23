@@ -992,3 +992,5 @@
 {"time": "2026-12-23T04:09:16+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "metrics", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "file": "docs\\workflow\\tasks\\SERVE-BATCH-2026-12-23\\metrics.json"}
 {"time": "2026-12-23T04:09:16+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/FAST_RUN_REPORT.md", "status": null}
 {"time": "2026-12-23T04:09:16+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-23T04:09:44+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "review", "actor": "9ba7a8a6-9973-4bce-8a66-93acde030932", "verdict": "CODE_APPROVED", "failedCriterion": null}
+{"time": "2026-12-23T04:09:44+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G4", "to": "G5"}
