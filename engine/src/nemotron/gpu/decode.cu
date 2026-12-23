@@ -99,12 +99,19 @@ void GpuForward::Impl::moe(uint64_t il) {
     const int64_t used = (int64_t)g->n_expert_used;
     const int64_t ff = (int64_t)g->expert_ff;
     const int64_t sff = (int64_t)g->shared_ff;
+    // STRATA_NEMOTRON_MOE_PROF=1: decode MoE phase timers per step (gate+route+sync, hit mmvq, miss load+mmvq, shared)
+    static const bool mprof = std::getenv("STRATA_NEMOTRON_MOE_PROF") != nullptr;
+    static double mp_gate = 0, mp_hits = 0, mp_miss = 0, mp_sh = 0;
+    static long mp_n = 0, mp_since = 0;
+    auto mp_now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+    double mp_t = mprof ? mp_now() : 0.0;
 
     k_gate_f32<<<(unsigned)n_exp, 256, 0, st>>>(L.gate, d_xn, d_router, (int)e, (int)n_exp);
     k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
                                   (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
     sync();
+    if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
     if (live_on) gpolicy.observe((int)(il * n_exp), idx_host.data(), (int)used, 1, false);
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
@@ -128,6 +135,7 @@ void GpuForward::Impl::moe(uint64_t il) {
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
             const int* lst = pass == 0 ? hit_i : miss_i;
+            const double mp_p = mprof ? mp_now() : 0.0;
             for (int q = 0; q < cnt; ++q) {
                 const int64_t i = (int64_t)lst[q];
                 const int s = dslot[i];
@@ -142,14 +150,28 @@ void GpuForward::Impl::moe(uint64_t il) {
                 strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
                                              (int)ff, (int)e, 1, st);
             }
+            if (mprof) { sync(); (pass == 0 ? mp_hits : mp_miss) += mp_now() - mp_p; }
         }
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp
+    if (mprof) mp_t = mp_now();
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)sff);
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
                                  (int)sff, (int)e, 1, st);
     k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, d_x, (int)used, (int)e);
+    if (mprof) {
+        sync();
+        mp_sh += mp_now() - mp_t;
+        ++mp_n;
+        if (++mp_since == 23) {   // 23 MoE layers per decode step
+            mp_since = 0;
+            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f\n",
+                        mp_gate, mp_hits, mp_miss, mp_sh);
+            std::fflush(stdout);
+            mp_gate = mp_hits = mp_miss = mp_sh = 0;
+        }
+    }
 }
 
 void GpuForward::reset() {
