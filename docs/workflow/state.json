@@ -11240,16 +11240,16 @@
     "NEMO-DECODE-2026-12-23": {
       "taskId": "NEMO-DECODE-2026-12-23",
       "gate": "MERGED",
-      "baseSha": "58cb374ea062e5d87652987fcfcc4683acf12325",
+      "baseSha": "151856434fc9617e7ec1b5a1cb7d765a5ed29a79",
       "branch": "task/W13-UPSTREAM-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
       "artifacts": {
         "TASK_IDEA": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/TASK_IDEA.md",
           "author": "A",
-          "sha256": "53bba63c46e56c9383d2eddc3d810b034412cac78991885faaa23d3019d615c0",
+          "sha256": "0957e4ae5a30aecc241eeea9ad18ba42fdc5a1710c569a81e4139c1f6f1f7607",
           "status": null,
-          "recordedAt": "2026-12-23T18:08:50+00:00"
+          "recordedAt": "2026-12-23T18:22:17+00:00"
         },
         "IDEA": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/idea.json",
@@ -11303,23 +11303,23 @@
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FAST_RUN_REPORT.md",
           "author": "A",
-          "sha256": "49b6d3ede3de3971d7279491b52ef600c0738d4919c75dc8d2179109cf2667df",
+          "sha256": "8701b9f7ced36ebd6767c59c75bc3fecade15b55ab05178fc9f396671504d67f",
           "status": null,
-          "recordedAt": "2026-12-23T18:10:02+00:00"
+          "recordedAt": "2026-12-23T18:22:17+00:00"
         },
         "REVIEW_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/REVIEW_REPORT.md",
           "author": "N",
-          "sha256": "f106a3e5f05942a12ab927879834639d7274b8ac5ba71cb5d0f626e1a19c854e",
+          "sha256": "083c604618ab29e48fa67e083b78d3c510bc8fdbab53ec8f2d61633a74b16456",
           "status": "CODE_APPROVED",
-          "recordedAt": "2026-12-23T18:10:02+00:00"
+          "recordedAt": "2026-12-23T18:22:18+00:00"
         },
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FULL_RUN_REPORT.md",
           "author": "A",
-          "sha256": "6ac80a19f3f925ba519ac927867beafad2f870f7cc64043b04a4b724e6ba5fe7",
+          "sha256": "147c2a4cb8f22826abc2e1dc117c7dc6336b5877158abdbbfb1860c87cf9455e",
           "status": null,
-          "recordedAt": "2026-12-23T18:10:06+00:00"
+          "recordedAt": "2026-12-23T18:22:17+00:00"
         },
         "INTEGRATION_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/INTEGRATION_REPORT.md",
@@ -11331,24 +11331,24 @@
         "UPSTREAM_PR_CHECK": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/UPSTREAM_PR_CHECK.md",
           "author": "A",
-          "sha256": "e19c5f6b1f285e6f4585c1d66e4f59681ade93b91559fe2b711672c819630375",
+          "sha256": "c87cd516e08636debc55fad7aa78803265b9db40f9ec622106d0fb386575514c",
           "status": "pass",
-          "recordedAt": "2026-12-23T18:10:06+00:00"
+          "recordedAt": "2026-12-23T18:22:17+00:00"
         },
         "DECISION_RECORD": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/DECISION_RECORD.md",
           "author": "A",
-          "sha256": "a761fddf2025b921348f01e7ea93d5e000ff5157a6511f77f3385d30395351a4",
+          "sha256": "762f27de95a3b76eb49bfbab2a3854e055fbd59b22a26d1a3dfeaa852fb41666",
           "status": null,
-          "recordedAt": "2026-12-23T18:10:06+00:00"
+          "recordedAt": "2026-12-23T18:22:17+00:00"
         }
       },
       "metrics": {
         "32k": {
-          "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
           "baseline": {
             "window": "32k",
-            "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+            "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
             "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
             "note": "якорь W1/W11/W14/W15 fast32k"
           },
@@ -11391,10 +11391,10 @@
           "decision": "pass"
         },
         "160k": {
-          "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
           "baseline": {
             "window": "160k",
-            "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+            "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
             "note": "до W-NEMO-DECODE отдельного 160k-прогона nemotron нет; ближайшее — 200k needle до: pp 1407-1421, tg 11-13 (85-90 мс/шаг)"
           },
           "runs": [
@@ -11432,11 +11432,11 @@
           "decision": "progress"
         },
         "200k": {
-          "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+          "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
           "baseline": {
             "window": "200k",
-            "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
-            "note": "до W-NEMO-DECODE (main 58cb374ea): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
+            "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
+            "note": "до W-NEMO-DECODE (main 151856434): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
           },
           "runs": [
             {
@@ -11579,7 +11579,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T18:08:28+00:00",
-      "updatedAt": "2026-12-23T18:10:06+00:00"
+      "updatedAt": "2026-12-23T18:22:18+00:00"
     }
   }
 }

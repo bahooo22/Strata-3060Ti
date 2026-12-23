@@ -6,6 +6,6 @@
   decision: progress.
 - 200k: result — rc=0, 20 gen, gen_sha ecbba183…, 196158 токенов, pp 1416.9 tok/s (138.44 с), decode slots
   787, шаг медиана 79.91 мс (mean 81.23, min 52.02, max 138.66), miss 1.03/0.97/…/0.76 мс/промах, h_cache
-  hit 10-22/шаг; baseline — до W-NEMO-DECODE (main 58cb374ea): 85-90 мс/шаг (tg 11-13.5), misses 68-122 мс
+  hit 10-22/шаг; baseline — до W-NEMO-DECODE (main 151856434): 85-90 мс/шаг (tg 11-13.5), misses 68-122 мс
   (40-108 промахов x ~1.05-1.1 мс, LRU, resize_batch терял слоты), pp 1407-1421; decision: progress.
 - comparison_rule: только одноимённые окна и профили (профили 160k и 200k в metrics.json).

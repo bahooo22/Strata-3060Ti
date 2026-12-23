@@ -1,7 +1,7 @@
 # FAST_RUN_REPORT NEMO-DECODE-2026-12-23
 
 - window: 32k
-- runs: 3 (exe после волны W-NEMO-DECODE, HEAD b9d54de85; build24 = build23 без откаченной ветки hc-free)
+- runs: 3 (exe после волны W-NEMO-DECODE, HEAD 11fe14fe1; build24 = build23 без откаченной ветки hc-free)
 - hardware: RTX 3060 Ti 8 GiB (sm_86), 32 GiB RAM, Windows x64
 - build_flags: Ninja Release, CUDA 13.3, sm_86, -DSTRATA_GEOMETRY=q4_lite -DSTRATA_Q4S=ON -DSTRATA_BUILD_NEMOCHONK=ON
   -DSTRATA_BUILD_NEMOTRON=ON -DSTRATA_BUILD_TESTS=ON -DSTRATA_KV_FP8=1; build F:/tmp/build-w13-up;

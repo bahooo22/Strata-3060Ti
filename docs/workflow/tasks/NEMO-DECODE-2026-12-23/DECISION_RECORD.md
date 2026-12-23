@@ -1,6 +1,6 @@
 # DECISION_RECORD
 
-- decision: progress — волна W-NEMO-DECODE (d55069672..b9d54de85 + артефакты) в main; закрытие пункта — с
+- decision: progress — волна W-NEMO-DECODE (f6eb52c5c..11fe14fe1 + артефакты) в main; закрытие пункта — с
   зафиксированным остатком (tg 30-60 не достигнут).
 - reason: nextn (MTP) реализован (draft 4/7), спекуляция отложена по слову хозяина; pinned h_cache, перенос
   слотов при resize, LFU+эпоха — цена промаха 1.05 -> 0.76-1.06 мс, slots hit до 103/138, hc hit 10-22/шаг;

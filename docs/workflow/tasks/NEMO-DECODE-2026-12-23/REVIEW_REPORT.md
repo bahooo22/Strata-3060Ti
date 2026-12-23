@@ -4,8 +4,8 @@
   одном сеансе; self-approval заменён машинным гейтом workflow.py: reviewer != codeAuthor
   b8bd12b8-6374-404d-a27b-d1937edfbc11)
 - reviewed: PATCH.diff (1015 строк: engine/src/nemotron — weights/weights.{hpp,cpp}, gpu/{internal.hpp,
-  init.cu, stage.cu, decode.cu, prefill_moe.cu, gpu.hpp}, cli/main.cpp; коммиты d55069672, f703399a4,
-  6ed8a6f6d, b2d534017, b9d54de85), DOC_IMPL.md, IMPL_PLAN.md, FAST_RUN_REPORT.md, FULL_RUN_REPORT.md,
+  init.cu, stage.cu, decode.cu, prefill_moe.cu, gpu.hpp}, cli/main.cpp; коммиты f6eb52c5c, aaf7545df,
+  4396108ed, 96f833fe0, 11fe14fe1), DOC_IMPL.md, IMPL_PLAN.md, FAST_RUN_REPORT.md, FULL_RUN_REPORT.md,
   UPSTREAM_PR_CHECK.md, INTEGRATION_REPORT.md, metrics.json
 - C1..C10: true
   - C1 идея и границы соответствуют TASK_IDEA/IMPL_PLAN (nextn+MTP, pinned h_cache, перенос слотов,
@@ -24,8 +24,8 @@
     18..103 из 138; перенос слотов — 16 хитов на gen[0] (было 0); fast32k pp 1277.1/1277.4 против
     1289.7/1289.4 (-0.9%); 160k pp 1426.3 — да.
   - C6 сборка: build18..build24 BUILD_RC=0 (Ninja, CUDA 13.3, sm_86) — да.
-  - C7 ритуал: тела коммитов RU+EN, check_body_numstat 0 замечаний, leakcheck --prose чисто (b2d534017,
-    b9d54de85); известный огрех: в f703399a4 leakcheck дал ложную находку («token: k_kv_store/…»), коммит
+  - C7 ритуал: тела коммитов RU+EN, check_body_numstat 0 замечаний, leakcheck --prose чисто (96f833fe0,
+    11fe14fe1); известный огрех: в aaf7545df leakcheck дал ложную находку («token: k_kv_store/…»), коммит
     сделан без перепроверки rc — зафиксировано, тело текстово корректно — да.
   - C8 диаграммы: idea-flow.mmd == render(idea.json), algorithm-flow.mmd == render(algorithm.json) —
     сгенерированы workflow.py diagram — да.

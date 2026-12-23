@@ -2,10 +2,10 @@
   "taskId": "NEMO-DECODE-2026-12-23",
   "metrics": {
     "32k": {
-      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+      "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
       "baseline": {
         "window": "32k",
-        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+        "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
         "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02",
         "note": "якорь W1/W11/W14/W15 fast32k"
       },
@@ -24,10 +24,10 @@
       "decision": "pass"
     },
     "160k": {
-      "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+      "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
       "baseline": {
         "window": "160k",
-        "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+        "profile": "ThinkingCap nemotron IQ4_XS; окно 160k; prompt 163840 ids (promptneedle-160k из w4-f16lo/promptneedle-start.txt); max-ctx 165000; STRATA_NEMO_SPARSE=32; max-new 16; greedy; vram-frac 0.96; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
         "note": "до W-NEMO-DECODE отдельного 160k-прогона nemotron нет; ближайшее — 200k needle до: pp 1407-1421, tg 11-13 (85-90 мс/шаг)"
       },
       "runs": [
@@ -40,11 +40,11 @@
       "decision": "progress"
     },
     "200k": {
-      "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
+      "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
       "baseline": {
         "window": "200k",
-        "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD b9d54de85)",
-        "note": "до W-NEMO-DECODE (main 58cb374ea): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
+        "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
+        "note": "до W-NEMO-DECODE (main 151856434): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
       },
       "runs": [
         {"window": "200k", "rc": 0, "gen_count": 20,
