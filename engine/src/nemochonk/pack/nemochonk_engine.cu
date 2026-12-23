@@ -1,7 +1,7 @@
 // pack: nemochonk_engine.cu
-#include "nemochonk_engine_part01.cuh"
-#include "nemochonk_engine_part02.cuh"
-#include "nemochonk_engine_part03.cuh"
+#include "nemochonk_engine_model.cuh"
+#include "nemochonk_engine_batch.cuh"
+#include "nemochonk_engine_forward.cuh"
         sl.prompt_cursor += len;
         ++sl.prefill_chunks_run;
 

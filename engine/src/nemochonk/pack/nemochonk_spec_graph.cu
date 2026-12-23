@@ -1,7 +1,7 @@
 // pack: nemochonk_spec_graph.cu
-#include "nemochonk_spec_graph_part01.cuh"
-#include "nemochonk_spec_graph_part02.cuh"
-#include "nemochonk_spec_graph_part03.cuh"
+#include "nemochonk_spec_draft_head.cuh"
+#include "nemochonk_spec_rollback.cuh"
+#include "nemochonk_spec_dmpt5.cuh"
         if (!SpinWait(j)) break;
 
         out_result.tokens[j]    = pinned_out_->tokens[j];

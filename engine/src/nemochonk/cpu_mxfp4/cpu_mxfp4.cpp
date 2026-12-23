@@ -1,5 +1,5 @@
 // cpu_mxfp4: cpu_mxfp4.cpp
-#include "cpu_mxfp4_part01.cuh"
+#include "cpu_mxfp4_kernels.cuh"
 int nc_auto_cpu_threads() {
 #if defined(__linux__)
     const std::vector<int> cpus = affinity_cpus();

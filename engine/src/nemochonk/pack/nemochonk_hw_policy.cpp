@@ -1,5 +1,5 @@
 // pack: nemochonk_hw_policy.cpp
-#include "nemochonk_hw_policy_part01.cuh"
+#include "nemochonk_hw_policy_sysfs.cuh"
 }
 
 AmdgpuSysfsVramInfo read_linux_amdgpu_sysfs_vram(const std::string& pci_bdf) {

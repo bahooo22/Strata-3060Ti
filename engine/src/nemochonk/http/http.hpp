@@ -2,8 +2,8 @@
 // engine/src/nemochonk/nc_http_server.hpp - Lightweight cross-platform OpenAI-compatible HTTP+SSE server for strata-nemochonk.
 // Connects directly to Strata Web UI (app/host openai-chat provider), strata bench, and any OpenAI client with zero third-party deps.
 #pragma once
-#include "http_part01.cuh"
-#include "http_part02.cuh"
+#include "http_protocol.cuh"
+#include "http_server.cuh"
                 bool keep_going = true;
                 for (size_t si = 0; si + 1 < step_toks.size() && client_alive; ++si) {
                     if (!consume_token(step_toks[si])) { keep_going = false; break; }

@@ -1,6 +1,6 @@
 // cli: main.cpp
-#include "main_part01.cuh"
-#include "main_part02.cuh"
+#include "main_parse.cuh"
+#include "main_entry.cuh"
     auto t_pp1 = std::chrono::steady_clock::now();
     double pp_s = std::chrono::duration<double>(t_pp1 - t_pp0).count();
 

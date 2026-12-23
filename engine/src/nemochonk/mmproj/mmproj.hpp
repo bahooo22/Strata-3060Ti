@@ -1,7 +1,7 @@
 // mmproj: mmproj.hpp - Native Pixtral vision encoder (mmproj tensors in a GGUF file) for NemoChonk.
 // engine/src/nemochonk/nc_mmproj.hpp - Native Pixtral vision encoder (mmproj tensors in a GGUF file) for NemoChonk.
 #pragma once
-#include "mmproj_part01.cuh"
+#include "mmproj_encoder.cuh"
 
     static std::vector<uint8_t> decode_base64(const char* s, size_t len) {
         static const std::array<int8_t, 256> T = [] {

@@ -1,7 +1,7 @@
 // tekken: tekken.hpp - Native Tekken v15 (n4-v6, 262144 vocab) BPE tokenizer & Mistral v15 chat formatter.
 // engine/src/nemochonk/nc_tekken.hpp - Native Tekken v15 (n4-v6, 262144 vocab) BPE tokenizer & Mistral v15 chat formatter.
 #pragma once
-#include "tekken_part01.cuh"
+#include "tekken_impl.cuh"
         if (!sys_combined.empty()) {
             ids.push_back(ID_SYS);
             auto sids = encode_plain(sys_combined);

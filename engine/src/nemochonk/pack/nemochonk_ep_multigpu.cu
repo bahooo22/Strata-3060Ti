@@ -1,9 +1,9 @@
 // pack: nemochonk_ep_multigpu.cu
-#include "nemochonk_ep_multigpu_part01.cuh"
-#include "nemochonk_ep_multigpu_part02.cuh"
-#include "nemochonk_ep_multigpu_part03.cuh"
-#include "nemochonk_ep_multigpu_part04.cuh"
-#include "nemochonk_ep_multigpu_part05.cuh"
+#include "nemochonk_ep_planner.cuh"
+#include "nemochonk_ep_wire.cuh"
+#include "nemochonk_ep_cluster_plan.cuh"
+#include "nemochonk_ep_transport.cuh"
+#include "nemochonk_ep_executor.cuh"
             quantized_matmul_batch_exact(
                 sh_shard.w2_shard, sh_hc_ptrs.data(), sh_u_ptrs.data(), n_active, e8p_table_, cops
             );

@@ -1,7 +1,7 @@
 // pack: nemochonk_grammar_mask.cpp
-#include "nemochonk_grammar_mask_part01.cuh"
-#include "nemochonk_grammar_mask_part02.cuh"
-#include "nemochonk_grammar_mask_part03.cuh"
+#include "nemochonk_grammar_mask_types.cuh"
+#include "nemochonk_grammar_mask_compile.cuh"
+#include "nemochonk_grammar_mask_step.cuh"
 // -----------------------------------------------------------------------------
 GrammarBitplaneEvalStats BitplaneGrammarEvaluator::evaluate_with_bitset(
     const ProgressiveBitplaneLmHead& head,

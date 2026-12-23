@@ -1,6 +1,6 @@
 // pack: nemochonk_gdp.cu
-#include "nemochonk_gdp_part01.cuh"
-#include "nemochonk_gdp_part02.cuh"
+#include "nemochonk_gdp_row_tile.cuh"
+#include "nemochonk_gdp_forward.cuh"
     gdp_fused_in_proj(compute_stream, cfg, params, x_mix, ws.proj.data(), M, active_mask, e8p_table, codec_ops);
 
 #if (defined(__CUDACC__) || defined(__HIPCC__)) && !defined(NEMOCHONK_SIM_GPU)

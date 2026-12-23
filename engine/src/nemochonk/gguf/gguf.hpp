@@ -2,7 +2,7 @@
 // engine/src/nemochonk/nc_gguf.hpp - Multi-shard GGUF v2/v3 reader & K-quant geometry/dequant helpers.
 // Own multi-shard GGUF reader, no external library dependency. Thread-safe POSIX pread() / portable fallback.
 #pragma once
-#include "gguf_part01.cuh"
+#include "gguf_qtypes.cuh"
                     shards.push_back(std::move(sp));
                 }
             } else {

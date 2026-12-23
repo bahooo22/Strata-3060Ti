@@ -1,7 +1,7 @@
 // pack: nemochonk_file.cpp
-#include "nemochonk_file_part01.cuh"
-#include "nemochonk_file_part02.cuh"
-#include "nemochonk_file_part03.cuh"
+#include "nemochonk_file_layout.cuh"
+#include "nemochonk_file_census.cuh"
+#include "nemochonk_file_reader.cuh"
     }
     const uint64_t version = ver->as_u64(0);
     if (version != 31u && version != 11u) {

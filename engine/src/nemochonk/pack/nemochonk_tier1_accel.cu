@@ -1,8 +1,8 @@
 // pack: nemochonk_tier1_accel.cu
-#include "nemochonk_tier1_accel_part01.cuh"
-#include "nemochonk_tier1_accel_part02.cuh"
-#include "nemochonk_tier1_accel_part03.cuh"
-#include "nemochonk_tier1_accel_part04.cuh"
+#include "nemochonk_tier1_kernels.cuh"
+#include "nemochonk_tier1_dequant.cuh"
+#include "nemochonk_tier1_bucketed_moe.cuh"
+#include "nemochonk_tier1_dsa_indexer.cuh"
 // -----------------------------------------------------------------------------
 bool BlackwellMxfp4BlockScaleGemm::arch_supports_mxf4_block_scale(TargetArchFamily arch) noexcept {
     return arch == TargetArchFamily::CudaBlackwellSm100_120 ||

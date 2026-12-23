@@ -1,5 +1,5 @@
 // pack: nemochonk_moe_tc.cu
-#include "nemochonk_moe_tc_part01.cuh"
+#include "nemochonk_moe_tc_kernels.cuh"
 void shortcut_moe_forward(
     gpu::Stream&            stream,
     const ModelConfig&      cfg,

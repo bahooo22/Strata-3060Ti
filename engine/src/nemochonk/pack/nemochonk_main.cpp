@@ -1,7 +1,7 @@
 // pack: nemochonk_main.cpp
-#include "nemochonk_main_part01.cuh"
-#include "nemochonk_main_part02.cuh"
-#include "nemochonk_main_part03.cuh"
+#include "nemochonk_main_util.cuh"
+#include "nemochonk_main_plan.cuh"
+#include "nemochonk_main_serve.cuh"
 inline int cmd_serve(const ServeConfig& cfg) {
 #if defined(_WIN32)
     WSADATA wsa{};

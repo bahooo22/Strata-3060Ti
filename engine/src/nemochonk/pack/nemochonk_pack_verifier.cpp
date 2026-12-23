@@ -1,7 +1,7 @@
 // pack: nemochonk_pack_verifier.cpp
-#include "nemochonk_pack_verifier_part01.cuh"
-#include "nemochonk_pack_verifier_part02.cuh"
-#include "nemochonk_pack_verifier_part03.cuh"
+#include "nemochonk_pack_verify_io.cuh"
+#include "nemochonk_pack_verify_schema.cuh"
+#include "nemochonk_pack_verify_report.cuh"
             if (const TrunkTensorMeta* strp_meta = reader.find_trunk_tensor("sq.expert_profile_strp")) {
                 if (strp_meta->bytes < 8ull) {
                     report.errors.push_back("sq.expert_profile_strp is smaller than 8 B STRP header");

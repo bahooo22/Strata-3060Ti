@@ -1,5 +1,5 @@
 // tp: tp.hpp
-#include "tp_part01.cuh"
+#include "tp_impl.cuh"
             return true;
         };
         if(!cached&&!parallel(schedule,err))return false;
