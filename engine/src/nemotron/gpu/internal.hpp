@@ -155,12 +155,20 @@ struct GpuForward::Impl {
 
     std::vector<int> moe_il;             // the MoE layers, in order
 
-    // pinned staging ring for the expert uploads (host memcpy -> pinned -> H2D DMA)
-    static constexpr int kStage = 64;   // deep ring: the host never waits for the previous slot uploads
+    // pinned-RAM expert cache (second tier): whole expert blobs keyed by (layer, expert), LRU.  A missed
+    // expert is staged into it by the copy workers; a repeated miss is uploaded straight from it (one H2D DMA,
+    // no host memcpy).  kStage stays the bound on how far the copy workers may run ahead of the compute.
+    static constexpr int kStage = 64;
     strata::core::live::Round round;    // spreads the copy opportunities over the layers (S2 step 2; drives from step 3)
-    uint8_t* h_stage[kStage] = {};
-    cudaEvent_t stage_ev[kStage] = {};
-    int stage_next = 0;
+    uint8_t* h_cache = nullptr;
+    int64_t hc_n = 0;
+    std::vector<int> hc_key;            // (layer*n_expert+expert) per buffer, -1 when free
+    std::vector<uint64_t> hc_stamp;     // LRU stamp
+    std::vector<uint8_t> hc_used;       // the buffer had an upload recorded (hc_ev carries a record)
+    std::unordered_map<int, int> hc_map;
+    uint64_t hc_tick = 0;
+    std::vector<cudaEvent_t> hc_ev;     // per buffer: the H2D out of it finished, the buffer may be overwritten
+    int hc_acquire(int key, bool* hit);
     cudaStream_t st_copy = nullptr;      // the uploads run here, the compute waits for them
     static constexpr int kCopyWorkers = 4;  // up and down are each halved across 4 threads
     std::thread copy_workers[kCopyWorkers];
@@ -168,7 +176,7 @@ struct GpuForward::Impl {
     std::condition_variable copy_cv;
     // one job stages one expert: worker w copies segment w, and every worker walks the jobs in publication order,
     // so the copies of the next experts are already running while the GPU still chews on the current one
-    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; };
+    struct StageJob { uint8_t* dst[kCopyWorkers]; const uint8_t* src[kCopyWorkers]; size_t sz[kCopyWorkers]; int ring; bool direct; };
     static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
     StageJob stage_jobs[kStageJobs];
     uint8_t job_armed[kStageJobs] = {};   // STAGE-V2: slot_arm already enqueued this job ring slot's H2D

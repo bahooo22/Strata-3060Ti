@@ -16,10 +16,8 @@ GpuForward::~GpuForward() {
         if (I.d_blist) cudaFree(I.d_blist);
         if (I.d_kc) cudaFree(I.d_kc);
         if (I.d_vc) cudaFree(I.d_vc);
-        for (int k = 0; k < Impl::kStage; ++k) {
-            if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
-            if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
-        }
+        if (I.h_cache) cudaFreeHost(I.h_cache);
+        for (auto& ev : I.hc_ev) if (ev) cudaEventDestroy(ev);
         for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
         if (I.route_pack_pin) cudaFreeHost(I.route_pack_pin);
         if (I.st_route) cudaStreamDestroy(I.st_route);
@@ -362,9 +360,32 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.has_nextn = true;
         }
 
-        for (int k = 0; k < Impl::kStage; ++k) {
-            cu(cudaHostAlloc((void**)&I.h_stage[k], (size_t)slot_bytes, cudaHostAllocDefault), "h_stage");
-            cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
+        {
+            // pinned-RAM expert cache (second tier, see stage.cu): STRATA_NEMO_HCACHE_MB MiB of whole expert blobs
+            // (default 4096); halved until the pinned allocation succeeds, so a small host still starts
+            int64_t hc_mb = 4096;
+            if (const char* hce = std::getenv("STRATA_NEMO_HCACHE_MB")) hc_mb = std::atoll(hce);
+            int64_t hc_n = 0;
+            uint8_t* h_cache = nullptr;
+            while (hc_mb >= 64 && slot_bytes > 0) {
+                hc_n = (int64_t)(((uint64_t)hc_mb << 20) / (uint64_t)slot_bytes);
+                if (hc_n < 1) hc_n = 1;
+                if (cudaHostAlloc((void**)&h_cache, (size_t)hc_n * slot_bytes, cudaHostAllocDefault) == cudaSuccess) break;
+                (void)cudaGetLastError();
+                h_cache = nullptr;
+                hc_mb /= 2;
+            }
+            if (h_cache == nullptr) { err = "nemotron gpu: the pinned expert cache could not be allocated"; return false; }
+            I.h_cache = h_cache;
+            I.hc_n = hc_n;
+            I.hc_key.assign((size_t)hc_n, -1);
+            I.hc_stamp.assign((size_t)hc_n, 0);
+            I.hc_used.assign((size_t)hc_n, 0);
+            I.hc_ev.resize((size_t)hc_n);
+            for (int64_t k = 0; k < hc_n; ++k) cu(cudaEventCreateWithFlags(&I.hc_ev[(size_t)k], cudaEventDisableTiming), "hc_ev");
+            std::fprintf(stderr, "nemotron gpu: pinned expert cache: %lld slots x %.2f MiB = %.2f GiB (STRATA_NEMO_HCACHE_MB=%lld)\n",
+                         (long long)hc_n, (double)slot_bytes / 1048576.0,
+                         (double)((double)hc_n * (double)slot_bytes) / 1073741824.0, (long long)hc_mb);
         }
 
         // scratch
@@ -506,7 +527,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                         if (I.copy_stop) return;
                         job = I.stage_jobs[(size_t)(cur % Impl::kStageJobs)];
                     }
-                    std::memcpy(job.dst[w], job.src[w], job.sz[w]);
+                    if (!job.direct) std::memcpy(job.dst[w], job.src[w], job.sz[w]);   // a cached blob needs no copy
                     {
                         std::lock_guard<std::mutex> lk(I.copy_mu);
                         I.job_cur[w] = ++cur;
@@ -523,7 +544,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         }
         I.slot_key.assign((size_t)I.n_slots, -1);
         I.slot_stamp.assign((size_t)I.n_slots, 0);
-        I.gpolicy.init((int64_t)g.n_trunk * g.n_expert);
+        I.gpolicy.init((int64_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * g.n_expert);
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
         slots_ = (uint64_t)I.n_slots;
 

@@ -1,4 +1,10 @@
-// gpu: expert slot LRU and H2D staging publish
+// gpu: expert slot LRU and the pinned-RAM expert cache staging
+//
+// Two tiers feed the VRAM expert slots (d_slots): a pinned-RAM LRU cache of whole expert blobs keyed by
+// (layer, expert) (h_cache, sized by STRATA_NEMO_HCACHE_MB) and the mmap-ed pack file behind it.  A missed
+// expert whose blob is already in the cache goes VRAM-ward with one H2D DMA (no host memcpy); otherwise the
+// copy workers stage it from the pack into the cache and the same DMA follows.  A repeated miss of an expert
+// evicted from VRAM is therefore served from RAM, not from the pack again.
 
 #include "internal.hpp"
 #include "stats_log.hpp"
@@ -41,9 +47,49 @@ int GpuForward::Impl::slot_reserve(uint64_t il, int ex, bool* fresh) {
     return s;
 }
 
-/// Splits the expert into kCopyWorkers segments and hands them to the staging workers; returns the job id.
-/// The pinned buffer is taken here, so the LRU slot stays unwritten until slot_finish.
+/// Takes the pinned-RAM cache buffer of the (layer, expert) key: a hit only refreshes its LRU stamp; a miss
+/// takes a free buffer, or evicts the least recently used one after its last H2D DMA completed.
+int GpuForward::Impl::hc_acquire(int key, bool* hit) {
+    *hit = false;
+    if (hc_n <= 0) return -1;
+    auto it = hc_map.find(key);
+    if (it != hc_map.end()) {
+        const int c = it->second;
+        hc_stamp[(size_t)c] = ++hc_tick;
+        *hit = true;
+        return c;
+    }
+    int c = -1;
+    for (int64_t i = 0; i < hc_n; ++i) {
+        if (hc_key[(size_t)i] < 0) { c = (int)i; break; }
+    }
+    if (c < 0) {
+        uint64_t best = UINT64_MAX;
+        for (int64_t i = 0; i < hc_n; ++i) {
+            if (hc_used[(size_t)i] && cudaEventQuery(hc_ev[(size_t)i]) != cudaSuccess) continue;   // upload in flight
+            if (hc_stamp[(size_t)i] < best) { best = hc_stamp[(size_t)i]; c = (int)i; }
+        }
+        if (c < 0) {   // every buffer has an upload in flight: take the oldest and wait for its DMA
+            uint64_t oldest = UINT64_MAX;
+            for (int64_t i = 0; i < hc_n; ++i) {
+                if (hc_stamp[(size_t)i] < oldest) { oldest = hc_stamp[(size_t)i]; c = (int)i; }
+            }
+        }
+        hc_map.erase(hc_key[(size_t)c]);
+    }
+    // the buffer's previous upload (if any) must be done before the workers overwrite it
+    if (hc_used[(size_t)c]) cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
+    hc_key[(size_t)c] = key;
+    hc_stamp[(size_t)c] = ++hc_tick;
+    hc_map[key] = c;
+    return c;
+}
+
+/// Hands the expert blob to the staging: a cache hit returns a direct job (no copy workers, the H2D reads the
+/// cache buffer as is); a miss splits the pack-file blob into four segments for the copy workers, written into
+/// the expert's pinned cache buffer.  Returns the job id.
 int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
+    (void)s;
     const bool sp = stage_prof_on();
     SpanTimer tm(sp);
     const LayerWeights& lw = w->layers[(size_t)il];
@@ -53,39 +99,43 @@ int64_t GpuForward::Impl::slot_publish(uint64_t il, int ex, int s) {
     const size_t dn_row = strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
     if ((int64_t)up_row * ff + (int64_t)dn_row * e != slot_bytes)
         throw std::runtime_error("nemotron gpu: expert slot size mismatch in layer " + std::to_string(il));
-    const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
-    const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
-    // the expert weights live in an mmap-ed file: stage them through a pinned ring so the H2D DMA never touches
-    // pageable pages (a pageable async DMA from a file mapping makes the driver register those pages, which fails
-    // on this host and leaves them half-pinned)
-    const size_t up_bytes = (size_t)ff * up_row;
-    const size_t dn_bytes = (size_t)e * dn_row;
-    const int k = stage_next++ % kStage;
-    cu(cudaEventSynchronize(stage_ev[k]), "stage wait");
-    if (sp) stage_wait_ms += tm.stop();
-    // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across the workers
-    const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
+    const int key = (int)il * (int)g->n_expert + ex;
+    bool hit = false;
+    const int hcs = hc_acquire(key, &hit);
+    if (hcs < 0) throw std::runtime_error("nemotron gpu: the pinned expert cache has no buffer");
+    uint8_t* dst = h_cache + (size_t)hcs * (size_t)slot_bytes;
     StageJob& jb = stage_jobs[(size_t)(job_pub % kStageJobs)];
-    jb.dst[0] = h_stage[k];                     jb.src[0] = up;        jb.sz[0] = uh;
-    jb.dst[1] = h_stage[k] + uh;                jb.src[1] = up + uh;   jb.sz[1] = up_bytes - uh;
-    jb.dst[2] = h_stage[k] + up_bytes;          jb.src[2] = dn;        jb.sz[2] = dh;
-    jb.dst[3] = h_stage[k] + up_bytes + dh;     jb.src[3] = dn + dh;   jb.sz[3] = dn_bytes - dh;
-    jb.ring = k;
+    jb.ring = hcs;
+    jb.direct = hit;
+    if (!hit) {
+        const uint8_t* up = f->tensor_data(*lw.ffn_up_exps) + (size_t)ex * (size_t)ff * up_row;
+        const uint8_t* dn = f->tensor_data(*lw.ffn_down_exps) + (size_t)ex * (size_t)e * dn_row;
+        const size_t up_bytes = (size_t)ff * up_row;
+        const size_t dn_bytes = (size_t)e * dn_row;
+        // the host copy is the bottleneck (5.35 MiB per expert): up and down are each halved across the workers
+        const size_t uh = up_bytes / 2, dh = dn_bytes / 2;
+        jb.dst[0] = dst;                     jb.src[0] = up;        jb.sz[0] = uh;
+        jb.dst[1] = dst + uh;                jb.src[1] = up + uh;   jb.sz[1] = up_bytes - uh;
+        jb.dst[2] = dst + up_bytes;          jb.src[2] = dn;        jb.sz[2] = dh;
+        jb.dst[3] = dst + up_bytes + dh;     jb.src[3] = dn + dh;   jb.sz[3] = dn_bytes - dh;
+    }
     {
         std::lock_guard<std::mutex> lk(copy_mu);
         job_armed[(size_t)(job_pub % kStageJobs)] = 0;   // ring-slot reuse: this job starts unarmed (STAGE-V2)
         ++job_pub;
     }
-    copy_cv.notify_all();
+    if (!hit) copy_cv.notify_all();
     if (sp) slot_host_ms += tm.total();
     return job_pub - 1;
 }
 
-/// Waits for the four staging segments of the job, then uploads the slot and makes the compute stream wait for it.
+/// Waits for the four staging segments of the job (a direct job needs none), then uploads the slot from the
+/// pinned cache buffer and makes the compute stream wait for it.
 void GpuForward::Impl::slot_finish(int s, int64_t job) {
     const bool sp = stage_prof_on();
     SpanTimer tm(sp);
-    {
+    const StageJob& jb = stage_jobs[(size_t)(job % kStageJobs)];
+    if (!jb.direct) {
         std::unique_lock<std::mutex> lk(copy_mu);
         copy_cv.wait(lk, [&] {
             for (int w = 0; w < kCopyWorkers; ++w)
@@ -94,36 +144,40 @@ void GpuForward::Impl::slot_finish(int s, int64_t job) {
         });
     }
     if (sp) copy_wait_ms += tm.stop();
-    const int k = stage_jobs[(size_t)(job % kStageJobs)].ring;
+    const int hcs = jb.ring;
     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
     cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
     if (sp) stream_wait_ms += tm.stop();
-    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
-    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
+    cu(cudaMemcpyAsync(dst, h_cache + (size_t)hcs * (size_t)slot_bytes, (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy),
+       "slot h2d");
+    cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");   // the buffer is free for reuse once this DMA is done
+    hc_used[(size_t)hcs] = 1;
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
     cu(cudaStreamWaitEvent(st, slot_ev[(size_t)s], 0), "slot ready wait");
     if (sp) { stream_wait_ms += tm.stop(); slot_host_ms += tm.total(); }
 }
 
-/// STAGE-V2: enqueues the slot upload when all four workers already passed this job - the host never waits for the
-/// copy here. Returns false without enqueueing while the workers lag; the caller then falls back to the blocking
-/// slot_finish. Same enqueue sequence as slot_finish, same ring-slot (job % kStageJobs) assumption.
+/// STAGE-V2: enqueues the slot upload when all four workers already passed this job (a direct job always is);
+/// returns false without enqueueing while the workers lag, then the caller falls back to the blocking slot_finish.
 bool GpuForward::Impl::slot_arm(int s, int64_t job) {
     const size_t j = (size_t)(job % kStageJobs);
     if (job_armed[j]) return true;   // already enqueued: commit only needs the stream-side wait
-    {
+    const StageJob& jb = stage_jobs[j];
+    if (!jb.direct) {
         std::lock_guard<std::mutex> lk(copy_mu);
         for (int w = 0; w < kCopyWorkers; ++w)
             if (job_cur[w] <= job) return false;
     }
     const bool sp = stage_prof_on();
     SpanTimer tm(sp);
-    const int k = stage_jobs[j].ring;
+    const int hcs = jb.ring;
     uint8_t* dst = d_slots + (size_t)s * (size_t)slot_bytes;
     cu(cudaStreamWaitEvent(st_copy, slots_free_ev, 0), "slot free wait");
-    cu(cudaMemcpyAsync(dst, h_stage[k], (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy), "slot h2d");
-    cu(cudaEventRecord(stage_ev[k], st_copy), "stage ev");
+    cu(cudaMemcpyAsync(dst, h_cache + (size_t)hcs * (size_t)slot_bytes, (size_t)slot_bytes, cudaMemcpyHostToDevice, st_copy),
+       "slot h2d");
+    cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");
+    hc_used[(size_t)hcs] = 1;
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     job_armed[j] = 1;
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
@@ -131,7 +185,7 @@ bool GpuForward::Impl::slot_arm(int s, int64_t job) {
 }
 
 /// STAGE-V2: makes the compute stream wait for the slot upload without blocking the host - the upload is armed
-/// now if the workers already passed the job, otherwise the old blocking slot_finish runs unchanged.
+/// now when the workers allow it, otherwise the old blocking slot_finish runs unchanged.
 void GpuForward::Impl::slot_commit(int s, int64_t job) {
     if (slot_arm(s, job)) {
         const bool sp = stage_prof_on();
