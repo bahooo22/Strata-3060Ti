@@ -38,6 +38,14 @@ struct LayerWeights {
     bool is_mamba = false;
     bool is_attn = false;
     bool is_moe = false;
+    // nextn (MTP) block only (the entry at index n_trunk): the RMSNorm applied after the attention half
+    // (post_attention_norm), the two input norms and the joint projection of [enorm(emb), hnorm(hidden)],
+    // and the norm before the shared lm_head.
+    const TensorInfo* post_attn_norm = nullptr;
+    const TensorInfo* nextn_eh_proj = nullptr;
+    const TensorInfo* nextn_enorm = nullptr;
+    const TensorInfo* nextn_hnorm = nullptr;
+    const TensorInfo* nextn_shared_head_norm = nullptr;
 };
 
 struct Weights {
@@ -45,7 +53,9 @@ struct Weights {
     const TensorInfo* token_embd = nullptr;
     const TensorInfo* output_norm = nullptr;
     const TensorInfo* output = nullptr;
-    std::vector<LayerWeights> layers;  // n_trunk entries
+    // n_trunk trunk layers; when has_nextn the last entry is the nextn (MTP) block (block index n_trunk)
+    std::vector<LayerWeights> layers;
+    bool has_nextn = false;     // the GGUF carries the nextn block and its nextn.* tensors (g.nextn == 1)
 };
 
 /// Binds the trunk tensors and checks their shapes and quant types. Returns "" on success, else the reason.

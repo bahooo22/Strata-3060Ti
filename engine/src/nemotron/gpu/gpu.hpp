@@ -54,6 +54,12 @@ public:
 
     const std::vector<float>& logits() const { return logits_; }
     const std::vector<float>& hidden() const;
+    /// True when the GGUF carries the nextn (MTP) block and its weights were loaded.
+    bool has_nextn() const;
+    /// MTP draft: one pass of the nextn block on (token, the trunk hidden state of the last step or of the
+    /// last row of the last step_many/prefill) and the argmax of its logits - the predicted next token.
+    /// Uses the per-step scratch; the trunk KV cache and the mamba state are not modified.
+    int32_t nextn_draft(int32_t token);
     int64_t pos() const { return pos_; }
     uint64_t hits() const { return hits_; }
     uint64_t misses() const { return misses_; }

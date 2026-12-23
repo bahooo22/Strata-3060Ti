@@ -146,13 +146,23 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
         std::fflush(stdout);
     }
     std::vector<int32_t> gen;
+    // STRATA_NEMO_MTP_TEST=1: after every generated token, run the nextn (MTP) block on it and count how
+    // often its draft equals the token the trunk actually picks next (accuracy check for the draft path)
+    bool mtp_test = false;
+    if constexpr (std::is_same_v<Fwd, GpuForward>) mtp_test = std::getenv("STRATA_NEMO_MTP_TEST") != nullptr && fw.has_nextn();
+    int32_t mtp_draft = -1;
+    int mtp_agree = 0, mtp_tot = 0;
     for (int step = 0; step < max_new; ++step) {
         const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
+        if (mtp_draft >= 0) { ++mtp_tot; if (mtp_draft == best) ++mtp_agree; }
         gen.push_back(best);
         std::printf("gen[%d] id=%d\n", step, best);
         std::fflush(stdout);
         if (eos >= 0 && best == eos) break;
         if (step + 1 < max_new) {
+            if constexpr (std::is_same_v<Fwd, GpuForward>) {
+                if (mtp_test) mtp_draft = fw.nextn_draft(best);
+            }
             const auto ts = clk::now();
             fw.step(best);
             if (step == 0) {
@@ -162,6 +172,8 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
                 std::printf("gen[%d] step %.2fs\n", step, std::chrono::duration<double>(clk::now() - ts).count());
         }
     }
+    if (mtp_test)
+        std::fprintf(stderr, "strata nemotron: MTP draft agreed %d of %d\n", mtp_agree, mtp_tot);
     if (!tokens_out.empty()) {
         std::ofstream tf(tokens_out);
         if (!tf) throw std::runtime_error("cannot write " + tokens_out);

@@ -92,6 +92,49 @@ std::string bind_weights(const GgufFile& f, const Geometry& g, Weights& w) {
             return err;
         }
     }
+
+    // The nextn (MTP) block lives at index n_trunk: the same block layout as the trunk layers (attention
+    // plus MoE here), the extra post-attention norm and the nextn.* head tensors.  Bound as layers[n_trunk]
+    // only when the model carries one (g.nextn == 1); the decode path uses it for the draft token.
+    if (g.nextn > 0) {
+        if (g.nextn != 1 || g.n_trunk >= g.n_layers) {
+            err += "nextn: only one nextn block is supported (nextn=" + std::to_string(g.nextn) + ")\n";
+            return err;
+        }
+        w.layers.push_back(LayerWeights{});
+        LayerWeights& lw = w.layers.back();
+        const uint64_t il = g.n_trunk;
+        const std::string p = "blk." + std::to_string(il) + ".";
+        lw.is_attn = il < g.is_attn.size() ? g.is_attn[(size_t)il] != 0 : false;
+        lw.is_moe = il < g.is_moe.size() ? g.is_moe[(size_t)il] != 0 : false;
+        lw.is_mamba = !lw.is_attn && !lw.is_moe;
+        lw.attn_norm = want(f, p + "attn_norm.weight", {e}, err);
+        if (lw.is_attn) {
+            const uint64_t kvh = g.kv_heads[(size_t)il];
+            lw.attn_q = want(f, p + "attn_q.weight", {e, key_dim}, err);
+            lw.attn_k = want(f, p + "attn_k.weight", {e, kvh * g.key_len}, err);
+            lw.attn_v = want(f, p + "attn_v.weight", {e, kvh * g.value_len}, err);
+            lw.attn_output = want(f, p + "attn_output.weight", {key_dim, e}, err);
+        }
+        if (lw.is_moe) {
+            lw.ffn_gate_inp = want(f, p + "ffn_gate_inp.weight", {e, g.n_expert}, err);
+            lw.exp_probs_b = want(f, p + "exp_probs_b.bias", {g.n_expert}, err);
+            lw.ffn_up_exps = want(f, p + "ffn_up_exps.weight", {e, g.expert_ff, g.n_expert}, err);
+            lw.ffn_down_exps = want(f, p + "ffn_down_exps.weight", {g.expert_ff, e, g.n_expert}, err);
+            lw.ffn_up_shexp = want(f, p + "ffn_up_shexp.weight", {e, g.shared_ff}, err);
+            lw.ffn_down_shexp = want(f, p + "ffn_down_shexp.weight", {g.shared_ff, e}, err);
+        }
+        lw.post_attn_norm = want(f, p + "post_attention_norm.weight", {e}, err);
+        lw.nextn_eh_proj = want(f, p + "nextn.eh_proj.weight", {2 * e, e}, err);
+        lw.nextn_enorm = want(f, p + "nextn.enorm.weight", {e}, err);
+        lw.nextn_hnorm = want(f, p + "nextn.hnorm.weight", {e}, err);
+        lw.nextn_shared_head_norm = want(f, p + "nextn.shared_head_norm.weight", {e}, err);
+        if (!err.empty()) {
+            err += "(nextn block " + std::to_string(il) + ")\n";
+            return err;
+        }
+        w.has_nextn = true;
+    }
     return err;
 }
 

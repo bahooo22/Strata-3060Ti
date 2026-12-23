@@ -54,6 +54,11 @@ struct GpuForward::Impl {
         // device-resident layer path: attn_norm (all layers), MoE gate + selection bias (MoE layers), F32 in VRAM
         float *norm = nullptr, *gate = nullptr, *gbias = nullptr;
         bool expert_pinned = false;   // the layer's expert tensors are registered host memory (direct H2D DMA)
+        // nextn (MTP) block only (layers[n_trunk]): post-attention norm before its MoE half, the joint
+        // projection of [enorm(emb), hnorm(hidden)], the two input norms and the shared-head norm
+        float* post_norm = nullptr;
+        Mat nextn_eh_proj;
+        float *nextn_enorm = nullptr, *nextn_hnorm = nullptr, *nextn_shared_norm = nullptr;
     };
 
     const Geometry* g = nullptr;
@@ -82,6 +87,17 @@ struct GpuForward::Impl {
     float* d_moe_out = nullptr; // 8 * n_embd (one row per active expert + shared)
     float *d_proj = nullptr, *d_xbc = nullptr, *d_yraw = nullptr, *d_ynorm = nullptr;
     float *d_xn = nullptr, *d_outnorm = nullptr, *d_router = nullptr;
+    // nextn (MTP) draft scratch: the embedding row, the normalized inputs, their 2*e join, the state after
+    // eh_proj / after attention, the one-token fp16 KV rows of its self-attention and its q8_1 quant buffers
+    bool has_nextn = false;
+    float *d_n_e = nullptr, *d_n_e2 = nullptr, *d_n_h = nullptr, *d_n_join = nullptr;
+    float *d_n_s = nullptr, *d_n_cur = nullptr, *d_n_v = nullptr, *d_n_ao = nullptr;
+    __half* d_n_kc = nullptr;      // nextn self-attention: one token's K row
+    __half* d_n_vc = nullptr;      // nextn self-attention: one token's V row
+    void* d_n_q8 = nullptr;        // q8_1 quant buffer, sized for the 2*e join (the largest nextn input)
+    void* d_n_q8b = nullptr;       // second q8_1 buffer (for the e-wide and kv-wide inputs)
+    // the trunk hidden state of the last step()/step_many()/prefill() row: read by nextn_draft
+    const float* d_hidden_last = nullptr;
     int* d_idx = nullptr;
     float* d_w = nullptr;
     std::vector<int> idx_host;
@@ -273,6 +289,24 @@ struct GpuForward::Impl {
         upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
         return reinterpret_cast<float*>(p);
     }
+    // F32 or BF16 tensor widened to F32 on the host: the nextn block's router gate is BF16 in some packs
+    // (the trunk MoE layers carry it as F32)
+    float* upload_f32_any(const TensorInfo& t) {
+        if (t.type == 0) return upload_f32(t);
+        if (t.type != 30) throw std::runtime_error("nemotron gpu: expected an F32 or BF16 tensor, got " + t.name);
+        const size_t n = (size_t)t.elements();
+        const uint16_t* src = reinterpret_cast<const uint16_t*>(f->tensor_data(t));
+        std::vector<float> tmp(n);
+        for (size_t i = 0; i < n; ++i) {
+            const uint32_t u = (uint32_t)src[i] << 16;   // bf16 is the top half of f32
+            std::memcpy(&tmp[i], &u, sizeof(float));
+        }
+        float* p = nullptr;
+        cu(cudaMalloc((void**)&p, n * sizeof(float)), "upload f32any");
+        cu(cudaMemcpy(p, tmp.data(), n * sizeof(float), cudaMemcpyHostToDevice), "upload f32any");
+        dense_bytes += n * sizeof(float);
+        return p;
+    }
     // register the tensor's mmap pages for direct H2D DMA (page-aligned span); false if the driver refuses
     bool try_pin(const TensorInfo& t) {
         if (!pin_mmap) return false;
@@ -356,6 +390,7 @@ struct GpuForward::Impl {
     void mamba(uint64_t il);
     void attn(uint64_t il);
     void moe(uint64_t il);
+    int32_t nextn_draft(int32_t token, float* logits_host);
     void mamba_batch(uint64_t il, int n);
     void attn_batch(uint64_t il, int n);
     void moe_batch(uint64_t il, int n);

@@ -211,6 +211,12 @@ void GpuForward::Impl::batch_set(int nb_new) {
         slot_key.assign((size_t)n_slots, -1);
         slot_stamp.assign((size_t)n_slots, 0);
         batch_cap = nb_new;
+        // the old batch buffers are gone: the last trunk hidden state survives in x_ (host copy, filled by
+        // step_many); put it back on the device so nextn_draft can read it right after a resize
+        if (has_nextn && !x_.empty()) {
+            cu(cudaMemcpyAsync(d_x, x_.data(), (size_t)g->n_embd * sizeof(float), cudaMemcpyHostToDevice, st), "restore hidden");
+            d_hidden_last = d_x;
+        }
     } catch (const std::exception& ex) {
         std::fprintf(stderr, "nemotron gpu batch_set(%d): %s\n", nb_new, ex.what());
         throw;
@@ -246,7 +252,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.kv_stride = max_ctx * I.kv_dim;
 
         if (const char* pm = std::getenv("STRATA_NEMOTRON_PIN_MMAP")) I.pin_mmap = std::atoi(pm) != 0;
-        I.layers.resize((size_t)g.n_trunk);
+        // n_trunk trunk layers plus the nextn (MTP) block as layers[n_trunk] when the model carries one
+        I.layers.resize((size_t)g.n_trunk + (w.has_nextn ? 1u : 0u));
         int mamba_slot = 0, attn_slot = 0;
         const int64_t ff = (int64_t)g.expert_ff;
         size_t slot_bytes = 0;
@@ -307,6 +314,54 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.mamba_slots = mamba_slot;
         I.vfrac = vram_fraction;
 
+        // nextn (MTP) block: the entry at n_trunk (attention half + MoE half + the nextn.* head tensors).
+        // Its attention keeps no KV slot: the draft attends to a single token (its own), through the same
+        // one-position fp16 KV path the trunk decode uses.  The nextn experts share the trunk slot pool.
+        if (w.has_nextn) {
+            const LayerWeights& lw = w.layers[(size_t)g.n_trunk];
+            Impl::Layer& L = I.layers[(size_t)g.n_trunk];
+            L.norm = I.upload_f32(*lw.attn_norm);
+            if (lw.is_attn) {
+                L.aq = I.upload_mat(*lw.attn_q);
+                L.ak = I.upload_mat(*lw.attn_k);
+                L.av = I.upload_mat(*lw.attn_v);
+                L.ao = I.upload_mat(*lw.attn_output);
+                if (!strata::kernels::native_mmvq_supported(L.aq.type) || !strata::kernels::native_mmvq_supported(L.ak.type) ||
+                    !strata::kernels::native_mmvq_supported(L.av.type) || !strata::kernels::native_mmvq_supported(L.ao.type)) {
+                    err = "nemotron gpu: unsupported quant type in the nextn attention";
+                    return false;
+                }
+            }
+            if (lw.is_moe) {
+                L.gate = I.upload_f32_any(*lw.ffn_gate_inp);   // BF16 in some packs, F32 in others
+                L.gbias = I.upload_f32(*lw.exp_probs_b);
+                L.up_shexp = I.upload_mat(*lw.ffn_up_shexp);
+                L.down_shexp = I.upload_mat(*lw.ffn_down_shexp);
+                if (!strata::kernels::native_mmvq_supported(L.up_shexp.type) ||
+                    !strata::kernels::native_mmvq_supported(L.down_shexp.type)) {
+                    err = "nemotron gpu: unsupported quant type in the nextn MoE half";
+                    return false;
+                }
+                // the nextn experts are staged through the trunk slot pool: the slot size must match
+                const size_t sb = (size_t)g.expert_ff * strata::quant::row_bytes((int)lw.ffn_up_exps->type, e) +
+                                  (size_t)e * strata::quant::row_bytes((int)lw.ffn_down_exps->type, (int64_t)g.expert_ff);
+                if (slot_bytes != 0 && sb != slot_bytes) {
+                    err = "nemotron gpu: the nextn expert slot size differs from the trunk experts";
+                    return false;
+                }
+            }
+            L.post_norm = I.upload_f32(*lw.post_attn_norm);
+            L.nextn_eh_proj = I.upload_mat(*lw.nextn_eh_proj);
+            L.nextn_enorm = I.upload_f32(*lw.nextn_enorm);
+            L.nextn_hnorm = I.upload_f32(*lw.nextn_hnorm);
+            L.nextn_shared_norm = I.upload_f32(*lw.nextn_shared_head_norm);
+            if (!strata::kernels::native_mmvq_supported(L.nextn_eh_proj.type)) {
+                err = "nemotron gpu: unsupported quant type in nextn.eh_proj";
+                return false;
+            }
+            I.has_nextn = true;
+        }
+
         for (int k = 0; k < Impl::kStage; ++k) {
             cu(cudaHostAlloc((void**)&I.h_stage[k], (size_t)slot_bytes, cudaHostAllocDefault), "h_stage");
             cu(cudaEventCreateWithFlags(&I.stage_ev[k], cudaEventDisableTiming), "stage_ev");
@@ -335,6 +390,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_idx, (size_t)g.n_expert_used * sizeof(int)), "d_idx");
         cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
         I.d_outnorm = I.upload_f32(*w.output_norm);
+        if (w.has_nextn) {
+            // nextn draft scratch (see internal.hpp): the embedding row, the normalized inputs and their join,
+            // two q8_1 quant buffers, the self-attention one-token fp16 KV rows and the v/ao buffers
+            const size_t e_sz = (size_t)e * sizeof(float);
+            const int64_t q8_w = std::max<int64_t>({(int64_t)(2 * e), e, I.kv_dim, (int64_t)g.n_head * (int64_t)g.value_len});
+            cu(cudaMalloc((void**)&I.d_n_e, e_sz), "d_n_e");
+            cu(cudaMalloc((void**)&I.d_n_e2, e_sz), "d_n_e2");
+            cu(cudaMalloc((void**)&I.d_n_h, e_sz), "d_n_h");
+            cu(cudaMalloc((void**)&I.d_n_join, 2 * e_sz), "d_n_join");
+            cu(cudaMalloc((void**)&I.d_n_s, e_sz), "d_n_s");
+            cu(cudaMalloc((void**)&I.d_n_cur, e_sz), "d_n_cur");
+            cu(cudaMalloc((void**)&I.d_n_v, (size_t)I.kv_dim * sizeof(float)), "d_n_v");
+            cu(cudaMalloc((void**)&I.d_n_ao, e_sz), "d_n_ao");
+            cu(cudaMalloc((void**)&I.d_n_kc, (size_t)I.kv_dim * sizeof(__half)), "d_n_kc");
+            cu(cudaMalloc((void**)&I.d_n_vc, (size_t)I.kv_dim * sizeof(__half)), "d_n_vc");
+            cu(cudaMalloc((void**)&I.d_n_q8, (size_t)strata::kernels::native_q8_1_bytes((int)q8_w, 1)), "d_n_q8");
+            cu(cudaMalloc((void**)&I.d_n_q8b, (size_t)strata::kernels::native_q8_1_bytes((int)q8_w, 1)), "d_n_q8b");
+        }
         I.idx_host.assign((size_t)g.n_expert_used, 0);
         if (std::getenv("STRATA_NEMOTRON_PROFILE") != nullptr) {
             I.prof = true;

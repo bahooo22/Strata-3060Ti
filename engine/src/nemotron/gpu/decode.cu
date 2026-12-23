@@ -174,6 +174,71 @@ void GpuForward::Impl::moe(uint64_t il) {
     }
 }
 
+// MTP draft: one pass of the nextn block on (token, the trunk hidden state of the last forward row) and the
+// argmax of its logits - the predicted next token.  Block layout (Nemotron-H nextn block): the input join
+// [enorm(emb), hnorm(h)] goes through eh_proj, then the attention half (NoPE GQA over its single token: the
+// one-position fp16 KV path, where the softmax of one score returns v), then the MoE half through the trunk
+// moe() (the nextn experts share the trunk slot pool), then shared_head_norm and the shared lm_head.
+// The trunk KV cache and the mamba state are not touched; only the per-step scratch is used.
+int32_t GpuForward::Impl::nextn_draft(int32_t token, float* logits_host) {
+    if (!has_nextn || d_hidden_last == nullptr)
+        throw std::runtime_error("nemotron gpu: nextn_draft without a nextn block or a previous forward");
+    const Layer& L = layers[(size_t)g->n_trunk];
+    const int64_t e = (int64_t)g->n_embd;
+    const int64_t n_head = (int64_t)g->n_head;
+    const int64_t kvh = (int64_t)g->kv_heads[(size_t)g->n_trunk];
+    const int64_t klen = (int64_t)g->key_len;
+    const int64_t vlen = (int64_t)g->value_len;
+    const int64_t kvd = kvh * klen;
+    const float eps = (float)g->eps;
+
+    // 1. the token's embedding row and the two input norms (host dequant of the embedding table row)
+    dequant_row_to(embed_cpu, token, x_.data());
+    cu(cudaMemcpyAsync(d_n_e, x_.data(), (size_t)e * sizeof(float), cudaMemcpyHostToDevice, st), "nextn emb h2d");
+    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_e, L.nextn_enorm, d_n_e2, (int)e, eps);
+    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_hidden_last, L.nextn_hnorm, d_n_h, (int)e, eps);
+    // the join order of nextn.eh_proj is [enorm(emb), hnorm(hidden)]
+    cu(cudaMemcpyAsync(d_n_join, d_n_e2, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn join e");
+    cu(cudaMemcpyAsync(d_n_join + e, d_n_h, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn join h");
+    strata::kernels::native_quantize_q8_1(d_n_join, d_n_q8, (int)(2 * e), 1, st);
+    strata::kernels::native_mmvq(L.nextn_eh_proj.type, L.nextn_eh_proj.w, d_n_q8, d_n_s, (int)(2 * e), (int)e, 1, st);
+
+    // 2. attention half: attn_norm -> q/k/v -> one-position fp16 KV row -> the trunk decode attention kernels
+    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_s, L.norm, d_n_cur, (int)e, eps);
+    strata::kernels::native_quantize_q8_1(d_n_cur, d_n_q8, (int)e, 1, st);
+    strata::kernels::native_mmvq(L.aq.type, L.aq.w, d_n_q8, d_q, (int)e, (int)(n_head * klen), 1, st);
+    strata::kernels::native_mmvq(L.ak.type, L.ak.w, d_n_q8, d_k, (int)e, (int)kvd, 1, st);
+    strata::kernels::native_mmvq(L.av.type, L.av.w, d_n_q8, d_v, (int)e, (int)kvd, 1, st);
+    k_kv_store<<<(unsigned)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, d_n_kc, d_n_vc, (int)kvd);
+    const float kq_scale = 1.0f / std::sqrt((float)klen);
+    k_attn_scores<<<dim3((unsigned)n_head, 1u), 128, 0, st>>>(d_q, d_n_kc, d_scores, (int)n_head, (int)kvh,
+                                                              (int)klen, 1, kq_scale);
+    k_attn_softmax<<<(unsigned)n_head, 256, 0, st>>>(d_scores, 1, (int)n_head);
+    k_attn_out<<<(unsigned)n_head, (unsigned)vlen, 0, st>>>(d_scores, d_n_vc, d_attn, (int)n_head, (int)kvh,
+                                                            (int)vlen, 1);
+    strata::kernels::native_quantize_q8_1(d_attn, d_n_q8b, (int)(n_head * vlen), 1, st);
+    strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_n_q8b, d_n_ao, (int)(n_head * vlen), (int)e, 1, st);
+    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_n_s, d_n_ao, (int)e);
+
+    // 3. MoE half: post_attention_norm -> the trunk moe() on the nextn entry (layers[n_trunk]); it accumulates
+    //    into d_x, so the nextn state is placed there first
+    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_n_s, L.post_norm, d_xn, (int)e, eps);
+    strata::kernels::native_quantize_q8_1(d_xn, d_xq, (int)e, 1, st);
+    cu(cudaMemcpyAsync(d_x, d_n_s, (size_t)e * sizeof(float), cudaMemcpyDeviceToDevice, st), "nextn state");
+    moe((uint64_t)g->n_trunk);
+
+    // 4. shared_head_norm and the shared lm_head -> host logits -> argmax
+    k_rmsnorm_rows<<<1, 256, 0, st>>>(d_x, L.nextn_shared_norm, d_n_cur, (int)e, eps);
+    strata::kernels::native_quantize_q8_1(d_n_cur, d_xq, (int)e, 1, st);
+    strata::kernels::native_mmvq(head.type, head.w, d_xq, d_y, (int)e, (int)g->n_vocab, 1, st);
+    d2h(logits_host, d_y, (int)g->n_vocab);
+    sync();
+    int32_t best = 0;
+    for (int64_t i = 1; i < (int64_t)g->n_vocab; ++i)
+        if (logits_host[i] > logits_host[best]) best = (int32_t)i;
+    return best;
+}
+
 void GpuForward::reset() {
     pos_ = 0;
     if (!impl_) return;
@@ -229,6 +294,7 @@ void GpuForward::step(int32_t token) {
     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
     I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
     I.sync();
+    I.d_hidden_last = I.d_x;   // the trunk hidden state of this token (nextn_draft reads it)
     ++pos_;
     ++I.seq;
     hits_ = I.hits;
@@ -335,6 +401,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     }
     I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
     I.d2h(I.x_.data(), I.d_xb + (size_t)(n - 1) * (size_t)e, (int)e);
+    I.d_hidden_last = I.d_xb + (size_t)(n - 1) * (size_t)e;   // the last row's trunk hidden (nextn_draft)
     I.sync();
     if (prof_on) {
         double sm = 0, sa = 0, sf = 0;
@@ -363,5 +430,13 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
 const std::vector<float>& GpuForward::hidden() const {
     static const std::vector<float> empty;
     return impl_ ? impl_->x_ : empty;
+}
+
+bool GpuForward::has_nextn() const { return impl_ && impl_->has_nextn; }
+
+int32_t GpuForward::nextn_draft(int32_t token) {
+    if (!impl_ || !impl_->has_nextn) throw std::runtime_error("nemotron gpu: nextn_draft: the model has no nextn block");
+    logits_.resize((size_t)impl_->g->n_vocab);
+    return impl_->nextn_draft(token, logits_.data());
 }
 }  // namespace strata::nemotron
