@@ -1,9 +1,9 @@
 // ncsy: ncsy_kernels.hpp
 #pragma once
-#include "ncsy_kernels_part01.cuh"
-#include "ncsy_kernels_part02.cuh"
-#include "ncsy_kernels_part03.cuh"
-#include "ncsy_kernels_part04.cuh"
+#include "ncsy_kernels_types.cuh"
+#include "ncsy_kernels_gemv_s4.cuh"
+#include "ncsy_kernels_lc_dot.cuh"
+#include "ncsy_kernels_ops.cuh"
 // ---------------------------------------------------------------------------------------------
 inline void dsa_attn(sycl::queue& q, const float* qv, const uint16_t* K, const uint16_t* V, const int32_t* sel, int topk, float* out, int T, int past) {
     constexpr int BK = 16;

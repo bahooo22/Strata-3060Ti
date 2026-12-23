@@ -1,15 +1,15 @@
 // kernels: kernels.cu
-#include "kernels_part01.cuh"
-#include "kernels_part02.cuh"
-#include "kernels_part03.cuh"
-#include "kernels_part04.cuh"
-#include "kernels_part05.cuh"
-#include "kernels_part06.cuh"
-#include "kernels_part07.cuh"
-#include "kernels_part08.cuh"
-#include "kernels_part09.cuh"
-#include "kernels_part10.cuh"
-#include "kernels_part11.cuh"
+#include "kernels_common.cuh"
+#include "kernels_norm.cuh"
+#include "kernels_linear.cuh"
+#include "kernels_fp8.cuh"
+#include "kernels_gdp_conv.cuh"
+#include "kernels_gdp_wy.cuh"
+#include "kernels_gdp_fused_kv.cuh"
+#include "kernels_dsa_mqa.cuh"
+#include "kernels_mqa_router.cuh"
+#include "kernels_mxfp4.cuh"
+#include "kernels_mxfp4_grouped.cuh"
 // ============================================================================
 __global__ void k_argmax_f32_p1(const float* __restrict__ logits, int V,
                                 float* __restrict__ blk_val, int32_t* __restrict__ blk_idx) {

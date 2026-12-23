@@ -1,8 +1,8 @@
 // ncx: ncx_kernels.cu
-#include "ncx_kernels_part01.cuh"
-#include "ncx_kernels_part02.cuh"
-#include "ncx_kernels_part03.cuh"
-#include "ncx_kernels_part04.cuh"
+#include "ncx_kernels_decode.cuh"
+#include "ncx_kernels_experts.cuh"
+#include "ncx_kernels_prep.cuh"
+#include "ncx_kernels_gdp_topk.cuh"
 __global__ void k_filter_logits(const float* __restrict__ logits, int vocab, const float* __restrict__ d_max_val,
                                 float offset, int32_t* __restrict__ d_cnt, LogitCand* __restrict__ d_out, int max_out) {
     const float thr = d_max_val[0] + offset;

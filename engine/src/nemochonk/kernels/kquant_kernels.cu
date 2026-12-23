@@ -1,7 +1,7 @@
 // kernels: kquant_kernels.cu
-#include "kquant_kernels_part01.cuh"
-#include "kquant_kernels_part02.cuh"
-#include "kquant_kernels_part03.cuh"
+#include "kquant_kernels_helpers.cuh"
+#include "kquant_kernels_dot.cuh"
+#include "kquant_kernels_launch.cuh"
 // ============================================================================
 
 void nc_quant_bf16_to_act_img(const __nv_bfloat16* x, uint8_t* act_img,

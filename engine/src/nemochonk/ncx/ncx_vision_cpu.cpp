@@ -1,5 +1,5 @@
 // ncx: ncx_vision_cpu.cpp
-#include "ncx_vision_cpu_part01.cuh"
+#include "ncx_vision_cpu_impl.cuh"
 // ------------------------------------------------------------------------------------------------
 static const ncx::Tensor* need(const ncx::Pack& pk, const std::string& name, int code, std::string& err) {
     const ncx::Tensor* t = pk.find(name);

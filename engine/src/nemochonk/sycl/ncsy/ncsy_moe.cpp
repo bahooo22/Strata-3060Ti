@@ -1,5 +1,5 @@
 // ncsy: ncsy_moe.cpp
-#include "ncsy_moe_part01.cuh"
+#include "ncsy_moe_layer.cuh"
             iq_relu2_quant_x(q, h10, ntot, 4096, iq_qraw, nullptr, nullptr);
             iq_esimd_moe_batch(q, gg_c2, bitems_d + ntot, nu_tot, nullptr, 768, 4096, h10, iq_qraw, iq_tbl);
         } else {

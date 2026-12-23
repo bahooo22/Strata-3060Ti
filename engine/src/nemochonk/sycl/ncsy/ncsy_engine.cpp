@@ -1,7 +1,7 @@
 // ncsy: ncsy_engine.cpp
-#include "ncsy_engine_part01.cuh"
-#include "ncsy_engine_part02.cuh"
-#include "ncsy_engine_part03.cuh"
+#include "ncsy_engine_gguf.cuh"
+#include "ncsy_engine_state.cuh"
+#include "ncsy_engine_layers.cuh"
     if (want_logits) {
         const double t0 = now_s();
         run_readout_logits(n, nlog);
