@@ -979,3 +979,9 @@
 {"time": "2026-12-22T20:02:00+00:00", "taskId": "S1-KV-2026-12-22", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/S1-KV-2026-12-22/CLEANUP_REPORT.json", "status": "PASS"}
 {"time": "2026-12-22T20:02:00+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "UPSTREAM_PR_CHECK", "to": "MERGED"}
 {"time": "2026-12-22T20:02:01+00:00", "taskId": "S1-KV-2026-12-22", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "MERGED", "to": "CLEANUP"}
+{"time": "2026-12-23T03:42:33+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "66d240b46d1a57017d78f651e91ff1eed192f621", "branch": "task/SERVE-BATCH-2026-12-23"}
+{"time": "2026-12-23T03:42:50+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/idea.json", "output": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
+{"time": "2026-12-23T03:42:50+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/TASK_IDEA.md", "status": null}
+{"time": "2026-12-23T03:42:50+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
+{"time": "2026-12-23T03:43:10+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-23T03:43:10+00:00", "taskId": "SERVE-BATCH-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}

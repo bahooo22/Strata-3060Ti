@@ -10798,6 +10798,56 @@
       },
       "createdAt": "2026-12-22T02:47:27+00:00",
       "updatedAt": "2026-12-22T20:02:01+00:00"
+    },
+    "SERVE-BATCH-2026-12-23": {
+      "taskId": "SERVE-BATCH-2026-12-23",
+      "gate": "G2",
+      "baseSha": "66d240b46d1a57017d78f651e91ff1eed192f621",
+      "branch": "task/SERVE-BATCH-2026-12-23",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/idea.json",
+          "author": "A",
+          "sha256": "16b7cad6611f24409f3faca81361860fb2aa979da5f34fe3e648de72a42fac8d",
+          "status": "generated",
+          "recordedAt": "2026-12-23T03:42:50+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/idea-flow.mmd",
+          "author": "A",
+          "sha256": "bbd6f88d32070d7ac90a85380a7de1023a7533df6897b47d6d98c9f1bc02c5db",
+          "status": "generated",
+          "recordedAt": "2026-12-23T03:42:50+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "97841cd7cf0133d4dfbd7821ab47e833bcc63a6b25ae205e6cab64225e845b36",
+          "status": null,
+          "recordedAt": "2026-12-23T03:42:50+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/SERVE-BATCH-2026-12-23/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "05d1e504472e899d574a6a60d07cf0a494699d37022ac4a604e853e18ab62d40",
+          "status": null,
+          "recordedAt": "2026-12-23T03:43:10+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-23T03:42:33+00:00",
+      "updatedAt": "2026-12-23T03:43:10+00:00"
     }
   }
 }

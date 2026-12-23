@@ -1,0 +1,11 @@
+flowchart TD
+  start(["Старт: serve.cpp:112 bn = min(8, prompt.size()-i) — batch-8-цикл полного перечита, ~500 мс/батч"])
+  audit["Аудит: serve.cpp:46 set_batch_cap(1024); decode.cu:223 step_many (n&gt;cap -&gt; prefill band-major); kMaxBatch 32768"]
+  change["Правка: bn = min(cap, остаток), cap=1024 (serve-константа); путь resume W14 (i=reused) не трогать"]
+  probe{"Гейт: serve-пробы полного перечита 32k/160k OFF(8) vs ON(cap) — время GEN1 и gen-ids идентичны; fast32k ≥3 bit-exact"}
+  finish(["Итог: пробы уложились + gen-ids идентичны -&gt; merge-путь; иначе честная экстраполяция (W14)"])
+
+  start --> audit
+  audit --> change
+  change --> probe
+  probe --> finish

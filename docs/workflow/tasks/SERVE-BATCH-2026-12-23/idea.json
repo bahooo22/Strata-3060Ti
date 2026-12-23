@@ -1,0 +1,17 @@
+{
+ "taskId": "SERVE-BATCH-2026-12-23",
+ "title": "W15 SERVE-BATCH: bn 8 -> cap step_many (1024) в nemotron --serve полном перечите",
+ "nodes": [
+  {"id": "start", "label": "Старт: serve.cpp:112 bn = min(8, prompt.size()-i) — batch-8-цикл полного перечита, ~500 мс/батч", "shape": "start"},
+  {"id": "audit", "label": "Аудит: serve.cpp:46 set_batch_cap(1024); decode.cu:223 step_many (n>cap -> prefill band-major); kMaxBatch 32768", "shape": "process"},
+  {"id": "change", "label": "Правка: bn = min(cap, остаток), cap=1024 (serve-константа); путь resume W14 (i=reused) не трогать", "shape": "process"},
+  {"id": "probe", "label": "Гейт: serve-пробы полного перечита 32k/160k OFF(8) vs ON(cap) — время GEN1 и gen-ids идентичны; fast32k ≥3 bit-exact", "shape": "decision"},
+  {"id": "finish", "label": "Итог: пробы уложились + gen-ids идентичны -> merge-путь; иначе честная экстраполяция (W14)", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "audit"},
+  {"from": "audit", "to": "change"},
+  {"from": "change", "to": "probe"},
+  {"from": "probe", "to": "finish"}
+ ]
+}
