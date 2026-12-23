@@ -26,3 +26,8 @@
   слот, данные которого ещё читают поставленные в очередь ядра mmvq. Перенос слотов при resize(64) даёт
   старт декода с прогретыми экспертами префила (16 попаданий на первом шаге против 0).
 - algorithm_diagram: algorithm-flow.mmd
+
+- KV-микс fp8 (STRATA_NEMO_KV_MIX): план по attention-слоям (0..5), грамматика qwen4; E4M3: scale = fp16(amax/448)
+  на (позицию, kv-голову), код = kv_fp8_from_f32(x/scale); fp8-слоты в d_kc8/d_vc8/d_ksc/d_vsc (kv8_ord), fp16 —
+  в d_kc/d_vc (kv16_ord); декод-внимание (fa.cuh) читает E4M3 + scale и деквантует в half на лету; префил
+  упаковывает fp8->fp16 в d_kpack (k_pack_kv8) и идёт прежним fa-путём.

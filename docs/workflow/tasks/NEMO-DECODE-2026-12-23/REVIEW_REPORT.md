@@ -37,3 +37,10 @@
   - C10 push/уборка: не выполнялись (только по явному слову хозяина); ветка и worktree сохранены — да.
 - rejection_code: none
 - verdict: CODE_APPROVED
+
+- ревизия 2 (24.12, оптимизации после приёмки): f1d02def7 (h_cache 6144 + MEM_PROF), f42929d5a (KV-микс fp8
+  STRATA_NEMO_KV_MIX, грамматика qwen4). C1..C10 остаются true: правки только engine/src/nemotron/gpu (init.cu,
+  internal.hpp, kernels_attn.cuh, fa.cuh, decode.cu, prefill_layers.cu); путь fp16 без env не изменён (32k fast
+  da281414…); fp8-путь 32k/4k бит-в-бит с fp16 (64 токена da281414…); 200k: kv 588 МиБ, slots 891 (+104),
+  pp 1419.6, шаг медиана 69.85 мс; fp8 без FA-пути — явная ошибка; сборка build25/build26 RC=0; ритуал
+  (check_body_numstat 0, leakcheck Чисто).

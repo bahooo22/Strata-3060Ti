@@ -36,10 +36,59 @@ index 3ab4127b9..0ac9af3d8 100644
          std::ofstream tf(tokens_out);
          if (!tf) throw std::runtime_error("cannot write " + tokens_out);
 diff --git a/engine/src/nemotron/gpu/decode.cu b/engine/src/nemotron/gpu/decode.cu
-index e4ee2a0b9..aca50c3d3 100644
+index e4ee2a0b9..e7f509c8b 100644
 --- a/engine/src/nemotron/gpu/decode.cu
 +++ b/engine/src/nemotron/gpu/decode.cu
-@@ -92,6 +92,7 @@ void GpuForward::Impl::attn(uint64_t il) {
+@@ -42,17 +42,30 @@ void GpuForward::Impl::attn(uint64_t il) {
+     const int64_t vlen = (int64_t)g->value_len;
+     const int64_t kvd = kvh * klen;
+     const int64_t n_pos = pos + 1;
+-    __half* kc = d_kc + (size_t)L.attn_slot * (size_t)kv_stride;
+-    __half* vc = d_vc + (size_t)L.attn_slot * (size_t)kv_stride;
+-    __half* kc_pos = kc + (size_t)pos * (size_t)kvd;
+-    __half* vc_pos = vc + (size_t)pos * (size_t)kvd;
++    const int as = (int)L.attn_slot;
++    const bool kv8 = kv8_slot[(size_t)as] != 0;
++    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
++    __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
++    __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
++    __half* kc_pos = kv8 ? nullptr : kc + (size_t)pos * (size_t)kvd;
++    __half* vc_pos = kv8 ? nullptr : vc + (size_t)pos * (size_t)kvd;
++    uint8_t* kc8 = kv8 ? d_kc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
++    uint8_t* vc8 = kv8 ? d_vc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
++    __half* ksc = kv8 ? d_ksc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
++    __half* vsc = kv8 ? d_vsc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
+ 
+     mmvq_q1(L.aq, d_q);
+     mmvq_q1(L.ak, d_k);
+     mmvq_q1(L.av, d_v);
+-    k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
++    if (kv8) {
++        k_kv_store8<<<(unsigned)kvh, 128, 0, st>>>(d_k, d_v, kc8 + (size_t)pos * (size_t)kvd, vc8 + (size_t)pos * (size_t)kvd,
++                                                   ksc + (size_t)pos * (size_t)kvh, vsc + (size_t)pos * (size_t)kvh,
++                                                   (int)klen);
++    } else {
++        k_kv_store<<<(unsigned int)((kvd + 255) / 256), 256, 0, st>>>(d_k, d_v, kc_pos, vc_pos, (int)kvd);
++    }
+     const float kq_scale = 1.0f / std::sqrt((float)klen);
+-    if (std::getenv("STRATA_NEMOTRON_OLD_DEC") != nullptr) {
++    if (!kv8 && std::getenv("STRATA_NEMOTRON_OLD_DEC") != nullptr) {
+         const unsigned int tb = (unsigned int)((n_pos + 127) / 128);
+         k_attn_scores<<<dim3((unsigned int)n_head, tb), 128, 0, st>>>(d_q, kc, d_scores, (int)n_head, (int)kvh, (int)klen,
+                                                                      (int)n_pos, kq_scale);
+@@ -77,8 +90,10 @@ void GpuForward::Impl::attn(uint64_t il) {
+             k_f32_to_f16<<<(unsigned)((n_head * klen + 255) / 256), 256, 0, st>>>(d_q, d_qh, (int)(n_head * klen));
+             fa_dec = nemofa::nemofa_launch(dim3((unsigned)dec_split, (unsigned)kvh), dim3(64), st, d_qh, kc, vc, d_attn, 1,
+                                            (int)n_pos, (int)pos, (int)n_head, (int)kvh, (int)klen, (int)max_ctx, kq_scale,
+-                                           nemofa::k1x64, nullptr, (int)kvd, (int)klen, per, d_dec_acc, d_dec_m, d_dec_l);
++                                           nemofa::k1x64, nullptr, (int)kvd, (int)klen, per, d_dec_acc, d_dec_m, d_dec_l,
++                                           kc8, vc8, ksc, vsc);
+         }
++        if (!fa_dec && kv8) throw std::runtime_error("nemotron gpu: KV fp8 needs the flash-attention decode path");
+         if (!fa_dec) {
+             k_decode_attn_split<<<dim3((unsigned)dec_split, (unsigned)kvh), 256, 0, st>>>(d_q, kc, vc, (int)kvd, (int)n_pos,
+                                                                                           dec_split, kq_scale, d_dec_acc,
+@@ -92,6 +107,7 @@ void GpuForward::Impl::attn(uint64_t il) {
  }
  
  void GpuForward::Impl::moe(uint64_t il) {
@@ -47,7 +96,7 @@ index e4ee2a0b9..aca50c3d3 100644
      const Layer& L = layers[(size_t)il];
      const LayerWeights& lw = w->layers[(size_t)il];
      const int64_t e = (int64_t)g->n_embd;
-@@ -99,12 +100,33 @@ void GpuForward::Impl::moe(uint64_t il) {
+@@ -99,12 +115,33 @@ void GpuForward::Impl::moe(uint64_t il) {
      const int64_t used = (int64_t)g->n_expert_used;
      const int64_t ff = (int64_t)g->expert_ff;
      const int64_t sff = (int64_t)g->shared_ff;
@@ -81,7 +130,7 @@ index e4ee2a0b9..aca50c3d3 100644
      if (live_on) gpolicy.observe((int)(il * n_exp), idx_host.data(), (int)used, 1, false);
      const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
      // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
-@@ -125,9 +147,11 @@ void GpuForward::Impl::moe(uint64_t il) {
+@@ -125,9 +162,11 @@ void GpuForward::Impl::moe(uint64_t il) {
                  miss_i[nm++] = (int)i;
              }
          }
@@ -93,7 +142,7 @@ index e4ee2a0b9..aca50c3d3 100644
              for (int q = 0; q < cnt; ++q) {
                  const int64_t i = (int64_t)lst[q];
                  const int s = dslot[i];
-@@ -142,14 +166,97 @@ void GpuForward::Impl::moe(uint64_t il) {
+@@ -142,14 +181,97 @@ void GpuForward::Impl::moe(uint64_t il) {
                  strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
                                               (int)ff, (int)e, 1, st);
              }
@@ -191,7 +240,7 @@ index e4ee2a0b9..aca50c3d3 100644
  }
  
  void GpuForward::reset() {
-@@ -207,6 +314,7 @@ void GpuForward::step(int32_t token) {
+@@ -207,6 +329,7 @@ void GpuForward::step(int32_t token) {
      I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
      I.d2h(I.x_.data(), I.d_x, (int)g.n_embd);
      I.sync();
@@ -199,7 +248,7 @@ index e4ee2a0b9..aca50c3d3 100644
      ++pos_;
      ++I.seq;
      hits_ = I.hits;
-@@ -313,6 +421,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
+@@ -313,6 +436,7 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
      }
      I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
      I.d2h(I.x_.data(), I.d_xb + (size_t)(n - 1) * (size_t)e, (int)e);
@@ -207,7 +256,7 @@ index e4ee2a0b9..aca50c3d3 100644
      I.sync();
      if (prof_on) {
          double sm = 0, sa = 0, sf = 0;
-@@ -342,4 +451,12 @@ const std::vector<float>& GpuForward::hidden() const {
+@@ -342,4 +466,12 @@ const std::vector<float>& GpuForward::hidden() const {
      static const std::vector<float> empty;
      return impl_ ? impl_->x_ : empty;
  }
@@ -220,6 +269,105 @@ index e4ee2a0b9..aca50c3d3 100644
 +    return impl_->nextn_draft(token, logits_.data());
 +}
  }  // namespace strata::nemotron
+diff --git a/engine/src/nemotron/gpu/fa.cuh b/engine/src/nemotron/gpu/fa.cuh
+index e1268c80d..198f88910 100644
+--- a/engine/src/nemotron/gpu/fa.cuh
++++ b/engine/src/nemotron/gpu/fa.cuh
+@@ -54,6 +54,7 @@
+ // the per-phase counters are STRATA_Q36_FA_PROF, the parity check against cuBLAS is STRATA_Q36_FA_CHECK.
+ 
+ #pragma once
++#include "strata/kernels/kv_fp8.hpp"
+ 
+ #include <cuda_fp16.h>
+ #include <cuda_runtime.h>
+@@ -118,6 +119,11 @@ struct Args {
+     const __half* Q;            // q16
+     const __half* K;            // k16 (head kvh at kvh * stride_kv_h)
+     const __half* V;            // v16
++    // STRATA_NEMO_KV_MIX: E4M3 bytes + fp16 scale per (position, kv head); non-null K8 switches the decode load
++    const uint8_t* K8 = nullptr;
++    const uint8_t* V8 = nullptr;
++    const __half* KSc = nullptr;
++    const __half* VSc = nullptr;
+     float* O;                   // att
+     int T;                      // query rows of this sub-chunk
+     int P;                      // p0 + T: the visible prefix, any value (the tail of a slice is masked)
+@@ -243,9 +249,24 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
+         for (int x = t; x < kSlice * (kHD / 8); x += kThreads) {
+             const int r = x / (kHD / 8), c8 = (x % (kHD / 8)) * 8;
+             uint4 kv0 = make_uint4(0, 0, 0, 0);
+-            if (r < ncol)
+-                kv0 = __ldg(reinterpret_cast<const uint4*>(
+-                    a.K + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
++            if (r < ncol) {
++                if (a.K8) {
++                    const uint8_t* kp = a.K8 + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride;
++                    const float sc = __half2float(a.KSc[(size_t) (c0 + r) * (a.H / kG) + kvh]);
++                    uint32_t w[4];
++#pragma unroll
++                    for (int e = 0; e < 4; ++e) {
++                        const __half lo = __float2half(strata::kernels::kv_fp8_to_f32(kp[2 * e]) * sc);
++                        const __half hi = __float2half(strata::kernels::kv_fp8_to_f32(kp[2 * e + 1]) * sc);
++                        const __half2 h2 = __halves2half2(lo, hi);
++                        w[e] = *reinterpret_cast<const uint32_t*>(&h2);
++                    }
++                    kv0 = make_uint4(w[0], w[1], w[2], w[3]);
++                } else {
++                    kv0 = __ldg(reinterpret_cast<const uint4*>(
++                        a.K + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
++                }
++            }
+             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = kv0;
+         }
+         __syncthreads();
+@@ -278,9 +299,24 @@ __global__ void __launch_bounds__(Threads) k_fa_prefill(const Args a) {
+         for (int x = t; x < kSlice * (kHD / 8); x += kThreads) {
+             const int r = x / (kHD / 8), c8 = (x % (kHD / 8)) * 8;
+             uint4 vv = make_uint4(0, 0, 0, 0);
+-            if (r < ncol)
+-                vv = __ldg(reinterpret_cast<const uint4*>(
+-                    a.V + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
++            if (r < ncol) {
++                if (a.V8) {
++                    const uint8_t* vp = a.V8 + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride;
++                    const float sc = __half2float(a.VSc[(size_t) (c0 + r) * (a.H / kG) + kvh]);
++                    uint32_t w[4];
++#pragma unroll
++                    for (int e = 0; e < 4; ++e) {
++                        const __half lo = __float2half(strata::kernels::kv_fp8_to_f32(vp[2 * e]) * sc);
++                        const __half hi = __float2half(strata::kernels::kv_fp8_to_f32(vp[2 * e + 1]) * sc);
++                        const __half2 h2 = __halves2half2(lo, hi);
++                        w[e] = *reinterpret_cast<const uint32_t*>(&h2);
++                    }
++                    vv = make_uint4(w[0], w[1], w[2], w[3]);
++                } else {
++                    vv = __ldg(reinterpret_cast<const uint4*>(
++                        a.V + (size_t) (c0 + r) * a.kv_row_stride + c8 + (size_t) kvh * a.kv_head_stride));
++                }
++            }
+             *reinterpret_cast<uint4*>(&S.kv[r][c8]) = vv;
+         }
+         FA_PHASE(2);
+@@ -544,7 +580,9 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half*
+                           const __half* V, float* O, int T, int P, int p0, int H, int HKV, int HD, int ctx,
+                           float scale, Variant v = k4x32, unsigned long long* prof = nullptr,
+                           int kv_row_stride = 0, int kv_head_stride = 0, int c_per = 0,
+-                          float* part_acc = nullptr, float* part_m = nullptr, float* part_l = nullptr) {
++                          float* part_acc = nullptr, float* part_m = nullptr, float* part_l = nullptr,
++                          const uint8_t* K8 = nullptr, const uint8_t* V8 = nullptr,
++                          const __half* KSc = nullptr, const __half* VSc = nullptr) {
+     if (!nemofa_geometry(H, HKV, HD) || (int) v < 0 || (int) v >= kVariantCount) return false;
+     if (P <= 0 || P > ctx) return false;
+     if (!nemofa_available()) return false;
+@@ -560,6 +598,7 @@ inline bool nemofa_launch(dim3 grid, dim3 block, cudaStream_t st, const __half*
+     sh.shared = need;
+     Args a;
+     a.Q = Q; a.K = K; a.V = V; a.O = O;
++    a.K8 = K8; a.V8 = V8; a.KSc = KSc; a.VSc = VSc;
+     a.T = T; a.P = P; a.p0 = p0; a.H = H; a.HD = HD;
+     a.stride_kv_h = P * HD;
+     a.kv_row_stride = kv_row_stride > 0 ? kv_row_stride : HD;
 diff --git a/engine/src/nemotron/gpu/gpu.hpp b/engine/src/nemotron/gpu/gpu.hpp
 index 0a9fadd4a..7c28510c7 100644
 --- a/engine/src/nemotron/gpu/gpu.hpp
@@ -238,10 +386,10 @@ index 0a9fadd4a..7c28510c7 100644
      uint64_t hits() const { return hits_; }
      uint64_t misses() const { return misses_; }
 diff --git a/engine/src/nemotron/gpu/init.cu b/engine/src/nemotron/gpu/init.cu
-index a5b10943b..4718f30a3 100644
+index a5b10943b..3ecff9678 100644
 --- a/engine/src/nemotron/gpu/init.cu
 +++ b/engine/src/nemotron/gpu/init.cu
-@@ -16,10 +16,8 @@ GpuForward::~GpuForward() {
+@@ -16,10 +16,12 @@ GpuForward::~GpuForward() {
          if (I.d_blist) cudaFree(I.d_blist);
          if (I.d_kc) cudaFree(I.d_kc);
          if (I.d_vc) cudaFree(I.d_vc);
@@ -249,12 +397,16 @@ index a5b10943b..4718f30a3 100644
 -            if (I.h_stage[k]) cudaFreeHost(I.h_stage[k]);
 -            if (I.stage_ev[k]) cudaEventDestroy(I.stage_ev[k]);
 -        }
++        if (I.d_kc8) cudaFree(I.d_kc8);
++        if (I.d_vc8) cudaFree(I.d_vc8);
++        if (I.d_ksc) cudaFree(I.d_ksc);
++        if (I.d_vsc) cudaFree(I.d_vsc);
 +        if (I.h_cache) cudaFreeHost(I.h_cache);
 +        for (auto& ev : I.hc_ev) if (ev) cudaEventDestroy(ev);
          for (int* p : {I.idx_pin, I.list_pin, I.old_pin, I.inv_pin}) if (p) cudaFreeHost(p);
          if (I.route_pack_pin) cudaFreeHost(I.route_pack_pin);
          if (I.st_route) cudaStreamDestroy(I.st_route);
-@@ -142,14 +140,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
+@@ -142,14 +144,14 @@ void GpuForward::Impl::batch_set(int nb_new) {
              cu(cudaMalloc((void**)&d_kpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->key_len * sizeof(__half)), "d_kpack");
              cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
          }
@@ -275,7 +427,7 @@ index a5b10943b..4718f30a3 100644
          const int nb = nb_new;
          const int64_t e = (int64_t)g->n_embd;
          const int64_t max_in = std::max<int64_t>({e, (int64_t)g->ssm_inner, (int64_t)g->n_head * (int64_t)g->key_len,
-@@ -200,17 +198,76 @@ void GpuForward::Impl::batch_set(int nb_new) {
+@@ -200,17 +202,76 @@ void GpuForward::Impl::batch_set(int nb_new) {
          size_t free_b = 0, total_b = 0;
          cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
          const size_t reserve = (size_t)(64ull << 20);
@@ -358,7 +510,23 @@ index a5b10943b..4718f30a3 100644
      } catch (const std::exception& ex) {
          std::fprintf(stderr, "nemotron gpu batch_set(%d): %s\n", nb_new, ex.what());
          throw;
-@@ -246,7 +303,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+@@ -223,6 +284,15 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         impl_ = new Impl();
+         if (batch_cap_ > 0) impl_->batch_cap = std::min(Impl::kMaxBatch, std::max(1, batch_cap_));
+     Impl& I = *impl_;
++        const bool mem_prof = std::getenv("STRATA_NEMOTRON_MEM_PROF") != nullptr;
++        auto mp = [&](const char* tag) {
++            if (!mem_prof) return;
++            size_t fb = 0, tb = 0;
++            cudaMemGetInfo(&fb, &tb);
++            std::fprintf(stderr, "nemotron gpu mem[%s]: free %zu MiB of %zu MiB, dense %.1f MiB\n", tag, fb >> 20, tb >> 20,
++                         (double)I.dense_bytes / 1048576.0);
++        };
++        mp("start");
+         I.g = &g;
+         I.w = &w;
+         I.f = w.file;
+@@ -246,7 +316,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
          I.kv_stride = max_ctx * I.kv_dim;
  
          if (const char* pm = std::getenv("STRATA_NEMOTRON_PIN_MMAP")) I.pin_mmap = std::atoi(pm) != 0;
@@ -368,7 +536,7 @@ index a5b10943b..4718f30a3 100644
          int mamba_slot = 0, attn_slot = 0;
          const int64_t ff = (int64_t)g.expert_ff;
          size_t slot_bytes = 0;
-@@ -307,9 +365,80 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+@@ -307,9 +378,82 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
          I.mamba_slots = mamba_slot;
          I.vfrac = vram_fraction;
  
@@ -423,10 +591,12 @@ index a5b10943b..4718f30a3 100644
 +            I.has_nextn = true;
 +        }
 +
++        mp("dense");
 +        {
 +            // pinned-RAM expert cache (second tier, see stage.cu): STRATA_NEMO_HCACHE_MB MiB of whole expert blobs
-+            // (default 4096); halved until the pinned allocation succeeds, so a small host still starts
-+            int64_t hc_mb = 4096;
++            // (default 6144; 12288 on the 32 GiB host with the 17 GiB model swapped, 6144 measured without swapping);
++            // halved until the pinned allocation succeeds, so a small host still starts
++            int64_t hc_mb = 6144;
 +            if (const char* hce = std::getenv("STRATA_NEMO_HCACHE_MB")) hc_mb = std::atoll(hce);
 +            int64_t hc_n = 0;
 +            uint8_t* h_cache = nullptr;
@@ -452,7 +622,7 @@ index a5b10943b..4718f30a3 100644
          }
  
          // scratch
-@@ -335,6 +464,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+@@ -335,6 +479,24 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
          cu(cudaMalloc((void**)&I.d_idx, (size_t)g.n_expert_used * sizeof(int)), "d_idx");
          cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
          I.d_outnorm = I.upload_f32(*w.output_norm);
@@ -477,7 +647,94 @@ index a5b10943b..4718f30a3 100644
          I.idx_host.assign((size_t)g.n_expert_used, 0);
          if (std::getenv("STRATA_NEMOTRON_PROFILE") != nullptr) {
              I.prof = true;
-@@ -433,7 +580,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+@@ -342,6 +504,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+             I.prof_ev.resize((size_t)g.n_trunk + 1);
+             for (auto& e : I.prof_ev) cu(cudaEventCreate(&e), "event create");
+         }
++        mp("pre-batch");
+         {
+             const int nb = I.batch_cap;
+             cu(cudaMalloc((void**)&I.d_qh, (size_t)nb * (size_t)g.n_head * (size_t)g.key_len * sizeof(__half)), "d_qh");
+@@ -393,9 +556,67 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+             I.idx_host_b.assign((size_t)nb * (size_t)g.n_expert_used, 0);
+             I.route_pins((int64_t)((size_t)nb * (size_t)g.n_expert_used));
+         }
+-        I.kv_bytes = (size_t)attn_slot * (size_t)I.kv_stride * sizeof(__half) * 2;
+-        cu(cudaMalloc((void**)&I.d_kc, I.kv_bytes / 2), "d_kc");
+-        cu(cudaMalloc((void**)&I.d_vc, I.kv_bytes / 2), "d_vc");
++        mp("batch");
++        // STRATA_NEMO_KV_MIX: comma-separated "fmt[@a-b]" items, fmt = fp16 | fp8, applied in order (later items
++        // win); an item without a range covers every attention layer (ordinals 0..attn_slot-1).  "fp8" alone is
++        // the whole cache in E4M3 (the qwen4 fp8 mix).  A bad spec leaves the fp16 cache.
++        I.kv8_slot.assign((size_t)attn_slot, 0);
++        if (const char* km = std::getenv("STRATA_NEMO_KV_MIX")) {
++            std::string s(km);
++            for (size_t p = 0; p < s.size() && !s.empty();) {
++                size_t q = s.find(',', p);
++                if (q == std::string::npos) q = s.size();
++                std::string item = s.substr(p, q - p);
++                p = q + 1;
++                while (!item.empty() && item.front() == ' ') item.erase(item.begin());
++                const size_t at = item.find('@');
++                const std::string name = at == std::string::npos ? item : item.substr(0, at);
++                if (name != "fp16" && name != "fp8") {
++                    err = "STRATA_NEMO_KV_MIX: bad format '" + name + "'";
++                    return false;
++                }
++                int lo = 0, hi = attn_slot - 1;
++                if (at != std::string::npos) {
++                    const std::string rng = item.substr(at + 1);
++                    const size_t dash = rng.find('-');
++                    try {
++                        lo = std::stoi(dash == std::string::npos ? rng : rng.substr(0, dash));
++                        hi = dash == std::string::npos ? lo : std::stoi(rng.substr(dash + 1));
++                    } catch (...) {
++                        err = "STRATA_NEMO_KV_MIX: bad range '" + rng + "'";
++                        return false;
++                    }
++                }
++                if (lo < 0 || hi > attn_slot - 1 || lo > hi) {
++                    err = "STRATA_NEMO_KV_MIX: range out of 0.." + std::to_string(attn_slot - 1);
++                    return false;
++                }
++                for (int s2 = lo; s2 <= hi; ++s2) I.kv8_slot[(size_t)s2] = name == "fp8" ? 1 : 0;
++            }
++        }
++        I.kv8_n = 0;
++        I.kv16_n = 0;
++        I.kv8_ord.assign((size_t)attn_slot, -1);
++        I.kv16_ord.assign((size_t)attn_slot, -1);
++        for (int s2 = 0; s2 < attn_slot; ++s2) {
++            if (I.kv8_slot[(size_t)s2]) I.kv8_ord[(size_t)s2] = I.kv8_n++;
++            else I.kv16_ord[(size_t)s2] = I.kv16_n++;
++        }
++        I.kv_bytes = (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half) * 2 + (size_t)I.kv8_n * (size_t)I.kv_stride * 2;
++        if (I.kv16_n > 0) {
++            cu(cudaMalloc((void**)&I.d_kc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_kc");
++            cu(cudaMalloc((void**)&I.d_vc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_vc");
++        }
++        if (I.kv8_n > 0) {
++            cu(cudaMalloc((void**)&I.d_kc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_kc8");
++            cu(cudaMalloc((void**)&I.d_vc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_vc8");
++            const size_t sc_bytes = (size_t)I.kv8_n * (size_t)max_ctx * (size_t)kvh0 * sizeof(__half);
++            cu(cudaMalloc((void**)&I.d_ksc, sc_bytes), "d_ksc");
++            cu(cudaMalloc((void**)&I.d_vsc, sc_bytes), "d_vsc");
++            std::fprintf(stderr, "nemotron gpu: KV mix: %d fp8 + %d fp16 attention layers (kv %.1f MiB)\n",
++                         I.kv8_n, I.kv16_n, (double)I.kv_bytes / 1048576.0);
++        }
++        mp("kv");
+ 
+         // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
+         const int64_t conv_dim = (int64_t)g.ssm_inner + 2 * (int64_t)g.ssm_group * (int64_t)g.ssm_state;
+@@ -403,6 +624,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         I.conv_state_per = ((int64_t)g.ssm_conv - 1) * conv_dim;
+         I.ssm_state_per = head_dim * (int64_t)g.ssm_dt_rank * (int64_t)g.ssm_state;
+ 
++        mp("pre-slots");
+         // expert slots from the free VRAM
+         size_t free_b = 0, total_b = 0;
+         cu(cudaMemGetInfo(&free_b, &total_b), "mem info");
+@@ -433,7 +655,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                          if (I.copy_stop) return;
                          job = I.stage_jobs[(size_t)(cur % Impl::kStageJobs)];
                      }
@@ -486,7 +743,7 @@ index a5b10943b..4718f30a3 100644
                      {
                          std::lock_guard<std::mutex> lk(I.copy_mu);
                          I.job_cur[w] = ++cur;
-@@ -450,7 +597,9 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+@@ -450,7 +672,9 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
          }
          I.slot_key.assign((size_t)I.n_slots, -1);
          I.slot_stamp.assign((size_t)I.n_slots, 0);
@@ -497,8 +754,16 @@ index a5b10943b..4718f30a3 100644
          if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
          slots_ = (uint64_t)I.n_slots;
  
+@@ -489,6 +713,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
+         logits_.assign((size_t)g.n_vocab, 0.0f);
+ 
+         // warm the kernels' lazy bits once
++        mp("end");
+         cu(cudaStreamSynchronize(I.st), "sync after init");
+         (void)e;
+         return true;
 diff --git a/engine/src/nemotron/gpu/internal.hpp b/engine/src/nemotron/gpu/internal.hpp
-index 00d6dc8ea..40b75b08a 100644
+index 00d6dc8ea..bb85edfc4 100644
 --- a/engine/src/nemotron/gpu/internal.hpp
 +++ b/engine/src/nemotron/gpu/internal.hpp
 @@ -54,6 +54,11 @@ struct GpuForward::Impl {
@@ -569,7 +834,26 @@ index 00d6dc8ea..40b75b08a 100644
      static constexpr int kStageJobs = 128;   // bounded by the staging ring depth, this only wraps the queue
      StageJob stage_jobs[kStageJobs];
      uint8_t job_armed[kStageJobs] = {};   // STAGE-V2: slot_arm already enqueued this job ring slot's H2D
-@@ -197,6 +223,14 @@ struct GpuForward::Impl {
+@@ -179,6 +205,18 @@ struct GpuForward::Impl {
+ 
+     __half* d_kc = nullptr;   // n_attn * max_ctx * kv_dim
+     __half* d_vc = nullptr;
++    // STRATA_NEMO_KV_MIX (the qwen4 STRATA_Q4_KV_MIX grammar: "fp8", "fp8@0-4,fp16@5"): the fp8 attention slots
++    // live in d_kc8/d_vc8 (E4M3, one byte per value) with a per (position, kv head) fp16 scale = fp16(amax/448);
++    // the fp16 slots stay in d_kc/d_vc.  kv8_ord / kv16_ord map an attn_slot to its own pool index.
++    std::vector<uint8_t> kv8_slot;
++    std::vector<int> kv8_ord;
++    std::vector<int> kv16_ord;
++    int kv8_n = 0;
++    int kv16_n = 0;
++    uint8_t* d_kc8 = nullptr;
++    uint8_t* d_vc8 = nullptr;
++    __half* d_ksc = nullptr;
++    __half* d_vsc = nullptr;
+     __half* d_qh = nullptr;   // n_batch * n_head * head_dim, the half activations for the TC attention
+     __half* d_kpack = nullptr;  // kv head * max_ctx * head_dim: the visible prefix packed for that kernel
+     __half* d_vpack = nullptr;
+@@ -197,6 +235,14 @@ struct GpuForward::Impl {
      std::vector<uint64_t> slot_stamp;
      std::unordered_map<int, int> slot_map;
      uint64_t tick = 0;
@@ -584,7 +868,7 @@ index 00d6dc8ea..40b75b08a 100644
      // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
      // nemotron's native slot_key/slot_map; STRATA_NEMO_LIVE=1 (default 0) switches slot_reserve from the min LRU
      // tick to GlobalPolicy::victim. Async promotion (Policy::submit/poll) is V2 (step 5) - nemotron has no ring yet.
-@@ -273,6 +307,24 @@ struct GpuForward::Impl {
+@@ -273,6 +319,24 @@ struct GpuForward::Impl {
          upload(&p, f->tensor_data(t), (size_t)t.elements() * sizeof(float));
          return reinterpret_cast<float*>(p);
      }
@@ -609,7 +893,7 @@ index 00d6dc8ea..40b75b08a 100644
      // register the tensor's mmap pages for direct H2D DMA (page-aligned span); false if the driver refuses
      bool try_pin(const TensorInfo& t) {
          if (!pin_mmap) return false;
-@@ -356,6 +408,7 @@ struct GpuForward::Impl {
+@@ -356,6 +420,7 @@ struct GpuForward::Impl {
      void mamba(uint64_t il);
      void attn(uint64_t il);
      void moe(uint64_t il);
@@ -617,6 +901,148 @@ index 00d6dc8ea..40b75b08a 100644
      void mamba_batch(uint64_t il, int n);
      void attn_batch(uint64_t il, int n);
      void moe_batch(uint64_t il, int n);
+diff --git a/engine/src/nemotron/gpu/kernels_attn.cuh b/engine/src/nemotron/gpu/kernels_attn.cuh
+index 9f91ae927..3c56fafe0 100644
+--- a/engine/src/nemotron/gpu/kernels_attn.cuh
++++ b/engine/src/nemotron/gpu/kernels_attn.cuh
+@@ -1,5 +1,6 @@
+ // gpu: attention and KV kernels (store, scores/softmax/out, decode split+combine, pack, f32->f16, fa_batched)
+ #pragma once
++#include "strata/kernels/kv_fp8.hpp"
+ 
+ namespace strata::nemotron {
+ namespace {
+@@ -22,6 +23,52 @@ __global__ void k_kv_store_b(const float* k, const float* v, __half* kc, __half*
+     vc[idx] = __float2half(v[idx]);
+ }
+ 
++// E4M3 KV store (STRATA_NEMO_KV_MIX): each kv head's HD values get scale = fp16(amax / 448) and
++// code = kv_fp8_from_f32(x / scale); the scale is rounded to fp16 first so the decode multiplies by it exactly.
++__device__ __forceinline__ void kv8_quant(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc,
++                                          __half* vsc, int idx, int d, int kvh, size_t sc_off, float* sh_k, float* sh_v,
++                                          int nthreads) {
++    sh_k[d] = fabsf(k[idx]);
++    sh_v[d] = fabsf(v[idx]);
++    __syncthreads();
++    for (int off = nthreads >> 1; off > 0; off >>= 1) {
++        if (d < off) {
++            sh_k[d] = fmaxf(sh_k[d], sh_k[d + off]);
++            sh_v[d] = fmaxf(sh_v[d], sh_v[d + off]);
++        }
++        __syncthreads();
++    }
++    const float ks = sh_k[0] > 0.0f ? sh_k[0] / strata::kernels::kKvFp8Max : 1.0f;
++    const float vs = sh_v[0] > 0.0f ? sh_v[0] / strata::kernels::kKvFp8Max : 1.0f;
++    const __half ksh = __float2half(ks);
++    const __half vsh = __float2half(vs);
++    const float ksf = __half2float(ksh);
++    const float vsf = __half2float(vsh);
++    kc[idx] = ksf > 0.0f ? strata::kernels::kv_fp8_from_f32(k[idx] / ksf) : 0;
++    vc[idx] = vsf > 0.0f ? strata::kernels::kv_fp8_from_f32(v[idx] / vsf) : 0;
++    if (d == 0) {
++        ksc[sc_off + kvh] = ksh;
++        vsc[sc_off + kvh] = vsh;
++    }
++}
++
++// one token: grid = (kv heads), block = HD (128)
++__global__ void k_kv_store8(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc, __half* vsc,
++                            int HD) {
++    const int kvh = blockIdx.x;
++    const int d = threadIdx.x;
++    __shared__ float sh_k[128], sh_v[128];
++    kv8_quant(k, v, kc, vc, ksc, vsc, kvh * HD + d, d, kvh, 0, sh_k, sh_v, 128);
++}
++
++// batched: grid = (tokens, kv heads), block = HD (128); the scales are indexed [token][kv head]
++__global__ void k_kv_store8_b(const float* k, const float* v, uint8_t* kc, uint8_t* vc, __half* ksc, __half* vsc,
++                              int kv_dim, int HD) {
++    const int i = blockIdx.x, kvh = blockIdx.y, d = threadIdx.x;
++    __shared__ float sh_k[128], sh_v[128];
++    kv8_quant(k, v, kc, vc, ksc, vsc, i * kv_dim + kvh * HD + d, d, kvh, (size_t)i * gridDim.y, sh_k, sh_v, 128);
++}
++
+ __global__ void k_attn_scores(const float* q, const __half* kc, float* scores, int n_head, int kvh, int klen,
+                               int n_pos, float scale) {
+     const int h = blockIdx.x;
+@@ -217,6 +264,17 @@ __global__ void k_pack_kv(const __half* src, __half* dst, int kv_dim, int HKV, i
+     dst[idx] = src[(size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD + (size_t)d];
+ }
+ 
++// STRATA_NEMO_KV_MIX: the same pack from the E4M3 cache, decoding with the per (position, kv head) fp16 scale
++__global__ void k_pack_kv8(const uint8_t* src, const __half* sc, __half* dst, int kv_dim, int HKV, int HD, int P) {
++    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    const int d = idx % HD;
++    const int j = (idx / HD) % P;
++    const int kvh = idx / (HD * P);
++    if (kvh >= HKV) return;
++    const uint8_t q = src[(size_t)j * (size_t)kv_dim + (size_t)kvh * (size_t)HD + (size_t)d];
++    dst[idx] = __float2half(strata::kernels::kv_fp8_to_f32(q) * __half2float(sc[(size_t)j * (size_t)HKV + kvh]));
++}
++
+ __global__ void k_f32_to_f16(const float* src, __half* dst, int n) {
+     const int i = blockIdx.x * blockDim.x + threadIdx.x;
+     if (i >= n) return;
+diff --git a/engine/src/nemotron/gpu/prefill_layers.cu b/engine/src/nemotron/gpu/prefill_layers.cu
+index 6b8ba4d5f..6b175f406 100644
+--- a/engine/src/nemotron/gpu/prefill_layers.cu
++++ b/engine/src/nemotron/gpu/prefill_layers.cu
+@@ -88,8 +88,15 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
+     const int64_t vlen = (int64_t)g->value_len;
+     const int64_t kvd = kvh * klen;
+     const int64_t qdim = n_head * klen;
+-    __half* kc = d_kc + (size_t)L.attn_slot * (size_t)kv_stride;
+-    __half* vc = d_vc + (size_t)L.attn_slot * (size_t)kv_stride;
++    const int as = (int)L.attn_slot;
++    const bool kv8 = kv8_slot[(size_t)as] != 0;
++    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
++    __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
++    __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
++    uint8_t* kc8 = kv8 ? d_kc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
++    uint8_t* vc8 = kv8 ? d_vc8 + (size_t)ksl * (size_t)kv_stride : nullptr;
++    __half* ksc = kv8 ? d_ksc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
++    __half* vsc = kv8 ? d_vsc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
+ 
+     mmvq_cols(L.aq, d_xqb, d_qb, n);
+     mmvq_cols(L.ak, d_xqb, d_kb, n);
+@@ -111,7 +118,12 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
+             dmp(d_vb, (size_t)n * (size_t)kvd, "attn_v");
+         }
+     }
+-    {
++    if (kv8) {
++        k_kv_store8_b<<<dim3((unsigned)n, (unsigned)kvh), 128, 0, st>>>(d_kb, d_vb, kc8 + (size_t)pos * (size_t)kvd,
++                                                                        vc8 + (size_t)pos * (size_t)kvd,
++                                                                        ksc + (size_t)pos * (size_t)kvh,
++                                                                        vsc + (size_t)pos * (size_t)kvh, (int)kvd, (int)klen);
++    } else {
+         const size_t total = (size_t)n * (size_t)kvd;
+         k_kv_store_b<<<(unsigned)((total + 255) / 256), 256, 0, st>>>(d_kb, d_vb, kc + (size_t)pos * (size_t)kvd,
+                                                                       vc + (size_t)pos * (size_t)kvd, (int)kvd, n);
+@@ -133,8 +145,13 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
+             cu(cudaMalloc((void**)&d_vpack, (size_t)kv_max * (size_t)max_ctx * (size_t)g->value_len * sizeof(__half)), "d_vpack");
+         }
+         if (fa_on) {
+-            k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
+-            k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
++            if (kv8) {
++                k_pack_kv8<<<pg, 256, 0, st>>>(kc8, ksc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
++                k_pack_kv8<<<pg, 256, 0, st>>>(vc8, vsc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
++            } else {
++                k_pack_kv<<<pg, 256, 0, st>>>(kc, d_kpack, (int)kvd, (int)kvh, (int)klen, P);
++                k_pack_kv<<<pg, 256, 0, st>>>(vc, d_vpack, (int)kvd, (int)kvh, (int)vlen, P);
++            }
+             k_f32_to_f16<<<(unsigned)((qelems + 255) / 256), 256, 0, st>>>(d_qb, d_qh, qelems);
+         }
+         static const nemofa::Variant fa_tile = [] {
+@@ -220,6 +237,7 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
+             cu(cudaEventRecord(fa_ev, st), "fa prof ev");
+             fa_pending = true;
+         }
++        if (!ok && kv8) throw std::runtime_error("nemotron gpu: KV fp8 needs the flash-attention prefill path");
+         if (!ok) {
+             // the kernel could not serve this geometry: the per-token path stays as the fallback
+             for (int i = 0; i < n; ++i) {
 diff --git a/engine/src/nemotron/gpu/prefill_moe.cu b/engine/src/nemotron/gpu/prefill_moe.cu
 index d0290e07c..5fff5915e 100644
 --- a/engine/src/nemotron/gpu/prefill_moe.cu

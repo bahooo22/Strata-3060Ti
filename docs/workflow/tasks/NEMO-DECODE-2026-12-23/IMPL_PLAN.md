@@ -46,3 +46,7 @@
     104363 ...; обе последовательности содержат код (needle hit=1); сравнение токенов на 200k SPARSE
     ненадёжно, детерминизм проверяется 4k-тестом и fast32k.
   - LFU без эпохи мог вытеснить слот, только что занятый в этом же слое (hit с малым heat) — эпоха введена.
+
+- оптимизации (24.12): h_cache 6144 (init.cu) и MEM_PROF-точки init; STRATA_NEMO_KV_MIX (init.cu разбор и
+  пулы; kernels_attn.cuh kv8_quant/k_kv_store8/k_kv_store8_b/k_pack_kv8; fa.cuh Args.K8/V8/KSc/VSc и fp8-загрузка
+  K/V; decode.cu attn() выбор пула; prefill_layers.cu attn_batch).

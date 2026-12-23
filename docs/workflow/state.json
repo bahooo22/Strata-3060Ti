@@ -11247,9 +11247,9 @@
         "TASK_IDEA": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/TASK_IDEA.md",
           "author": "A",
-          "sha256": "0957e4ae5a30aecc241eeea9ad18ba42fdc5a1710c569a81e4139c1f6f1f7607",
+          "sha256": "5d24cca5279b70b6ca2f1f8b46bac4c5617366e40f27fb704a9ad7ea84e05ea7",
           "status": null,
-          "recordedAt": "2026-12-23T18:22:17+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "IDEA": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/idea.json",
@@ -11268,9 +11268,9 @@
         "IMPL_PLAN": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/IMPL_PLAN.md",
           "author": "H",
-          "sha256": "61a6fb6bfbbbfac17b685e2f86cd6251081e78303a9cebec6e10d2100df14049",
+          "sha256": "6af993a00ed7647207415bea2c33567447676151cd1ec9516c9e8185a17c25fc",
           "status": null,
-          "recordedAt": "2026-12-23T18:09:23+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "ALGORITHM": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/algorithm.json",
@@ -11289,16 +11289,16 @@
         "PATCH": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/PATCH.diff",
           "author": "H",
-          "sha256": "0d3656f27d17c6af6601d9ee24bbdd2af9c962126e48515127b42dd03c389953",
+          "sha256": "d26f197e902e982c58db80b41de0a4d3b79fc73e7335571d8cc1c879ed3c8556",
           "status": null,
-          "recordedAt": "2026-12-23T18:09:23+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/DOC_IMPL.md",
           "author": "H",
-          "sha256": "aeb09978cfe1b80f5c6872a5a3299e9888413e36c2453c6e1d6bc8a83c99f409",
+          "sha256": "ac6d3bf77db95c723d900870ded8495f02ea0eec9f61e1ec36f479d1e4ae1d23",
           "status": null,
-          "recordedAt": "2026-12-23T18:09:23+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FAST_RUN_REPORT.md",
@@ -11310,16 +11310,16 @@
         "REVIEW_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/REVIEW_REPORT.md",
           "author": "N",
-          "sha256": "083c604618ab29e48fa67e083b78d3c510bc8fdbab53ec8f2d61633a74b16456",
+          "sha256": "27ae3c54ae79c41f9f685a160a1a28e68c9bc0f440f95692e83f416d5ececf64",
           "status": "CODE_APPROVED",
-          "recordedAt": "2026-12-23T18:22:18+00:00"
+          "recordedAt": "2026-12-23T18:55:21+00:00"
         },
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/FULL_RUN_REPORT.md",
           "author": "A",
-          "sha256": "147c2a4cb8f22826abc2e1dc117c7dc6336b5877158abdbbfb1860c87cf9455e",
+          "sha256": "0ff99594686def615a9887e3d456b3ca31422c9c762ef373eb77c3ba02fbb410",
           "status": null,
-          "recordedAt": "2026-12-23T18:22:17+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "INTEGRATION_REPORT": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/INTEGRATION_REPORT.md",
@@ -11331,16 +11331,16 @@
         "UPSTREAM_PR_CHECK": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/UPSTREAM_PR_CHECK.md",
           "author": "A",
-          "sha256": "c87cd516e08636debc55fad7aa78803265b9db40f9ec622106d0fb386575514c",
+          "sha256": "f7f32bea7e2502c8935994ef65322d93954ac5976ad324bef7e44d68d95329bc",
           "status": "pass",
-          "recordedAt": "2026-12-23T18:22:17+00:00"
+          "recordedAt": "2026-12-23T18:55:20+00:00"
         },
         "DECISION_RECORD": {
           "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/DECISION_RECORD.md",
           "author": "A",
-          "sha256": "762f27de95a3b76eb49bfbab2a3854e055fbd59b22a26d1a3dfeaa852fb41666",
+          "sha256": "408c6f15877a5786227079eb54876071a8d1009429b89b1c277994324d97e6bd",
           "status": null,
-          "recordedAt": "2026-12-23T18:22:17+00:00"
+          "recordedAt": "2026-12-23T18:55:21+00:00"
         }
       },
       "metrics": {
@@ -11432,19 +11432,19 @@
           "decision": "progress"
         },
         "200k": {
-          "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
+          "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; STRATA_NEMO_KV_MIX=fp8; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD f42929d5a)",
           "baseline": {
             "window": "200k",
-            "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD 11fe14fe1)",
-            "note": "до W-NEMO-DECODE (main 151856434): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
+            "profile": "ThinkingCap nemotron IQ4_XS; окно 200k; promptneedle-start 196158 ids (w4-f16lo/promptneedle-start.txt); max-ctx 200704; STRATA_NEMO_SPARSE=32; STRATA_NEMO_KV_MIX=fp8; max-new 20; greedy; vram-frac 0.96; STRATA_NEMOTRON_MOE_PROF=1; STRATA_NEMOTRON_STEP_PROF=1; exe F:/tmp/build-w13-up/strata.exe (HEAD f42929d5a)",
+            "note": "до W-NEMO-DECODE (main 58cb374ea): tg 11-13.5 (85-90 мс/шаг: attn 4.0, mamba 6.8, moe 70-75; misses 68-122 мс = 40-108 промахов x ~1.05-1.1 мс; LRU 787-794 слота; resize_batch терял слоты); pp 1407-1421"
           },
           "runs": [
             {
               "window": "200k",
               "rc": 0,
               "gen_count": 20,
-              "gen_sha256": "ecbba183a61d12d48796b54e5874d6b373bdb3fddff5d2f65269eb895340aa69",
-              "gen_first10": [
+              "gen_sha256": "541205c553bd4c59546ae9ab49b5354fd373d64478051c6541bd1c25217aaebf",
+              "gen_first12": [
                 104363,
                 47639,
                 1263,
@@ -11454,101 +11454,85 @@
                 1051,
                 1049,
                 1055,
-                11
+                1046,
+                11,
+                1010
               ],
               "prompt_tokens": 196158,
-              "prompt_ms": 138440,
-              "pp_tok_s": 1416.9,
-              "step_median_ms": 79.91,
-              "step_mean_ms": 81.23,
-              "step_min_ms": 52.02,
-              "step_max_ms": 138.66,
+              "prompt_ms": 138180,
+              "pp_tok_s": 1419.6,
+              "step_median_ms": 69.85,
+              "step_mean_ms": 76.11,
+              "step_min_ms": 54.18,
+              "step_max_ms": 129.58,
               "step_ms": [
-                138.66,
-                101.22,
-                84.0,
-                74.62,
-                86.72,
-                90.26,
-                79.91,
-                66.61,
-                67.05,
-                91.18,
-                105.54,
-                69.37,
-                66.55,
-                69.91,
-                52.02,
-                67.79,
-                60.33,
-                83.94,
-                87.78
+                129.58,
+                92.64,
+                76.18,
+                65.77,
+                80.86,
+                83.05,
+                67.01,
+                59.24,
+                54.18,
+                74.27,
+                97.66,
+                96.89,
+                68.15,
+                69.85,
+                62.9,
+                65.86,
+                70.5,
+                62.08,
+                69.48
               ],
-              "slots": 787,
-              "miss_ms_per_miss": [
-                1.03,
-                0.97,
-                0.99,
-                0.9,
-                0.97,
-                0.97,
-                1.01,
-                0.91,
-                0.97,
-                0.93,
-                1.06,
-                0.97,
-                0.91,
-                0.88,
-                0.76,
-                0.93,
-                0.82,
-                1.21,
-                0.93
-              ],
+              "slots": 891,
+              "kv_mib": 588.0,
+              "kv_fp8_layers": 6,
+              "hc_gib": 6.0,
               "hits_per_step": [
-                18,
-                60,
+                26,
+                64,
                 80,
+                92,
                 84,
-                76,
-                72,
-                84,
-                94,
+                78,
                 97,
-                72,
-                63,
-                96,
-                96,
-                88,
-                103,
-                96,
+                102,
+                110,
+                91,
+                69,
+                70,
                 95,
-                73,
-                73
+                93,
+                102,
+                98,
+                94,
+                102,
+                93
               ],
-              "pinned_hit_per_step": [
-                30,
-                21,
-                13,
-                16,
-                11,
-                14,
-                8,
-                10,
-                2,
-                9,
-                7,
-                4,
-                12,
-                17,
-                18,
-                15,
-                19,
-                22,
-                20
+              "miss_per_step": [
+                112,
+                74,
+                58,
+                46,
+                54,
+                60,
+                41,
+                36,
+                28,
+                47,
+                69,
+                68,
+                43,
+                45,
+                36,
+                40,
+                44,
+                36,
+                45
               ],
-              "note": "build23 (LFU+эпоха); плотный прогон SPARSE=0 того же билда: 981.4 tok/s, gen_first10 те же 104363 47639 1263 ...; 16k SPARSE=32 == dense"
+              "note": "build26 (f42929d5a): KV mix fp8 (588 МиБ вместо 1176), slots 891 (+104), h_cache 6 ГиБ; 32k fast fp8 == fp16 бит-в-бит (da281414); 4k-тест fp8 == fp16 бит-в-бит"
             }
           ],
           "decision": "progress"
@@ -11579,7 +11563,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T18:08:28+00:00",
-      "updatedAt": "2026-12-23T18:22:18+00:00"
+      "updatedAt": "2026-12-23T18:55:21+00:00"
     }
   }
 }
