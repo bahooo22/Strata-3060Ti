@@ -1,0 +1,79 @@
+{
+ "taskId": "SERVE-BATCH-2026-12-23",
+ "metrics": {
+  "32k": {
+   "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23)",
+   "baseline": {
+    "window": "32k",
+    "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23)",
+    "source": "W11 NEMO-REUSE fast32k (nemo-reuse-1221)",
+    "pp_tok_s_median": 1282.1,
+    "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+   },
+   "runs": [
+    {
+     "window": "32k",
+     "side": "off",
+     "run": 1,
+     "rc": 0,
+     "pp_tok_s": 1292.5,
+     "prompt_total_s": 24.76,
+     "tg_step_median_s": 0.02,
+     "gen_count": 64,
+     "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+    },
+    {
+     "window": "32k",
+     "side": "off",
+     "run": 2,
+     "rc": 0,
+     "pp_tok_s": 1291.1,
+     "prompt_total_s": 24.79,
+     "tg_step_median_s": 0.02,
+     "gen_count": 64,
+     "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+    },
+    {
+     "window": "32k",
+     "side": "off",
+     "run": 3,
+     "rc": 0,
+     "pp_tok_s": 1290.9,
+     "prompt_total_s": 24.79,
+     "tg_step_median_s": 0.02,
+     "gen_count": 64,
+     "gen_sha256": "da2814149402d02a0fc4a998ed145998ac929a591a34e993fc291bad90042e02"
+    }
+   ],
+   "decision": "pass"
+  },
+  "160k": {
+   "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23); 160k full",
+   "baseline": {
+    "window": "160k",
+    "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23); 160k full"
+   },
+   "runs": [
+    {
+     "window": "160k",
+     "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da281414… 3/3 == якорь W11/W14); W15 патч только в engine/src/nemotron/serve/serve.cpp (--serve полный перечит, kServePromptBatch=1024); дефолтный CLI-путь не меняется; serve-проба 8000 ids: OFF 339.1 s -> ON 23.41 s (14.5x), gen-ids OFF==ON"
+    }
+   ],
+   "decision": "progress"
+  },
+  "200k": {
+   "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23); 200k full",
+   "baseline": {
+    "window": "200k",
+    "profile": "ThinkingCap nemotron IQ4_XS; max-ctx 32768; prompt 32000 token-id (w1-lcm/prompt32k.txt); max-new 64; greedy; exe F:/tmp/build-w15-sb/strata.exe (ветка task/SERVE-BATCH-2026-12-23); 200k full"
+   },
+   "runs": [
+    {
+     "window": "200k",
+     "source": "full not run: default path unchanged — fast-32k bit-exact (gen sha256 da281414… 3/3 == якорь W11/W14); W15 патч только в engine/src/nemotron/serve/serve.cpp (--serve полный перечит, kServePromptBatch=1024); дефолтный CLI-путь не меняется; serve-проба 8000 ids: OFF 339.1 s -> ON 23.41 s (14.5x), gen-ids OFF==ON"
+    }
+   ],
+   "decision": "progress"
+  }
+ }
+}
