@@ -14,6 +14,7 @@
 
 #include "strata/core/q4s_header.hpp"
 #include "strata/kernels/q4s_expert.hpp"
+#include "strata/kernels/q4s_swapab.hpp"
 #include "q4_moe_cpu.hpp"
 
 #include <cuda_runtime.h>
@@ -553,6 +554,121 @@ bool test_prefill(cudaStream_t stream) {
 
 }  // namespace
 
+// 5. q4s_swapab_grouped (ported monomoe_swapab, B-side Q4S blobs): weighted routed MoE vs CPU reference.
+bool test_swapab(cudaStream_t stream) {
+#if defined(STRATA_USE_HIP) || defined(__HIPCC__)
+    std::printf("SKIP [5/5] q4s_swapab: CUDA-only port\n");
+    return true;
+#else
+    constexpr int D = 2048;
+    constexpr int I = 512;
+    constexpr int M = 4;
+    constexpr int TOPK = 4;
+    constexpr int NEXP = 10;
+    SplitMix64 rng(0x5AAB000000000005ull);
+
+    std::vector<SynthExpert> experts;
+    experts.reserve(NEXP);
+    for (int c = 1; c <= 8; ++c)
+        experts.push_back(make_expert(D, I, c, (c % 8) + 1, true, c - 1, rng));
+    experts.push_back(make_expert(D, I, 4, 6, false, 8, rng));
+    experts.push_back(make_expert(D, I, 1, 8, false, 9, rng));
+
+    std::vector<uint8_t*> dev_blobs(NEXP, nullptr);
+    for (int i = 0; i < NEXP; ++i) {
+        CU_CHECK(cudaMalloc(&dev_blobs[i], experts[i].gpu_blob.size()));
+        CU_CHECK(cudaMemcpy(dev_blobs[i], experts[i].gpu_blob.data(), experts[i].gpu_blob.size(), cudaMemcpyHostToDevice));
+    }
+    std::vector<unsigned long long> h_blob_ptr(NEXP);
+    for (int i = 0; i < NEXP; ++i) h_blob_ptr[i] = reinterpret_cast<unsigned long long>(dev_blobs[i]);
+    unsigned long long* d_blob_ptr = nullptr;
+    CU_CHECK(cudaMalloc(&d_blob_ptr, NEXP * sizeof(unsigned long long)));
+    CU_CHECK(cudaMemcpy(d_blob_ptr, h_blob_ptr.data(), NEXP * sizeof(unsigned long long), cudaMemcpyHostToDevice));
+
+    std::vector<int32_t> h_ids((size_t) M * TOPK);
+    std::vector<float> h_rw((size_t) M * TOPK);
+    for (int t = 0; t < M; ++t)
+        for (int k = 0; k < TOPK; ++k) {
+            h_ids[(size_t) t * TOPK + k] = (t * TOPK + k) % NEXP;
+            h_rw[(size_t) t * TOPK + k] = rng.next_f32(0.25f, 1.0f);
+        }
+    int32_t* d_ids = nullptr;
+    float* d_rw = nullptr;
+    CU_CHECK(cudaMalloc(&d_ids, h_ids.size() * sizeof(int32_t)));
+    CU_CHECK(cudaMalloc(&d_rw, h_rw.size() * sizeof(float)));
+    CU_CHECK(cudaMemcpy(d_ids, h_ids.data(), h_ids.size() * sizeof(int32_t), cudaMemcpyHostToDevice));
+    CU_CHECK(cudaMemcpy(d_rw, h_rw.data(), h_rw.size() * sizeof(float), cudaMemcpyHostToDevice));
+
+    std::vector<float> hx((size_t) M * D);
+    for (float& v : hx) v = rng.next_f32(-1.5f, 1.5f);
+    float *d_x = nullptr, *d_xr = nullptr, *d_y = nullptr;
+    CU_CHECK(cudaMalloc(&d_x, hx.size() * sizeof(float)));
+    CU_CHECK(cudaMalloc(&d_xr, hx.size() * sizeof(float)));
+    CU_CHECK(cudaMalloc(&d_y, (size_t) M * D * sizeof(float)));
+    CU_CHECK(cudaMemcpy(d_x, hx.data(), hx.size() * sizeof(float), cudaMemcpyHostToDevice));
+    strata::kernels::q4s_fwht128(d_x, d_xr, M, D, stream);
+
+#ifdef _WIN32
+    _putenv_s("STRATA_Q4S_SWAPAB", "1");
+#else
+    setenv("STRATA_Q4S_SWAPAB", "1", 1);
+#endif
+
+    bool ok = true;
+    for (int tier = 0; tier < 2; ++tier) {
+#ifdef _WIN32
+        _putenv_s("STRATA_Q4S_SWAPAB_EXACT", tier == 0 ? "1" : "0");
+#else
+        setenv("STRATA_Q4S_SWAPAB_EXACT", tier == 0 ? "1" : "0", 1);
+#endif
+        CU_CHECK(cudaMemsetAsync(d_y, 0, (size_t) M * D * sizeof(float), stream));
+        const bool ran = strata::kernels::q4s_swapab_grouped(d_blob_ptr, nullptr, NEXP, d_ids, d_rw, d_xr,
+                                                             M, TOPK, D, I, NEXP, d_y, 0, stream);
+        if (!ran) {
+            std::fprintf(stderr, "FAIL q4s_swapab_grouped returned false (tier=%s)\n", tier == 0 ? "exact" : "fast");
+            return false;
+        }
+        CU_CHECK(cudaStreamSynchronize(stream));
+        std::vector<float> hy((size_t) M * D);
+        CU_CHECK(cudaMemcpy(hy.data(), d_y, hy.size() * sizeof(float), cudaMemcpyDeviceToHost));
+
+        std::vector<float> hxr((size_t) M * D);
+        for (int t = 0; t < M; ++t)
+            strata::q4lite::cpu::fwht128(hx.data() + (size_t) t * D, hxr.data() + (size_t) t * D, D);
+        std::vector<float> ref_row(D), acc(D);
+        double max_abs = 0.0, max_rel = 0.0, max_ref = 0.0;
+        double l2_diff = 0.0, l2_ref = 0.0;
+        int worst_t = -1, worst_d = -1;
+        for (int t = 0; t < M; ++t) {
+            std::fill(acc.begin(), acc.end(), 0.0f);
+            for (int k = 0; k < TOPK; ++k) {
+                const int e = h_ids[(size_t) t * TOPK + k];
+                strata::q4lite::cpu::expert_forward(experts[e].cpu_slab, D, I, hxr.data() + (size_t) t * D, 0.0f, false, false, ref_row.data());
+                for (int d = 0; d < D; ++d) acc[d] += h_rw[(size_t) t * TOPK + k] * ref_row[d];
+            }
+            for (int d = 0; d < D; ++d) {
+                const double got = hy[(size_t) t * D + d];
+                const double ref = acc[d];
+                const double ad = std::fabs(got - ref);
+                const double ar = ad / (std::fabs(ref) + 1e-6);
+                l2_diff += ad * ad;
+                l2_ref += ref * ref;
+                if (std::fabs(ref) > max_ref) max_ref = std::fabs(ref);
+                if (ad > max_abs) max_abs = ad;
+                if (ar > max_rel) { max_rel = ar; worst_t = t; worst_d = d; }
+            }
+        }
+        const double rel_l2 = (l2_ref > 0.0) ? std::sqrt(l2_diff / l2_ref) : std::sqrt(l2_diff);
+        const double tol_rel = (tier == 0) ? 1e-4 : 1e-3;
+        const bool pass = rel_l2 <= tol_rel;
+        std::printf("%s [5/5] q4s_swapab %s (M=%d top_k=%d n_exp=%d): rel_l2=%.3e max_abs=%.3e max_ref=%.3e max_rel=%.3e (worst t=%d d=%d)\n",
+                    pass ? "PASS" : "FAIL", tier == 0 ? "exact" : "fast", M, TOPK, NEXP, rel_l2, max_abs, max_ref, max_rel, worst_t, worst_d);
+        ok = ok && pass;
+    }
+    return ok;
+#endif
+}
+
 int main() {
     int ndev = 0;
     const cudaError_t e = cudaGetDeviceCount(&ndev);
@@ -573,6 +689,7 @@ int main() {
     ok = ok && test_fwht128(stream);
     ok = ok && test_grouped_and_graph(stream);
     ok = ok && test_prefill(stream);
+    ok = ok && test_swapab(stream);
 
     CU_CHECK(cudaStreamDestroy(stream));
     return ok ? 0 : 1;

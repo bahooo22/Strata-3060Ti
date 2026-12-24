@@ -62,6 +62,7 @@
 #include "strata/core/q4s_header.hpp"
 #include "strata/kernels/iq_kernels.hpp"
 #include "strata/kernels/q4s_expert.hpp"
+#include "strata/kernels/q4s_swapab.hpp"
 #else
 #include "strata/kernels/iq_kernels.hpp"
 #endif
@@ -2487,6 +2488,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
 #endif
     bool sg_gated_[2] = {false, false};   // per group: the combine applies the shared gate
     bool moe_ac_done_[2] = {false, false}; // per group: R9700 fused atomic combine into bo_
+    bool swapab_done_[2] = {false, false}; // per group: q4s_swapab wrote the routed combine into bo_ (add shared later)
 #if defined(STRATA_Q4_OPT) && !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
     struct Sh9State {
         bool active = false;
@@ -4665,6 +4667,7 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
         bool sg_ready = false;
         bool rsh_coop_done = false;
         moe_ac_done_[grp] = false;
+        swapab_done_[grp] = false;
 #ifdef STRATA_Q4_OPT
         bool plan_fused = false;
 #if defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906)
@@ -5236,6 +5239,23 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
                     if (!ac_ran) { err = "verify: moe_ac_done refused"; return false; }
                 }
 #endif
+#if defined(STRATA_HAVE_Q4S) && !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+                if (!ac_ran && strata::kernels::q4s_swapab_on() && lay.native && n >= 1 && n <= 8 && K <= 8 &&
+                    !sg_gated_[grp]) {
+                    const auto& f = lay.fmt[(size_t) l];
+                    if (f.gu_type == strata::core::kNativeTypeQ4s && f.d_type == strata::core::kNativeTypeQ4s &&
+                        (int) f.n_embd == N && f.n_ff > 0 && f.n_embd <= 2048 && f.n_ff <= 512 &&
+                        (int) g.n_expert >= 1 && (int) g.n_expert <= 256) {
+                        if (strata::kernels::q4s_swapab_grouped(p_ptr, p_counts, (int) cap, ids_ + tb * K, w_ + tb * K,
+                                                                nat_xr_ + (size_t) tb * N, (int) n, (int) K, (int) N,
+                                                                (int) f.n_ff, (int) g.n_expert, bo_ + tb * N, -1, cs)) {
+                            moe_ac_done_[grp] = true;   // combine skipped; shared added after the join below
+                            swapab_done_[grp] = true;
+                            ac_ran = true;
+                        }
+                    }
+                }
+#endif
                 if (!ac_ran) grouped(p_ptr, p_start, p_counts, 0, parts_out, true);
             }
             stamp(l, 20, grp);
@@ -5437,6 +5457,11 @@ bool Verifier::record_window(int T, cudaStream_t cs, std::string& err) {
             sh_stream_on() && !prof_on_ && sh_cs_ != nullptr && ev_fork_ != nullptr && ev_join_ != nullptr) {
             cudaStreamWaitEvent(cs, ev_join_, 0);
         }
+#if defined(STRATA_HAVE_Q4S) && !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
+        if (swapab_done_[grp]) {   // q4s_swapab wrote the routed combine into bo_; add the shared expert (join waited above)
+            strata::kernels::q4s_swapab_add_shared(bo_ + tb * N, shared_ + tb * N, (int) n, (int) N, cs);
+        }
+#endif
 #if defined(STRATA_Q4_OPT) && !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL)
         sh9_[grp] = {};
 #endif

@@ -114,7 +114,7 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
                           src/ngram/ple_reader.cpp
                           src/platform/direct_file.cpp)
   if(STRATA_HAVE_Q4S_BUILD)   # the Qwen4 .strata (Q4S) experts' kernels: the q4_lite shape only (cmake/strata_geometry.cmake)
-    target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s/q4s_expert.cu)
+    target_sources(strata_kernels PRIVATE src/kernels/cuda/q4s/q4s_expert.cu src/kernels/cuda/q4s/q4s_swapab.cu)
   endif()
   if(STRATA_ENABLE_HIP)
     target_sources(strata_kernels PRIVATE
