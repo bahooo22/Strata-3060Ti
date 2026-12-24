@@ -1,30 +1,153 @@
 {
   "taskId": "W13-UPSTREAM-2026-12-23",
-  "status": "PENDING",
+  "status": "PASS",
   "before": {
-    "branches": [],
-    "worktrees": []
+    "branches": [
+      "backup/nemotron-before-msgfix",
+      "backup/pre-msgfix-1224",
+      "main",
+      "sync/alesha-mistral5-nano",
+      "sync/upstream-v0234",
+      "task/F16LO-2026-12-21",
+      "task/KVDTYPE-2026-12-20",
+      "task/LAYOUT-2026-12-19",
+      "task/LCM-2026-12-20",
+      "task/LIVECACHE-2026-12-20",
+      "task/MTP-FLOOR-2026-12-22",
+      "task/NEMO-RESUME-2026-12-21",
+      "task/NEMO-REUSE-2026-12-21",
+      "task/NEMOTRON-2026-12-17",
+      "task/Q36-F16LO-2026-12-21",
+      "task/Q4-MONOMOE-2026-12-22",
+      "task/S1-KV-2026-12-22",
+      "task/S3-ADAPTERS-2026-12-20",
+      "task/S3-ADAPTERS2-2026-12-20",
+      "task/S3-ADAPTERS3-2026-12-20",
+      "task/S3-BLOCKPOOL-2026-12-20",
+      "task/S3-BLOCKSTATS-2026-12-20",
+      "task/S3-INKLING2-2026-12-20",
+      "task/S3-LEFT-2026-12-21",
+      "task/S3-LIVEPOLICY-2026-12-20",
+      "task/S3-Q4LITE-2026-12-20",
+      "task/S3-QWEN35-2026-12-20",
+      "task/S4-CONTOURS-2026-12-20",
+      "task/S4-INDEXER-2026-12-20",
+      "task/SERVE-BATCH-2026-12-23",
+      "task/SPARSE-NEMO-2026-12-22",
+      "task/SPEED-DE-2026-12-21",
+      "task/STAGE-V2-2026-12-21",
+      "task/STARTHERE-2026-12-20",
+      "task/SYCL-TIERS-2026-12-22",
+      "task/W13-UPSTREAM-2026-12-23",
+      "task/W16-UPSTREAM2-2026-12-23",
+      "task/W17-Q35PORT-2026-12-23",
+      "task/ling32-avx2-1220",
+      "task/nemo-merge-1220",
+      "task/sk-tiers-1220"
+    ],
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine",
+      "C:/Projects/Strata-3060Ti/tmp/wt-base-0108",
+      "C:/Projects/Strata-3060Ti/tmp/wt-layout-1219",
+      "C:/Projects/Strata-3060Ti/tmp/wt-livecache-1220",
+      "C:/Projects/Strata-3060Ti/tmp/wt-merge-1218",
+      "C:/Projects/Strata-3060Ti/tmp/wt-nemo-1220",
+      "C:/Projects/Strata-3060Ti/tmp/wt-nemotron-1217",
+      "C:/Projects/Strata-3060Ti/tmp/wt-q4mono-1222",
+      "C:/Projects/Strata-3060Ti/tmp/wt-triage-head",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w13-up-1223",
+      "F:/tmp/wt-alesha-1219"
+    ]
   },
   "after": {
-    "branches": [],
-    "worktrees": []
+    "branches": [
+      "main",
+      "task/W13-UPSTREAM-2026-12-23",
+      "task/W16-UPSTREAM2-2026-12-23",
+      "task/W17-Q35PORT-2026-12-23"
+    ],
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine"
+    ]
   },
-  "deletedBranches": [],
-  "removedWorktrees": [],
+  "deletedBranches": [
+    "backup/nemotron-before-msgfix",
+    "backup/pre-msgfix-1224",
+    "sync/alesha-mistral5-nano",
+    "sync/upstream-v0234",
+    "task/F16LO-2026-12-21",
+    "task/KVDTYPE-2026-12-20",
+    "task/LAYOUT-2026-12-19",
+    "task/LCM-2026-12-20",
+    "task/LIVECACHE-2026-12-20",
+    "task/MTP-FLOOR-2026-12-22",
+    "task/NEMO-RESUME-2026-12-21",
+    "task/NEMO-REUSE-2026-12-21",
+    "task/NEMOTRON-2026-12-17",
+    "task/Q36-F16LO-2026-12-21",
+    "task/Q4-MONOMOE-2026-12-22",
+    "task/S1-KV-2026-12-22",
+    "task/S3-ADAPTERS-2026-12-20",
+    "task/S3-ADAPTERS2-2026-12-20",
+    "task/S3-ADAPTERS3-2026-12-20",
+    "task/S3-BLOCKPOOL-2026-12-20",
+    "task/S3-BLOCKSTATS-2026-12-20",
+    "task/S3-INKLING2-2026-12-20",
+    "task/S3-LEFT-2026-12-21",
+    "task/S3-LIVEPOLICY-2026-12-20",
+    "task/S3-Q4LITE-2026-12-20",
+    "task/S3-QWEN35-2026-12-20",
+    "task/S4-CONTOURS-2026-12-20",
+    "task/S4-INDEXER-2026-12-20",
+    "task/SERVE-BATCH-2026-12-23",
+    "task/SPARSE-NEMO-2026-12-22",
+    "task/SPEED-DE-2026-12-21",
+    "task/STAGE-V2-2026-12-21",
+    "task/STARTHERE-2026-12-20",
+    "task/SYCL-TIERS-2026-12-22",
+    "task/ling32-avx2-1220",
+    "task/nemo-merge-1220",
+    "task/sk-tiers-1220"
+  ],
+  "removedWorktrees": [
+    "C:/Projects/Strata-3060Ti/tmp/wt-base-0108",
+    "C:/Projects/Strata-3060Ti/tmp/wt-layout-1219",
+    "C:/Projects/Strata-3060Ti/tmp/wt-livecache-1220",
+    "C:/Projects/Strata-3060Ti/tmp/wt-merge-1218",
+    "C:/Projects/Strata-3060Ti/tmp/wt-nemo-1220",
+    "C:/Projects/Strata-3060Ti/tmp/wt-nemotron-1217",
+    "C:/Projects/Strata-3060Ti/tmp/wt-q4mono-1222",
+    "C:/Projects/Strata-3060Ti/tmp/wt-triage-head",
+    "C:/Projects/Strata-3060Ti/tmp/wt-w13-up-1223",
+    "F:/tmp/wt-alesha-1219"
+  ],
   "keptBranches": [
     "main",
-    "task/W13-UPSTREAM-2026-12-23"
+    "task/W13-UPSTREAM-2026-12-23",
+    "task/W16-UPSTREAM2-2026-12-23",
+    "task/W17-Q35PORT-2026-12-23"
   ],
   "toolsDocsOnly": [],
-  "bundleVerify": "PENDING",
-  "zipCrc": "PENDING",
+  "bundleVerify": "PASS",
+  "zipCrc": "not_run",
   "dirtyWorktrees": [],
   "remoteMutated": false,
   "postState": {
     "branches": [
       "main",
-      "task/W13-UPSTREAM-2026-12-23"
+      "task/W13-UPSTREAM-2026-12-23",
+      "task/W16-UPSTREAM2-2026-12-23",
+      "task/W17-Q35PORT-2026-12-23"
     ],
-    "worktrees": []
-  }
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine"
+    ]
+  },
+  "notes": [
+    "Уборка 24.12 (разрешение хозяина «уборку разрешаю»): удалены все task-worktree (10 шт., dirty=0; wt-w13-up-1223 снят с --force — его правки Q4-MONOMOE уже в main 661dfa909) и 37 локальных веток кроме main и трёх task-веток MERGED-задач (task/W13-UPSTREAM-2026-12-23 -> b6c590a63, task/W16-UPSTREAM2-2026-12-23 -> e7862a0ff, task/W17-Q35PORT-2026-12-23 -> f295ad9ac).",
+    "bundleVerify=PASS: проверены git bundle verify — premsgfix-1224.bundle (wf-nemo-decode), mtpfloor-w8-task.bundle (mtpfloor-1222/cleanup), speed-de-w5-task.bundle (speed-de-1221/cleanup); созданы и проверены тонкие bundle для удалённых невлитых веток: glm/2026-12-24_session/w18-q4mono/cleanup/q4monoe-task.bundle (task/Q4-MONOMOE-2026-12-22, --not 66d240b46, 39831 Б) и nemotron-before-msgfix.bundle (backup/nemotron-before-msgfix, --not main, 22934 Б).",
+    "zipCrc=not_run: архив не создавался, dirtyWorktrees пуст (все удалённые worktree были чистыми; правки wt-w13-up-1223 закоммичены в main до удаления).",
+    "remoteMutated=false: remote-ветки, origin и upstream не менялись; инвентари — glm/2026-12-24_session/w18-q4mono/cleanup/cleanup-before-final.txt и cleanup-after.txt.",
+    "toolsDocsOnly=[]: tools/docs-only исключений нет."
+  ]
 }

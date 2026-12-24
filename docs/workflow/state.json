@@ -11010,7 +11010,7 @@
     },
     "W13-UPSTREAM-2026-12-23": {
       "taskId": "W13-UPSTREAM-2026-12-23",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "29e3d914ee2ededeb4bac91ec55c44aebb6b5b23",
       "branch": "task/W13-UPSTREAM-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11112,6 +11112,13 @@
           "sha256": "07b669f955084d6ca65fb5ae82ec86ef4076b9c6b7a70b7e3cfdd8bb093fa2b0",
           "status": null,
           "recordedAt": "2026-12-23T09:09:36+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/W13-UPSTREAM-2026-12-23/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "d4c006c8193ba734195c23ffd239e66405598a8aea1a8d72534f3aa8b2a33e17",
+          "status": "PASS",
+          "recordedAt": "2026-12-24T03:03:08+00:00"
         }
       },
       "metrics": {
@@ -11235,11 +11242,11 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T05:51:04+00:00",
-      "updatedAt": "2026-12-23T09:10:53+00:00"
+      "updatedAt": "2026-12-24T03:03:09+00:00"
     },
     "NEMO-DECODE-2026-12-23": {
       "taskId": "NEMO-DECODE-2026-12-23",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "151856434fc9617e7ec1b5a1cb7d765a5ed29a79",
       "branch": "task/W13-UPSTREAM-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11341,6 +11348,13 @@
           "sha256": "408c6f15877a5786227079eb54876071a8d1009429b89b1c277994324d97e6bd",
           "status": null,
           "recordedAt": "2026-12-23T18:55:21+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/NEMO-DECODE-2026-12-23/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "0dcab644e42a9c1609abc3d7152cc0839da26a7a977466dad1ae75f3aba2a589",
+          "status": "PASS",
+          "recordedAt": "2026-12-24T03:03:09+00:00"
         }
       },
       "metrics": {
@@ -11563,11 +11577,11 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T18:08:28+00:00",
-      "updatedAt": "2026-12-23T18:55:21+00:00"
+      "updatedAt": "2026-12-24T03:03:09+00:00"
     },
     "W16-UPSTREAM2-2026-12-23": {
       "taskId": "W16-UPSTREAM2-2026-12-23",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "5cfbec88fa374c2b624f0d8ff7830da807563a63",
       "branch": "task/W16-UPSTREAM2-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11669,6 +11683,13 @@
           "sha256": "6847f3cc49a9083e2ab984c8d91ab3235445242f05ed27a50c19a75659dccdec",
           "status": "CODE_APPROVED",
           "recordedAt": "2026-12-23T21:40:56+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/W16-UPSTREAM2-2026-12-23/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "8579a9e2f648225b67bf260d38369fc84af41ed4a03018ecde52779a08492107",
+          "status": "PASS",
+          "recordedAt": "2026-12-24T03:03:09+00:00"
         }
       },
       "metrics": {
@@ -11792,11 +11813,11 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T21:32:58+00:00",
-      "updatedAt": "2026-12-23T21:40:56+00:00"
+      "updatedAt": "2026-12-24T03:03:09+00:00"
     },
     "W17-Q35PORT-2026-12-23": {
       "taskId": "W17-Q35PORT-2026-12-23",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "e7862a0ff2077bde54a42f3d27eecf8ac9573073",
       "branch": "task/W17-Q35PORT-2026-12-23",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -11898,6 +11919,13 @@
           "sha256": "73ed83e9bf1ed544fead61c64115851ea5d33e780df764478775d7b09354273a",
           "status": "CODE_APPROVED",
           "recordedAt": "2026-12-23T21:52:30+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "47c9c77d26324be6267abeff43bd461538bc2b4c4e32005e4ad8803b9ecac088",
+          "status": "PASS",
+          "recordedAt": "2026-12-24T03:03:10+00:00"
         }
       },
       "metrics": {
@@ -12002,7 +12030,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-23T21:51:36+00:00",
-      "updatedAt": "2026-12-23T21:52:31+00:00"
+      "updatedAt": "2026-12-24T03:03:10+00:00"
     }
   }
 }
