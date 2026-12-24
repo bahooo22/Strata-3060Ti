@@ -233,6 +233,63 @@ __global__ void quant_f16_to_i8_rows_kernel(const __half* __restrict__ src, int8
     }
 }
 
+// STRATA_PF_GEMM_W8A8=2 (online SmoothQuant-style column smoothing): column amax of a f16 [rows, cols] matrix.
+__global__ void w8a8_col_amax_f16_kernel(const __half* __restrict__ src, int rows, int cols, float* __restrict__ amax) {
+    const int c = (int) (threadIdx.x & 63);
+    const int col = (int) blockIdx.x * 64 + c;
+    const int stripe = (int) (threadIdx.x >> 6);
+    if (col >= cols) return;
+    float m = 0.0f;
+    for (int r = stripe; r < rows; r += 4) m = fmaxf(m, fabsf(__half2float(src[(size_t) r * (size_t) cols + (size_t) col])));
+    __shared__ float sm[4][64];
+    sm[stripe][c] = m;
+    __syncthreads();
+    if (stripe == 0)
+        amax[col] = fmaxf(fmaxf(sm[0][c], sm[1][c]), fmaxf(sm[2][c], sm[3][c]));
+}
+
+// c[k] = sqrt(amax_x[k] / amax_w[k]) clamped: W is multiplied by c, X by 1/c (same product, balanced ranges).
+__global__ void w8a8_make_col_scale_kernel(const float* __restrict__ ax, const float* __restrict__ aw,
+                                           float* __restrict__ cmul, float* __restrict__ xmul, int k, float alpha) {
+    const int i = (int) blockIdx.x * (int) blockDim.x + (int) threadIdx.x;
+    if (i >= k) return;
+    const float a = fmaxf(ax[i], 1e-6f);
+    const float b = fmaxf(aw[i], 1e-6f);
+    const float c = fminf(fmaxf(powf(a, alpha) / powf(b, 1.0f - alpha), 1e-2f), 1e2f);
+    cmul[i] = c;
+    xmul[i] = 1.0f / c;
+}
+
+// Per-row symmetric INT8 quantization of src with a per-column multiplier: v = src[r, c] * mult[c].
+__global__ void quant_f16_to_i8_rows_scaled_kernel(const __half* __restrict__ src, const float* __restrict__ mult,
+                                                   int8_t* __restrict__ dst, float* __restrict__ scales,
+                                                   int64_t rows, int64_t cols) {
+    const int64_t r = blockIdx.x;
+    if (r >= rows) return;
+    const __half* sr = src + r * cols;
+    int8_t* dr = dst + r * cols;
+    __shared__ float sm[8];
+    const int lane = (int) (threadIdx.x & 31), warp = (int) (threadIdx.x >> 5);
+    float amax = 0.0f;
+    for (int64_t i = threadIdx.x; i < cols; i += blockDim.x)
+        amax = fmaxf(amax, fabsf(__half2float(sr[i]) * mult[i]));
+    for (int o = 16; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
+    if (lane == 0) sm[warp] = amax;
+    __syncthreads();
+    if (warp == 0) {
+        amax = lane < 8 ? sm[lane] : 0.0f;
+        for (int o = 4; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
+        if (lane == 0) { sm[0] = amax; scales[r] = amax / 127.0f; }
+    }
+    __syncthreads();
+    const float row_amax = sm[0];
+    const float inv = row_amax > 0.0f ? (127.0f / row_amax) : 0.0f;
+    for (int64_t i = threadIdx.x; i < cols; i += blockDim.x) {
+        const float v = __half2float(sr[i]) * mult[i] * inv;
+        dr[i] = (int8_t) max(-127, min(127, __float2int_rn(v)));
+    }
+}
+
 __global__ void w8a8_rescale_i32_to_f32_kernel(float* __restrict__ Y, const float* __restrict__ w_scale,
                                                const float* __restrict__ x_scale, int64_t T, int64_t N, int64_t ldy) {
     const int64_t n4 = N >> 2;
@@ -2427,6 +2484,57 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
         const size_t x_i8_bytes = (((size_t) T * (size_t) K + 255u) & ~size_t(255u));
         const size_t x_s_bytes = (((size_t) T * sizeof(float) + 255u) & ~size_t(255u));
         const size_t x_need = x_i8_bytes + x_s_bytes;
+
+        // STRATA_PF_GEMM_W8A8=2: online column smoothing before the per-row INT8 quantization.  The outlier
+        // channels of X (large amax in a column for every token) dominate the per-row scale; balancing them
+        // against W (c[k] = sqrt(amax_x[k]/amax_w[k]); X' = X/c, W' = W*c; the product is unchanged) shrinks the
+        // row ranges and the quantization error.  Same cublas INT8 GEMM and rescale, no weight cache involved.
+        if (w8a8_mode >= 2) {
+            const size_t col_bytes = (((size_t) K * 4 * sizeof(float)) + 255u) & ~size_t(255u);
+            const size_t need2 = f16_bytes + wi8_bytes + wsc_bytes + x_need + 2 * col_bytes;
+            if (need2 <= scr_bytes) {
+                uint8_t* b2 = reinterpret_cast<uint8_t*>(scratch_);
+                uint16_t* wf16 = reinterpret_cast<uint16_t*>(b2);
+                int8_t* wi8 = reinterpret_cast<int8_t*>(b2 + f16_bytes);
+                float* wsc = reinterpret_cast<float*>(b2 + f16_bytes + wi8_bytes);
+                int8_t* xi8 = reinterpret_cast<int8_t*>(b2 + f16_bytes + wi8_bytes + wsc_bytes);
+                float* xsc = reinterpret_cast<float*>(b2 + f16_bytes + wi8_bytes + wsc_bytes + x_i8_bytes);
+                float* col = reinterpret_cast<float*>(b2 + f16_bytes + wi8_bytes + wsc_bytes + x_need);
+                float* cmul = col;
+                float* xmul = col + K;
+                float* ax = col + 2 * (size_t) K;
+                float* aw = col + 3 * (size_t) K;
+                if (side_scratch_) (void) cudaStreamWaitEvent((cudaStream_t) stream_, (cudaEvent_t) side_ready_[0], 0);
+                strata::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, wf16, stream_);
+                w8a8_col_amax_f16_kernel<<<(unsigned) ((K + 63) / 64), 256, 0, (cudaStream_t) stream_>>>(
+                    reinterpret_cast<const __half*>(X), (int) T, (int) K, ax);
+                w8a8_col_amax_f16_kernel<<<(unsigned) ((K + 63) / 64), 256, 0, (cudaStream_t) stream_>>>(
+                    reinterpret_cast<const __half*>(wf16), (int) N, (int) K, aw);
+                static const float w8a8_alpha = [] {
+                    const char* v = std::getenv("STRATA_PF_W8A8_ALPHA");
+                    return (v && v[0]) ? (float) std::atof(v) : 0.5f;
+                }();
+                w8a8_make_col_scale_kernel<<<(unsigned) ((K + 255) / 256), 256, 0, (cudaStream_t) stream_>>>(
+                    ax, aw, cmul, xmul, (int) K, w8a8_alpha);
+                quant_f16_to_i8_rows_scaled_kernel<<<(unsigned) T, 256, 0, (cudaStream_t) stream_>>>(
+                    reinterpret_cast<const __half*>(X), xmul, xi8, xsc, T, K);
+                quant_f16_to_i8_rows_scaled_kernel<<<(unsigned) N, 256, 0, (cudaStream_t) stream_>>>(
+                    reinterpret_cast<const __half*>(wf16), cmul, wi8, wsc, N, K);
+                const bool ok2 = cudaGetLastError() == cudaSuccess &&
+                                 run_w8a8_f16_prequant((cublasHandle_t) handle_, (cudaStream_t) stream_, xi8, xsc, wi8,
+                                                       wsc, Y, T, N, K, ldy);
+                if (side_scratch_) (void) cudaEventRecord((cudaEvent_t) side_free_[0], (cudaStream_t) stream_);
+                if (ok2) {
+                    static std::atomic<bool> logged2{false};
+                    if (!logged2.exchange(true, std::memory_order_relaxed)) {
+                        std::fprintf(stderr, "prefill gemm: W8A8 INT8 path v2 active (STRATA_PF_GEMM_W8A8=%d, "
+                                             "per-row INT8 + online column smoothing)\n", w8a8_mode);
+                    }
+                    return;
+                }
+                (void) cudaGetLastError();
+            }
+        }
 
         // Persistent row-scaled W8A8 dense weight cache (default ON when VRAM headroom >= 3 GiB, opt-out STRATA_PF_W8A8_CACHE=0).
         if (w8a8_budget_ < 0) {
