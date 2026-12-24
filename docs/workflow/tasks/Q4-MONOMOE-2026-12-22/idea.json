@@ -1,0 +1,21 @@
+{
+ "taskId": "Q4-MONOMOE-2026-12-22",
+ "title": "Q4-CONSOLIDATE / monomoe_swapab → B: Weight-Major SwapAB INT8 m16n8k32 MoE (M=1..8) для qwen4exp",
+ "nodes": [
+  {"id": "start", "label": "Старт: B qwen4exp (Q4S) — q4s_expert_grouped (scalar tile) на decode/verify (verify.cpp:4341, mtp.cpp:2005); A: q4_monomoe_swapab.cuh (1047 строк)", "shape": "start"},
+  {"id": "audit", "label": "Аудит B-пути Q4S: Q4sExpertSource, геометрия q4_lite (D=2048, I=512, n_exp, shared), e8p, q4s_expert_grouped; A: q4_engine.cu:1379 M=1..8", "shape": "process"},
+  {"id": "kernel", "label": "Порт ядра (новый файл B): plan W2_TABLE, quant_x2, w13_swapab, act_fwht, w2_swapab, combine_exact, prefetch_last32; PTX mma sm_80+, HIP-фолбэк EXACT", "shape": "process"},
+  {"id": "adapter", "label": "Адаптер decode/verify B (verify.cpp:4341, mtp.cpp:2005): env-гейт STRATA_Q4S_SWAPAB, дефолт OFF = q4s_expert_grouped байт-в-байт; EXACT-ярус env", "shape": "process"},
+  {"id": "parity", "label": "Парити-гейт q4s_parity: все 8 S_K-кодов, mixed (gu,dn), M=1..8, top_k q4_lite — EXACT <1e-4 (цель 0 ULP/<1e-5), fast <1e-4 vs stock; graph capture", "shape": "decision"},
+  {"id": "gates", "label": "Гейты: fast32k ≥3 OFF bit-exact; cuda-compile + cmake-cpu + hip-configure + ctest; check_cuda_spills; полные окна 160k/200k (progress или no_change/архив)", "shape": "decision"},
+  {"id": "finish", "label": "Итог: progress на обоих окнах -> merge-путь; нет прогресса/провал парити -> no_change/regress по правилам волн (прецеденты W5/W8)", "shape": "end"}
+ ],
+ "edges": [
+  {"from": "start", "to": "audit", "label": "порт-бэклог фазы 2б (PHASE-2B-QUALITY-TRACE.md: monomoe_swapab, приоритет 2)"},
+  {"from": "audit", "to": "kernel"},
+  {"from": "kernel", "to": "adapter"},
+  {"from": "adapter", "to": "parity"},
+  {"from": "parity", "to": "gates"},
+  {"from": "gates", "to": "finish"}
+ ]
+}

@@ -1,0 +1,30 @@
+{
+  "taskId": "Q4-MONOMOE-2026-12-22",
+  "status": "PENDING",
+  "before": {
+    "branches": [],
+    "worktrees": []
+  },
+  "after": {
+    "branches": [],
+    "worktrees": []
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/Q4-MONOMOE-2026-12-22"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PENDING",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "postState": {
+    "branches": [
+      "main",
+      "task/Q4-MONOMOE-2026-12-22"
+    ],
+    "worktrees": []
+  }
+}

@@ -1,0 +1,15 @@
+flowchart TD
+  start(["Старт: B qwen4exp (Q4S) — q4s_expert_grouped (scalar tile) на decode/verify (verify.cpp:4341, mtp.cpp:2005); A: q4_monomoe_swapab.cuh (1047 строк)"])
+  audit["Аудит B-пути Q4S: Q4sExpertSource, геометрия q4_lite (D=2048, I=512, n_exp, shared), e8p, q4s_expert_grouped; A: q4_engine.cu:1379 M=1..8"]
+  kernel["Порт ядра (новый файл B): plan W2_TABLE, quant_x2, w13_swapab, act_fwht, w2_swapab, combine_exact, prefetch_last32; PTX mma sm_80+, HIP-фолбэк EXACT"]
+  adapter["Адаптер decode/verify B (verify.cpp:4341, mtp.cpp:2005): env-гейт STRATA_Q4S_SWAPAB, дефолт OFF = q4s_expert_grouped байт-в-байт; EXACT-ярус env"]
+  parity{"Парити-гейт q4s_parity: все 8 S_K-кодов, mixed (gu,dn), M=1..8, top_k q4_lite — EXACT &lt;1e-4 (цель 0 ULP/&lt;1e-5), fast &lt;1e-4 vs stock; graph capture"}
+  gates{"Гейты: fast32k ≥3 OFF bit-exact; cuda-compile + cmake-cpu + hip-configure + ctest; check_cuda_spills; полные окна 160k/200k (progress или no_change/архив)"}
+  finish(["Итог: progress на обоих окнах -&gt; merge-путь; нет прогресса/провал парити -&gt; no_change/regress по правилам волн (прецеденты W5/W8)"])
+
+  start -- "порт-бэклог фазы 2б (PHASE-2B-QUALITY-TRACE.md: monomoe_swapab, приоритет 2)" --> audit
+  audit --> kernel
+  kernel --> adapter
+  adapter --> parity
+  parity --> gates
+  gates --> finish
