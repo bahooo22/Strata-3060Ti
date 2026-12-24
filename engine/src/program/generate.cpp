@@ -1130,7 +1130,7 @@ struct Options {
     bool ple_sync_submit = false;      ///< A/B arm: submit reads on the token thread, no I/O worker
     std::string kv = "fp16";           ///< plan v0.3 P7: KV storage, fp16 (default) or int8 (half the VRAM)
     bool kv_given = false;             ///< --kv was on the command line (the Metal build says what its int8-only KV does with another value)
-    int64_t kv_resident = 0;           ///< KV streaming: resident cells per QSA layer (0: all in VRAM)
+    int64_t kv_resident = 16384;       ///< KV streaming: resident cells per QSA layer (0: all in VRAM); W20 DEFAULT-SPEED default 16384 (the LM prefill recipe)
     bool kv_grow = false;              ///< the elastic K/V (--kv-grow, STRATA_KV_GROW=1; kvg_ensure)
     std::string dump_residual;
     /// The head input, `bb.mixed`.  It exists so the head can be SPLIT: steps 1-4 (the per-stream norm, the two
@@ -6984,6 +6984,16 @@ int main(int argc, char** argv) {
         }
     }
 
+    // W20 DEFAULT-SPEED: the fastest exact recipe is the default: with the stock fp16 KV (--kv not given) and no
+    // explicit STRATA_Q4_KV_MIX, turn on the fp8 mixture (4k/32k output bit-exact against fp16 KV; needle 200k
+    // 3/3 hit=1 after 654e63a65).  STRATA_Q4_KV_MIX=off/fp16 (or an explicit --kv) keeps the plain cache.
+    if (!o.kv_given && std::getenv("STRATA_Q4_KV_MIX") == nullptr) {
+#ifdef _WIN32
+        _putenv_s("STRATA_Q4_KV_MIX", "fp8");
+#else
+        setenv("STRATA_Q4_KV_MIX", "fp8", 1);
+#endif
+    }
     // W10 S1-KV: validate the per-layer KV format plan (STRATA_Q4_KV_MIX) once the geometry is final: a bad spec
     // fails the run here, before any sizing reads it (session.cpp, the split walk and the shared-pool gate all
     // parse the same env through the cached getter).  An empty / "0" / "off" spec leaves the plan inactive.
@@ -12267,6 +12277,16 @@ int main(int argc, char** argv) {
         // extra graph-instantiate headroom so tight cards never OOM on verify batch graph capture.
         if (o.kv_resident > 0 && o.batch >= 2)
             late_mib += std::min<int64_t>((int64_t) o.batch * 16, 256);
+        // W20 DEFAULT-SPEED: with KV streaming on (kv_resident > 0) the layer-major (LM) prefill pool streams the
+        // experts and keeps a super-chunk in VRAM; keep room for it in the auto cache (the 1115-slot recipe had
+        // 4.04 GiB free).  STRATA_PF_LM_RESERVE_MIB overrides, 0 disables.
+        if (o.kv_resident > 0) {
+            static const int64_t lm_reserve_mib = [] {
+                const char* v = std::getenv("STRATA_PF_LM_RESERVE_MIB");
+                return (v && v[0]) ? (int64_t) std::atoll(v) : (int64_t) 1400;
+            }();
+            late_mib += lm_reserve_mib;
+        }
         // #10669: leave elastic KV growth headroom in --expert-cache auto so the first decode-time
         // VMM expansion does not hit 0 MiB free VRAM under WDDM.
         if (slot_kv_elastic && o.batch >= 2)

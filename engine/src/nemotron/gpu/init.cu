@@ -559,9 +559,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         mp("batch");
         // STRATA_NEMO_KV_MIX: comma-separated "fmt[@a-b]" items, fmt = fp16 | fp8, applied in order (later items
         // win); an item without a range covers every attention layer (ordinals 0..attn_slot-1).  "fp8" alone is
-        // the whole cache in E4M3 (the qwen4 fp8 mix).  A bad spec leaves the fp16 cache.
+        // the whole cache in E4M3 (the qwen4 fp8 mix).  W20 DEFAULT-SPEED: the fork default is the fp8 mix
+        // (4k/32k output bit-exact against fp16 KV, kv 1176 -> 588 MiB, +104 slots); set STRATA_NEMO_KV_MIX=fp16
+        // (or an empty value) to keep the plain fp16 cache.
         I.kv8_slot.assign((size_t)attn_slot, 0);
-        if (const char* km = std::getenv("STRATA_NEMO_KV_MIX")) {
+        const char* km_env = std::getenv("STRATA_NEMO_KV_MIX");
+        if (const char* km = (km_env != nullptr) ? km_env : "fp8") {
             std::string s(km);
             for (size_t p = 0; p < s.size() && !s.empty();) {
                 size_t q = s.find(',', p);
