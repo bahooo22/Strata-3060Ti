@@ -662,6 +662,13 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                                   sparse ? (std::string("STRATA_NEMO_SPARSE=") + sp + " top-k blocks per row block in prefill FA").c_str()
                                            : "unset: prefill attention stays dense for every row block");
         }
+        {
+            // NEMO-STAGE: batch_set reports the same name again when the pool is really rebuilt, but the banner is
+            // printed before any rebuild happens, so init has to carry the row.
+            strata::core::feature("nemo.staging-v2", stage_v2_on(),
+                                  stage_v2_on() ? "STRATA_NEMO_STAGE_V2=1: non-blocking arm/commit and one packed H2D"
+                                                : "unset: the blocking staging path, byte-identical to the default");
+        }
         mp("kv");
 
         // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]

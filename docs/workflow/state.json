@@ -12034,7 +12034,7 @@
     },
     "W25-FEATUREMAP-2026-12-25": {
       "taskId": "W25-FEATUREMAP-2026-12-25",
-      "gate": "G3",
+      "gate": "G4",
       "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
       "branch": "task/W25-FEATUREMAP-2026-12-25",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12108,9 +12108,99 @@
           "sha256": "e886c2c4ab42cc6c6b9a7aaa7e9be93b6776c3470a0a71baeb6bfa45a2a6b02e",
           "status": "applied",
           "recordedAt": "2026-12-25T03:57:12+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "6a4f6971cfae6da9ccbf36e67f6ca02631f0788ffd8a3e866323c8983e4f13bc",
+          "status": null,
+          "recordedAt": "2026-12-25T08:39:48+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "8dc7d62e2a46bd31dc8605ffcb874dba6035ec78d6baf2ca7bf6eec007128ed2",
+          "status": null,
+          "recordedAt": "2026-12-25T08:39:48+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
+            "note": "немotron до правки init.cu печатал 7 баннер-строк: nemo.staging-v2 был MISSING (единственная регистрация недостижима в batch_set); после правки - 8",
+            "feature_lines_nemotron": 7
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36.r1.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 74609,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36.r2.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 76187,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36x.r1.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 74672,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "nemotron",
+              "exe": "strata.exe",
+              "exe_sha256_16": "0eca3074c8124232",
+              "log": "ledger32.nemo.r1.stderr.log",
+              "feature_lines": 8,
+              "start_to_banner_ms": 4015,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "nemotron",
+              "exe": "strata.exe",
+              "exe_sha256_16": "0eca3074c8124232",
+              "log": "ledger32.nemo.r2.stderr.log",
+              "feature_lines": 8,
+              "start_to_banner_ms": 4047,
+              "gen": null
+            }
+          ],
+          "decision": "flag",
+          "summary": {
+            "median_start_to_banner_ms_q36": 74672,
+            "median_start_to_banner_ms_nemo": 4047,
+            "spread_q36_pct": 2.12,
+            "ledger_records": 25,
+            "ledger_confirmed": 20,
+            "ledger_missing_q4": 5,
+            "ledger_diff": 0,
+            "ledger_extra": 0,
+            "ledger_degraded": 0,
+            "registry_code_checks": 617,
+            "registry_code_fail": 0
+          }
+        }
+      },
       "review": {
         "verdict": "CODE_APPROVED",
         "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
@@ -12135,7 +12225,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T04:06:32+00:00"
+      "updatedAt": "2026-12-25T08:39:48+00:00"
     }
   }
 }

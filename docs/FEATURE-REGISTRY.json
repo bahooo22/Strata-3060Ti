@@ -1,6 +1,6 @@
 {
  "schema": "strata-feature-registry-v1",
- "source_worktree": "wt-w25-1225",
+ "source_worktree": ".",
  "record_count": 25,
  "per_engine": {
   "qwen35moe": 12,
@@ -67,8 +67,8 @@
    "engine": "qwen35moe",
    "exe": "strata-q36.exe",
    "guard": "fa_tile == q36fa::k4x32 ? strata::core::FeatureStatus::Off : strata::core::FeatureStatus::On",
-   "default": "on",
-   "default_basis": "по паттерну условия",
+   "default": "off",
+   "default_basis": "q36_engine.cu:2283: unset даёт fa_tile == q36fa::k4x32, и это ветка Off",
    "levers_code": [
     "--fa-tile"
    ],
@@ -172,8 +172,8 @@
    "engine": "qwen35moe",
    "exe": "strata-q36.exe",
    "guard": "super_n > 1 ? (super_capped ? strata::core::FeatureStatus::Degraded : strata::core::FeatureStatus::On) : strata::core::FeatureStatus::Off",
-   "default": "on",
-   "default_basis": "по паттерну условия",
+   "default": "off",
+   "default_basis": "q36_engine.cu:2307: super_n > 1 ? On : Off, без --super-chunk super_n == 1",
    "levers_code": [
     "--super-chunk"
    ],
@@ -199,8 +199,8 @@
    "engine": "qwen35moe",
    "exe": "strata-q36.exe",
    "guard": "strata::core::FeatureStatus::On",
-   "default": "on",
-   "default_basis": "по паттерну условия",
+   "default": "off",
+   "default_basis": "q36_engine.cu:2564: при unset STRATA_Q36_CKPT_N исполняется else-ветка Off",
    "levers_code": [
     "STRATA_Q36_CKPT_N"
    ],
@@ -463,7 +463,8 @@
     "STRATA_NEMO_STAGE_V2"
    ],
    "sites": [
-    "engine/src/nemotron/gpu/init.cu:175"
+    "engine/src/nemotron/gpu/init.cu:175",
+    "engine/src/nemotron/gpu/init.cu:668"
    ],
    "waves": [
     "W3 (STAGE-V2)"
@@ -505,8 +506,8 @@
    "engine": "nemotron",
    "exe": "strata-nemotron",
    "guard": "I.kv8_n > 0",
-   "default": "off",
-   "default_basis": "по паттерну условия",
+   "default": "on",
+   "default_basis": "init.cu:640: I.kv8_n > 0 при дефолтном mix (в логе 6 fp8 + 0 fp16 слоёв)",
    "levers_code": [
     "STRATA_NEMO_KV_MIX"
    ],
@@ -534,8 +535,8 @@
    "engine": "nemotron",
    "exe": "strata-nemotron",
    "guard": "route_async_on()",
-   "default": "off",
-   "default_basis": "по паттерну условия",
+   "default": "on",
+   "default_basis": "init.cu:646: route_async_on() истинен без env, STRATA_NEMOTRON_NOSYNC_ROUTING только выключает",
    "levers_code": [
     "STRATA_NEMOTRON_NOSYNC_ROUTING"
    ],
@@ -560,8 +561,8 @@
    "engine": "nemotron",
    "exe": "strata-nemotron",
    "guard": "prefetch_depth() > 0",
-   "default": "off",
-   "default_basis": "по паттерну условия",
+   "default": "on",
+   "default_basis": "init.cu:649: prefetch_depth() == 8 при unset STRATA_NEMOTRON_PREFETCH",
    "levers_code": [
     "STRATA_NEMOTRON_PREFETCH"
    ],
@@ -642,7 +643,7 @@
     "STRATA_NEMO_REUSE_V2"
    ],
    "sites": [
-    "engine/src/nemotron/gpu/init.cu:742"
+    "engine/src/nemotron/gpu/init.cu:749"
    ],
    "waves": [
     "W11 (NEMO-REUSE)",
