@@ -455,7 +455,7 @@
   {
    "name": "nemo.staging-v2",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "stage_v2_on()",
    "default": "off",
    "default_basis": "по паттерну условия",
@@ -480,7 +480,7 @@
   {
    "name": "nemo.pinned-expert-cache",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "hc_mb >= hc_want ? strata::core::FeatureStatus::On : strata::core::FeatureStatus::Degraded",
    "default": "on",
    "default_basis": "hc_mb == hc_want, пока cudaHostAlloc не начал делить запрос пополам",
@@ -504,7 +504,7 @@
   {
    "name": "nemo.kv-mix",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "I.kv8_n > 0",
    "default": "on",
    "default_basis": "init.cu:640: I.kv8_n > 0 при дефолтном mix (в логе 6 fp8 + 0 fp16 слоёв)",
@@ -533,7 +533,7 @@
   {
    "name": "nemo.async-routing",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "route_async_on()",
    "default": "on",
    "default_basis": "init.cu:646: route_async_on() истинен без env, STRATA_NEMOTRON_NOSYNC_ROUTING только выключает",
@@ -559,7 +559,7 @@
   {
    "name": "nemo.expert-prefetch",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "prefetch_depth() > 0",
    "default": "on",
    "default_basis": "init.cu:649: prefetch_depth() == 8 при unset STRATA_NEMOTRON_PREFETCH",
@@ -585,7 +585,7 @@
   {
    "name": "nemo.band-prefill",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "band_chunks() > 0",
    "default": "off",
    "default_basis": "по паттерну условия",
@@ -611,7 +611,7 @@
   {
    "name": "nemo.sparse-prefill",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "sparse",
    "default": "off",
    "default_basis": "STRATA_NEMO_SPARSE unset или 0 (init.cu:660)",
@@ -635,7 +635,7 @@
   {
    "name": "nemo.chat-reuse-v2",
    "engine": "nemotron",
-   "exe": "strata-nemotron",
+   "exe": "strata.exe",
    "guard": "reuse_v2_on()",
    "default": "off",
    "default_basis": "по паттерну условия",
