@@ -7,7 +7,8 @@
     {"id": "unpack", "label": "fdec_fp8_pair: byte_perm(x,0,sel) кладёт байт i в 0..7, j в 16..23; fdec_e4m3_half: mag>=8 → (mag<<7)+0x2000, иначе mag*2^-9"},
     {"id": "scale", "label": "bk = half2(E4M3) * scale: ksc/vsc читают те же 8 fp16 масштабов строки, mma.m16n8k16.row.col без изменений"},
     {"id": "neutral", "label": "ключ за окном: нейтраль 0x00000000 (код 0 = +0.0); у Q8 0x80808080 после съёма смещения, у Q4 0x88888888 (ниббл 8)"},
-    {"id": "algo", "label": "rebalance: nth_element + sort префикса S при STRATA_Q36_REBALANCE_PARTIAL=1 → O(E + S log S) вместо O(E log E)"},
+    {"id": "algo", "label": "rebalance (ne=256): nth_element + sort S → 1.02/1.27 мкс против 1.77/2.93 — быстрее, оставлено под env-гейтом"},
+    {"id": "probe", "label": "Мерка опровергла то же для sample(): vocab 248320 → 1223 против 219 мкс (0.18x); паритет до n≈1024 — пробный патч снят"},
     {"id": "gates", "label": "Golden 16384 checks, 0 failed; сборка strata_qwen35; прогоны KAT/fast/full отложены — идёт сетка W23", "shape": "end"}
   ],
   "edges": [
@@ -16,6 +17,7 @@
     {"from": "unpack", "to": "scale"},
     {"from": "scale", "to": "neutral"},
     {"from": "neutral", "to": "gates"},
-    {"from": "algo", "to": "gates"}
+    {"from": "algo", "to": "probe"},
+    {"from": "probe", "to": "gates"}
   ]
 }
