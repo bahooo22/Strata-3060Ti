@@ -60,6 +60,33 @@ G4-мера W25 — не скорость токенов, а согласие р
    (`engine/src/nemotron/gpu/init.cu:668`), `batch_set` продолжает обновлять ту же строку при
    реальном пересоздании пула; `sites` в реестре показывает оба места.
 
+## Выделенный стенд nemotron (снят после перехода G4)
+
+До этого хода семейство nemotron собиралось только как статическая библиотека:
+`add_library(strata_nemotron STATIC …)` (`engine/cmake/nemotron_gguf.cmake:4`) и
+`target_link_libraries(strata PRIVATE strata_nemotron)` (`:32`), а имя `strata-nemotron` существовало
+лишь в первой строке комментария к этому файлу - откуда оно и попало в колонку `exe`. Добавлена
+исполняемая цель: `add_executable(strata-nemotron src/nemotron/cli/exe_main.cpp)`
+(`engine/cmake/nemotron_gguf.cmake:39`) и тонкая точка входа
+(`engine/src/nemotron/cli/exe_main.cpp`), потому что `src/nemotron/cli/main.cpp` определяет
+`strata::nemotron::run`, а не `main`.
+
+- `F:/tmp/build-w25/strata-nemotron.exe` (sha256 `160d6fa48ffc2c18…`, 43,9 MiB), сборка цели отдельно:
+  4 шага ninja, `strata.exe` не пересобран.
+- Стенд 32k, режим `--serve`, 3 повтора: старт -> первая `[feature]`-строка 3 531 / 3 250 / 3 264 мс,
+  медиана 3 264 мс, разброс 8,61 % (первый прогон холодный). Все 8 строк `nemo.*` совпадают со снятыми
+  на `strata.exe` (4 047 мс) - семейный баннер не зависит от носителя.
+- `w25_g4_ledger.py` на пяти логах (3 `strata-q36.exe` + 2 `strata-nemotron.exe`) ->
+  `RECORDS 25 LOGS 5 MISSING 5 EXTRA 0 DIFF 0 DEGRADED 0 COND 0`; MISSING - те же пять `q4.*`, которые
+  в этом семейственном срезе не регистрируются.
+- Колонка `exe` у восьми nemotron-записей переведена на `strata-nemotron.exe`; `w25_board_audit.py` ->
+  `BOARD OK (записей=25, строк MD=25, находок=0)`, `w25_registry_code_check.py` ->
+  `REGISTRY-CODE OK (записей=25, файлов_src=3349, проверок=617, FAIL=0, WARN=0)` - новый TU виден обходу.
+- Переключение семейства осталось сборочным: `-DSTRATA_BUILD_NEMOTRON=ON/OFF` (по умолчанию OFF,
+  `engine/CMakeLists.txt:1069`), при OFF диспатч `engine/src/program/generate.cpp:4451` печатает
+  «Build with -DSTRATA_BUILD_NEMOTRON=ON (CUDA)». Цель `strata-nemotron` появляется только в сборке
+  с ON, поэтому пресеты без Nemotron её не видят.
+
 ## Принятый остаток по этому гейту
 
 - Пять записей `q4.*` живым баннером не подтверждены: сборка W25 (`strata.exe`, sha256

@@ -32,3 +32,15 @@ endif()
 target_link_libraries(strata PRIVATE strata_nemotron)
 target_include_directories(strata PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/nemotron)
 target_compile_definitions(strata PRIVATE STRATA_HAVE_NEMOTRON=1)
+
+# strata-nemotron.exe: the same family code as a standalone stand (banner snapshots, porting A/B), so a
+# nemotron-only change links on its own instead of rebuilding the unified engine.  Only exists with
+# STRATA_BUILD_NEMOTRON=ON, so the default presets never see the extra target.
+add_executable(strata-nemotron src/nemotron/cli/exe_main.cpp)
+target_include_directories(strata-nemotron PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/nemotron)
+target_link_libraries(strata-nemotron PRIVATE strata_nemotron ${_strata_gpu_runtime_target})
+if(WIN32)
+  target_link_libraries(strata-nemotron PRIVATE ws2_32)
+endif()
