@@ -1147,3 +1147,4 @@
 {"time": "2026-12-25T08:39:48+00:00", "taskId": "W25-FEATUREMAP-2026-12-25", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
 {"time": "2026-12-25T08:42:49+00:00", "taskId": "W25-FEATUREMAP-2026-12-25", "event": "commit", "actor": "A", "note": "d6dc80832: реестр подтверждён живыми баннерами на 32k, гейт G4 закрыт решением flag"}
 {"time": "2026-12-25T08:49:11+00:00", "taskId": "W25-FEATUREMAP-2026-12-25", "event": "commit", "actor": "A", "note": "0784e1f2b: поле exe у nemo.* -> strata.exe (strata-nemotron не является целью сборки); BOARD OK, REGISTRY-CODE OK"}
+{"time": "2026-12-25T08:55:29+00:00", "taskId": "W25-FEATUREMAP-2026-12-25", "event": "commit", "actor": "A", "note": "f6763b263: добавлена цель strata-nemotron.exe (exe_main.cpp + cmake), колонка exe у nemo.* переведена на стенд; 8/8 строк баннера на 32k, медиана 3264 мс"}
