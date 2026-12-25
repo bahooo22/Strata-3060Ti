@@ -1,0 +1,17 @@
+flowchart TD
+  start(["Старт: q36 — KV F32/Q8/Q4/Q5/Q51/FP8; FDEC знает только TD=Q8 и Q4"])
+  inv["Инвентарь: своё есть (serve-батч, MTP, pinned, LFU, expert cache, graph, профиль); неприменимо вне QSA — kv_resident, pools_of, ADAPT_FETCH, KV-spill"]
+  gap["gap: fdec is set but KV_58 has no FDEC route — FP8 не проходит arming :2261 и dispatch :3163"]
+  unpack["Распаковщик E4M3→half2 (q36_fdec_decode.cuh): табличный cvt для sm_86, нейтральный код 0, блок 34 Б как у Q8"]
+  route["Маршрут FP8: neutral :613, отступы :622/:641, K :667, V :773, arming :2261, gate :3151, dispatch :3163"]
+  algo["Оптимальность: rebalance :4099 — std::sort O(E log E) → nth_element + sort хвоста O(E+S log S) под env-гейтом"]
+  gates["Гейты: ninja strata_qwen35 RC=0; fdec_decode_golden с FP8-веткой; speed/quality прогоны отложены — идёт сетка W23"]
+  end(["MERGE — только после прогона на эффективности по завершении W23"])
+
+  start --> inv
+  inv --> gap
+  gap --> unpack
+  unpack --> route
+  route --> algo
+  algo --> gates
+  gates --> end

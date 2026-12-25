@@ -1,0 +1,327 @@
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index f799029be..124ade834 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -280,6 +280,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
+ /// KV cache quantization: fp32 or a 32-value block format (see kv_block_bytes).
+ enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51, KV_FP8 = 58 };   // KV_FP8: E4M3 codes (kv_fp8.hpp), 34-byte block like q8_0
+ static_assert(KV_Q4 == kFdecQ4Type, "the FDEC header spells the q4 KV type value");
++static_assert(KV_FP8 == kFdecFp8Type, "the FDEC header spells the fp8 KV type value");
+ 
+ struct RowSel {
+     const int32_t* cell = nullptr;   // device [T]
+@@ -548,8 +549,9 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
+ 
+ 
+ // ---- A14 этап 2: decode-attention на тензорных ядрах (FDEC), порт 4gbVramStrata fattn.cu ----
+-// KV_Q8/KV_Q4 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
+-// q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа; 32 строки скретча.
++// KV_Q8/KV_Q4/KV_FP8 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
++// fp8: 8 x 32 байт E4M3, q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа;
++// 32 строки скретча.
+ constexpr int kFdecSplit = 1024;
+ constexpr int kFdecTile = 64;
+ constexpr int kFdecWarps = 4;
+@@ -572,13 +574,15 @@ __device__ __forceinline__ void fdec_mma(float* c, const uint32_t* a, uint32_t b
+ }
+ 
+ // part: [split][kv_head][kFdecRows][HD]; ml: max и сумма на строку (2 * idx); TD — тип KV (KV_Q8 рядовые коды,
+-// KV_Q4 нибблы; у обоих служебная часть строки 16 Б из 8 fp16 масштабов)
++// KV_Q4 нибблы, KV_FP8 коды E4M3; у Q8/FP8 служебная часть строки 16 Б из 8 fp16 масштабов и те же отступы кодов,
++// у FP8 меняется только распаковка байта: знак+экспонента вместо вычитания 128)
+ template <int MT, int Group, int TD = KV_Q8>
+ __global__ void __launch_bounds__(kFdecWarps * 32)
+ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const uint8_t* __restrict__ vc,
+             long long pos, int first, int tokens, int n_head, int kv_heads, int ctx, float scale,
+             float* __restrict__ part, float* __restrict__ ml) {
+     constexpr int kD = 256, Q = MT * 16, QS = kD + 8, PS = kFdecTile + 8;
++    constexpr bool kQ8Like = (TD == KV_Q8 || TD == KV_FP8);   // 32 code bytes per block, two words per lane slice
+     __shared__ __align__(16) half Qs[Q * QS];
+     __shared__ __align__(16) half Ps[Q * PS];
+     __shared__ float red[2][kFdecWarps][Q];
+@@ -610,7 +614,8 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+         uint4 ksc[2][2] = {};
+         uint32_t vx[4][4][2];
+         uint16_t vsc[4][4] = {};
+-        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : 0x80808080u;
++        // padding code for a key past the window: q4 nibble 8, q8 the 0x80 bias (both read as zero), fp8 the E4M3 zero
++        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : (TD == KV_FP8 ? 0x00000000u : 0x80808080u);
+ #pragma unroll
+         for (int nt = 0; nt < 2; ++nt) {
+             const long long key = tb + 16 * w + 8 * nt + g8;
+@@ -619,9 +624,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                 if (key > last) {
+                     kx[nt][b][0] = kx[nt][b][1] = neutral;
+                 } else {
+-                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 32 * b + 8 * t : 16 * b + 4 * t);
++                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (kQ8Like ? 32 * b + 8 * t : 16 * b + 4 * t);
+                     kx[nt][b][0] = *reinterpret_cast<const uint32_t*>(src);
+-                    kx[nt][b][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                    kx[nt][b][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                 }
+             }
+ #pragma unroll
+@@ -638,9 +643,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                 if (key > last) {
+                     vx[kk][i][0] = vx[kk][i][1] = neutral;
+                 } else {
+-                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
++                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (kQ8Like ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
+                     vx[kk][i][0] = *reinterpret_cast<const uint32_t*>(src);
+-                    vx[kk][i][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                    vx[kk][i][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                 }
+                 if (key <= last) vsc[kk][i] = __half_as_ushort(((const __half*) (vg + (size_t) key * rowb))[vblk]);
+             }
+@@ -663,11 +668,13 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+ #pragma unroll
+                 for (int nt = 0; nt < 2; ++nt) {
+                     uint32_t pc;
+-                    if (TD == KV_Q8) {
+-                        pc = kx[nt][b][h] ^ 0x80808080u;
+-                    } else {
++                    if (TD == KV_Q4) {
+                         const uint32_t hw = h ? (kx[nt][b][0] >> 16) : (kx[nt][b][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
+                         pc = __byte_perm(hw & 0x0F0F0F0Fu, (hw >> 4) & 0x0F0F0F0Fu, 0x5140);
++                    } else if (TD == KV_Q8) {
++                        pc = kx[nt][b][h] ^ 0x80808080u;   // the stored int8 becomes the biased byte the unpacker wants
++                    } else {
++                        pc = kx[nt][b][h];   // fp8: the E4M3 byte IS the code, fdec_fp8_pair converts the fields
+                     }
+                     bk[nt][0] = fdec_code_pair(pc, TD, 0x4140);
+                     bk[nt][1] = fdec_code_pair(pc, TD, 0x4342);
+@@ -774,6 +781,11 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                     x1 = vx[kk][1][wd] ^ 0x80808080u;
+                     x2 = vx[kk][2][wd] ^ 0x80808080u;
+                     x3 = vx[kk][3][wd] ^ 0x80808080u;
++                } else if (TD == KV_FP8) {
++                    x0 = vx[kk][0][wd];
++                    x1 = vx[kk][1][wd];
++                    x2 = vx[kk][2][wd];
++                    x3 = vx[kk][3][wd];
+                 } else {
+                     const uint32_t hw0 = wd ? (vx[kk][0][0] >> 16) : (vx[kk][0][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
+                     const uint32_t hw1 = wd ? (vx[kk][1][0] >> 16) : (vx[kk][1][0] & 0xFFFFu);
+@@ -2258,9 +2270,9 @@ struct Engine {
+         else for (const std::string& l : knob_lines) std::fprintf(stderr, "strata-q36: %s\n", l.c_str());
+         // the knob line above prints the VALUE; this one says whether the FDEC route is actually armed
+         if (fdec != 0) {
+-            if (kv_type == KV_Q8 || kv_type == KV_Q4)
++            if (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8)
+                 std::fprintf(stderr, "strata-q36: fdec armed: decode (T <= 4) on KV_%s, split-K above (rows mode bypasses it)\n",
+-                             kv_type == KV_Q8 ? "Q8" : "Q4");
++                             kv_type == KV_Q8 ? "Q8" : (kv_type == KV_Q4 ? "Q4" : "FP8"));
+             else
+                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
+                              (int) kv_type);
+@@ -3148,9 +3160,9 @@ struct Engine {
+                         }
+                 }
+                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
+-            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4) && T <= 4 && fdec != 0) {
+-                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8
+-                // и KV_Q4. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
++            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8) && T <= 4 && fdec != 0) {
++                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8,
++                // KV_Q4 и KV_FP8. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
+                 const float fdec_scale = 1.0f / sqrtf((float) HD);
+                 for (int t0 = 0; t0 < T; t0 += 4) {
+                     const int nt_ = std::min(4, T - t0);
+@@ -3159,6 +3171,9 @@ struct Engine {
+                     if (kv_type == KV_Q8)
+                         k_fdec_part<2, 8, KV_Q8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
++                    else if (kv_type == KV_FP8)
++                        k_fdec_part<2, 8, KV_FP8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
++                            q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+                     else
+                         k_fdec_part<2, 8, KV_Q4><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+@@ -4098,6 +4113,10 @@ struct Engine {
+     /// over all layers, between forwards (the copies are on the engine's stream).
+     void rebalance(int max_swaps) {
+         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
++        // the eviction prefix only: nth_element + sort of S instead of sorting all experts (O(E + S log S) against
++        // O(E log E)).  Off by default: equal scores may reach the prefix in another order, and a tie decides which
++        // expert takes the slot, so the swaps a run makes can differ from the full sort.
++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+         if (!m->hybrid || off || warming) return;
+         const int64_t ne = m->g.n_expert;
+         if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
+@@ -4112,7 +4131,13 @@ struct Engine {
+             if (S <= 0 || S >= ne) continue;
+             std::vector<int> order((size_t) ne);
+             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
+-            std::sort(order.begin(), order.end(), [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; });
++            const auto hotter = [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; };
++            if (partial) {   // S < ne here, so the nth_element position is always inside the range
++                std::nth_element(order.begin(), order.begin() + S, order.end(), hotter);
++                std::sort(order.begin(), order.begin() + S, hotter);
++            } else {
++                std::sort(order.begin(), order.end(), hotter);
++            }
+             // residents outside the top S, lowest score first: the slots to give away
+             std::vector<int> victims;
+             for (int s = 0; s < S; ++s) victims.push_back(s);
+diff --git a/engine/src/qwen35/q36_fdec_decode.cuh b/engine/src/qwen35/q36_fdec_decode.cuh
+index 0ece0121e..67a9f36b7 100644
+--- a/engine/src/qwen35/q36_fdec_decode.cuh
++++ b/engine/src/qwen35/q36_fdec_decode.cuh
+@@ -4,12 +4,16 @@
+ // KV_Q8: one byte per key, signed (the caller removes the 0x80 bias before calling).  KV_Q4: one nibble per key,
+ // value n - 8.  Both use the mantissa trick: a half 0x6400|n reads as 1024 + n (representable exactly up to 2048),
+ // so HSUB2 by 1032 gives n - 8 and by 1152 gives (byte - 128) for the biased q8 codes.
++// KV_FP8: one E4M3 byte per key (the q36 FP8 pools, kv_fp8.hpp).  No bias and no mantissa trick: the code IS the
++// float, so the unpacker converts the exponent/mantissa fields.  Ada (sm_890) has a hardware cvt; on sm_86 and
++// earlier the fields are shifted by hand, which is the same arithmetic kv_fp8_to_f32 does.
+ #pragma once
+ #include <cuda_fp16.h>
+ #include <cstdint>
+ 
+-// the q4_0 KV type value (engine's KvType enum: KV_Q4 = 4); the header stays free of the engine's enum
++// the q4_0 / fp8 KV type values (engine's KvType enum: KV_Q4 = 4, KV_FP8 = 58); the header stays free of the enum
+ constexpr int kFdecQ4Type = 4;
++constexpr int kFdecFp8Type = 58;
+ 
+ // q8: four biased bytes -> half2 (b0 - 128, b1 - 128) for the byte pair the selector names (0x4140: bytes 0,1)
+ __device__ __forceinline__ uint32_t fdec_i8pair(uint32_t w, uint32_t sel) {
+@@ -25,13 +29,29 @@ __device__ __forceinline__ uint32_t fdec_nib_pair(uint32_t x, uint32_t sel) {
+     return *reinterpret_cast<uint32_t*>(&v);
+ }
+ 
++// one E4M3 byte -> the half BIT PATTERN of its value (FP16 holds every E4M3 number exactly, so no rounding and no
++// dependence on the sm_890 hardware cvt: this is the field arithmetic of kv_fp8_to_f32 in kv_fp8.hpp)
++__device__ __forceinline__ uint32_t fdec_e4m3_half(uint32_t b) {
++    const uint32_t mag = b & 0x7Fu, sgn = (b & 0x80u) << 8;
++    if (mag >= 8u) return sgn | ((mag << 7) + 0x2000u);   // normal: exponent (mag>>3) + 8, mantissa (mag&7) << 7
++    const half h = __float2half_rn((float) mag * (1.0f / 512.0f));   // subnormal: mag * 2^-9, 0 <= mag < 8
++    return sgn | (uint32_t) __half_as_ushort(h);
++}
++
++// fp8: four E4M3 bytes -> half2 (v(b_i), v(b_j)) for the same byte pairs the q8/q4 selectors name
++__device__ __forceinline__ uint32_t fdec_fp8_pair(uint32_t x, uint32_t sel) {
++    const uint32_t p = __byte_perm(x, 0u, sel);   // byte i lands in bits 0..7, byte j in bits 16..23
++    return fdec_e4m3_half(p & 0xFFu) | (fdec_e4m3_half((p >> 16) & 0xFFu) << 16);
++}
++
+ __device__ __forceinline__ uint32_t fdec_mul2(uint32_t x, half2 s) {
+     half2 h = __hmul2(*reinterpret_cast<half2*>(&x), s);
+     return *reinterpret_cast<uint32_t*>(&h);
+ }
+ 
+ // one 4-code unit -> a half2 code pair: q8 codes are bytes (the 0x80 bias removed by the caller), q4 codes are
+-// nibbles widened to bytes by the caller (__byte_perm with 0x5140)
++// nibbles widened to bytes by the caller (__byte_perm with 0x5140), fp8 codes are E4M3 bytes taken as they are
+ __device__ __forceinline__ uint32_t fdec_code_pair(uint32_t x, int td, uint32_t sel) {
+-    return td == kFdecQ4Type ? fdec_nib_pair(x, sel) : fdec_i8pair(x, sel);
++    if (td == kFdecQ4Type) return fdec_nib_pair(x, sel);
++    return td == kFdecFp8Type ? fdec_fp8_pair(x, sel) : fdec_i8pair(x, sel);
+ }
+diff --git a/engine/tests/cuda/fdec_decode_golden.cu b/engine/tests/cuda/fdec_decode_golden.cu
+index d974dad82..40e37e5da 100644
+--- a/engine/tests/cuda/fdec_decode_golden.cu
++++ b/engine/tests/cuda/fdec_decode_golden.cu
+@@ -1,15 +1,17 @@
+ // tests/cuda/fdec_decode_golden.cu - the FDEC decode's code unpackers (src/qwen35/q36_fdec_decode.cuh) against a host
+ // oracle, bit for bit.  What it pins: the byte selectors, the 0x80 bias removal (q8) and the n - 8 nibble offset (q4)
+ // that the row-split KV layout depends on; a wrong selector or offset is exactly the defect that once shipped
+-// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).
++// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).  The fp8 half pins the E4M3 field decode: the
++// exponent/mantissa shift, the subnormal range and the sign bit.
+ //
+ // How: seeded words (splitmix64) go through the device unpackers; the host computes the same half2 pairs from the
+-// definition (a byte is int8, a nibble is n - 8) and the half BIT PATTERNS must match.  No golden file: the oracle is
+-// arithmetic, so the test carries no state that can rot.
++// definition (a byte is int8, a nibble is n - 8, an fp8 byte is the E4M3 number it spells) and the half BIT PATTERNS
++// must match.  No golden file: the oracle is arithmetic, so the test carries no state that can rot.
+ //
+ //   fdec_decode_golden      check (exit 1 on a mismatch, 77 without a card)
+ #include "q36_fdec_decode.cuh"
+ 
++#include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -18,13 +20,15 @@
+ namespace {
+ 
+ __global__ void unpack_probe(const uint32_t* __restrict__ words, uint32_t* __restrict__ out_q8,
+-                             uint32_t* __restrict__ out_q4, int n) {
++                             uint32_t* __restrict__ out_q4, uint32_t* __restrict__ out_f8, int n) {
+     const int i = blockIdx.x * blockDim.x + threadIdx.x;
+     if (i >= n) return;
+     const uint32_t w = words[i];
+     const uint32_t p8 = w ^ 0x80808080u;
+     out_q8[2 * i + 0] = fdec_i8pair(p8, 0x4140);
+     out_q8[2 * i + 1] = fdec_i8pair(p8, 0x4342);
++    out_f8[2 * i + 0] = fdec_code_pair(w, kFdecFp8Type, 0x4140);   // the fp8 codes need no bias removed
++    out_f8[2 * i + 1] = fdec_code_pair(w, kFdecFp8Type, 0x4342);
+     const uint32_t lo = w & 0x0F0F0F0Fu, hi = (w >> 4) & 0x0F0F0F0Fu;
+     const uint32_t pc = __byte_perm(lo, hi, 0x5140);          // n0..n3 one per byte (low nibble first)
+     out_q4[2 * i + 0] = fdec_nib_pair(pc, 0x4140);
+@@ -47,6 +51,15 @@ uint32_t half_bits_from_float(float f) {
+     return (uint32_t) __half_as_ushort(h);
+ }
+ 
++// the E4M3 value of a code byte, from the format definition (sign * (1 + m/8) * 2^(e-7), e = 0 -> m * 2^-9).
++// Codes 0x7F / 0xFF are NaN in E4M3 and are never written; read as fields they spell +-480, which is what the
++// unpacker yields too, so the seeded words need no special case.
++float e4m3_to_float(uint32_t b) {
++    const uint32_t mag = b & 0x7Fu, e = mag >> 3, m = mag & 7u;
++    const float v = e ? (float) (8u + m) / 8.0f * std::ldexp(1.0f, (int) e - 7) : (float) mag * (1.0f / 512.0f);
++    return (b & 0x80u) ? -v : v;
++}
++
+ }  // namespace
+ 
+ int main() {
+@@ -59,23 +72,26 @@ int main() {
+     uint32_t* words = (uint32_t*) std::malloc(sizeof(uint32_t) * N);
+     uint32_t* q8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
+     uint32_t* q4 = (uint32_t*) std::malloc(sizeof(uint32_t) * 4 * N);
++    uint32_t* f8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
+     uint64_t seed = 0x5EEDF0DEC0DEull;
+     for (int i = 0; i < N; ++i) words[i] = (uint32_t) splitmix64(seed);
+-    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr;
++    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr, *df8 = nullptr;
+     if (cudaMalloc(&dw, sizeof(uint32_t) * N) != cudaSuccess ||
+         cudaMalloc(&d8, sizeof(uint32_t) * 2 * N) != cudaSuccess ||
+-        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess) {
++        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess ||
++        cudaMalloc(&df8, sizeof(uint32_t) * 2 * N) != cudaSuccess) {
+         std::printf("fdec_decode_golden: cudaMalloc failed\n");
+         return 1;
+     }
+     cudaMemcpy(dw, words, sizeof(uint32_t) * N, cudaMemcpyHostToDevice);
+-    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, N);
++    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, df8, N);
+     if (cudaDeviceSynchronize() != cudaSuccess) {
+         std::printf("fdec_decode_golden: kernel failed: %s\n", cudaGetErrorString(cudaGetLastError()));
+         return 1;
+     }
+     cudaMemcpy(q8, d8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
+     cudaMemcpy(q4, d4, sizeof(uint32_t) * 4 * N, cudaMemcpyDeviceToHost);
++    cudaMemcpy(f8, df8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
+ 
+     int bad = 0, checks = 0;
+     for (int i = 0; i < N; ++i) {
+@@ -93,6 +109,19 @@ int main() {
+                             e2 << 16 | e3, e0 << 16 | e1);
+             ++bad;
+         }
++        // fp8: the same four bytes read as E4M3 numbers - no bias, no nibbles, the fields carry the value
++        const uint32_t h0 = half_bits_from_float(e4m3_to_float(w & 0xFFu));
++        const uint32_t h1 = half_bits_from_float(e4m3_to_float((w >> 8) & 0xFFu));
++        const uint32_t h2 = half_bits_from_float(e4m3_to_float((w >> 16) & 0xFFu));
++        const uint32_t h3 = half_bits_from_float(e4m3_to_float((w >> 24) & 0xFFu));
++        const uint32_t j0 = f8[2 * i + 0], j1 = f8[2 * i + 1];
++        ++checks;
++        if ((j0 & 0xFFFFu) != h0 || (j0 >> 16) != h1 || (j1 & 0xFFFFu) != h2 || (j1 >> 16) != h3) {
++            if (bad < 5)
++                std::printf("fp8 mismatch word %d: w=%08x got %04x %04x %04x %04x want %04x %04x %04x %04x\n", i, w,
++                            j0 & 0xFFFFu, j0 >> 16, j1 & 0xFFFFu, j1 >> 16, h0, h1, h2, h3);
++            ++bad;
++        }
+         // q4: nibbles in code order (low nibble of byte 0 first); first half: bytes 0,1; second: bytes 2,3
+         for (int half_i = 0; half_i < 2; ++half_i) {
+             const uint32_t src = w >> (16 * half_i);

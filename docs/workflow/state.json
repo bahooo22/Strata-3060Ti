@@ -12031,6 +12031,91 @@
       },
       "createdAt": "2026-12-23T21:51:36+00:00",
       "updatedAt": "2026-12-24T03:03:10+00:00"
+    },
+    "W18-Q35ALLPORTS-2026-12-25": {
+      "taskId": "W18-Q35ALLPORTS-2026-12-25",
+      "gate": "G3",
+      "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+      "branch": "task/W18-Q35ALLPORTS-2026-12-25",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "f903550465a56437d3804f37ba2fc0b537cc19ce3b8fdaa7806f5b488d1b94fd",
+          "status": null,
+          "recordedAt": "2026-12-25T00:49:58+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json",
+          "author": "A",
+          "sha256": "97af5762f54eced66a8d1648b2144b5ff60b89ac66454c6c50031124b87666d6",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:49:51+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd",
+          "author": "A",
+          "sha256": "45fcea9b63f614d1d796ac25058502ac8cf915cc0a47f7cfabc14b7f77c493ff",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:49:51+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "faae0174b4ddb4cb51c063bc7d1bd45814989ce4f9bfd1347a92a5c1d031406e",
+          "status": null,
+          "recordedAt": "2026-12-25T01:16:55+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json",
+          "author": "H",
+          "sha256": "e12e2eb6416db10893246b5fa47f533d442105a696487ada2eabc56703bf6071",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:44:25+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "9740828fda23601aa9359502b04eebd14678dfcd519255a306eca01d565bd240",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:44:25+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff",
+          "author": "H",
+          "sha256": "7ce22a519de4312ac1dcf53e8910b6e6912660fecbf4fb7b462dbaaea8d5af65",
+          "status": null,
+          "recordedAt": "2026-12-25T00:49:58+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "29d3cd5fce3b088195fc40aa613ea055faeaf5094adce8f510a936865c9419e0",
+          "status": null,
+          "recordedAt": "2026-12-25T00:49:58+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "10ac6d3434de122fe7c8bb943681c96d93c9a3d7e0c583a910cc2f9f919490b4",
+          "status": null,
+          "recordedAt": "2026-12-25T00:49:59+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-25T00:34:07+00:00",
+      "updatedAt": "2026-12-25T01:16:55+00:00"
     }
   }
 }
