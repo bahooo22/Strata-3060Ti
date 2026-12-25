@@ -1863,6 +1863,8 @@ void usage() {
                  "  --resident-cpu-experts  with mmap and a static profile, keep the experts the GPU cache does not\n"
                  "                       hold resident in ordinary RAM (and the prompt path's lend region as far as\n"
                  "                       RAM allows); adaptive swaps exchange them, so none is read from the file again.\n"
+                 "                       Needs the whole complement inside the free RAM minus 8 GiB; STRATA_RESIDENT_HEADROOM_GIB\n"
+                 "                       sets that headroom, --resident-budget-gib trades the refusal for a warning.\n"
                  "  --resident-experts   the low-RAM PC's resident mode (setup): --mmap-experts --resident-cpu-experts\n"
                  "                       with the copy page-locked when possible, 4 GiB headroom, plain mmap if it\n"
                  "                       does not fit.  Same answers as --mmap-experts for the same placement.\n"
@@ -4968,6 +4970,12 @@ int main(int argc, char** argv) {
         const char* hv = ::strata::program::RuntimeConfig::value("STRATA_RESIDENT_HEADROOM_GIB");
         if (o.ram_keep > 0 && !(hv != nullptr && std::atof(hv) >= 0.0) && o.resident_headroom < o.ram_keep)
             o.resident_headroom = o.ram_keep;
+        // STRATA_RESIDENT_HEADROOM_GIB used to reach only the --resident-experts and --resident-budget-gib branches:
+        // with the plain --resident-cpu-experts form it was read for the ram_keep rule above and then dropped, so that
+        // mode kept its fixed 8 GiB and refused to start on a 32 GB PC once a long context brought the free RAM to
+        // less than the complement + 8 GiB.  The variable now decides the headroom of every explicit RAM mode.
+        if (hv != nullptr && std::atof(hv) >= 0.0 && o.resident_cpu_experts)
+            o.resident_headroom = (uint64_t) (std::atof(hv) * 1073741824.0);
     }
     struct Rdna23UserEnv {
         bool attn_lanecell = false;
