@@ -12094,12 +12094,39 @@
           "sha256": "9f386e4a9592faead38af962d80be63a5eed1ed3d07a831b793445860098a4c9",
           "status": null,
           "recordedAt": "2026-12-25T03:15:59+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "4a14b51257531bcc98ebdb44de5d16dae7651ab97484c11428ff1a8687dce6e3",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-25T03:57:12+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "e886c2c4ab42cc6c6b9a7aaa7e9be93b6776c3470a0a71baeb6bfa45a2a6b02e",
+          "status": "applied",
+          "recordedAt": "2026-12-25T03:57:12+00:00"
         }
       },
       "metrics": {},
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md"
       },
       "integration": {
         "verdict": "pending"
@@ -12108,7 +12135,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T03:16:08+00:00"
+      "updatedAt": "2026-12-25T03:57:12+00:00"
     }
   }
 }
