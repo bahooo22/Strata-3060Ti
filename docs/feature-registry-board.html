@@ -1,0 +1,815 @@
+<div class="freg">
+<style>
+.freg {
+  --site-bg: #0d1117;
+  --site-fg: #e6edf3;
+  --site-accent: #4fb3d1;
+  --site-on-accent: #06131a;
+  --site-surface: #151c26;
+  --site-muted: #8d9bab;
+  --site-border: #263241;
+  --site-font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --site-radius: 10px;
+  --site-space: 1;
+  --site-type: 1;
+  --site-motion: 1;
+
+  --gap: calc(24px * var(--site-space, 1));
+  --gap-half: calc(12px * var(--site-space, 1));
+  --pad: calc(16px * var(--site-space, 1));
+  --title: calc(48px * var(--site-type, 1));
+  --h2: calc(26px * var(--site-type, 1));
+  --body: calc(15px * var(--site-type, 1));
+  --small: calc(13px * var(--site-type, 1));
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --on: #2f9e6f;
+  --off: #66758a;
+  --cond: #c9a227;
+  --degraded: #d97a34;
+  --t: calc(180ms * var(--site-motion, 1));
+}
+
+* { box-sizing: border-box; }
+
+.freg {
+  margin: 0;
+  background: var(--site-bg);
+  color: var(--site-fg);
+  font-family: var(--site-font);
+  font-size: var(--body);
+  line-height: 1.55;
+}
+
+code, pre { font-family: var(--mono); font-size: 0.92em; }
+
+.freg code {
+  background: color-mix(in srgb, var(--site-surface) 78%, var(--site-border));
+  border: 1px solid var(--site-border);
+  border-radius: calc(var(--site-radius) / 2);
+  padding: 0.08em 0.36em;
+}
+
+.freg pre {
+  margin: 0;
+  overflow-x: auto;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: var(--gap-half);
+}
+
+.freg .skip {
+  position: absolute;
+  left: calc(-1 * var(--gap));
+  top: 0;
+  background: var(--site-accent);
+  color: var(--site-on-accent);
+  padding: var(--gap-half);
+  border-radius: var(--site-radius);
+}
+.skip:focus { left: var(--gap-half); }
+
+.freg .visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  clip: rect(0 0 0 0);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+main { padding: 0 var(--gap) var(--gap); max-width: 1500px; margin: 0 auto; }
+
+.freg .masthead {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: var(--gap) var(--gap) var(--gap-half);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-half);
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--site-border);
+}
+
+.freg .masthead h1 {
+  margin: 0;
+  font-size: var(--title);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--site-accent);
+}
+
+.lede { margin: var(--gap-half) 0 0; max-width: 74ch; color: var(--site-muted); }
+
+.freg .masthead-meta {
+  font-size: var(--small);
+  color: var(--site-muted);
+  text-align: right;
+}
+.masthead-meta div { padding: 2px 0; }
+.masthead-meta strong { color: var(--site-fg); font-weight: 600; }
+
+h2 { font-size: var(--h2); margin: 0 0 var(--gap-half); }
+h3 { font-size: calc(17px * var(--site-type, 1)); margin: 0 0 calc(8px * var(--site-space, 1)); }
+
+.freg .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--gap-half);
+  margin-bottom: var(--gap);
+}
+
+.freg .card {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: var(--pad);
+}
+
+.freg .card .num {
+  font-size: calc(34px * var(--site-type, 1));
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--site-accent);
+}
+
+.card .lbl { color: var(--site-muted); font-size: var(--small); }
+
+.card .split { display: flex; gap: var(--gap-half); flex-wrap: wrap; margin-top: calc(8px * var(--site-space, 1)); }
+.card .split span { font-size: var(--small); color: var(--site-muted); }
+
+.freg .controls {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: var(--pad);
+  margin-bottom: var(--gap);
+}
+
+.freg .controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-half);
+  align-items: flex-end;
+}
+.controls-row + .controls-row { margin-top: var(--gap-half); }
+
+.field { display: flex; flex-direction: column; gap: calc(4px * var(--site-space, 1)); }
+.field > span { font-size: var(--small); color: var(--site-muted); }
+.field.search { flex: 1 1 320px; }
+
+.freg input, .freg select, .freg button {
+  font: inherit;
+  color: var(--site-fg);
+  background: var(--site-bg);
+  border: 1px solid var(--site-border);
+  border-radius: calc(var(--site-radius) / 1.5);
+  padding: calc(8px * var(--site-space, 1)) calc(10px * var(--site-space, 1));
+}
+
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible,
+.freg th button:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+.freg fieldset.facet {
+  border: 1px solid var(--site-border);
+  border-radius: calc(var(--site-radius) / 1.5);
+  padding: calc(6px * var(--site-space, 1)) calc(10px * var(--site-space, 1));
+  margin: 0;
+  display: flex;
+  gap: calc(6px * var(--site-space, 1));
+  flex-wrap: wrap;
+  align-items: center;
+}
+fieldset.facet legend { font-size: var(--small); color: var(--site-muted); padding: 0 4px; }
+
+.freg .chip {
+  cursor: pointer;
+  background: var(--site-bg);
+  border: 1px solid var(--site-border);
+  border-radius: 999px;
+  padding: calc(4px * var(--site-space, 1)) calc(11px * var(--site-space, 1));
+  font-size: var(--small);
+  transition: background var(--t) ease, border-color var(--t) ease;
+}
+.freg .chip[aria-pressed="true"] {
+  background: var(--site-accent);
+  color: var(--site-on-accent);
+  border-color: var(--site-accent);
+}
+
+button.ghost { cursor: pointer; background: transparent; }
+button.ghost:hover { border-color: var(--site-accent); color: var(--site-accent); }
+
+.hint { margin: 0; color: var(--site-muted); font-size: var(--small); flex: 1 1 auto; }
+
+.freg table.registry {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  overflow: hidden;
+}
+
+.freg .registry thead th {
+  text-align: left;
+  font-size: var(--small);
+  color: var(--site-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--site-border);
+  padding: calc(10px * var(--site-space, 1)) var(--gap-half);
+  white-space: nowrap;
+}
+
+.freg .registry th .sort {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.registry th .sort::after { content: " \2195"; opacity: 0.5; }
+.registry th .sort[data-dir="asc"]::after { content: " \2191"; opacity: 1; }
+.registry th .sort[data-dir="desc"]::after { content: " \2193"; opacity: 1; }
+
+.freg .registry tbody td {
+  padding: calc(12px * var(--site-space, 1)) var(--gap-half);
+  border-bottom: 1px solid var(--site-border);
+  vertical-align: top;
+}
+
+tr.rec { cursor: pointer; transition: background var(--t) ease; }
+tr.rec:hover { background: color-mix(in srgb, var(--site-bg) 55%, var(--site-surface)); }
+tr.rec[aria-expanded="true"] { background: color-mix(in srgb, var(--site-accent) 12%, var(--site-surface)); }
+
+.c-name { width: 20%; }
+.c-wave { width: 13%; }
+.c-lever { width: 15%; }
+.c-default { width: 9%; }
+.c-what { width: 30%; }
+.c-run { width: 8%; }
+.c-toggle { width: 5%; }
+
+.name-cell strong { display: block; font-family: var(--mono); font-size: var(--body); }
+.name-cell em { display: block; font-style: normal; font-size: var(--small); color: var(--site-muted); }
+
+.freg .pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: calc(2px * var(--site-space, 1)) calc(9px * var(--site-space, 1));
+  font-size: var(--small);
+  border: 1px solid;
+  white-space: nowrap;
+}
+.s-on { color: var(--on); border-color: color-mix(in srgb, var(--on) 55%, transparent); }
+.s-off { color: var(--off); border-color: color-mix(in srgb, var(--off) 55%, transparent); }
+.s-cond { color: var(--cond); border-color: color-mix(in srgb, var(--cond) 55%, transparent); }
+.s-degraded { color: var(--degraded); border-color: color-mix(in srgb, var(--degraded) 55%, transparent); }
+.s-pending { color: var(--site-muted); border-color: var(--site-border); }
+
+.tags { display: flex; flex-wrap: wrap; gap: calc(4px * var(--site-space, 1)); }
+.freg .tag {
+  font-size: var(--small);
+  border: 1px solid var(--site-border);
+  border-radius: calc(var(--site-radius) / 2);
+  padding: 1px 6px;
+  color: var(--site-muted);
+}
+
+td.what { color: color-mix(in srgb, var(--site-fg) 88%, var(--site-muted)); }
+td.what .more { color: var(--site-muted); }
+
+.freg .toggle-btn {
+  background: transparent;
+  border: 1px solid var(--site-border);
+  border-radius: calc(var(--site-radius) / 2);
+  cursor: pointer;
+  color: var(--site-muted);
+  padding: calc(3px * var(--site-space, 1)) calc(9px * var(--site-space, 1));
+}
+.toggle-btn:hover { color: var(--site-accent); border-color: var(--site-accent); }
+
+.freg tr.detail td {
+  background: color-mix(in srgb, var(--site-bg) 70%, var(--site-surface));
+  padding: var(--pad);
+}
+.freg .detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: calc(6px * var(--site-space, 1)) var(--gap-half);
+  margin: 0;
+}
+.detail dt { color: var(--site-muted); font-size: var(--small); }
+.detail dd { margin: 0; }
+.detail .why { max-width: 110ch; }
+
+.freg .empty {
+  color: var(--site-muted);
+  padding: var(--gap);
+  text-align: center;
+  border: 1px dashed var(--site-border);
+  border-radius: var(--site-radius);
+}
+
+.notes { margin-top: var(--gap); }
+.freg .notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--gap-half);
+}
+.freg .notes-grid > div {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  padding: var(--pad);
+}
+.legend { margin: 0; padding-left: calc(20px * var(--site-space, 1)); display: grid; gap: calc(8px * var(--site-space, 1)); }
+.legend li { color: var(--site-muted); }
+.legend .pill { margin-right: calc(8px * var(--site-space, 1)); }
+
+.freg .colophon {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: var(--gap-half) var(--gap) var(--gap);
+  color: var(--site-muted);
+  font-size: var(--small);
+  border-top: 1px solid var(--site-border);
+}
+
+@media (max-width: 900px) {
+  .registry thead { display: none; }
+  table.registry, .registry tbody, .registry tr, .registry td { display: block; width: 100%; }
+  .registry tbody tr.rec { border-bottom: 0; }
+  .registry td { border-bottom: 1px dashed var(--site-border); }
+.freg .registry td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--small);
+    color: var(--site-muted);
+    margin-bottom: 2px;
+  }
+  .detail dl { grid-template-columns: 1fr; }
+  tr.detail td::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+.freg { display: block; max-height: 78vh; overflow: auto; border: 1px solid #263241; border-radius: 12px; }
+.freg .masthead, .freg main, .freg .colophon { max-width: none; }
+.freg .masthead { padding-top: var(--gap); }
+</style>
+
+<header class="masthead">
+  <div class="masthead-main">
+    <h1>FEATURE-REGISTRY</h1>
+    <p class="lede">Единый реестр фич форка: что печатает баннер <code>[feature] &lt;имя&gt;: on|off|degraded</code>
+      при запуске без флагов и env, каким рычагом включается и где зарегистрировано в коде.</p>
+  </div>
+  <div class="masthead-meta" id="meta"></div>
+</header>
+
+<main>
+  <section class="summary" aria-labelledby="summary-title">
+    <h2 id="summary-title" class="visually-hidden">Сводка</h2>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="controls" aria-labelledby="controls-title">
+    <h2 id="controls-title" class="visually-hidden">Фильтры</h2>
+    <div class="controls-row">
+      <label class="field search">
+        <span>Поиск</span>
+        <input id="q" type="search" placeholder="имя, рычаг, волна, что включается" autocomplete="off">
+      </label>
+      <fieldset class="facet" id="f-engine"><legend>Движок</legend></fieldset>
+      <fieldset class="facet" id="f-default"><legend>По умолчанию</legend></fieldset>
+    </div>
+    <div class="controls-row">
+      <label class="field">
+        <span>Волна</span>
+        <select id="wave"></select>
+      </label>
+      <p class="hint" id="count" role="status" aria-live="polite"></p>
+      <button class="ghost" id="reset" type="button">Сбросить фильтры</button>
+    </div>
+  </section>
+
+  <section id="registry" aria-labelledby="registry-title">
+    <h2 id="registry-title" class="visually-hidden">Записи реестра</h2>
+    <table class="registry">
+      <caption class="visually-hidden">Записи feature ledger: имя, движок, волна, рычаг, статус по умолчанию, место регистрации</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="c-name"><button type="button" class="sort" data-sort="name">Ledger</button></th>
+          <th scope="col" class="c-wave"><button type="button" class="sort" data-sort="wave">Волна</button></th>
+          <th scope="col" class="c-lever">Рычаг</th>
+          <th scope="col" class="c-default"><button type="button" class="sort" data-sort="default">По умолчанию</button></th>
+          <th scope="col" class="c-what">Что включается</th>
+          <th scope="col" class="c-run">На прогоне</th>
+          <th scope="col" class="c-toggle"><span class="visually-hidden">Подробности</span></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>Ни одна запись не подходит под фильтры.</p>
+  </section>
+
+  <section class="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">Легенда и порядок обновления</h2>
+    <div class="notes-grid">
+      <div>
+        <h3>Статусы</h3>
+        <ul class="legend">
+          <li><span class="pill s-on">on</span> включено при запуске без флагов и env.</li>
+          <li><span class="pill s-off">off</span> выключено; включается рычагом из колонки «Рычаг».</li>
+          <li><span class="pill s-cond">cond</span> зависит от собранного маршрута или железа, а не от флага.</li>
+          <li><span class="pill s-degraded">degraded</span> возможен в рантайме: рычаг задан, но маршрут не вооружён.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Покрытие</h3>
+        <div id="coverage"></div>
+      </div>
+      <div>
+        <h3>Как пересобрать</h3>
+        <p>Реестр генерируется из исходников, руками не правится:</p>
+        <pre><code>python -X utf8 glm/scripts/w25_feature_registry.py \
+  &lt;WORKTREE&gt; &lt;OUT_PREFIX&gt;</code></pre>
+        <p>Источник имён и условий &mdash; вызовы <code>strata::core::feature()</code> в живущих движках;
+          волна, рычаг и обоснование &mdash; таблицы <code>docs/FEATURE-MAP.md</code>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="colophon" id="colophon"></footer>
+
+
+<script>
+// Сгенерировано glm/scripts/w25_site_data.py из FEATURE-REGISTRY.json; не править руками.
+window.REGISTRY = {"schema":"strata-feature-registry-v1","source_worktree":"wt-w25-1225","record_count":25,"per_engine":{"qwen35moe":12,"qwen4exp":5,"nemotron":8},"in_code_not_in_map":[],"in_map_not_in_code":[],"records":[{"name":"q36.fdec-decode","engine":"qwen35moe","exe":"strata-q36.exe","guard":"strata::core::FeatureStatus::Off","default":"off","default_basis":"первая ветка вызова: FeatureStatus::Off при unset --fdec","levers_code":["--fdec"],"sites":["engine/src/qwen35/q36_engine.cu:2271","engine/src/qwen35/q36_engine.cu:2273","engine/src/qwen35/q36_engine.cu:2276"],"waves":["Q36 (A14-серия)"],"levers_wave":["--fdec` / `STRATA_Q36_FDEC","STRATA_Q36_FA_CHECK","STRATA_Q36_PROFILE"],"levers":"--fdec","what":"FDEC на тензорных ядрах для KV_Q8/Q4 (распаковка прямо в decode-ядре), scale-first раскладка KV, `STAGING_ONE`, вердикт-строки FA/FDEC, паритет-тесты Q2_K","why":"поднять tg на длинном окне: decode-аттенцион перестает гонять split-K по квантованной KV","why_so":"распаковка внутри ядра, а не отдельным проходом: второй проход вернул бы то, от чего FDEC избавляет; `--fdec` без подходящего типа KV остаётся деградацией, а не отказом"},{"name":"q36.kv-fp8","engine":"qwen35moe","exe":"strata-q36.exe","guard":"kv_type == KV_FP8","default":"off","default_basis":"KvType по умолчанию не KV_FP8 (q36_engine.cu:282)","levers_code":["--kv-type"],"sites":["engine/src/qwen35/q36_engine.cu:2279"],"waves":["W17 (Q35-PORT)"],"levers_wave":["--kv-type"],"levers":"--kv-type","what":"порт fp8-KV (E4M3) из qwen4 и nemotron в q36","why":"то же окно 200k на 8 ГиБ, что дало fp8-KV остальным движкам","why_so":"портится только маршрут, дефолт остаётся fp16: приёмка — паритет logits, а не скорость"},{"name":"q36.fa-variant","engine":"qwen35moe","exe":"strata-q36.exe","guard":"fa_tile == q36fa::k4x32 ? strata::core::FeatureStatus::Off : strata::core::FeatureStatus::On","default":"on","default_basis":"по паттерну условия","levers_code":["--fa-tile"],"sites":["engine/src/qwen35/q36_engine.cu:2283"],"waves":["W12"],"levers_wave":["--fa-tile` / `STRATA_Q36_FA_TILE","STRATA_Q36_F16LO"],"levers":"--fa-tile","what":"residual-softmax hi+lo в q36 FA (перенос W4-решения nemotron) + выбор плитки FA","why":"убрать ошибку округления softmax при fp16-аккумуляции на SM86, не меняя раскладку KV","why_so":"по умолчанию OFF: бит-parity ответов есть гейт волны, включение — отдельное решение по замеру"},{"name":"q36.f16lo-residual-softmax","engine":"qwen35moe","exe":"strata-q36.exe","guard":"std::getenv(\"STRATA_Q36_F16LO\") != nullptr","default":"off","default_basis":"по паттерну условия","levers_code":["--fa-tile","STRATA_Q36_F16LO"],"sites":["engine/src/qwen35/q36_engine.cu:2287"],"waves":["W12"],"levers_wave":["--fa-tile` / `STRATA_Q36_FA_TILE","STRATA_Q36_F16LO"],"levers":"--fa-tile; STRATA_Q36_F16LO","what":"residual-softmax hi+lo в q36 FA (перенос W4-решения nemotron) + выбор плитки FA","why":"убрать ошибку округления softmax при fp16-аккумуляции на SM86, не меняя раскладку KV","why_so":"по умолчанию OFF: бит-parity ответов есть гейт волны, включение — отдельное решение по замеру"},{"name":"q36.pinned-expert-host-memory","engine":"qwen35moe","exe":"strata-q36.exe","guard":"pinned_layers != -1","default":"on","default_basis":"по паттерну условия","levers_code":["--pinned-layers"],"sites":["engine/src/qwen35/q36_engine.cu:2292"],"waves":["Q36 (стейджинг/слоты)"],"levers_wave":["--batch","--pinned-layers","--read-windows","--super-chunk"],"levers":"--pinned-layers","what":"pinned-хост-память экспертов, окна чтения соседних слотов, супер-чанкование, батч сессий","why":"удержать 8 ГиБ на 200k-окне: пиннинг experts, разделение окна между слотами и несколько сессий в одном decode-окне","why_so":"пять рычагов получили флаг и строку в логе раньше ledger'а (коммит `8a9688ad8`): баннер `knobs:` называет значение, ledger — вооружён ли маршрут; правило одно: аргумент > окружение > авто-правило"},{"name":"q36.read-windows","engine":"qwen35moe","exe":"strata-q36.exe","guard":"read_windows > 1","default":"off","default_basis":"по паттерну условия","levers_code":["--read-windows"],"sites":["engine/src/qwen35/q36_engine.cu:2296"],"waves":["Q36 (стейджинг/слоты)"],"levers_wave":["--batch","--pinned-layers","--read-windows","--super-chunk"],"levers":"--read-windows","what":"pinned-хост-память экспертов, окна чтения соседних слотов, супер-чанкование, батч сессий","why":"удержать 8 ГиБ на 200k-окне: пиннинг experts, разделение окна между слотами и несколько сессий в одном decode-окне","why_so":"пять рычагов получили флаг и строку в логе раньше ledger'а (коммит `8a9688ad8`): баннер `knobs:` называет значение, ledger — вооружён ли маршрут; правило одно: аргумент > окружение > авто-правило"},{"name":"q36.super-chunk","engine":"qwen35moe","exe":"strata-q36.exe","guard":"super_n > 1 ? (super_capped ? strata::core::FeatureStatus::Degraded : strata::core::FeatureStatus::On) : strata::core::FeatureStatus::Off","default":"on","default_basis":"по паттерну условия","levers_code":["--super-chunk"],"sites":["engine/src/qwen35/q36_engine.cu:2307"],"waves":["Q36 (стейджинг/слоты)"],"levers_wave":["--batch","--pinned-layers","--read-windows","--super-chunk"],"levers":"--super-chunk","what":"pinned-хост-память экспертов, окна чтения соседних слотов, супер-чанкование, батч сессий","why":"удержать 8 ГиБ на 200k-окне: пиннинг experts, разделение окна между слотами и несколько сессий в одном decode-окне","why_so":"пять рычагов получили флаг и строку в логе раньше ledger'а (коммит `8a9688ad8`): баннер `knobs:` называет значение, ledger — вооружён ли маршрут; правило одно: аргумент > окружение > авто-правило"},{"name":"q36.gdn-checkpoints","engine":"qwen35moe","exe":"strata-q36.exe","guard":"strata::core::FeatureStatus::On","default":"on","default_basis":"по паттерну условия","levers_code":["STRATA_Q36_CKPT_N"],"sites":["engine/src/qwen35/q36_engine.cu:2558","engine/src/qwen35/q36_engine.cu:2564"],"waves":["R2"],"levers_wave":["STRATA_Q36_CKPT_EVERY","STRATA_Q36_CKPT_N"],"levers":"STRATA_Q36_CKPT_N","what":"GDN-чекпойнт-ring из upstream q36: снимки SSM-состояния на границах prefill-дельт и на границе промпта, `match_len` по общему префиксу","why":"вернуть resume диалога без перезагрузки всего промпта: форк-линия потеряла ring при мерже v0.2.28","why_so":"в decode снимки не берутся — ring хранит только границы, которые повторяет следующий ход; иначе бюджет RAM/VRAM съедается на неперезапускаемом пути"},{"name":"q36.batch-sessions","engine":"qwen35moe","exe":"strata-q36.exe","guard":"E.n_sess > 1","default":"off","default_basis":"по паттерну условия","levers_code":["--batch"],"sites":["engine/src/qwen35/q36_engine.cu:5743"],"waves":["Q36 (стейджинг/слоты)"],"levers_wave":["--batch","--pinned-layers","--read-windows","--super-chunk"],"levers":"--batch","what":"pinned-хост-память экспертов, окна чтения соседних слотов, супер-чанкование, батч сессий","why":"удержать 8 ГиБ на 200k-окне: пиннинг experts, разделение окна между слотами и несколько сессий в одном decode-окне","why_so":"пять рычагов получили флаг и строку в логе раньше ledger'а (коммит `8a9688ad8`): баннер `knobs:` называет значение, ledger — вооружён ли маршрут; правило одно: аргумент > окружение > авто-правило"},{"name":"q36.scorer-indexer","engine":"qwen35moe","exe":"strata-q36.exe","guard":"E.scorer_gate","default":"off","default_basis":"E.scorer_gate = false (:1996), true только под STRATA_Q36_SCORER_INDEXER (:4898)","levers_code":["STRATA_Q36_SCORER_INDEXER"],"sites":["engine/src/qwen35/q36_engine.cu:5746"],"waves":["W6 (S3-LEFT)"],"levers_wave":["STRATA_Q36_SCORER_INDEXER` (+ `STRATA_INK_SCORER_INDEXER`)"],"levers":"STRATA_Q36_SCORER_INDEXER","what":"per-key `StatsProvider` для qwen35 и inkling2 под env-гейтом","why":"замкнуть S4-контур «статистика → обучение → применение»: скорер получает доступ к блокам по ключу, а не по имени слоя","why_so":"гейт env, а не дефолт: адаптер меняет порядок эвикции, значит обязан сравниваться с LFU-базой на живом прогоне"},{"name":"q36.request-profile","engine":"qwen35moe","exe":"strata-q36.exe","guard":"E.profile","default":"off","default_basis":"E.profile = false (:1859), ставится из STRATA_Q36_PROFILE (:2231)","levers_code":["STRATA_Q36_PROFILE"],"sites":["engine/src/qwen35/q36_engine.cu:5749"],"waves":["Q36 (A14-серия)"],"levers_wave":["--fdec` / `STRATA_Q36_FDEC","STRATA_Q36_FA_CHECK","STRATA_Q36_PROFILE"],"levers":"STRATA_Q36_PROFILE","what":"FDEC на тензорных ядрах для KV_Q8/Q4 (распаковка прямо в decode-ядре), scale-first раскладка KV, `STAGING_ONE`, вердикт-строки FA/FDEC, паритет-тесты Q2_K","why":"поднять tg на длинном окне: decode-аттенцион перестает гонять split-K по квантованной KV","why_so":"распаковка внутри ядра, а не отдельным проходом: второй проход вернул бы то, от чего FDEC избавляет; `--fdec` без подходящего типа KV остаётся деградацией, а не отказом"},{"name":"q36.fa-check","engine":"qwen35moe","exe":"strata-q36.exe","guard":"E.fa_check","default":"off","default_basis":"E.fa_check = false (:1791), ставится из STRATA_Q36_FA_CHECK (:2299)","levers_code":["STRATA_Q36_FA_CHECK"],"sites":["engine/src/qwen35/q36_engine.cu:5752"],"waves":["Q36 (A14-серия)"],"levers_wave":["--fdec` / `STRATA_Q36_FDEC","STRATA_Q36_FA_CHECK","STRATA_Q36_PROFILE"],"levers":"STRATA_Q36_FA_CHECK","what":"FDEC на тензорных ядрах для KV_Q8/Q4 (распаковка прямо в decode-ядре), scale-first раскладка KV, `STAGING_ONE`, вердикт-строки FA/FDEC, паритет-тесты Q2_K","why":"поднять tg на длинном окне: decode-аттенцион перестает гонять split-K по квантованной KV","why_so":"распаковка внутри ядра, а не отдельным проходом: второй проход вернул бы то, от чего FDEC избавляет; `--fdec` без подходящего типа KV остаётся деградацией, а не отказом"},{"name":"q4.l3-prefetch","engine":"qwen4exp","exe":"strata.exe","guard":"strata::core::FeatureStatus::On","default":"on","default_basis":"по паттерну условия","levers_code":["STRATA_L3_PF_TOP"],"sites":["engine/src/program/generate.cpp:14300","engine/src/program/generate.cpp:14306"],"waves":["NEMO-аналоги в q4"],"levers_wave":["--gpu-stages","--no-pool","STRATA_L3_PF_TOP","STRATA_NATIVE_EXPERTS"],"levers":"STRATA_L3_PF_TOP","what":"L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU","why":"снять PCIe-узкое место декода: роутеры в RAM, эксперты приходят заранее","why_so":"каждая ветка имеет прямой отказ (флаг/нет памяти), поэтому статус может быть `degraded`, а не только `on/off`"},{"name":"q4.layer-graphs","engine":"qwen4exp","exe":"strata.exe","guard":"gr.captured ? strata::core::FeatureStatus::On : (o.no_capture ? strata::core::FeatureStatus::Off : strata::core::FeatureStatus::Degraded)","default":"on","default_basis":"gr.captured истинен, пока не дан --no-capture и захват не сорвался","levers_code":["--no-capture"],"sites":["engine/src/program/generate.cpp:14371"],"waves":["graphs"],"levers_wave":["--no-capture"],"levers":"--no-capture","what":"захват CUDA-graph по слоям","why":"убрать launch-latency на коротком декоде","why_so":"при `--no-capture` или неудачном захвате движок продолжает работать без графов — это деградация, не отказ"},{"name":"q4.cpu-expert-pool","engine":"qwen4exp","exe":"strata.exe","guard":"!o.no_pool","default":"on","default_basis":"по паттерну условия","levers_code":["--no-pool"],"sites":["engine/src/program/generate.cpp:14377"],"waves":["NEMO-аналоги в q4"],"levers_wave":["--gpu-stages","--no-pool","STRATA_L3_PF_TOP","STRATA_NATIVE_EXPERTS"],"levers":"--no-pool","what":"L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU","why":"снять PCIe-узкое место декода: роутеры в RAM, эксперты приходят заранее","why_so":"каждая ветка имеет прямой отказ (флаг/нет памяти), поэтому статус может быть `degraded`, а не только `on/off`"},{"name":"q4.native-expert-pack","engine":"qwen4exp","exe":"strata.exe","guard":"native_pack","default":"cond","default_basis":"expert_layout().native зависит от собранного набора kernel-типов (generate.cpp:6551)","levers_code":[],"sites":["engine/src/program/generate.cpp:14380"],"waves":["NEMO-аналоги в q4"],"levers_wave":["--gpu-stages","--no-pool","STRATA_L3_PF_TOP","STRATA_NATIVE_EXPERTS"],"levers":"--gpu-stages; --no-pool; STRATA_L3_PF_TOP; STRATA_NATIVE_EXPERTS","what":"L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU","why":"снять PCIe-узкое место декода: роутеры в RAM, эксперты приходят заранее","why_so":"каждая ветка имеет прямой отказ (флаг/нет памяти), поэтому статус может быть `degraded`, а не только `on/off`"},{"name":"q4.gpu-stage-split","engine":"qwen4exp","exe":"strata.exe","guard":"multi_gpu || o.gpu_stages","default":"cond","default_basis":"multi_gpu требует >1 устройства либо --gpu-stages (generate.cpp:5866)","levers_code":[],"sites":["engine/src/program/generate.cpp:14383"],"waves":["NEMO-аналоги в q4"],"levers_wave":["--gpu-stages","--no-pool","STRATA_L3_PF_TOP","STRATA_NATIVE_EXPERTS"],"levers":"--gpu-stages; --no-pool; STRATA_L3_PF_TOP; STRATA_NATIVE_EXPERTS","what":"L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU","why":"снять PCIe-узкое место декода: роутеры в RAM, эксперты приходят заранее","why_so":"каждая ветка имеет прямой отказ (флаг/нет памяти), поэтому статус может быть `degraded`, а не только `on/off`"},{"name":"nemo.staging-v2","engine":"nemotron","exe":"strata-nemotron","guard":"stage_v2_on()","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMO_STAGE_V2"],"sites":["engine/src/nemotron/gpu/init.cu:175"],"waves":["W3 (STAGE-V2)"],"levers_wave":["STRATA_NEMO_STAGE_V2"],"levers":"STRATA_NEMO_STAGE_V2","what":"non-blocking arm/commit стейджинг + packed H2D группировки","why":"поднять pp без гонок: группировка уходит одним пакетом, чтение роутинга не блокирует слои","why_so":"OFF-путь оставлен байт-в-байт прежним, строго `=1`"},{"name":"nemo.pinned-expert-cache","engine":"nemotron","exe":"strata-nemotron","guard":"hc_mb >= hc_want ? strata::core::FeatureStatus::On : strata::core::FeatureStatus::Degraded","default":"on","default_basis":"hc_mb == hc_want, пока cudaHostAlloc не начал делить запрос пополам","levers_code":[],"sites":["engine/src/nemotron/gpu/init.cu:467"],"waves":["NEMO-DECODE"],"levers_wave":["STRATA_NEMOTRON_*","STRATA_NEMO_HCACHE_MB","STRATA_NEMO_KV_MIX"],"levers":"STRATA_NEMOTRON_*; STRATA_NEMO_HCACHE_MB; STRATA_NEMO_KV_MIX","what":"nextn (MTP) блок и draft-путь, pinned-RAM кэш экспертов (второй эшелон), KV-микс fp8, LFU-ранг слотов, профиль фаз MoE, `h_cache` по умолчанию 6 ГиБ","why":"tg 30-60 при pp 1000-1200 на 8 ГиБ: эксперт лежит в pinned RAM, а не читается с диска каждый ход","why_so":"кэш сам половинит запрос, пока `cudaHostAlloc` не возьмёт: потому малый хост стартует, а статус становится `degraded`, а не `off`"},{"name":"nemo.kv-mix","engine":"nemotron","exe":"strata-nemotron","guard":"I.kv8_n > 0","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMO_KV_MIX"],"sites":["engine/src/nemotron/gpu/init.cu:640"],"waves":["NEMO-DECODE","W20 (DEFAULT-SPEED)"],"levers_wave":["STRATA_NEMOTRON_*","STRATA_NEMO_HCACHE_MB","STRATA_NEMO_KV_MIX","STRATA_PF_LM_RESERVE_MIB","STRATA_Q4_KV_MIX"],"levers":"STRATA_NEMO_KV_MIX","what":"nextn (MTP) блок и draft-путь, pinned-RAM кэш экспертов (второй эшелон), KV-микс fp8, LFU-ранг слотов, профиль фаз MoE, `h_cache` по умолчанию 6 ГиБ / лучшие без потери качества настройки стали дефолтом (fp8 KV-микс, kv-resident 16384, LM-резерв)","why":"tg 30-60 при pp 1000-1200 на 8 ГиБ: эксперт лежит в pinned RAM, а не читается с диска каждый ход / прогон «из коробки» должен показывать снятую скорость","why_so":"кэш сам половинит запрос, пока `cudaHostAlloc` не возьмёт: потому малый хост стартует, а статус становится `degraded`, а не `off` / дефолт менялся только после приёмки: рычаги те же, что и до волны"},{"name":"nemo.async-routing","engine":"nemotron","exe":"strata-nemotron","guard":"route_async_on()","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMOTRON_NOSYNC_ROUTING"],"sites":["engine/src/nemotron/gpu/init.cu:646"],"waves":["NEMO-DECODE"],"levers_wave":["STRATA_NEMOTRON_*","STRATA_NEMO_HCACHE_MB","STRATA_NEMO_KV_MIX"],"levers":"STRATA_NEMOTRON_NOSYNC_ROUTING","what":"nextn (MTP) блок и draft-путь, pinned-RAM кэш экспертов (второй эшелон), KV-микс fp8, LFU-ранг слотов, профиль фаз MoE, `h_cache` по умолчанию 6 ГиБ","why":"tg 30-60 при pp 1000-1200 на 8 ГиБ: эксперт лежит в pinned RAM, а не читается с диска каждый ход","why_so":"кэш сам половинит запрос, пока `cudaHostAlloc` не возьмёт: потому малый хост стартует, а статус становится `degraded`, а не `off`"},{"name":"nemo.expert-prefetch","engine":"nemotron","exe":"strata-nemotron","guard":"prefetch_depth() > 0","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMOTRON_PREFETCH"],"sites":["engine/src/nemotron/gpu/init.cu:649"],"waves":["NEMO-DECODE"],"levers_wave":["STRATA_NEMOTRON_*","STRATA_NEMO_HCACHE_MB","STRATA_NEMO_KV_MIX"],"levers":"STRATA_NEMOTRON_PREFETCH","what":"nextn (MTP) блок и draft-путь, pinned-RAM кэш экспертов (второй эшелон), KV-микс fp8, LFU-ранг слотов, профиль фаз MoE, `h_cache` по умолчанию 6 ГиБ","why":"tg 30-60 при pp 1000-1200 на 8 ГиБ: эксперт лежит в pinned RAM, а не читается с диска каждый ход","why_so":"кэш сам половинит запрос, пока `cudaHostAlloc` не возьмёт: потому малый хост стартует, а статус становится `degraded`, а не `off`"},{"name":"nemo.band-prefill","engine":"nemotron","exe":"strata-nemotron","guard":"band_chunks() > 0","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMOTRON_BAND"],"sites":["engine/src/nemotron/gpu/init.cu:654"],"waves":["NEMO-DECODE"],"levers_wave":["STRATA_NEMOTRON_*","STRATA_NEMO_HCACHE_MB","STRATA_NEMO_KV_MIX"],"levers":"STRATA_NEMOTRON_BAND","what":"nextn (MTP) блок и draft-путь, pinned-RAM кэш экспертов (второй эшелон), KV-микс fp8, LFU-ранг слотов, профиль фаз MoE, `h_cache` по умолчанию 6 ГиБ","why":"tg 30-60 при pp 1000-1200 на 8 ГиБ: эксперт лежит в pinned RAM, а не читается с диска каждый ход","why_so":"кэш сам половинит запрос, пока `cudaHostAlloc` не возьмёт: потому малый хост стартует, а статус становится `degraded`, а не `off`"},{"name":"nemo.sparse-prefill","engine":"nemotron","exe":"strata-nemotron","guard":"sparse","default":"off","default_basis":"STRATA_NEMO_SPARSE unset или 0 (init.cu:660)","levers_code":["STRATA_NEMO_SPARSE"],"sites":["engine/src/nemotron/gpu/init.cu:661"],"waves":["W9 (SPARSE-NEMO)"],"levers_wave":["STRATA_NEMO_SPARSE"],"levers":"STRATA_NEMO_SPARSE","what":"блочно-разреженный FA-префилл (pool → select → sparse FA) + тайл `k1x64` в диспетче","why":"длинный промпт перестает платить за dense-аттенцион на ранних блоках","why_so":"`k=0`/unset оставляет dense-launch: приёмка — паритет, а разреженность включается по замеру"},{"name":"nemo.chat-reuse-v2","engine":"nemotron","exe":"strata-nemotron","guard":"reuse_v2_on()","default":"off","default_basis":"по паттерну условия","levers_code":["STRATA_NEMO_REUSE_V2"],"sites":["engine/src/nemotron/gpu/init.cu:742"],"waves":["W11 (NEMO-REUSE)","W14 (NEMO-RESUME)"],"levers_wave":["STRATA_NEMOTRON_NO_REUSE","STRATA_NEMO_REUSE_V2"],"levers":"STRATA_NEMO_REUSE_V2","what":"device-кольцо conv/ssm-снапшотов чата вместо host-снимков / V2-ветка resume в `--serve`-протоколе, инвалидация слотов при перезаписи KV, step последнего токена перед `save_chat_slot`","why":"resume чата по точному префиксу без memcmp на хосте / без инвалидации слот отдаёт чужой контекст — паритет ломался на второй реплике","why_so":"K-слот ring + строка id на границе; OFF — прежний host-путь / фикс в ядре serve, а не в клиенте: перезапись KV известна только движку"}],"generated_at":"2026-12-25 06:27"};
+
+(function () {
+  var DATA = window.REGISTRY || { records: [] };
+  var records = DATA.records || [];
+  var PENDING = 'ждёт G4';
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function pillCls(state) {
+    return state === 'on' ? 's-on' : state === 'off' ? 's-off'
+         : state === 'degraded' ? 's-degraded' : 's-cond';
+  }
+
+  function tags(list, cls) {
+    var box = el('div', cls || 'tags');
+    (list || []).forEach(function (item) { box.appendChild(el('span', 'tag', item)); });
+    if (!list || !list.length) box.appendChild(el('span', 'tag', '—'));
+    return box;
+  }
+
+  var state = { q: '', engines: {}, defaults: {}, wave: '', sort: 'name', dir: 1, open: {} };
+
+  function uniq(key) {
+    var out = [];
+    records.forEach(function (r) {
+      var v = r[key];
+      if (Array.isArray(v)) { v.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); }
+      else if (v && out.indexOf(v) < 0) out.push(v);
+    });
+    return out.sort(function (a, b) { return String(a).localeCompare(String(b), 'ru'); });
+  }
+
+  function matches(r) {
+    if (!state.engines.all && !state.engines[r.engine]) return false;
+    if (!state.defaults.all && !state.defaults[r.default]) return false;
+    if (state.wave && (r.waves || []).indexOf(state.wave) < 0) return false;
+    if (state.q) {
+      var hay = [r.name, r.exe, (r.waves || []).join(' '), r.levers, r.what, r.why,
+                 (r.sites || []).join(' '), r.guard, r.default_basis].join(' ').toLowerCase();
+      if (hay.indexOf(state.q) < 0) return false;
+    }
+    return true;
+  }
+
+  function buildMeta() {
+    var box = document.getElementById('meta');
+    var per = DATA.per_engine || {};
+    var lines = [
+      ['записей', String(DATA.record_count || records.length)],
+      ['движков', Object.keys(per).filter(function (k) { return per[k]; }).length + ' (q36 / q4 / nemo)'],
+      ['снято', DATA.generated_at || '—'],
+      ['источник', DATA.source_worktree || '—']
+    ];
+    lines.forEach(function (pair) {
+      var row = el('div');
+      row.appendChild(el('strong', null, pair[1]));
+      row.appendChild(el('span', null, ' — ' + pair[0]));
+      box.appendChild(row);
+    });
+    if (DATA.schema) box.appendChild(el('div', null, 'схема: ' + DATA.schema));
+  }
+
+  function buildCards() {
+    var box = document.getElementById('cards');
+    var byDefault = { on: 0, off: 0, cond: 0, degraded: 0 };
+    records.forEach(function (r) { byDefault[r.default] = (byDefault[r.default] || 0) + 1; });
+    var per = DATA.per_engine || {};
+
+    var total = el('div', 'card');
+    total.appendChild(el('div', 'num', String(records.length)));
+    total.appendChild(el('div', 'lbl', 'записей ledger во всех движках'));
+    var split = el('div', 'split');
+    Object.keys(per).forEach(function (k) {
+      split.appendChild(el('span', null, k + ': ' + per[k]));
+    });
+    total.appendChild(split);
+    box.appendChild(total);
+
+    [['on', 'включено по умолчанию'], ['off', 'выключено, нужен рычаг'],
+     ['cond', 'зависит от сборки/железа']].forEach(function (pair) {
+      var card = el('div', 'card');
+      card.appendChild(el('div', 'num', String(byDefault[pair[0]] || 0)));
+      var label = el('div', 'lbl');
+      label.appendChild(el('span', 'pill ' + pillCls(pair[0]), pair[0]));
+      label.appendChild(el('span', null, ' ' + pair[1]));
+      card.appendChild(label);
+      box.appendChild(card);
+    });
+
+    var gates = el('div', 'card');
+    gates.appendChild(el('div', 'num', String(records.filter(function (r) { return r.waves && r.waves.length; }).length)));
+    gates.appendChild(el('div', 'lbl', 'записей, привязанных к волне FEATURE-MAP'));
+    box.appendChild(gates);
+  }
+
+  function buildFacet(rootId, values, bucket) {
+    var root = document.getElementById(rootId);
+    var all = el('button', 'chip');
+    all.type = 'button';
+    all.textContent = 'все';
+    all.setAttribute('aria-pressed', 'true');
+    all.dataset.value = 'all';
+    root.appendChild(all);
+    values.forEach(function (value) {
+      var chip = el('button', 'chip');
+      chip.type = 'button';
+      chip.textContent = value;
+      chip.setAttribute('aria-pressed', 'false');
+      chip.dataset.value = value;
+      root.appendChild(chip);
+    });
+    root.addEventListener('click', function (event) {
+      var chip = event.target.closest('.chip');
+      if (!chip) return;
+      var picked = chip.dataset.value;
+      if (picked === 'all') {
+        Object.keys(bucket).forEach(function (k) { if (k !== 'all') delete bucket[k]; });
+        bucket.all = true;
+      } else {
+        bucket[picked] = !bucket[picked];
+        if (!bucket[picked]) delete bucket[picked];
+        bucket.all = !Object.keys(bucket).some(function (k) { return k !== 'all'; });
+      }
+      Array.prototype.forEach.call(root.querySelectorAll('.chip'), function (node) {
+        var v = node.dataset.value;
+        var on = v === 'all' ? !!bucket.all : !!bucket[v];
+        node.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      render();
+    });
+  }
+
+  function buildWaveSelect() {
+    var select = document.getElementById('wave');
+    select.appendChild(el('option', null, 'все волны'));
+    select.lastChild.value = '';
+    uniq('waves').forEach(function (wave) {
+      var opt = el('option', null, wave);
+      opt.value = wave;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', function () { state.wave = select.value; render(); });
+  }
+
+  function detailRow(r) {
+    var tr = el('tr', 'detail');
+    tr.hidden = true;
+    tr.dataset.for = r.name;
+    var td = el('td');
+    td.colSpan = 7;
+    var dl = el('dl');
+    var rows = [
+      ['условие регистрации', r.guard],
+      ['почему такой дефолт', r.default_basis],
+      ['рычаги из кода', (r.levers_code || []).join(', ') || '—'],
+      ['что включается', r.what],
+      ['зачем', r.why],
+      ['почему сделано так', r.why_so],
+      ['места регистрации', (r.sites || []).join(' · ')]
+    ];
+    rows.forEach(function (pair) {
+      if (!pair[1]) return;
+      dl.appendChild(el('dt', null, pair[0]));
+      var dd = el('dd', pair[0] === 'что включается' || pair[0] === 'почему сделано так' ? 'why' : null);
+      if (pair[0] === 'условие регистрации' || pair[0] === 'рычаги из кода' || pair[0] === 'места регистрации') {
+        dd.appendChild(el('code', null, pair[1]));
+      } else {
+        dd.appendChild(document.createTextNode(pair[1]));
+      }
+      dl.appendChild(dd);
+    });
+    td.appendChild(dl);
+    tr.appendChild(td);
+    return tr;
+  }
+
+  function buildRow(r) {
+    var tr = el('tr', 'rec');
+    tr.dataset.name = r.name;
+    tr.setAttribute('aria-expanded', 'false');
+    tr.tabIndex = 0;
+
+    var name = el('td', 'c-name');
+    name.dataset.label = 'Ledger';
+    var cell = el('div', 'name-cell');
+    cell.appendChild(el('strong', null, r.name));
+    cell.appendChild(el('em', null, r.engine + ' · ' + r.exe));
+    name.appendChild(cell);
+    tr.appendChild(name);
+
+    var wave = el('td', 'c-wave');
+    wave.dataset.label = 'Волна';
+    wave.appendChild(tags(r.waves));
+    tr.appendChild(wave);
+
+    var lever = el('td', 'c-lever');
+    lever.dataset.label = 'Рычаг';
+    var text = r.levers || '—';
+    text.split('; ').forEach(function (part, i) {
+      if (i) lever.appendChild(document.createTextNode(' '));
+      lever.appendChild(el('code', null, part));
+    });
+    tr.appendChild(lever);
+
+    var def = el('td', 'c-default');
+    def.dataset.label = 'По умолчанию';
+    def.appendChild(el('span', 'pill ' + pillCls(r.default), r.default));
+    tr.appendChild(def);
+
+    var what = el('td', 'c-what');
+    what.dataset.label = 'Что включается';
+    var body = r.what || '—';
+    what.appendChild(el('span', null, body.length > 150 ? body.slice(0, 150) + '…' : body));
+    tr.appendChild(what);
+
+    var run = el('td', 'c-run');
+    run.dataset.label = 'На прогоне';
+    run.appendChild(el('span', 'pill s-pending', r.run || PENDING));
+    tr.appendChild(run);
+
+    var toggle = el('td', 'c-toggle');
+    toggle.dataset.label = '';
+    var btn = el('button', 'toggle-btn', 'подробно');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Подробности: ' + r.name);
+    toggle.appendChild(btn);
+    tr.appendChild(toggle);
+
+    function flip() {
+      var detail = document.querySelector('tr.detail[data-for="' + CSS.escape(r.name) + '"]');
+      if (!detail) return;
+      var now = tr.getAttribute('aria-expanded') !== 'true';
+      tr.setAttribute('aria-expanded', now ? 'true' : 'false');
+      detail.hidden = !now;
+      btn.textContent = now ? 'свернуть' : 'подробно';
+      btn.setAttribute('aria-expanded', now ? 'true' : 'false');
+      state.open[r.name] = now;
+    }
+    tr.addEventListener('click', flip);
+    tr.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); flip(); }
+    });
+    return { tr: tr, detail: detailRow(r) };
+  }
+
+  function sortKey(r, field) {
+    if (field === 'wave') return (r.waves || []).join(' ') || 'zzz';
+    if (field === 'default') return ({ on: 0, degraded: 1, cond: 2, off: 3 })[r.default] + '|' + r.name;
+    return r.name;
+  }
+
+  function render() {
+    var tbody = document.getElementById('rows');
+    tbody.textContent = '';
+    var list = records.filter(matches);
+    list.sort(function (a, b) {
+      return String(sortKey(a, state.sort)).localeCompare(String(sortKey(b, state.sort)), 'ru') * state.dir;
+    });
+    list.forEach(function (r) {
+      var built = buildRow(r);
+      tbody.appendChild(built.tr);
+      tbody.appendChild(built.detail);
+      if (state.open[r.name]) {
+        built.tr.setAttribute('aria-expanded', 'true');
+        built.detail.hidden = false;
+        built.tr.querySelector('.toggle-btn').textContent = 'свернуть';
+        built.tr.querySelector('.toggle-btn').setAttribute('aria-expanded', 'true');
+      }
+    });
+    document.getElementById('count').textContent =
+      'Показано ' + list.length + ' из ' + records.length;
+    document.getElementById('empty').hidden = list.length > 0;
+  }
+
+  function buildCoverage() {
+    var box = document.getElementById('coverage');
+    var missingCode = DATA.in_code_not_in_map || [];
+    var missingMap = DATA.in_map_not_in_code || [];
+    function line(label, items) {
+      var p = el('p');
+      p.appendChild(el('strong', null, label));
+      p.appendChild(document.createTextNode(' ' + (items.length ? items.join(', ') : 'расхождений нет')));
+      box.appendChild(p);
+    }
+    line('вызывается в движках, но не названо в карте:', missingCode);
+    line('названо в карте, но вызова нет:', missingMap);
+    box.appendChild(el('p', null,
+      'Сверка машинная: генератор читает вызовы strata::core::feature() и таблицы docs/FEATURE-MAP.md. ' +
+      'Столбец «На прогоне» остаётся «' + PENDING + '» до приёмки G4.'));
+  }
+
+  function buildColophon() {
+    var box = document.getElementById('colophon');
+    box.appendChild(el('div', null,
+      'Сгенерировано glm/scripts/w25_feature_registry.py из ' + (DATA.source_worktree || 'worktree') +
+      '. Не править руками: источник истины — вызовы ledger в движках и docs/FEATURE-MAP.md.'));
+    if (DATA.generated_at) {
+      box.appendChild(el('div', null, 'Снимок реестра: ' + DATA.generated_at));
+    }
+  }
+
+  function init() {
+    buildMeta();
+    buildCards();
+    var engines = uniq('engine');
+    var defaults = uniq('default');
+    state.engines.all = true;
+    state.defaults.all = true;
+    buildFacet('f-engine', engines, state.engines);
+    buildFacet('f-default', defaults, state.defaults);
+    buildWaveSelect();
+    buildCoverage();
+    buildColophon();
+
+    document.getElementById('q').addEventListener('input', function (event) {
+      state.q = event.target.value.trim().toLowerCase();
+      render();
+    });
+    document.getElementById('reset').addEventListener('click', function () {
+      state.q = ''; state.wave = ''; state.open = {};
+      [state.engines, state.defaults].forEach(function (bucket) {
+        Object.keys(bucket).forEach(function (key) { if (key !== 'all') delete bucket[key]; });
+        bucket.all = true;
+      });
+      document.getElementById('q').value = '';
+      document.getElementById('wave').value = '';
+      Array.prototype.forEach.call(document.querySelectorAll('.facet .chip'), function (node) {
+        node.setAttribute('aria-pressed', node.dataset.value === 'all' ? 'true' : 'false');
+      });
+      render();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.sort'), function (btn) {
+      btn.addEventListener('click', function () {
+        var field = btn.dataset.sort;
+        state.dir = state.sort === field ? -state.dir : 1;
+        state.sort = field;
+        Array.prototype.forEach.call(document.querySelectorAll('.sort'), function (other) {
+          other.removeAttribute('data-dir');
+        });
+        btn.dataset.dir = state.dir > 0 ? 'asc' : 'desc';
+        render();
+      });
+    });
+    document.querySelector('.sort[data-sort="name"]').dataset.dir = 'asc';
+    render();
+  }
+
+  init();
+})();
+
+</script>
+</div>
