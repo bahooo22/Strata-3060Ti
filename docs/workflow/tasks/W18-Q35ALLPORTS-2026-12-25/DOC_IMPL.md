@@ -9,9 +9,16 @@
 - code_map: `q36_fdec_decode.cuh` — `kFdecFp8Type = 58`, `fdec_e4m3_half`, `fdec_fp8_pair`,
   третья ветка `fdec_code_pair`; `q36_engine.cu` — `static_assert(KV_FP8 == kFdecFp8Type)`,
   `k_fdec_part::kQ8Like`, `neutral`, отступы K/V (`32*b + 8*t`, `64*w + 8*g8`), распаковка `pc` и
-  `x0..x3`, арминг `:2273`, гейт `:3163`, dispatch `k_fdec_part<2, 8, KV_FP8>` `:3175`;
+  `x0..x3`, арминг `:2273`, мост флага `E.cli_fdec` `:5965`, гейт `:3163`, dispatch `k_fdec_part<2, 8, KV_FP8>` `:3175`;
   `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
   `e4m3_to_float` (хост-оракул) и fp8-сверка битов half на 4096 семенных слов.
+- cli_bridge: `run()` объявляет `cli_fdec` (`:5802`) и заполняет его из `--fdec` (`:5854`), но в `Engine`
+  пробрасывались только пять рычагов (`E.cli_super_chunk` … `E.cli_read_windows`, `:5960-:5964`);
+  `Engine::cli_fdec` (`:1878`) оставался `kKnobUnset`, поэтому `knob("--fdec", …)` (`:2266`) видел только
+  `STRATA_Q36_FDEC`, а флаг не вооружал маршрут и не печатал ни `clamped`, ни `fdec armed` (проверено на
+  живом выводе: `--fdec 7` даёт `knobs: defaults held` без строки клампинга).  Дефект жил с `ef5dce0ae`
+  (A14 этап 3, где knob и появился).  Правка — `E.cli_fdec = cli_fdec;` `:5965`; без флага поведение не
+  меняется (`kKnobUnset` → env как раньше), сборка `Q36EXE_RC=0`.
 - algorithm_argumentation: FDEC существует, чтобы decode-attention читала квантованный KV тензорными
   ядрами вместо построчного split-K. FP8 лежит в той же строке 34 Б, что q8_0 (16 Б масштабов + 32
   кода), поэтому весь путь (загрузка `uint32`, селекторы байт-пар, scales, mma) переиспользуется;

@@ -1,5 +1,5 @@
 diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
-index f799029be..b31e1329b 100644
+index f799029be..e5ae58ae6 100644
 --- a/engine/src/qwen35/q36_engine.cu
 +++ b/engine/src/qwen35/q36_engine.cu
 @@ -280,6 +280,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
@@ -181,6 +181,16 @@ index f799029be..b31e1329b 100644
          else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
          else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
          else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
+@@ -5937,6 +5962,9 @@ int strata::qwen35::run(int argc, char** argv) {
+     E.cli_fa_tile = cli_fa_tile;
+     E.cli_pinned_layers = cli_pinned_layers;
+     E.cli_read_windows = cli_read_windows;
++    // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
++    // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
++    E.cli_fdec = cli_fdec;
+     if (chunk == 0) {
+         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
+         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
 diff --git a/engine/src/qwen35/q36_fdec_decode.cuh b/engine/src/qwen35/q36_fdec_decode.cuh
 index 0ece0121e..67a9f36b7 100644
 --- a/engine/src/qwen35/q36_fdec_decode.cuh

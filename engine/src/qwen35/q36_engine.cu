@@ -5962,6 +5962,9 @@ int strata::qwen35::run(int argc, char** argv) {
     E.cli_fa_tile = cli_fa_tile;
     E.cli_pinned_layers = cli_pinned_layers;
     E.cli_read_windows = cli_read_windows;
+    // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
+    // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
+    E.cli_fdec = cli_fdec;
     if (chunk == 0) {
         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
