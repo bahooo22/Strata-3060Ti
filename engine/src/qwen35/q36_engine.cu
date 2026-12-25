@@ -5790,6 +5790,11 @@ struct Serve {
     int run() {
         if (E.n_sess > 1) std::printf("INFO batch_slots=%d slot_cache=1\n", E.n_sess);
         if (E.expert_info.experts > 0) std::fputs(strata::qwen35::expert_info_line(E.expert_info).c_str(), stdout);   // #5012
+        // Every page-locked buffer of the engine is placed before this line, so the hard reserve taken at load is
+        // no longer needed: handing it back is the second half of what pin_reserve_take promised (same pairing as
+        // the generate.cpp load path does at READY).
+        strata::core::pin_sim_report("at READY");
+        strata::core::pin_reserve_release_hard();
         std::printf("READY %d stop\n", E.ctx);
         std::fflush(stdout);
         std::thread reader([&] {
