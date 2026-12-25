@@ -12098,9 +12098,9 @@
         "REVIEW_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md",
           "author": "N",
-          "sha256": "4a14b51257531bcc98ebdb44de5d16dae7651ab97484c11428ff1a8687dce6e3",
+          "sha256": "fdfd06733d59448339e3f3a4b26cd1b0980d414e0a9c2ee08a9e6a1d44c3d09a",
           "status": "CODE_APPROVED",
-          "recordedAt": "2026-12-25T03:57:12+00:00"
+          "recordedAt": "2026-12-25T04:06:32+00:00"
         },
         "DECISION_RECORD": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DECISION_RECORD.md",
@@ -12135,7 +12135,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T03:57:12+00:00"
+      "updatedAt": "2026-12-25T04:06:32+00:00"
     }
   }
 }
