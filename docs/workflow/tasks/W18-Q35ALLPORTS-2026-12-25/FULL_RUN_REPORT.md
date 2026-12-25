@@ -10,20 +10,25 @@
   baseline - `--kv-type q4_0`, decode 13.1 tok/s, prefill 820.7 tok/s (у кандидата 821.0);
   decision - **progress** (+22.1 % decode при неизменном prefill и неизменной генерации).
   Профиль: `--ctx 163840 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512`.
-- 200k: result - окно на этой карте не измеряемо ни для одной fp8-конфигурации:
-  `q4_0` при том же окне оставляет 1.56 GiB свободной VRAM и работает (decode 11.8, prefill 742.3),
-  `fp8` оставляет 0.71 GiB против 0.80 GiB, которые нужны паре staging-буферов, и дальше два
-  исхода - предзаполнение падает до 54 tok/s (`--super-chunk 8`, прогон не укладывается ни в 500,
-  ни в 800 с) либо движок умирает сразу после READY (`--super-chunk 2`, `--att-mb 128`):
-  `cudaEventRecord(ev_used[b], st) failed: invalid resource handle`
-  (`engine/src/qwen35/q36_engine.cu:4039`), потому что `stream_done()` не повторяет проверку
-  `cst == nullptr`, которую `stream_take()` ставит на `:4026`, а события `ev_used` создаются
-  только внутри `if (staging)` (`:5037`, `:5046`);
-  baseline - `--kv-type q4_0` в профиле окна (`--ctx 200000 --reserve 16 --super-chunk 2`):
-  decode 12.0 tok/s, prefill 741.4 tok/s, генерация `680bed1b736f3ebb...` - та же, что на 160k;
-  decision - **no_change**: правка opt-in и на дефолтный путь не влияет, а fp8-профиль на 200k
-  разбивается о существующий (апстримский, `54eb42a3f3` от 13.10) дефект выключенного staging,
-  не связанный с FDEC - падение происходит и при `--fdec 0`, до первого decode-шага.
+- 200k: result - **progress**, но окно пришлось перенести на `q4_0` KV. Причина: `fdec` вооружается
+  и без fp8 - 32k-зонд `--kv-type q4_0 --fdec 1` на exe задачи дал `fdec_route=true` и
+  decode 22.2 tok/s против 20.2-20.9 у `--fdec` не задан. Пара в профиле окна
+  (`--ctx 200000 --vram-reserve-mib 16 --super-chunk 2 --att-mb 256`, промпт 192000 id, greedy,
+  64 шага, съёмка 25.12 15:43-16:05 в тишине, `glm/2026-12-25_session/w18-200k/`):
+  baseline `F:/tmp/build-base-fn/strata-q36.exe` (main `1ad0a16b6`) - decode 11.9 tok/s,
+  prefill 601.0 tok/s, decode 5280.2 мс, wall 402.1 с; кандидат `F:/tmp/build-w18/strata-q36.exe`
+  с `--fdec 1` - decode 17.7 tok/s, prefill 600.0 tok/s, decode 3559.1 мс, wall 403.1 с;
+  генерация обеих сторон бит-в-бит `680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14`
+  (тот же якорь, что на 160k). Итог: `+48.7 %` decode при `-0.17 %` prefill и неизменной генерации.
+- 200k на fp8 остаётся неизмеримым, и это ограничение карты, а не правки: `q4_0` при том же окне
+  оставляет 1.56 GiB свободной VRAM и работает, `fp8` оставляет 0.71 GiB против 0.80 GiB, которые
+  нужны паре staging-буферов, и дальше два исхода - предзаполнение падает до 54 tok/s
+  (`--super-chunk 8`, прогон не укладывается ни в 500, ни в 800 с) либо движок умирает сразу после
+  READY (`--super-chunk 2`, `--att-mb 128`): `cudaEventRecord(ev_used[b], st) failed: invalid
+  resource handle` (`engine/src/qwen35/q36_engine.cu:4039`), потому что `stream_done()` не повторяет
+  проверку `cst == nullptr`, которую `stream_take()` ставит на `:4026`, а события `ev_used` создаются
+  только внутри `if (staging)` (`:5037`, `:5046`) - апстримский дефект (`54eb42a3f3` от 13.10),
+  падение происходит и при `--fdec 0`, до первого decode-шага.
   Разбор и цифры: `glm/2026-12-25_session/w18-q35-ports/g4/200k-fp8-crash.md`.
 - comparison_rule: только одноимённые окна и профили. Окно 160k сравнивается в профиле
   `q36-3060Ti-3060-fa-all` (резерв 512, super-chunk 8) - базис и кандидат в нём идентичны, кроме

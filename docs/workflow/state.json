@@ -12034,7 +12034,7 @@
     },
     "W18-Q35ALLPORTS-2026-12-25": {
       "taskId": "W18-Q35ALLPORTS-2026-12-25",
-      "gate": "G5",
+      "gate": "MERGED",
       "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
       "branch": "task/W18-Q35ALLPORTS-2026-12-25",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12119,9 +12119,23 @@
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md",
           "author": "A",
-          "sha256": "fd8a9ee3236f5130f08a891aed3fe1d07a11e66fdb74b6d53602454ca1ad4a31",
+          "sha256": "fca72a602164f3eb0f4eac686b81bbd0e3872c96f5f3e53fb150deb0d25ebc5f",
           "status": null,
-          "recordedAt": "2026-12-25T08:04:32+00:00"
+          "recordedAt": "2026-12-25T13:00:29+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "0d37e7400bcc612e1a755e355d68e08d6c9b072e76124f1c6229702fbaeaccec",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-25T13:00:29+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "d93971a455e864311e24f3b6251bce27e8babf076a1e1f3cd5d5d5c3037e0111",
+          "status": "pass",
+          "recordedAt": "2026-12-25T13:00:35+00:00"
         }
       },
       "metrics": {
@@ -12303,25 +12317,48 @@
               "window": "200k",
               "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
               "side": "candidate",
-              "tag": "fp8-fdec1",
-              "kv_type": "fp8",
+              "tag": "q4_0-fdec1",
+              "kv_type": "q4_0",
               "fdec": 1,
-              "rc": 1,
-              "tg_tok_s": null,
-              "pp_tok_s": null,
-              "prompt_tokens": null,
-              "decode_ms": null,
-              "gen_sha256": "",
+              "rc": 0,
+              "tg_tok_s": 17.7,
+              "pp_tok_s": 600.0,
+              "prompt_tokens": 192000,
+              "prompt_ms": 319988.6,
+              "decode_ms": 3559.1,
+              "wall_s": 403.1,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
               "armed": true,
+              "route_miss": null,
               "reserve": "16",
               "super_chunk": "2",
               "att_mb": "256",
               "max_new": 64,
-              "note": "fp8 KV at 200k leaves 0.71 GiB against the 0.80 GiB staging pair, the no-staging path then dies in stream_done (q36_engine.cu:4039) before the first decode step",
-              "log": "full200k-sc2.fp8-fdec1.stdout.log"
+              "exe": "F:/tmp/build-w18/strata-q36.exe",
+              "head": "0a2089e01",
+              "baseline": {
+                "side": "baseline",
+                "tag": "q4_0-fdecx",
+                "kv_type": "q4_0",
+                "fdec": null,
+                "rc": 0,
+                "tg_tok_s": 11.9,
+                "pp_tok_s": 601.0,
+                "prompt_tokens": 192000,
+                "prompt_ms": 319477.1,
+                "decode_ms": 5280.2,
+                "wall_s": 402.1,
+                "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base": "1ad0a16b6 (main)"
+              },
+              "delta_tg_pct": 48.74,
+              "delta_pp_pct": -0.17,
+              "bit_exact": true,
+              "note": "Окно снято на q4_0 KV: fdec вооружается и без fp8 (32k-зонд q4_0:1 дал fdec_route=true, tg 22.2 против 20.2-20.9 у fdec unset). Прежний no_change опирался на то, что fp8-KV на 200k не влезает (0.71 GiB против 0.80 GiB для пары staging) и на падение выключенного staging-пути (q36_engine.cu:4039); обе причины остаются верны для fp8, но не мешают измерить выигрыш fdec на q4_0. Съёмка 25.12 15:43-16:05 в тишине, glm/2026-12-25_session/w18-200k/."
             }
           ],
-          "decision": "no_change"
+          "decision": "progress"
         }
       },
       "review": {
@@ -12342,13 +12379,14 @@
         "report": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-25T13:00:30+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-25T00:34:07+00:00",
-      "updatedAt": "2026-12-25T09:07:34+00:00"
+      "updatedAt": "2026-12-25T13:00:35+00:00"
     }
   }
 }
