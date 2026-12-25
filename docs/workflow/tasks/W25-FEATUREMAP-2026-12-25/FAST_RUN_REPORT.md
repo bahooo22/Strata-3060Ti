@@ -89,13 +89,28 @@ G4-мера W25 — не скорость токенов, а согласие р
 
 ## Принятый остаток по этому гейту
 
-- Пять записей `q4.*` живым баннером не подтверждены: сборка W25 (`strata.exe`, sha256
-  `0eca3074c8124232…`) отказывается грузить pack Abiray — «native experts: expert geometry
-  (2560x640) is not whole blocks for types 23/23 (block sizes 256/256; check that the engine
-  binary matches this model family)» (`engine/src/kernels/cpu/native_expert.cpp:445`), а сборка
-  ветки W13-update, которая pack грузит, ledger-патча не содержит: `grep -c "core::feature(" engine/src/program/generate.cpp`
-  = 0 и `feature_ledger.cpp` в том дереве нет. Подтверждение этих пяти записей остаётся за
-  статической мерой `REGISTRY-CODE OK (записей=25, файлов_src=3348, проверок=617, FAIL=0, WARN=0)`
-  и за строками регистрации `engine/src/program/generate.cpp:14300-14383`.
+- Пять записей `q4.*` живым баннером не подтверждены, и 25.12 установлены две независимые причины
+  отказа - обе сняты на сборке W25 (`strata.exe`, sha256 `0eca3074c8124232…`,
+  `glm/2026-12-25_session/w25-g4/Q4-COVERAGE.md`):
+  - `D:/Strata/packs/qwen36-iq4xs` содержит только `tokenizer`, поэтому pack читается как канонический
+    Q2_0, а его CPU-ядру нужен AVX-512: «this CPU cannot run the expert kernel: missing AVX512F
+    AVX512BW AVX512VL AVX512-VNNI AVX512-VBMI» (`expert_layout.cpp:471`, печать из `generate.cpp:6809`);
+    независимо - `%PROCESSOR_IDENTIFIER%` = `Intel64 Family 6 Model 60 Stepping 3` (Haswell, AVX2 без AVX-512);
+  - единственный native-пак на диске - папка модели `D:/Strata/models/Abiray/qwen4-abiray-iq4`
+    (`native_experts.txt` v3, типы `23 23`, блок 256; trunk `Abiray/trunk-abiray-iq4.gguf` рядом, то есть
+    дело не в отсутствующих файлах), и его отсекает guard: «native experts: expert geometry (2560x640)
+    is not whole blocks for types 23/23» (`native_expert.cpp:440-447`: `640 % 256 = 128`).
+- Обход не найден: `--no-pool` не снимает ни один из двух отказов (проверено по обоим пакам, rc=1);
+  подкоманды `generate` у этой цели нет - парсер читает аргументы с `argv[1]`
+  (`engine/src/program/generate.cpp:4489`), а `--native/--model` уводят `Qwen35Moe` в
+  `strata::qwen35::run` (`:4433-4445`), где `q4.*` не регистрируются. Серверный стенд q36/nemotron эти
+  пять строк покрыть не может; сам запуск требует обоих каталогов CUDA в `PATH` (`bin` и `bin/x64`),
+  иначе процесс умирает на 0xC0000135 до вывода.
+- Сборка ветки W13-update, которая pack грузит, ledger-патча не содержит:
+  `grep -c "core::feature(" engine/src/program/generate.cpp` = 0 и `feature_ledger.cpp` в том дереве нет.
+  Подтверждение этих пяти записей остаётся за статической мерой
+  `REGISTRY-CODE OK (записей=25, файлов_src=3349, проверок=617, FAIL=0, WARN=0)` - мера переснята 25.12,
+  снимок 3348 относится к более раннему прогону - и за строками регистрации
+  `engine/src/program/generate.cpp:14300-14383`.
 - `STRATA_NEMO_*`/`--fa`-матрицы рычагов на этом гейте не снимались: мера проверяет состояние
   движения по умолчанию, а не каждую ветку.

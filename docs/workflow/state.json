@@ -12034,7 +12034,7 @@
     },
     "W25-FEATUREMAP-2026-12-25": {
       "taskId": "W25-FEATUREMAP-2026-12-25",
-      "gate": "G4",
+      "gate": "G5",
       "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
       "branch": "task/W25-FEATUREMAP-2026-12-25",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12112,9 +12112,9 @@
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FAST_RUN_REPORT.md",
           "author": "A",
-          "sha256": "6a4f6971cfae6da9ccbf36e67f6ca02631f0788ffd8a3e866323c8983e4f13bc",
+          "sha256": "e11ea6dbc30eeb2ae9c4a7b7bc3bdb20d50a16e6529e36464928d1d8328a9dcd",
           "status": null,
-          "recordedAt": "2026-12-25T08:39:48+00:00"
+          "recordedAt": "2026-12-25T09:18:56+00:00"
         },
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
@@ -12225,7 +12225,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T08:39:48+00:00"
+      "updatedAt": "2026-12-25T09:18:56+00:00"
     }
   }
 }
