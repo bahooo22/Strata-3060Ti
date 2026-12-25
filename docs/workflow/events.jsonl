@@ -1166,3 +1166,4 @@
 {"time": "2026-12-25T08:04:32+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "FAST_RUN_REPORT", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md", "status": null}
 {"time": "2026-12-25T08:04:32+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "FULL_RUN_REPORT", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md", "status": null}
 {"time": "2026-12-25T08:04:37+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G3", "to": "G4"}
+{"time": "2026-12-25T08:43:29+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "daabf7a46: скоростные замеры G4 (32k x6, 160k progress +22,1 %, 200k no_change) зарегистрированы"}
