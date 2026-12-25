@@ -171,6 +171,10 @@ void GpuForward::Impl::batch_set(int nb_new) {
         cu(cudaMalloc((void**)&d_gxq, pairs * colq), "d_gxq");
         cu(cudaMalloc((void**)&d_gxq2, pairs * colq2), "d_gxq2");
         cu(cudaMalloc((void**)&d_gff, pairs * (size_t)g->expert_ff * sizeof(float)), "d_gff");
+        // NEMO-STAGE: non-blocking arm/commit staging plus one packed H2D; off keeps the blocking path
+        strata::core::feature("nemo.staging-v2", stage_v2_on(),
+                              stage_v2_on() ? "STRATA_NEMO_STAGE_V2=1: non-blocking arm/commit and one packed H2D"
+                                            : "unset: the blocking staging path, byte-identical to the default");
         cu(cudaMalloc((void**)&d_ge, pairs * (size_t)g->n_embd * sizeof(float)), "d_ge");
         if (stage_v2_on()) {
             cu(cudaMalloc((void**)&d_route3, pairs * 3 * sizeof(int)), "d_route3");
@@ -433,6 +437,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             // halved until the pinned allocation succeeds, so a small host still starts
             int64_t hc_mb = 6144;
             if (const char* hce = std::getenv("STRATA_NEMO_HCACHE_MB")) hc_mb = std::atoll(hce);
+            const int64_t hc_want = hc_mb;   // the pin below halves this until cudaHostAlloc succeeds
             int64_t hc_n = 0;
             uint8_t* h_cache = nullptr;
             while (hc_mb >= 64 && slot_bytes > 0) {
@@ -454,6 +459,15 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             std::fprintf(stderr, "nemotron gpu: pinned expert cache: %lld slots x %.2f MiB = %.2f GiB (STRATA_NEMO_HCACHE_MB=%lld)\n",
                          (long long)hc_n, (double)slot_bytes / 1048576.0,
                          (double)((double)hc_n * (double)slot_bytes) / 1073741824.0, (long long)hc_mb);
+            {
+                // NEMO-HCACHE: the pin halves the request until cudaHostAlloc succeeds, so a short cache is degraded, not off
+                const std::string hd = std::to_string((long long) hc_mb) + " of the requested " +
+                                     std::to_string((long long) hc_want) + " MiB pinned in " +
+                                     std::to_string((long long) hc_n) + " slots (STRATA_NEMO_HCACHE_MB)";
+                strata::core::feature("nemo.pinned-expert-cache",
+                                      hc_mb >= hc_want ? strata::core::FeatureStatus::On
+                                                       : strata::core::FeatureStatus::Degraded, hd.c_str());
+            }
         }
 
         // scratch
@@ -619,6 +633,35 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             std::fprintf(stderr, "nemotron gpu: KV mix: %d fp8 + %d fp16 attention layers (kv %.1f MiB)\n",
                          I.kv8_n, I.kv16_n, (double)I.kv_bytes / 1048576.0);
         }
+        {
+            // NEMO-KVMIX: fp8 KV cells for the layers the mix picked, fp16 for the rest
+            const std::string kd = std::to_string(I.kv8_n) + " fp8 + " + std::to_string(I.kv16_n) +
+                                   " fp16 attention layers (STRATA_NEMO_KV_MIX)";
+            strata::core::feature("nemo.kv-mix", I.kv8_n > 0,
+                                  I.kv8_n > 0 ? kd.c_str()
+                                            : "unset: every attention layer keeps fp16 KV (STRATA_NEMO_KV_MIX)");
+        }
+        {
+            // NEMO-MOE-ROUTING: the three prefill knobs W11/NEMO-DECODE left in env.hpp, reported as the route they arm
+            strata::core::feature("nemo.async-routing", route_async_on(),
+                                  route_async_on() ? "default: routing read-back stays async and the chain is per band"
+                                                   : "STRATA_NEMOTRON_NOSYNC_ROUTING=0: the blocking read-back and the shared chain");
+            strata::core::feature("nemo.expert-prefetch", prefetch_depth() > 0,
+                                  prefetch_depth() > 0
+                                      ? (std::string("STRATA_NEMOTRON_PREFETCH depth ") + std::to_string(prefetch_depth()) +
+                                         " pinned experts staged ahead of compute").c_str()
+                                      : "STRATA_NEMOTRON_PREFETCH=0: experts are staged serially, one at a time");
+            strata::core::feature("nemo.band-prefill", band_chunks() > 0,
+                                  band_chunks() > 0
+                                      ? (std::string("STRATA_NEMOTRON_BAND=") + std::to_string(band_chunks()) +
+                                         " chunks held in VRAM while the layers sweep a band").c_str()
+                                      : "STRATA_NEMOTRON_BAND unset (0): chunk-sequential prefill re-reads the experts per chunk");
+            const char* sp = std::getenv("STRATA_NEMO_SPARSE");
+            const bool sparse = sp && std::atoi(sp) > 0;
+            strata::core::feature("nemo.sparse-prefill", sparse,
+                                  sparse ? (std::string("STRATA_NEMO_SPARSE=") + sp + " top-k blocks per row block in prefill FA").c_str()
+                                           : "unset: prefill attention stays dense for every row block");
+        }
         mp("kv");
 
         // mamba-2 state shape: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
@@ -695,6 +738,10 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                         I.layers[(size_t)il].ssm_st = I.d_ssm_st + (size_t)ms * (size_t)I.ssm_state_per;
                     }
                 }
+                // NEMO-REUSE: a device-side snapshot ring instead of host snapshots compared with memcmp
+                strata::core::feature("nemo.chat-reuse-v2", reuse_v2_on(),
+                                      reuse_v2_on() ? "STRATA_NEMO_REUSE_V2=1: a device snapshot ring resumed on the longest exact prefix"
+                                                    : "unset: chat reuse keeps host snapshots and compares them with memcmp");
                 if (reuse_v2_on()) {
                     // NEMO-REUSE: one device copy of the whole conv/ssm state per ring slot (no host snapshot)
                     I.reuse_slots.resize(Impl::kReuseSlots);

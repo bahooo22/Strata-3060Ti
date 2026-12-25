@@ -28,6 +28,7 @@
 #include <vector>
 #include "gpu/gpu.hpp"
 #include "gpu/env.hpp"
+#include "strata/core/feature_ledger.hpp"
 #include "geometry/geometry.hpp"
 #include "tokenizer/tokenizer.hpp"
 #include "weights/weights.hpp"
@@ -167,6 +168,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
             closesocket(ls);
             return 2;
         }
+        strata::core::print_feature_banner();   // stderr: the caller parses stdout
         std::printf("READY %lld port %d\n", (long long)max_ctx, port);
         std::fflush(stdout);
 

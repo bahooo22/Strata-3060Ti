@@ -7,7 +7,7 @@
 macro(strata_gpu_engine)
 if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
   add_library(strata_core STATIC src/core/device.cu src/core/pinned.cu src/platform/memory.cpp src/platform/io_priority.cpp src/core/graph.cpp src/core/weights.cpp
-                               src/core/layout.cpp)
+                               src/core/layout.cpp src/core/feature_ledger.cpp)
   target_include_directories(strata_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
   # the DFlash2 drafter (src/core/dflash2.cpp, src/kernels/cuda/dflash2.cu) exists in the CUDA and HIP builds; the Metal and SYCL builds compile without it
   target_compile_definitions(strata_core PUBLIC STRATA_HAVE_DFLASH2=1)
@@ -502,6 +502,14 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_link_libraries(block_stats_log_test PRIVATE Threads::Threads)
     add_test(NAME block_stats_log_test COMMAND block_stats_log_test)
     set_tests_properties(block_stats_log_test PROPERTIES TIMEOUT 60)
+  endif()
+  # W25 (owner plan 2026-12-25, serene-delta-moorhen.md): the startup feature ledger unit test - pure host code
+  # (a vector and one stderr write), so it runs on any backend and needs no GPU.
+  if(STRATA_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/core/feature_ledger_test.cpp")
+    add_executable(feature_ledger_test tests/core/feature_ledger_test.cpp src/core/feature_ledger.cpp)
+    target_include_directories(feature_ledger_test PRIVATE include)
+    add_test(NAME feature_ledger_test COMMAND feature_ledger_test)
+    set_tests_properties(feature_ledger_test PROPERTIES TIMEOUT 60)
   endif()
   # S4 step 3 (owner plan 2026-12-20, bold-meadow-rudd.md, item 2.4): the nightly job's executable - a thin
   # CLI wrapper over scorer_train.hpp (logs -> retrain -> weights for the S3 indexer's rollout). Pure host, one TU.
