@@ -20,7 +20,7 @@
      pinned-арена `:2267`, CUDA graph `:4226`; LFU-ранг — `src/qwen35/q36_block_stats_adapter.hpp:42`).
 - algorithm_spec: algorithm.json
 - algorithm_diagram: algorithm-flow.mmd
-- code_parts: `engine/src/qwen35/q36_engine.cu` (+42/-17), `engine/src/qwen35/q36_fdec_decode.cuh` (+23/-3),
+- code_parts: `engine/src/qwen35/q36_engine.cu` (+44/-19), `engine/src/qwen35/q36_fdec_decode.cuh` (+23/-3),
   `engine/tests/cuda/fdec_decode_golden.cu` (+36/-7).
 - tests: `nvcc -arch=sm_86 tests/cuda/fdec_decode_golden.cu` → `fdec_decode_golden: 16384 checks, 0 failed`
   (было 12288; +4096 — по одной fp8-проверке на каждое из 4096 семенных слов, в ней сравниваются обе

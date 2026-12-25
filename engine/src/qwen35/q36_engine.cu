@@ -1797,7 +1797,7 @@ struct Engine {
     // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant);
     // 7 = 4x32 lo is reached only through STRATA_Q36_F16LO=1, never through the knob (range 0..6)
     int fa_tile = 0;
-    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8); --fdec / STRATA_Q36_FDEC
+    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8/KV_Q4/KV_FP8); --fdec / STRATA_Q36_FDEC
     // STRATA_Q36_FA_CHECK: rerun the cuBLAS branch on the FA layer and print per-head max abs / cos
     bool fa_check = false;
     // STRATA_Q36_FA_PROF: per-phase clock64 totals of the FA kernel (layers 0 and last, whole prompt)
@@ -5851,7 +5851,7 @@ int strata::qwen35::run(int argc, char** argv) {
         else if (a == "--super-chunk") cli_super_chunk = std::atoi(next().c_str());   // N prompt chunks in one pass (see super_n)
         else if (a == "--fa") { const std::string v = next(); cli_fa_layer = v == "all" ? -2 : std::atoi(v.c_str()); }
         else if (a == "--fa-tile") cli_fa_tile = std::atoi(next().c_str());   // 0: 4x32, 1: 8x32, 2: 4x64, 3: 8x64, 4: 16x32, 5: 4x16, 6: 8x16
-        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8)
+        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8/Q4/FP8)
         else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
         else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
         else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
