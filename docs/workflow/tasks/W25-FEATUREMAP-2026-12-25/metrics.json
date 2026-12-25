@@ -1,0 +1,74 @@
+{
+  "taskId": "W25-FEATUREMAP-2026-12-25",
+  "metrics": {
+    "32k": {
+      "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
+      "baseline": {
+        "window": "32k",
+        "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda"
+      },
+      "runs": [
+        {"window": "32k", "engine": "qwen35moe", "exe": "strata-q36.exe", "exe_sha256_16": "a50afe162f3b0660", "log": "ledger32.q36.r1.stderr.log", "feature_lines": 12, "start_to_banner_ms": 74609, "gen": null},
+        {"window": "32k", "engine": "qwen35moe", "exe": "strata-q36.exe", "exe_sha256_16": "a50afe162f3b0660", "log": "ledger32.q36.r2.stderr.log", "feature_lines": 12, "start_to_banner_ms": 76187, "gen": null},
+        {"window": "32k", "engine": "qwen35moe", "exe": "strata-q36.exe", "exe_sha256_16": "a50afe162f3b0660", "log": "ledger32.q36x.r1.stderr.log", "feature_lines": 12, "start_to_banner_ms": 74672, "gen": null},
+        {"window": "32k", "engine": "nemotron", "exe": "strata.exe", "exe_sha256_16": "0eca3074c8124232", "log": "ledger32.nemo.r1.stderr.log", "feature_lines": 8, "start_to_banner_ms": 4015, "gen": null},
+        {"window": "32k", "engine": "nemotron", "exe": "strata.exe", "exe_sha256_16": "0eca3074c8124232", "log": "ledger32.nemo.r2.stderr.log", "feature_lines": 8, "start_to_banner_ms": 4047, "gen": null},
+        {"window": "32k", "engine": "qwen4exp", "exe": "F:/tmp/build-q4lite2/strata.exe", "exe_sha256_16": "b29500890b5c4a21", "log": "ledger32.q4lite.r1.stderr.log", "feature_lines": 5, "start_to_banner_ms": 300218, "gen": null, "note": "без рычага: q4.layer-graphs=degraded, q4.gpu-stage-split=off"},
+        {"window": "32k", "engine": "qwen4exp", "exe": "F:/tmp/build-q4lite2/strata.exe", "exe_sha256_16": "b29500890b5c4a21", "log": "ledger32.q4lite.r2.stderr.log", "feature_lines": 5, "start_to_banner_ms": 300171, "gen": null, "note": "STRATA_L3_PF=1: q4.l3-prefetch=on (cond-запись подтверждена живьём)"}
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "q36-3060Ti-3060-fa-all",
+      "baseline": {
+        "window": "160k",
+        "profile": "q36-3060Ti-3060-fa-all"
+      },
+      "runs": [
+        {
+          "window": "160k",
+          "engine": "qwen35moe",
+          "rc": 0,
+          "prompt_tokens": 160000,
+          "max_new": 64,
+          "repeats": 2,
+          "base": {"exe": "F:/tmp/build-base-fn/strata-q36.exe", "base_commit": "1ad0a16b6 (main, flash_next)", "pp_tok_s": 821.4, "tg_tok_s": 13.45, "points": [{"pp_tok_s": 821.1, "tg_tok_s": 13.4, "wall_s": 277.9}, {"pp_tok_s": 821.7, "tg_tok_s": 13.5, "wall_s": null}]},
+          "cand": {"exe": "F:/tmp/build-w25/strata-q36.exe", "head": "35c707b70", "pp_tok_s": 819.5, "tg_tok_s": 13.2, "points": [{"pp_tok_s": 818.0, "tg_tok_s": 13.1, "wall_s": 276.7}, {"pp_tok_s": 820.9, "tg_tok_s": 13.3, "wall_s": 278.0}]},
+          "delta_pp_pct": -0.24,
+          "delta_tg_pct": -1.9,
+          "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+          "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+          "bit_exact": true,
+          "note": "Стенд: --matrix 'q4_0:' --reserve 512 --super-chunk 8, greedy, 64 шага; съёмка в тишине (без параллельной компиляции), два повтора на сторону. Первая съёмка дала tg 7.7 на кандидате из-за конкуренции CPU expert-pool со сборкой — брак, заменена тихой."
+        }
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
+      "baseline": {
+        "window": "200k",
+        "profile": "q36-3060Ti-3060-fa-all-r16-sc2"
+      },
+      "runs": [
+        {
+          "window": "200k",
+          "engine": "qwen35moe",
+          "rc": 0,
+          "prompt_tokens": 192000,
+          "max_new": 64,
+          "repeats": 1,
+          "base": {"exe": "F:/tmp/build-base-fn/strata-q36.exe", "base_commit": "1ad0a16b6 (main, flash_next)", "pp_tok_s": 598.1, "tg_tok_s": 12.2, "wall_s": 404.2},
+          "cand": {"exe": "F:/tmp/build-w25/strata-q36.exe", "head": "35c707b70", "pp_tok_s": 602.0, "tg_tok_s": 12.3, "wall_s": 402.4},
+          "delta_pp_pct": 0.65,
+          "delta_tg_pct": 0.82,
+          "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+          "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+          "bit_exact": true,
+          "note": "Профиль r16-sc2: --ctx 200000 --vram-reserve-mib 16 --super-chunk 2 (минимальный резерв, допускающий пару staging-буферов на 8 GiB); KV q4_0. Съёмка в тишине."
+        }
+      ],
+      "decision": "progress"
+    }
+  }
+}

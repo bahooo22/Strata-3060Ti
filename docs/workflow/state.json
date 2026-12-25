@@ -12034,7 +12034,7 @@
     },
     "W25-FEATUREMAP-2026-12-25": {
       "taskId": "W25-FEATUREMAP-2026-12-25",
-      "gate": "G5",
+      "gate": "MERGED",
       "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
       "branch": "task/W25-FEATUREMAP-2026-12-25",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12119,9 +12119,23 @@
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
           "author": "A",
-          "sha256": "8dc7d62e2a46bd31dc8605ffcb874dba6035ec78d6baf2ca7bf6eec007128ed2",
+          "sha256": "07e8643b5ff34e2ccadf94fe8899d64c2a01ebf07de693c5c95ece20fb54a4ed",
           "status": null,
-          "recordedAt": "2026-12-25T08:39:48+00:00"
+          "recordedAt": "2026-12-25T12:48:25+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "cce1c689206ec4291e3b723a663e6d50763dc6f93713b31db821df3447837d76",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-25T12:48:25+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "8997d1d7faa220696636bb531a823dd3bd7415774fa312692366c42bae42d9b2",
+          "status": "pass",
+          "recordedAt": "2026-12-25T12:48:30+00:00"
         }
       },
       "metrics": {
@@ -12129,9 +12143,7 @@
           "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
           "baseline": {
             "window": "32k",
-            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
-            "note": "немotron до правки init.cu печатал 7 баннер-строк: nemo.staging-v2 был MISSING (единственная регистрация недостижима в batch_set); после правки - 8",
-            "feature_lines_nemotron": 7
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda"
           },
           "runs": [
             {
@@ -12183,22 +12195,129 @@
               "feature_lines": 8,
               "start_to_banner_ms": 4047,
               "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen4exp",
+              "exe": "F:/tmp/build-q4lite2/strata.exe",
+              "exe_sha256_16": "b29500890b5c4a21",
+              "log": "ledger32.q4lite.r1.stderr.log",
+              "feature_lines": 5,
+              "start_to_banner_ms": 300218,
+              "gen": null,
+              "note": "без рычага: q4.layer-graphs=degraded, q4.gpu-stage-split=off"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen4exp",
+              "exe": "F:/tmp/build-q4lite2/strata.exe",
+              "exe_sha256_16": "b29500890b5c4a21",
+              "log": "ledger32.q4lite.r2.stderr.log",
+              "feature_lines": 5,
+              "start_to_banner_ms": 300171,
+              "gen": null,
+              "note": "STRATA_L3_PF=1: q4.l3-prefetch=on (cond-запись подтверждена живьём)"
             }
           ],
-          "decision": "flag",
-          "summary": {
-            "median_start_to_banner_ms_q36": 74672,
-            "median_start_to_banner_ms_nemo": 4047,
-            "spread_q36_pct": 2.12,
-            "ledger_records": 25,
-            "ledger_confirmed": 20,
-            "ledger_missing_q4": 5,
-            "ledger_diff": 0,
-            "ledger_extra": 0,
-            "ledger_degraded": 0,
-            "registry_code_checks": 617,
-            "registry_code_fail": 0
-          }
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q36-3060Ti-3060-fa-all",
+          "baseline": {
+            "window": "160k",
+            "profile": "q36-3060Ti-3060-fa-all"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 160000,
+              "max_new": 64,
+              "repeats": 2,
+              "base": {
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base_commit": "1ad0a16b6 (main, flash_next)",
+                "pp_tok_s": 821.4,
+                "tg_tok_s": 13.45,
+                "points": [
+                  {
+                    "pp_tok_s": 821.1,
+                    "tg_tok_s": 13.4,
+                    "wall_s": 277.9
+                  },
+                  {
+                    "pp_tok_s": 821.7,
+                    "tg_tok_s": 13.5,
+                    "wall_s": null
+                  }
+                ]
+              },
+              "cand": {
+                "exe": "F:/tmp/build-w25/strata-q36.exe",
+                "head": "35c707b70",
+                "pp_tok_s": 819.5,
+                "tg_tok_s": 13.2,
+                "points": [
+                  {
+                    "pp_tok_s": 818.0,
+                    "tg_tok_s": 13.1,
+                    "wall_s": 276.7
+                  },
+                  {
+                    "pp_tok_s": 820.9,
+                    "tg_tok_s": 13.3,
+                    "wall_s": 278.0
+                  }
+                ]
+              },
+              "delta_pp_pct": -0.24,
+              "delta_tg_pct": -1.9,
+              "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "bit_exact": true,
+              "note": "Стенд: --matrix 'q4_0:' --reserve 512 --super-chunk 8, greedy, 64 шага; съёмка в тишине (без параллельной компиляции), два повтора на сторону. Первая съёмка дала tg 7.7 на кандидате из-за конкуренции CPU expert-pool со сборкой — брак, заменена тихой."
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
+          "baseline": {
+            "window": "200k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 192000,
+              "max_new": 64,
+              "repeats": 1,
+              "base": {
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base_commit": "1ad0a16b6 (main, flash_next)",
+                "pp_tok_s": 598.1,
+                "tg_tok_s": 12.2,
+                "wall_s": 404.2
+              },
+              "cand": {
+                "exe": "F:/tmp/build-w25/strata-q36.exe",
+                "head": "35c707b70",
+                "pp_tok_s": 602.0,
+                "tg_tok_s": 12.3,
+                "wall_s": 402.4
+              },
+              "delta_pp_pct": 0.65,
+              "delta_tg_pct": 0.82,
+              "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "bit_exact": true,
+              "note": "Профиль r16-sc2: --ctx 200000 --vram-reserve-mib 16 --super-chunk 2 (минимальный резерв, допускающий пару staging-буферов на 8 GiB); KV q4_0. Съёмка в тишине."
+            }
+          ],
+          "decision": "progress"
         }
       },
       "review": {
@@ -12219,13 +12338,14 @@
         "report": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-25T12:48:25+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T10:49:41+00:00"
+      "updatedAt": "2026-12-25T12:48:30+00:00"
     }
   }
 }
