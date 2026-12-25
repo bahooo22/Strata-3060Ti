@@ -104,7 +104,10 @@ G4-мера W25 — не скорость токенов, а согласие р
     Причина - форма бинаря, а не квант: `2560x640` есть значения компилированной геометрии
     (`engine/include/strata/core/geometry.hpp:24` - `n_embd = 2560`, `:53-58` - `n_expert = 512`,
     `n_ff = 640` - «the defaults keep
-    Flash-Next's values»), тогда как сам носитель заявляет `qwen4exp.embedding_length = 2048`,
+    Flash-Next's values»), и в лоадер они приходят уже как константы компиляции: `cpu::H` / `cpu::FF`
+    (`engine/include/strata/kernels/cpu/expert.hpp:36-37` - «2560 in Flash-Next»), которые
+    `engine/src/kernels/cpu/expert_layout.cpp:636` передаёт в `native_fmt`; размеры пакета guard не читает,
+    тогда как сам носитель заявляет `qwen4exp.embedding_length = 2048`,
     `qwen4exp.expert_feed_forward_length = 512`, `qwen4exp.expert_count = 256`, `block_count = 40`
     (снято `glm/scripts/gguf_meta.py` 25.12 с обоих файлов). Для этих размеров та же формула даёт
     `512 % 256 = 0` и `2048 % 256 = 0`, то есть guard проходит; эмпирически это не подтверждено -
