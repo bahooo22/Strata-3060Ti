@@ -5046,7 +5046,10 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             CK(cudaEventCreateWithFlags(&E.ev_used[b], cudaEventDisableTiming));
             CK(cudaEventRecord(E.ev_used[b], E.st));
             if (cache_limit_on()) {   // 0216-accel D1: the prefetch buffers for the mapped-GGUF mode
-                if (cudaHostAlloc((void**) &E.mstage[b], max_layer + kMmqTail, cudaHostAllocDefault) != cudaSuccess)
+                // The guard is what keeps the reserved headroom usable here and names the limit when the page-lock is
+                // refused; a missing staging buffer only switches the mapped-GGUF prefetch off, so it stays soft.
+                if (strata::core::host_alloc_guarded((void**) &E.mstage[b], max_layer + kMmqTail,
+                                                     cudaHostAllocDefault) != cudaSuccess)
                     E.mstage[b] = nullptr;
                 CK(cudaEventCreateWithFlags(&E.ev_mread[b], cudaEventDisableTiming));
             }
