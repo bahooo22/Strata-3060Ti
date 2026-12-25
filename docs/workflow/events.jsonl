@@ -1159,3 +1159,4 @@
 {"time": "2026-12-25T05:15:05+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md", "status": "accepted"}
 {"time": "2026-12-25T05:15:17+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md", "status": "applied"}
 {"time": "2026-12-25T05:22:41+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "шаг 4 переноса: Serve::run() отпускает hard-резерв перед READY, пара к pin_reserve_take замкнута (коммит 24003ea04)"}
+{"time": "2026-12-25T05:29:57+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff", "status": null}
