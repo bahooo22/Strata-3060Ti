@@ -2,7 +2,7 @@
 
 - reviewer: self (independent=false, owner-approved: A+H+N в одном сеансе)
 - scope: `engine/src/qwen35/q36_fdec_decode.cuh`, `engine/src/qwen35/q36_engine.cu`,
-  `engine/tests/cuda/fdec_decode_golden.cu` (PATCH.diff, 327 строк).
+  `engine/tests/cuda/fdec_decode_golden.cu` (PATCH.diff, 355 строк).
 
 ## Проверено
 
@@ -28,12 +28,21 @@
    новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
    (O(E + S log S)); `S < ne` обеспечено `if (S <= 0 || S >= ne) continue;` (`:4131`), так что
    итератор `order.begin() + S` легален. Дефолт — прежняя сортировка.
+6. **Мост флага (правка `89392aa2d`).** `E.cli_fdec = cli_fdec;` (`:5965`) добавлен в тот же блок, где
+   стоят остальные пять рычагов, и тип совпадает (`int cli_fdec` `:5802` против `Engine::cli_fdec` `:1878`,
+   оба — sentinel-семантика `kKnobUnset`).  Побочные эффекты проверены чтением `knob()` (`:1888-1909`):
+   при cli-значении env игнорируется с печатью `%s is given, %s=%s is ignored`, вне диапазона — кламп
+   с печатью, и только `value != def` попадает в баннер, поэтому дефолтный прогон (`--fdec` не задан)
+   остаётся `knobs: defaults held` без изменений.  Без правки G4 был бы ложноположительным: обе ветки
+   сравнения шли по split-K.
 
 ## Не проверено (остаток, закрытие после сетки W23)
 
 - Численная эквивалентность маршрута: `--fdec 1 --kv fp8` против `--fdec 0 --kv fp8`
   (`STRATA_Q36_FDEC_CHECK` даёт max_abs/cos на слой) и якорь greedy KAT 32k — прогоны запрещены,
-  GPU занят сервером 8197. Без этого слияние в main не делается.
+  GPU занят сервером 8197. Без этого слияние в main не делается.  Равенство id засчитывается только при
+  найденном маркере `fdec armed: … on KV_FP8`: до правки моста флаг не вооружал маршрут, и ровность
+  означала бы повторение одного пути.
 - Производительность FDEC-FP8 против split-K: распаковщик FP8 дороже mantissa-trick
   (сдвиг + сложение + выбор ветки на байт против `hsub2`), поэтому выигрыш не presumed.
 - Сборка HIP/SYCL/Metal: `q36_engine.cu` CUDA-only (цель `strata_qwen35` строится при
