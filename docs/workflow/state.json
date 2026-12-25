@@ -12105,16 +12105,16 @@
         "DECISION_RECORD": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DECISION_RECORD.md",
           "author": "A",
-          "sha256": "3f78f0187944bb95fc11b0778b61a05161d0217d14dab88ce9102836ce32f4d9",
+          "sha256": "ddc5c8c6c86462ef113d5d0dac2a9813525fb511ed7ff1151cbe98baa1137d50",
           "status": null,
-          "recordedAt": "2026-12-25T09:20:35+00:00"
+          "recordedAt": "2026-12-25T09:33:17+00:00"
         },
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FAST_RUN_REPORT.md",
           "author": "A",
-          "sha256": "e11ea6dbc30eeb2ae9c4a7b7bc3bdb20d50a16e6529e36464928d1d8328a9dcd",
+          "sha256": "f475c36430b8d0fe3f1dae6607dbe4d4b35a69f2b37d54d29e3c64742dbdd251",
           "status": null,
-          "recordedAt": "2026-12-25T09:18:56+00:00"
+          "recordedAt": "2026-12-25T09:34:01+00:00"
         },
         "FULL_RUN_REPORT": {
           "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
@@ -12225,7 +12225,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
-      "updatedAt": "2026-12-25T09:20:35+00:00"
+      "updatedAt": "2026-12-25T09:34:01+00:00"
     }
   }
 }

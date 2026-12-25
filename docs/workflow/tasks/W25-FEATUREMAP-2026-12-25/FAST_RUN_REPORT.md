@@ -96,16 +96,28 @@ G4-мера W25 — не скорость токенов, а согласие р
     Q2_0, а его CPU-ядру нужен AVX-512: «this CPU cannot run the expert kernel: missing AVX512F
     AVX512BW AVX512VL AVX512-VNNI AVX512-VBMI» (`expert_layout.cpp:471`, печать из `generate.cpp:6809`);
     независимо - `%PROCESSOR_IDENTIFIER%` = `Intel64 Family 6 Model 60 Stepping 3` (Haswell, AVX2 без AVX-512);
-  - единственный native-пак на диске - папка модели `D:/Strata/models/Abiray/qwen4-abiray-iq4`
-    (`native_experts.txt` v3, типы `23 23`, блок 256; trunk `Abiray/trunk-abiray-iq4.gguf` рядом, то есть
-    дело не в отсутствующих файлах), и его отсекает guard: «native experts: expert geometry (2560x640)
-    is not whole blocks for types 23/23» (`native_expert.cpp:440-447`: `640 % 256 = 128`).
-- Обход не найден: `--no-pool` не снимает ни один из двух отказов (проверено по обоим пакам, rc=1);
-  подкоманды `generate` у этой цели нет - парсер читает аргументы с `argv[1]`
+  - единственный native-пак на диске - `D:/Strata/packs/qwen4-abiray-iq4` (перенесён в `packs` 25.12 из
+    папки модели; `native_experts.txt` v3, `n_expert 256`, типы `23 23`, блок 256; trunk
+    `Abiray/trunk-abiray-iq4.gguf` рядом с исходником, то есть дело не в отсутствующих файлах), и его
+    отсекает guard: «native experts: expert geometry
+    (2560x640) is not whole blocks for types 23/23» (`native_expert.cpp:440-447`: `640 % 256 = 128`).
+    Причина - форма бинаря, а не квант: `2560x640` есть значения компилированной геометрии
+    (`engine/include/strata/core/geometry.hpp:24` - `n_embd = 2560`, `:53-58` - `n_expert = 512`,
+    `n_ff = 640` - «the defaults keep
+    Flash-Next's values»), тогда как сам носитель заявляет `qwen4exp.embedding_length = 2048`,
+    `qwen4exp.expert_feed_forward_length = 512`, `qwen4exp.expert_count = 256`, `block_count = 40`
+    (снято `glm/scripts/gguf_meta.py` 25.12 с обоих файлов). Для этих размеров та же формула даёт
+    `512 % 256 = 0` и `2048 % 256 = 0`, то есть guard проходит; эмпирически это не подтверждено -
+    сборки `q4_lite` на стенде нет (`find` по `build*`/`*q4lite*` пуст), рецепт её сборки дан в
+    `docs/QWEN4_35B.md:28-31`.
+- Обход в границах текущего бинаря не найден: `--no-pool` не снимает ни один из двух отказов (проверено
+  по обоим пакам, rc=1); подкоманды `generate` у этой цели нет - парсер читает аргументы с `argv[1]`
   (`engine/src/program/generate.cpp:4489`), а `--native/--model` уводят `Qwen35Moe` в
   `strata::qwen35::run` (`:4433-4445`), где `q4.*` не регистрируются. Серверный стенд q36/nemotron эти
   пять строк покрыть не может; сам запуск требует обоих каталогов CUDA в `PATH` (`bin` и `bin/x64`),
-  иначе процесс умирает на 0xC0000135 до вывода.
+  иначе процесс умирает на 0xC0000135 до вывода. За пределами снятой меры остаётся сборка другой формы:
+  `q4_lite` (`-DSTRATA_GEOMETRY=q4_lite`, `docs/QWEN4_35B.md:28-31`) с уже лежащим на диске паком -
+  скачивать носитель для этого не нужно; эта ветка не проверена и в закрытие гейта не входит.
 - Сборка ветки W13-update, которая pack грузит, ledger-патча не содержит:
   `grep -c "core::feature(" engine/src/program/generate.cpp` = 0 и `feature_ledger.cpp` в том дереве нет.
   Подтверждение этих пяти записей остаётся за статической мерой
