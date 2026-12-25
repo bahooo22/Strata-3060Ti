@@ -46,6 +46,7 @@
 #include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
 #include "strata/core/scorer_indexer.hpp"
 #include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
+#include "strata/core/expert_source.hpp"      // detail::host_available_memory: which host limit a refusal ran into
 #if defined(STRATA_Q36_CPU_POOL)
 #include "strata/kernels/cpu/native_expert.hpp"
 #include "strata/kernels/cpu/pool.hpp"
@@ -4863,13 +4864,27 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
     size_t host = 0;
     for (Layer* L : all)
         if (!mtp_only || L == &m.mtp) host += L->stride * (size_t) ne + kMmqTail;
-    int pinned_layers = 0, arena_layers = 0;
+    int pinned_layers = 0, arena_layers = 0, refused_layers = 0;
+    size_t refused_bytes = 0;
     const int pinned_limit = E.pinned_layers;   // --pinned-layers / STRATA_Q36_PINNED_LAYERS: pin at most N layers (0: all, -1: none)
     size_t pinned_bytes = 0;
     // The expert arena pins until the OS refuses, and on Windows that leaves no page-locked memory for the buffers
     // placed after it.  The shared headroom is taken before the loop and handed back once the arena is placed - the
     // order qwen4exp uses (program/generate.cpp:11822, :11836, :11838), see core/pin_budget.hpp.
     strata::core::pin_reserve_take();
+    // One reading of the host, in the words the shared layer uses: on Windows a page-lock runs out of the commit
+    // capacity long before the available RAM looks tight, so the refusal has to say which of the two it was
+    // (core/expert_source.cpp:473).  Called on the first refusal and on the fatal one only.
+    auto host_note = [] {
+        strata::core::detail::HostMemory hm;
+        if (!strata::core::detail::host_available_memory(hm))
+            return std::string("host memory: not readable") + (hm.why ? " (" + std::string(hm.why) + ")" : "");
+        std::string out = "host memory: " + std::to_string(hm.available >> 20) + " MiB available, commit ";
+        out += hm.commit == ~uint64_t{0} ? "not reported" : std::to_string(hm.commit >> 20) + " MiB";
+        if (hm.cgroup_limit != ~uint64_t{0})
+            out += ", cgroup " + std::to_string(hm.cgroup_limit >> 20) + " MiB";
+        return out;
+    };
     size_t off = 0;
     const size_t T = (size_t) E.tmax, N = (size_t) g.n_embd, Kp = (size_t) m.top_k;
     auto alloc_vram = [&](void** p, size_t bytes, const char* what) -> bool {
@@ -4934,11 +4949,16 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             ++pinned_layers;
             pinned_bytes += hbytes;
         } else {
-            // one 16 GiB request fails where a layer's few hundred MiB works - and now says so once
-            if (may_pin)
-                std::fprintf(stderr, "strata-q36: page-locking %.1f MiB of this layer's experts was refused, it stays "
-                             "pageable; --pinned-layers / STRATA_Q36_PINNED_LAYERS caps the page-locked layers\n",
-                             (double) hbytes / (1ull << 20));
+            // one 16 GiB request fails where a layer's few hundred MiB works - and now says so once, with the host
+            // reading next to it; the layers behind it are counted and reported together after the loop
+            if (may_pin) {
+                ++refused_layers;
+                refused_bytes += hbytes;
+                if (refused_layers == 1)
+                    std::fprintf(stderr, "strata-q36: page-locking %.1f MiB of this layer's experts was refused, it stays "
+                                 "pageable; --pinned-layers / STRATA_Q36_PINNED_LAYERS caps the page-locked layers; %s\n",
+                                 (double) hbytes / (1ull << 20), host_note().c_str());
+            }
             (void) cudaGetLastError();
             L.hblobs = (uint8_t*) std::malloc(hbytes);
             if (!L.hblobs) {
@@ -4990,6 +5010,9 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             return false;
         }
     }
+    if (refused_layers > 1)
+        std::fprintf(stderr, "strata-q36: %d layers stayed pageable (%llu MiB in all, the first refusal above)\n",
+                     refused_layers, (unsigned long long) (refused_bytes >> 20));
     strata::core::pin_note_arena(pinned_bytes);   // the arena is placed: what it page-locked is now known
     strata::core::pin_reserve_release_soft();
     // these five the engine cannot run without: guarded, so a refusal first hands the held headroom back, and the
@@ -4998,7 +5021,8 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
         if (strata::core::host_alloc_guarded(p, bytes, cudaHostAllocDefault) == cudaSuccess) return true;
         (void) cudaGetLastError();
         err = "no page-locked memory for " + std::string(what) + " (" + std::to_string(bytes >> 20) +
-              " MiB): the pinned headroom is already spent - try --pinned-layers -1 or a shorter --max-context";
+              " MiB): the pinned headroom is already spent - try --pinned-layers -1 or a shorter --max-context; " +
+              strata::core::pin_exhausted_hint() + "; " + host_note();
         return false;
     };
     if (!pin_host((void**) &E.h_h, T * N * 4, "the routed hidden states")) return false;
