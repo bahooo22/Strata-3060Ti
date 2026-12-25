@@ -1,0 +1,28 @@
+flowchart TD
+  start(["Точка движка, где состояние фичи уже известно (после чтения флага/env и после развязки маршрута)"])
+  nameguard{"feature(name, status, detail): имя непустое?"}
+  drop["имя пустое — вызов игнорируется: движок не получает строку, которую нельзя соотнести с фичей"]
+  lock["std::lock_guard(ledger_mtx()): вектор один на процесс, batch-сессии nemotron регистрируют параллельно инициализации"]
+  scan["линейный проход по ledger(): deque из десятков записей, поиск по имени за O(n) при n &lt; 32"]
+  found{"запись с таким именем уже есть?"}
+  replace["замена status/detail на месте: одна фича даёт одну строку, даже если её уточняют в нескольких ветках инициализации"]
+  append["записи нет — push_back: порядок вставки становится порядком строк баннера"]
+  banner{"print_feature_banner(): static printed уже true?"}
+  silent["feature_line_at(): snprintf &#x27;[feature] %s: %s - %s&#x27; и fputs в stderr; stdout остаётся протоколом READY/ERR, печать идёт под одним локом"]
+  line["feature_line_at(): snprintf &#x27;[feature] %s: %s - %s&#x27; и fputs в stderr, stdout остаётся протоколом READY/ERR"]
+  end(["терминал показывает, какие фичи вооружены, какие нет и почему"])
+
+  start -- "вызов feature()" --> nameguard
+  nameguard -- "нет" --> drop
+  nameguard -- "да" --> lock
+  lock -- "вектор закрыт до конца вызова" --> scan
+  drop -- "без строки" --> end
+  scan --> found
+  found -- "да" --> replace
+  found -- "нет" --> append
+  replace --> banner
+  append --> banner
+  banner -- "да" --> silent
+  banner -- "нет: печать один раз" --> line
+  silent --> end
+  line -- "N строк, N = feature_count()" --> end
