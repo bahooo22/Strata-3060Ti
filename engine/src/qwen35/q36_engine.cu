@@ -3066,7 +3066,8 @@ struct Engine {
                 const bool fa_ok = fa_want && q36fa::q36_fa_shape(fa_var, T, HKV, &fa_shape) &&
                                    q36fa::q36_fa_launch(fa_shape.grid, fa_shape.block, st, q16, k16, v16, att, T, P,
                                                         (int) p0, H, HKV, HD, ctx, 1.0f / sqrtf((float) HD), fa_var, fa_prof);
-                if (fa_ok && std::getenv("STRATA_Q36_FA_LOG"))
+                static const bool fa_log = [] { return std::getenv("STRATA_Q36_FA_LOG") != nullptr; }();   // ALGO-AUDIT2 #1
+                if (fa_ok && fa_log)
                     std::fprintf(stderr, "fa: layer %zu T=%d P=%d p0=%d tile=%d\n", li, T, P, (int) p0, fa_tile);
                 if (fa_ok && fa_prof_li) {
                     unsigned long long h[5] = {0, 0, 0, 0, 0};
@@ -3181,7 +3182,8 @@ struct Engine {
                                                                                          t0, H, HKV);
                 }
                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
-                if (std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr) {
+                static const bool fdec_check = [] { return std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr; }();   // ALGO-AUDIT2 #1
+                if (fdec_check) {
                     // сверка FDEC с прежним split-K (нужен --fa-check: буфер att_fa выделен): FDEC -> att_fa,
                     // затем старый путь в att, max_abs/cos на хосте
                     if (att_fa != nullptr) CK(cudaMemcpyAsync(att_fa, att, (size_t) T * H * HD * 4, cudaMemcpyDeviceToDevice, st));
@@ -3257,7 +3259,8 @@ struct Engine {
         const bool one = T == 1;
         // a decode batch of up to 8 rows takes the router and the shared expert's gate in one product too (rows of 257) when the fused
         // router follows; the prompt chunks and the checks keep the separate products
-        const bool ext = one || (fast_k && std::getenv("STRATA_Q36_NO_EXT") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
+        static const bool no_ext = [] { return std::getenv("STRATA_Q36_NO_EXT") != nullptr; }();   // ALGO-AUDIT2 #1: read once, not on every layer of every token
+        const bool ext = one || (fast_k && !no_ext && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
         if (ext) f32mm(L.router_ext, h, logits_r, N, (int) g.n_expert + 1, T);
         else f32mm(L.router, h, logits_r, N, (int) g.n_expert, T);
         // the hybrid rows path: a batch of up to hybrid_t rows; when only the MTP block is hybrid, its every batch
@@ -4064,9 +4067,14 @@ struct Engine {
         const auto t0 = Clock::now();
         // the missed entries per expert (up to MAXT tokens per job)
         jobs.clear();
-        std::vector<char> quantized((size_t) T, 0);
+        // ALGO-AUDIT2 #2: both scratch buffers were built on every call, that is once per hybrid layer per token.  The
+        // capacities survive between calls, and `open` becomes one vector indexed by the expert id - the same range
+        // H.score and H.slot_of are already indexed by - so an entry costs one int instead of a map node.
+        static thread_local std::vector<char> quantized;
+        static thread_local std::vector<int> open_job;
+        quantized.assign((size_t) T, 0);
+        open_job.assign((size_t) g.n_expert, -1);   // expert -> its job with room
         int n_miss = 0;
-        std::map<int, size_t> open;   // expert -> its job with room
         const bool defer = rows_deferred && li < m->layers.size();
         if (defer) {
             if (row_ids.size() < m->layers.size()) row_ids.resize(m->layers.size());
@@ -4083,14 +4091,14 @@ struct Engine {
                 C::native_quant_act(H.fmt, h_h + (size_t) t * N, acts + (size_t) t * C::kNativeActBytes);
                 quantized[(size_t) t] = 1;
             }
-            auto it = open.find(x);
-            if (it == open.end() || jobs[it->second].nt == C::MAXT) {
+            auto& slot = open_job[(size_t) x];
+            if (slot < 0 || jobs[(size_t) slot].nt == C::MAXT) {
                 C::ExpertJobMulti j;
                 j.blob = host_expert(L, H, x);
                 jobs.push_back(j);
-                it = open.insert_or_assign(x, jobs.size() - 1).first;
+                slot = (int) jobs.size() - 1;
             }
-            C::ExpertJobMulti& j = jobs[it->second];
+            C::ExpertJobMulti& j = jobs[(size_t) slot];
             j.nact[j.nt] = acts + (size_t) t * C::kNativeActBytes;
             j.out[j.nt] = cpu_out + (size_t) e * N;
             ++j.nt;
@@ -4129,7 +4137,11 @@ struct Engine {
             const Layer& L = layer_at((int) li);
             const int S = L.n_slots;
             if (S <= 0 || S >= ne) continue;
-            std::vector<int> order((size_t) ne);
+            // ALGO-AUDIT2 #7: both index vectors were rebuilt for every layer of every rebalance; their capacities
+            // are kept between calls and the fills below rewrite every element they use, so the sorts see the same
+            // ranges as before.
+            static thread_local std::vector<int> order;
+            order.resize((size_t) ne);
             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
             const auto hotter = [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; };
             if (partial) {   // S < ne here, so the nth_element position is always inside the range
@@ -4139,8 +4151,9 @@ struct Engine {
                 std::sort(order.begin(), order.end(), hotter);
             }
             // residents outside the top S, lowest score first: the slots to give away
-            std::vector<int> victims;
-            for (int s = 0; s < S; ++s) victims.push_back(s);
+            static thread_local std::vector<int> victims;
+            victims.resize((size_t) S);
+            for (int s = 0; s < S; ++s) victims[(size_t) s] = s;
             std::sort(victims.begin(), victims.end(), [&](int a, int b) {
                 return H.score[(size_t) H.exp_in_slot[(size_t) a]] < H.score[(size_t) H.exp_in_slot[(size_t) b]];
             });
@@ -5015,7 +5028,11 @@ int sample(std::vector<float>& lg, const Sampling& s, const std::vector<int32_t>
     strata::qwen35::apply_penalties(lg, s, hist);
     if (s.temperature <= 0.f) return (int) (std::max_element(lg.begin(), lg.end()) - lg.begin());
     const int kk = std::max(1, std::min(s.top_k > 0 ? s.top_k : 64, (int) lg.size()));
-    std::vector<int> idx(lg.size());
+    // ALGO-AUDIT2 #4: the identity index vector is one int per vocabulary entry (~1 MB at V=248320) and was
+    // allocated and filled for every token.  The capacity is kept between calls, and the fill below rewrites
+    // every element, so partial_sort sees exactly the ids it saw before.
+    static thread_local std::vector<int> idx;
+    idx.resize(lg.size());
     for (size_t i = 0; i < idx.size(); ++i) idx[i] = (int) i;
     std::partial_sort(idx.begin(), idx.begin() + kk, idx.end(), [&](int a, int b) { return lg[a] > lg[b]; });
     idx.resize((size_t) kk);
@@ -5205,6 +5222,7 @@ struct Serve {
         poll_control();
         const int N = (int) E.m->g.n_embd;
         std::vector<int> act;
+        act.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: the active slots are at most one per session
         for (int b = 0; b < E.n_sess; ++b)
             if (slots[(size_t) b].active) act.push_back(b);
         const int S = (int) act.size();
@@ -5221,6 +5239,8 @@ struct Serve {
         // a candidate without a proposal gets its first one from the state its last row left
         std::vector<Engine::MtpRow> first;
         std::vector<int> first_of;
+        first.reserve((size_t) S);   // ALGO-AUDIT2 #6: a candidate per active slot at most
+        first_of.reserve((size_t) S);
         for (int i = 0; i < S; ++i) {
             Slot& sl = slots[(size_t) act[(size_t) i]];
             if (cand[(size_t) i] && !sl.draft_ready) {
@@ -5349,6 +5369,7 @@ struct Serve {
     /// One token of every active slot, no proposals.
     void window_plain() {
         std::vector<Engine::Row> rows;
+        rows.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: at most one row per slot, so the growth is known
         for (int b = 0; b < E.n_sess; ++b)
             if (slots[(size_t) b].active) rows.push_back({b, slots[(size_t) b].x});
         if (rows.empty()) return;
