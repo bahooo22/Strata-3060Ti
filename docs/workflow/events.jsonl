@@ -1137,3 +1137,4 @@
 {"time": "2026-12-25T01:18:55+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "task branch commit d5d433b16 (21 files, +851/-27); body gates: check_body_numstat 0 замечаний, leakcheck --prose rc=0; merge to main awaits post-W23 runs"}
 {"time": "2026-12-25T01:21:35+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff", "status": null}
 {"time": "2026-12-25T01:21:35+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md", "status": null}
+{"time": "2026-12-25T01:22:29+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "3d6c94c52 comments+PATCH.diff re-shoot vs base (5 files +30/-9); rebuild Q36_RC=0"}
