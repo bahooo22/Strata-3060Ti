@@ -47,6 +47,23 @@
   проигрывает partial_sort в ~5,6 раза — пробный патч (`top_order` в `sampling.hpp`, 10 сверок в
   `sampling_test.cpp`, 276 → 286 проверок) снят с дерева, дифф сохранён в хранилище как
   `PROBE-top-order.diff`.
+- pinning_port: вторая половина задачи — перенос общего слоя pinned-памяти в q36.  Четыре коммита правят
+  только `q36_engine.cu`: `d53587c59` (+33/-8) подключает `core/pin_budget.hpp` (`:48`), берёт резерв до
+  арены (`pin_reserve_take` `:4874`), проводит аллокацию аренных блобов через бюджет (`host_alloc_guarded`
+  `:4948` для `L.hblobs`) и возвращает мягкую половину сразу после арены (`pin_note_arena` `:5016`,
+  `pin_reserve_release_soft` `:5017`); `1571bcdd6` (+31/-7) делает отказ читаемым — пять буферов `E.h_h` …
+  `E.h_cnt` собраны в лямбду `pin_host` (`:5020-:5032`), которая при отказе печатает `pin_exhausted_hint()`
+  вместе с хост-заметкой (`:5025`) вместо голого `CK`; `f5f1442e2` (+4/-1) прогоняет staging пути
+  mapped-GGUF (`E.mstage`, `:5051`) через тот же guard; `24003ea04` (+5/-0) замыкает пару — `Serve::run()`
+  отпускает жёсткий резерв перед `READY` (`:5796-:5797`), как это делает путь `program/generate.cpp:22003-22004`.
+  Значения по умолчанию не меняются: резерв включён только на Windows, `STRATA_PIN_RESERVE_MIB=0` выключает
+  его, а тестовый потолок действует лишь при `STRATA_TEST_PIN_BUDGET_MIB`.
+- pinning_measurement: снято без GPU — сборка `Q36_RC=0` и `Q36EXE_RC=0`, `pin_budget_test: OK`
+  (19 проверок), `qwen35_sampling_test: 276 checks passed`, `platform_memory_test` RC=0,
+  `pinned_alias_test` SKIP по платформе, smoke-отказы разбора флагов `RC=2`.  Сколько MiB возвращается на
+  живой загрузке и печатается ли `[pinned-memory-exhausted]` — относится к G4: наблюдение двухступенчатое
+  (с `STRATA_TEST_PIN_BUDGET_MIB` печатается строка `strata: test pinned budget …`, без неё сравнивается
+  доступный page-lock лимит до и после `READY`).
 - algorithm_diagram: algorithm-flow.mmd
 - docs: пользовательский текст (`--kv fp8` уже описан в docs/AI_REFERENCE.md после W17) меняется только
   в одном месте — разрешение `--fdec` для fp8; переносится в docs вместе со speed-прогоном после W23.
