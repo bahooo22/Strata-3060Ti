@@ -1,6 +1,6 @@
 {
  "schema": "strata-feature-registry-v1",
- "source_worktree": ".",
+ "source_worktree": "wt-w25-1225",
  "record_count": 25,
  "per_engine": {
   "qwen35moe": 12,
@@ -328,8 +328,8 @@
    "engine": "qwen4exp",
    "exe": "strata.exe",
    "guard": "strata::core::FeatureStatus::On",
-   "default": "on",
-   "default_basis": "по паттерну условия",
+   "default": "cond",
+   "default_basis": "registration стоит внутри `want_pf && pool.static_slices()` (generate.cpp:14271-14281), а l3_pf_auto_default (low_vram_rules.hpp:139-141) даёт false при VRAM > 13 GiB, hybrid-пуле и pool_workers < 8: на 3060 Ti с 3 воркерами строки в баннере без STRATA_L3_PF нет",
    "levers_code": [
     "STRATA_L3_PF_TOP"
    ],
@@ -356,10 +356,11 @@
    "engine": "qwen4exp",
    "exe": "strata.exe",
    "guard": "gr.captured ? strata::core::FeatureStatus::On : (o.no_capture ? strata::core::FeatureStatus::Off : strata::core::FeatureStatus::Degraded)",
-   "default": "on",
-   "default_basis": "gr.captured истинен, пока не дан --no-capture и захват не сорвался",
+   "default": "degraded",
+   "default_basis": "generate.cpp:14328 `!o.no_capture && !native_pack`: при native-паке захват не делается, поэтому при unset --no-capture печатается degraded, а не on",
    "levers_code": [
-    "--no-capture"
+    "--no-capture",
+    "--pack"
    ],
    "sites": [
     "engine/src/program/generate.cpp:14371"
@@ -370,7 +371,7 @@
    "levers_wave": [
     "--no-capture"
    ],
-   "levers": "--no-capture",
+   "levers": "--no-capture; --pack",
    "what": "захват CUDA-graph по слоям",
    "why": "убрать launch-latency на коротком декоде",
    "why_so": "при `--no-capture` или неудачном захвате движок продолжает работать без графов — это деградация, не отказ"
@@ -381,7 +382,7 @@
    "exe": "strata.exe",
    "guard": "!o.no_pool",
    "default": "on",
-   "default_basis": "по паттерну условия",
+   "default_basis": "generate.cpp:14377 `!o.no_pool`: в снятой команде --no-pool нет, пул поднят (3 воркера)",
    "levers_code": [
     "--no-pool"
    ],

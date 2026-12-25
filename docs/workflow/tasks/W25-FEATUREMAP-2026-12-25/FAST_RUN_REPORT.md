@@ -5,7 +5,8 @@ G4-мера W25 — не скорость токенов, а согласие р
 хозяйки («пока заполняется сетка w23 — прогоны запускать нельзя»).
 
 - window: 32k
-- runs: 5 (3 повтора `strata-q36.exe` + 2 повтора `strata.exe`), режим `--serve`, генерация не вызывалась
+- runs: 5 (3 повтора `strata-q36.exe` + 2 повтора `strata.exe`), режим `--serve`, генерация не вызывалась;
+  позднее добавлены 2 q4_lite-стена (см. раздел «q4_lite-стенд») и 2 повтора `strata-nemotron.exe`
 - hardware: RTX 3060 Ti 8 GiB, CUDA 13.3; сборки `F:/tmp/build-w25/strata-q36.exe`
   (sha256 `a50afe162f3b0660…`, 51.8 MiB) и `F:/tmp/build-w25/strata.exe` (sha256 `0eca3074c8124232…`,
   92.2 MiB), снято 25.12 в 11:32–11:37
@@ -15,9 +16,9 @@ G4-мера W25 — не скорость токенов, а согласие р
   nemotron 4 047 мс (4 015 / 4 047)
 - spread: qwen35moe 2,12 %, nemotron 0,80 %
 - sanity_threshold: три условия — (1) число баннер-строк равно числу записей реестра в движке
-  (q36 = 12, nemotron = 8); (2) `w25_g4_ledger.py` даёт `DIFF 0 EXTRA 0 DEGRADED 0 COND 0`;
-  (3) в nemotron-баннере присутствует `nemo.staging-v2` — до правки `engine/src/nemotron/gpu/init.cu`
-  этой строки не было (MISSING)
+  (q36 = 12, nemotron = 8, q4_lite = 5); (2) `w25_g4_ledger.py` даёт `DIFF 0 EXTRA 0 DEGRADED 0 COND 0`
+  по снятому семейству; (3) в nemotron-баннере присутствует `nemo.staging-v2` — до правки
+  `engine/src/nemotron/gpu/init.cu` этой строки не было (MISSING)
 - delta_vs_32k_baseline: скорость не измерялась; регресс по построению невозможен — правка добавляет
   один вызов `strata::core::feature()` в секцию инициализации до `print_feature_banner()`, вне цикла
   генерации и вне аллокаций. Базис по содержанию баннера: nemotron до правки печатал 7 строк, после — 8.
@@ -46,6 +47,11 @@ G4-мера W25 — не скорость токенов, а согласие р
 | `nemo.sparse-prefill` | off | unset: prefill attention stays dense |
 | `nemo.staging-v2` | off | unset: the blocking staging path, byte-identical to the default |
 | `nemo.chat-reuse-v2` | off | unset: chat reuse keeps host snapshots and memcmp |
+| `q4.native-expert-pack` | on | the native expert pack: verify windows only, no session graphs |
+| `q4.cpu-expert-pool` | on | the routed experts run on the CPU pool between the captured graphs |
+| `q4.layer-graphs` | degraded | capture was asked for and did not happen: the engine runs without graphs |
+| `q4.gpu-stage-split` | off | one stage owns the whole model |
+| `q4.l3-prefetch` | on (при `STRATA_L3_PF=1`) | the next layer's top 4 non-resident experts, routers mirrored in RAM; без рычага строки нет |
 
 ## Что дал прогон (два дефекта реестра, исправлены в этом же коммите)
 
@@ -87,11 +93,48 @@ G4-мера W25 — не скорость токенов, а согласие р
   «Build with -DSTRATA_BUILD_NEMOTRON=ON (CUDA)». Цель `strata-nemotron` появляется только в сборке
   с ON, поэтому пресеты без Nemotron её не видят.
 
+## q4_lite-стенд: пять `q4.*` подтверждены, остаток по G4 снят
+
+Прежний вывод «покрытия нет» был ошибкой стенда, а не пака: мера снималась на flash_next-бинаре
+(`F:/tmp/build-w25/strata.exe`, геометрия `2560x640`) и без `--pack`, поэтому native-пак не
+подключался вовсе. Та же ветка W25, собранная с `-DSTRATA_GEOMETRY=q4_lite`, читает
+`D:/Strata/packs/qwen4-abiray-iq4` без отказа guard'а.
+
+- сборка: `cmake -S engine -B F:/tmp/build-q4lite2 -G Ninja -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_CUDA_ARCHITECTURES=86 -DCMAKE_CUDA_COMPILER=F:/CUDA/cuda-13.3/bin/nvcc.exe
+  -DSTRATA_ENABLE_CUDA=ON -DSTRATA_GEOMETRY=q4_lite -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q4S=ON
+  -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_OWN_CPU_QUANT=ON -DSTRATA_BUILD_TESTS=OFF`, затем
+  `cmake --build F:/tmp/build-q4lite2 --target strata -j 3` - 175 шагов, `BUILD_RC=0`;
+  `F:/tmp/build-q4lite2/strata.exe` = 102 997 504 B, снято 25.12 в 13:32
+- команда G4-меры: `--serve --pack D:/Strata/packs/qwen4-abiray-iq4 --native
+  D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf <тот же trunk> --ple-gguf
+  D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile
+  C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache auto --mmap-experts
+  --resident-cpu-experts --spec 2 --prefill 2048 --ple-io direct --max-context 32768 --kv fp16`;
+  генерация не вызывалась, процесс снят после баннера
+- строки: `q4.l3-prefetch` - `on` при `STRATA_L3_PF=1` («the next layer's top 4 non-resident experts,
+  routers mirrored in RAM»); без рычага строки нет, потому что `l3_pf_auto_default`
+  (`engine/include/strata/core/low_vram_rules.hpp:139-141`) требует `pool_workers >= 8`, а на стенде
+  «3 expert-pool workers + the host thread» - в реестре это `cond` с этим обоснованием;
+  `q4.layer-graphs` - `degraded` по построению: захват пропускается при native-паке
+  (`engine/src/program/generate.cpp:14328`), поэтому колонка «по умолчанию» переведена с `on` на
+  `degraded`, а в рычаги добавлен `--pack`; `q4.cpu-expert-pool` - `on`; `q4.native-expert-pack` - `on`;
+  `q4.gpu-stage-split` - `off`
+- время старта: старт -> первая `[feature]`-строка 300 218 мс (без рычага) и 300 171 мс (с ним);
+  скорость токенов здесь не измерялась - до баннера читаются 17.1 GiB экспертов и PLE-индексация
+- сводная мера по семи stderr-логам (2 `strata-q36.exe` + `strata.exe` + `strata-nemotron.exe` +
+  `strata-nemotron.exe --batch 2` + 2 q4_lite) -> `RECORDS 25 LOGS 7 MISSING 0 EXTRA 0 DIFF 0
+  DEGRADED 0 COND 3 AUX 4` (`glm/2026-12-25_session/w25-g4/ledger-check4.md`); COND - те же три
+  записи с `default: cond`, их статус сверен глазами по детали лога
+- отметка по тулчейну: `call vcvars64.bat >nul` внутри bat-обёртки не выставляет `INCLUDE`, и `cl`
+  падает на `fatal error C1083: cstddef: No such file or directory`; среда подхватывается вызовом
+  `vcvarsall.bat x64` без перенаправления вывода - на том же кэше после правки все шаги собрались
+
 ## Принятый остаток по этому гейту
 
-- Пять записей `q4.*` живым баннером не подтверждены, и 25.12 установлены две независимые причины
-  отказа - обе сняты на сборке W25 (`strata.exe`, sha256 `0eca3074c8124232…`,
-  `glm/2026-12-25_session/w25-g4/Q4-COVERAGE.md`):
+- Пять записей `q4.*` подтверждены живым баннером на q4_lite-сборке (раздел выше). Две независимые
+  причины отказа, снятые 25.12 на flash_next-бинаре W25 (`strata.exe`, sha256 `0eca3074c8124232…`,
+  `glm/2026-12-25_session/w25-g4/Q4-COVERAGE.md`), оказались следствием формы бинаря, а не пака:
   - `D:/Strata/packs/qwen36-iq4xs` содержит только `tokenizer`, поэтому pack читается как канонический
     Q2_0, а его CPU-ядру нужен AVX-512: «this CPU cannot run the expert kernel: missing AVX512F
     AVX512BW AVX512VL AVX512-VNNI AVX512-VBMI» (`expert_layout.cpp:471`, печать из `generate.cpp:6809`);
@@ -110,22 +153,20 @@ G4-мера W25 — не скорость токенов, а согласие р
     тогда как сам носитель заявляет `qwen4exp.embedding_length = 2048`,
     `qwen4exp.expert_feed_forward_length = 512`, `qwen4exp.expert_count = 256`, `block_count = 40`
     (снято `glm/scripts/gguf_meta.py` 25.12 с обоих файлов). Для этих размеров та же формула даёт
-    `512 % 256 = 0` и `2048 % 256 = 0`, то есть guard проходит; эмпирически это не подтверждено -
-    сборки `q4_lite` на стенде нет (`find` по `build*`/`*q4lite*` пуст), рецепт её сборки дан в
-    `docs/QWEN4_35B.md:28-31`.
-- Обход в границах текущего бинаря не найден: `--no-pool` не снимает ни один из двух отказов (проверено
+    `512 % 256 = 0` и `2048 % 256 = 0`, то есть guard проходит - и сборка `q4_lite` это подтвердила
+    живым прогоном (раздел выше); рецепт сборки дан в `docs/QWEN4_35B.md:28-31`.
+- Обход в границах flash_next-бинаря не найден: `--no-pool` не снимает ни один из двух отказов (проверено
   по обоим пакам, rc=1); подкоманды `generate` у этой цели нет - парсер читает аргументы с `argv[1]`
   (`engine/src/program/generate.cpp:4489`), а `--native/--model` уводят `Qwen35Moe` в
   `strata::qwen35::run` (`:4433-4445`), где `q4.*` не регистрируются. Серверный стенд q36/nemotron эти
   пять строк покрыть не может; сам запуск требует обоих каталогов CUDA в `PATH` (`bin` и `bin/x64`),
-  иначе процесс умирает на 0xC0000135 до вывода. За пределами снятой меры остаётся сборка другой формы:
-  `q4_lite` (`-DSTRATA_GEOMETRY=q4_lite`, `docs/QWEN4_35B.md:28-31`) с уже лежащим на диске паком -
-  скачивать носитель для этого не нужно; эта ветка не проверена и в закрытие гейта не входит.
+  иначе процесс умирает на 0xC0000135 до вывода. Покрытийем оказался бинарь другой формы -
+  `q4_lite` (`-DSTRATA_GEOMETRY=q4_lite`), собранный 25.12 с уже лежавшим на диске паком;
+  скачивать носитель для этого не нужно было.
 - Сборка ветки W13-update, которая pack грузит, ledger-патча не содержит:
   `grep -c "core::feature(" engine/src/program/generate.cpp` = 0 и `feature_ledger.cpp` в том дереве нет.
-  Подтверждение этих пяти записей остаётся за статической мерой
-  `REGISTRY-CODE OK (записей=25, файлов_src=3349, проверок=617, FAIL=0, WARN=0)` - мера переснята 25.12,
-  снимок 3348 относится к более раннему прогону - и за строками регистрации
-  `engine/src/program/generate.cpp:14300-14383`.
+  Живое подтверждение этих пяти записей снято на q4_lite-ветке W25; статическая мера
+  `REGISTRY-CODE OK (записей=25, файлов_src=3349, проверок=630, FAIL=0, WARN=0)` остаётся
+  дополнительным контролем, а строки регистрации - `engine/src/program/generate.cpp:14300-14383`.
 - `STRATA_NEMO_*`/`--fa`-матрицы рычагов на этом гейте не снимались: мера проверяет состояние
   движения по умолчанию, а не каждую ветку.

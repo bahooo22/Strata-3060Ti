@@ -27,8 +27,8 @@
 
 | ledger | волна | рычаг | по умолчанию | что включается | где зарегистрировано | на прогоне |
 | --- | --- | --- | --- | --- | --- | --- |
-| `q4.l3-prefetch` | NEMO-аналоги в q4 | STRATA_L3_PF_TOP | on | L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU | engine/src/program/generate.cpp:14300, engine/src/program/generate.cpp:14306 |  |
-| `q4.layer-graphs` | graphs | --no-capture | on | захват CUDA-graph по слоям | engine/src/program/generate.cpp:14371 |  |
+| `q4.l3-prefetch` | NEMO-аналоги в q4 | STRATA_L3_PF_TOP | cond | L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU | engine/src/program/generate.cpp:14300, engine/src/program/generate.cpp:14306 |  |
+| `q4.layer-graphs` | graphs | --no-capture; --pack | degraded | захват CUDA-graph по слоям | engine/src/program/generate.cpp:14371 |  |
 | `q4.cpu-expert-pool` | NEMO-аналоги в q4 | --no-pool | on | L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU | engine/src/program/generate.cpp:14377 |  |
 | `q4.native-expert-pack` | NEMO-аналоги в q4 | --gpu-stages; --no-pool; STRATA_L3_PF_TOP; STRATA_NATIVE_EXPERTS | cond | L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU | engine/src/program/generate.cpp:14380 |  |
 | `q4.gpu-stage-split` | NEMO-аналоги в q4 | --gpu-stages; --no-pool; STRATA_L3_PF_TOP; STRATA_NATIVE_EXPERTS | cond | L3-prefetch не резидентных экспертов, пул экспертов в RAM, native-упаковка экспертов, разнесение staging по GPU | engine/src/program/generate.cpp:14383 |  |
