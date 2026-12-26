@@ -168,7 +168,8 @@ void Engine::load(const Opts& op) {
                 e.w2_off = x.w2off;
                 ents[i] = e;
             }
-            prior.assign(ents.size(), 1.0f);
+            prior.resize(ents.size());
+            for (size_t i = 0; i < ents.size(); ++i) prior[i] = gpack->experts[i].p_hit;
             layer_w1_code.resize(moe_lids.size(), 0);
             layer_w2_code.resize(moe_lids.size(), 0);
             layer_w2_off.resize(moe_lids.size(), 0);
@@ -379,10 +380,16 @@ void Engine::load(const Opts& op) {
     if (is_gguf) {
         xh = dalloc<sycl::half>(static_cast<size_t>(CH + 64) * 4096);
         const size_t n_qraw = std::max<size_t>(static_cast<size_t>(CH) * 10u, 80u) * (4096u / 32u);
-        const size_t n_qt8 = ((static_cast<size_t>(CH) + 7u) / 8u) * (12288u / 32u);
-        iq_qraw = dalloc<Q81Blk>(n_qraw);
-        iq_qt8 = dalloc<Q81Tile8>(n_qt8);
-        iq_qsp8 = dalloc<Q81Tile8Split>(n_qt8);
+        const size_t n_qt8_dense = ((static_cast<size_t>(CH) + 7u) / 8u) * (12288u / 32u);
+        // Shared activation quantization arena: serves Q81Blk (decode/verify) OR dense/bucketed-MoE Q81Tile8 (prefill).
+        // Eliminating Q81Tile8Split frees ~24 MiB vs legacy layout while fitting all bucketed prefill MoE tiles!
+        const size_t n_qt8_moe = std::max<size_t>(n_qt8_dense, (static_cast<size_t>(CH) * 10u / 8u + 640u) * (4096u / 32u));
+        const size_t arena_bytes = std::max(n_qraw * sizeof(Q81Blk), n_qt8_moe * sizeof(Q81Tile8));
+        uint8_t* iq_arena = dalloc<uint8_t>(arena_bytes);
+        iq_qraw = reinterpret_cast<Q81Blk*>(iq_arena);
+        iq_qt8 = reinterpret_cast<Q81Tile8*>(iq_arena);
+        iq_qsp8 = nullptr;
+        iq_moe_qt8_cap = arena_bytes / sizeof(Q81Tile8);
         if (!o.dmtp5.empty()) {
             xq8 = dalloc<int8_t>(static_cast<size_t>(128 + 64) * 4096);
             sx8 = dalloc<float>(static_cast<size_t>(128 + 64) * (4096 / 64));
@@ -440,8 +447,22 @@ void Engine::load(const Opts& op) {
     cpu_moe = new CpuMoePool(has_e8p ? tens.at("sq.e8p_tables").host : nullptr);
     dyn_cache = std::getenv("NCSY_NO_DYN_CACHE") == nullptr;
     if (!o.dmtp5.empty()) {
-        hfin_raw = dalloc<float>(static_cast<size_t>(CH) * D);
-        if (!mtp_load(*this, o.dmtp5)) throw std::runtime_error("failed to load --dmtp5 " + o.dmtp5);
+        bool mtp_ok = false;
+        std::string mtp_err;
+        try {
+            hfin_raw = dalloc<float>(static_cast<size_t>(CH) * D);
+            mtp_ok = mtp_load(*this, o.dmtp5);
+            if (!mtp_ok) mtp_err = "unsupported or invalid drafter pack";
+        } catch (const std::exception& ex) {
+            mtp_ok = false;
+            mtp_err = ex.what();
+        }
+        if (!mtp_ok) {
+            std::fprintf(stderr, "[ncsy] WARNING: drafter failed to load (%s: %s); continuing without speculative drafting\n",
+                         o.dmtp5.c_str(), mtp_err.c_str());
+            mtp.loaded = false;
+            if (hfin_raw) { sycl::free(hfin_raw, q); hfin_raw = nullptr; }
+        }
     }
     {
         size_t bad_al = 0;
@@ -471,7 +492,7 @@ void Engine::load(const Opts& op) {
             size_t spare = bud_bytes - tot_soa - (128u << 20);
             auto prio = [](int wc) {
                 switch (wc) {
-                    case C_IQ1_M: return 600; case C_IQ2_XXS: return 500; case C_IQ2_XS: return 450;
+                    case C_IQ1_S: return 650; case C_IQ1_M: return 600; case C_IQ2_XXS: return 500; case C_IQ2_XS: return 450;
                     case C_IQ2_S: return 400; case C_IQ3_XXS: return 350; case C_IQ3_S: return 300;
                     default: return 0;
                 }
@@ -519,7 +540,20 @@ void Engine::load(const Opts& op) {
     };
 
     // Traffic-density ordering (p_hit / slab_bytes): packs maximum hit mass per byte into VRAM, pinned RAM, and pageable RAM.
+    // Fallback when all experts carry a uniform (or missing) prior: interleave round-robin across layers so no large-slab layer is starved.
+    float p_min = prior.empty() ? 0.f : prior[0];
+    float p_max = p_min;
+    for (size_t i = 1; i < prior.size(); ++i) {
+        if (prior[i] < p_min) p_min = prior[i];
+        if (prior[i] > p_max) p_max = prior[i];
+    }
+    const bool uniform_prior = (p_max <= 0.f) || ((p_max - p_min) <= 1e-7f * std::max(1.0f, p_max));
     auto density_cmp = [&](int a, int b) {
+        if (uniform_prior) {
+            const int ea = a % 512, eb = b % 512;
+            if (ea != eb) return ea < eb;
+            return (a / 512) < (b / 512);
+        }
         const size_t ba = gpu_slab_bytes(a), bb = gpu_slab_bytes(b);
         const double da = ba ? (static_cast<double>(prior[a]) / static_cast<double>(ba)) : 0.0;
         const double db = bb ? (static_cast<double>(prior[b]) / static_cast<double>(bb)) : 0.0;

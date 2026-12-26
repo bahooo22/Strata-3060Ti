@@ -50,7 +50,9 @@ void i8_launch(int tm, const I8Args& a, cudaStream_t s) {
         if (tm == 5) { i8h_launch<T, GU>(a, s); return; }   // the Volta tensor-core form (native_expert_i8 takes tile 5 only on a compute capability 7.0 card)
     }
 #endif
-    if (tm == 8) { i8b_launch<T, GU>(a, s); return; }
+    if constexpr (T != 10 && T != 11) {
+        if (tm == 8) { i8b_launch<T, GU>(a, s); return; }
+    }
     if (tm <= 2) i8_launch_tm<T, GU, 2>(a, s);
     else if (tm == 3) i8_launch_tm<T, GU, 3>(a, s);
     else i8_launch_tm<T, GU, 4>(a, s);

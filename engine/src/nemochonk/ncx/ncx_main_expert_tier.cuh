@@ -17,6 +17,7 @@
             if (r4_headroom > 0) {
                 auto prio = [](int c) -> int {
                     switch (c) {
+                        case ncx::C_IQ1_S:   return 650;
                         case ncx::C_IQ1_M:   return 600;
                         case ncx::C_IQ2_XXS: return 500;
                         case ncx::C_IQ2_XS:  return 450;
@@ -281,6 +282,7 @@
             }
             d_exp = dalloc<ncx::ExpDesc>(tab.size());
             CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
+            ncx::set_iq_dedup(false);
             if (r4_repacked_n > 0)
                 std::fprintf(stderr, "[ncx] experts: FULL + %zu/%zu R4 cache (evictable %.2f GiB), %.2f GiB total in VRAM, %.1fs\n",
                              r4_repacked_n, total_experts, r4_extra_bytes / 1073741824.0, bytes_experts / 1073741824.0, now_s() - t0);
@@ -331,19 +333,39 @@
     std::vector<int> order(total_experts);
     std::iota(order.begin(), order.end(), 0);
     // Traffic-density + layer-priority sorting (p_hit * layer_slot_weight / slab_bytes): packs more expected hits per byte of VRAM, pinned RAM, and pageable RAM.
+    // Fallback when all experts carry a uniform (or missing) routing prior: interleave round-robin across layers (rank_in_layer first, then layer weight) so no large-slab layer is starved.
     static const bool sort_density = !std::getenv("NCX_SORT_DENSITY") || std::atoi(std::getenv("NCX_SORT_DENSITY")) != 0;
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-        const auto& xa = pack.experts[(size_t)a];
-        const auto& xb = pack.experts[(size_t)b];
-        const double wa = (double)xa.p_hit * (double)layer_slot_weight(a / NEXP);
-        const double wb = (double)xb.p_hit * (double)layer_slot_weight(b / NEXP);
-        if (sort_density) {
-            const double da = wa / (double)std::max<uint32_t>(1u, xa.bytes);
-            const double db = wb / (double)std::max<uint32_t>(1u, xb.bytes);
-            if (da != db) return da > db;
-        }
-        return wa > wb;
-    });
+    float p_min = total_experts ? pack.experts[0].p_hit : 0.f;
+    float p_max = p_min;
+    for (size_t i = 1; i < total_experts; ++i) {
+        const float ph = pack.experts[i].p_hit;
+        if (ph < p_min) p_min = ph;
+        if (ph > p_max) p_max = ph;
+    }
+    const bool uniform_prior = (p_max <= 0.f) || ((p_max - p_min) <= 1e-7f * std::max(1.0f, p_max));
+    if (uniform_prior) {
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            const int ea = a % NEXP, eb = b % NEXP;
+            if (ea != eb) return ea < eb;
+            const float lwa = layer_slot_weight(a / NEXP);
+            const float lwb = layer_slot_weight(b / NEXP);
+            if (lwa != lwb) return lwa > lwb;
+            return (a / NEXP) < (b / NEXP);
+        });
+    } else {
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            const auto& xa = pack.experts[(size_t)a];
+            const auto& xb = pack.experts[(size_t)b];
+            const double wa = (double)xa.p_hit * (double)layer_slot_weight(a / NEXP);
+            const double wb = (double)xb.p_hit * (double)layer_slot_weight(b / NEXP);
+            if (sort_density) {
+                const double da = wa / (double)std::max<uint32_t>(1u, xa.bytes);
+                const double db = wb / (double)std::max<uint32_t>(1u, xb.bytes);
+                if (da != db) return da > db;
+            }
+            return wa > wb;
+        });
+    }
     // One filtered order drives slot sizing, RAM pinning, calibration and seeding in --peer-pool mode.
     if (peer) order.erase(std::remove_if(order.begin(), order.end(), [&](int g) { return peer_own1[(size_t)g] != 0; }), order.end());
     // Graceful OOM backoff (Issue #10435): if desktop compositor / driver fragmentation rejects the full pool allocation, step down cleanly instead of exiting.
@@ -485,12 +507,18 @@
                 }
                 link_gbs = gbs;
                 if (!cpu_explicit) {
-                    const bool fast_link = gbs >= 20.0;
-                    // #10876: calibrate CPU expert compute vs PCIe slab copy on fast AMD links (matching CUDA) instead
-                    // of blindly disabling CPU experts at >= 20 GB/s; NCX_CPU_CALIB=0 restores the hard cutoff.
-                    if (fast_link && !(std::getenv("NCX_CPU_CALIB") && std::atoi(std::getenv("NCX_CPU_CALIB")) == 0)) cpu_calib = true;
-                    else if (fast_link) thr = 0;
-                    else cpu_admit = 2;
+                    const double cut = acfg.cpu_off_link_gbs > 0.f ? (double)acfg.cpu_off_link_gbs : 18.0;
+                    const bool fast_link = gbs >= cut;
+                    // #10876: calibrate CPU expert compute vs PCIe slab copy on fast AMD links unless the arch explicitly disables CPU experts on fast links (RDNA4: +22-26% plain decode & bit-exact parity).
+                    if (fast_link && (acfg.cpu_off_on_fast_link || (std::getenv("NCX_CPU_CALIB") && std::atoi(std::getenv("NCX_CPU_CALIB")) == 0))) {
+                        thr = 0;
+                        cpu_max_pinned = 0;
+                        cpu_max_pageable = 0;
+                    } else if (fast_link) {
+                        cpu_calib = true;
+                    } else {
+                        cpu_admit = 2;
+                    }
                     std::fprintf(stderr, "[ncx] pinned H2D probe: %.1f GB/s%s\n", gbs,
                                  cpu_calib ? " -> CPU experts to be timed against the copy path"
                                            : (fast_link ? " -> CPU expert pool off (copy the slab instead)" : ""));
@@ -525,10 +553,16 @@
                 link_gbs = best_gbs;
                 if (!cpu_explicit) {
                     const bool fast_link = link_gbs >= acfg.cpu_off_link_gbs;
-                    // sp-itl: a fast link no longer switches the CPU experts off by itself: the CPU path is timed against the copy path once the pinned RAM tier exists (below)
-                    if (fast_link && !(std::getenv("NCX_CPU_CALIB") && std::atoi(std::getenv("NCX_CPU_CALIB")) == 0)) cpu_calib = true;
-                    else if (fast_link) thr = 0;
-                    else cpu_admit = 2;  // slow link: promote an expert into VRAM after the 2nd CPU-served miss (3 -> 2: +4% 5060 Ti, +5% 4070 Ti)
+                    // sp-itl: a fast link times CPU experts against copies, unless the arch explicitly disables CPU experts on fast links (RDNA4: +22-26% plain decode & bit-exact parity).
+                    if (fast_link && (acfg.cpu_off_on_fast_link || (std::getenv("NCX_CPU_CALIB") && std::atoi(std::getenv("NCX_CPU_CALIB")) == 0))) {
+                        thr = 0;
+                        cpu_max_pinned = 0;
+                        cpu_max_pageable = 0;
+                    } else if (fast_link) {
+                        cpu_calib = true;
+                    } else {
+                        cpu_admit = 2;  // slow link: promote an expert into VRAM after the 2nd CPU-served miss (3 -> 2: +4% 5060 Ti, +5% 4070 Ti)
+                    }
                     std::fprintf(stderr, "[ncx] host link %.1f GB/s (pinned H2D): CPU experts %s (off at >= %.0f GB/s)\n", link_gbs, cpu_calib ? "to be timed against the copy path" : thr > 0 ? "on" : "off", acfg.cpu_off_link_gbs);
                 } else {
                     std::fprintf(stderr, "[ncx] host link %.1f GB/s (pinned H2D): CPU experts explicit (%d threads)\n", link_gbs, probe_thr);
@@ -546,11 +580,9 @@
             h_lat.assign(cpu_t * LAT, 0);
             h_zf.assign(cpu_t * LAT, 0.f);
             h_ycpu.assign(cpu_t * TOPK * LAT, 0.f);
-#if defined(STRATA_USE_HIP)
-            // pageable cudaMemcpyAsync is synchronous on HIP: the host would drain the stream at every CPU-expert copy. Pin the vectors (they are never resized).
+            // P13 (#11142): pin h_lat and h_ycpu on BOTH CUDA and HIP so async D2H/H2D never stalls the host thread.
             (void)cudaHostRegister(h_lat.data(), h_lat.size() * 2, cudaHostRegisterPortable);
             (void)cudaHostRegister(h_ycpu.data(), h_ycpu.size() * 4, cudaHostRegisterPortable);
-#endif
             d_ycpu = dalloc<float>(cpu_t * TOPK * LAT);
             d_cpidx = dalloc<int>(cpu_t * TOPK);
             if (cpu_mapped) {
@@ -563,6 +595,15 @@
             }
             std::fprintf(stderr, "[ncx] CPU experts: %d threads (%s), misses of decode steps are computed in place from RAM; promotion after %d misses\n", thr, cpool->isa(), cpu_admit);
         }
+#if !defined(STRATA_USE_HIP)
+        {
+            // P10/P20: disable IQ verify dedup by default on BW_BIG/ADA/AMPERE/GB10, fast-link BW_SMALL (>=18 GB/s), and IQ2_XXS;
+            // keep dedup enabled only on slow-link (<18 GB/s) BW_SMALL IQ3_S/IQ2_S builds (NCX_IQ_DEDUP=0|1 always overrides).
+            const bool fast_link = (link_gbs <= 0.0) || (link_gbs >= acfg.cpu_off_link_gbs);
+            const bool want_dedup = (arch.cls == ncx::ArchClass::BW_SMALL) && !fast_link && !is_iq2_xxs_build();
+            ncx::set_iq_dedup(want_dedup);
+        }
+#endif
     }
     // Priority order for host RAM tiers: place non-resident experts first (hottest misses that actually stream over PCIe),
     // then coldest VRAM-resident experts (evicted first by pp_begin / LRU), so pinned RAM ceilings never waste capacity on always-hot VRAM experts.

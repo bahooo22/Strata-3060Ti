@@ -380,8 +380,8 @@
         if (!deep_decode) {
             std::vector<int> ids;
             for (auto& v : j.arr[0].get("ids")->arr) ids.push_back((int)v.i64());
-            e.forward(ids.data(), (int)ids.size());
-            e.logits((int)ids.size() - 1, 1);
+            e.prefill_prompt(ids.data(), (int)ids.size(), e.Tmax, true);
+            e.pp_end();
             CK(cudaMemcpy(row.data(), e.d_logits, VOCAB * 4, cudaMemcpyDeviceToHost));
         }
         int last = (int)(std::max_element(row.begin(), row.end()) - row.begin());

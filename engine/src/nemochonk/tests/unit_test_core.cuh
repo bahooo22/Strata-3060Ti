@@ -15,6 +15,8 @@
 #include "engine/split_policy.hpp"
 #include "http/http.hpp"
 #include "ncx/ncx_gdp_halo_plan.hpp"
+#include "ncx/ncx_iq_codec.cuh"
+#include "ncx/ncx_prefill_clamp.hpp"
 
 #include <algorithm>
 #include <cmath>

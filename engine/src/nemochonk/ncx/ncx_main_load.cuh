@@ -266,9 +266,9 @@
         sc += 8.0 * 12288 * 4 + (double)NEXP * 24 + (double)Tmax * TOPK * 4;
 #if !defined(STRATA_USE_HIP)
         const bool will_dp4a = Tmax >= 32 && pp_dp4a_requested(arch_ready && acfg.pp_dp4a);
-        if (will_dp4a) wsc_elems = std::max(wsc_elems, (double)pp_scratch_elems(Tmax, pp_x16_requested()));
+        if (will_dp4a) wsc_elems = std::max(wsc_elems, (double)pp_scratch_elems(Tmax, pp_x16_requested(arch.cls)));
         const char* ppe = std::getenv("NCX_PP_TRUNK");
-        const bool will_pp = !will_dp4a && Tmax >= 32 && !(ppe && std::atoi(ppe) == 0) && (!arch_ready || arch.sm >= 75);
+        const bool will_pp = !pack.is_gguf && !will_dp4a && Tmax >= 32 && !(ppe && std::atoi(ppe) == 0) && (!arch_ready || arch.sm >= 75);
         if (will_pp) sc += 2.0 * T * 12288 + (double)T * 12288 / 128 * 4;
         else sc += wsc_elems * (Tmax > 8 ? 2 : 0);
 #else
@@ -448,7 +448,7 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     {
         size_t fb0 = 0, tb0 = 0;
         ncx_mem_info(&fb0, &tb0);
-        if (!arch_ready) { ncx::detect_arch(0, arch); acfg = ncx::arch_table(arch.cls); ncx::arch_vram_rules(acfg, arch); ncx::arch_apply_env(acfg); if (g_vram_reserve_mib >= 0 && vram_cap_gib <= 0) acfg.reserve_gib = g_vram_reserve_mib / 1024.0;  /* with --vram-gib the host has already taken the person's reserve out of the cap (card less reserve): counting it again cut the pool 61% on a 5070 (0 slots with vision + 128K) */ ncx::set_expert_shapes(acfg.w1_rows_per_warp, acfg.w2_passes, acfg.expert_int8 ? 1 : 0); ncx::g_expert_i8 = acfg.expert_i8; ncx::g_trunk_dp = acfg.trunk_dp ? 1 : 0;
+        if (!arch_ready) { ncx::detect_arch(0, arch); acfg = ncx::arch_table(arch.cls); ncx::arch_vram_rules(acfg, arch, vram_cap_gib); ncx::arch_apply_env(acfg); if (g_vram_reserve_mib >= 0 && vram_cap_gib <= 0) acfg.reserve_gib = g_vram_reserve_mib / 1024.0;  /* with --vram-gib the host has already taken the person's reserve out of the cap (card less reserve): counting it again cut the pool 61% on a 5070 (0 slots with vision + 128K) */ ncx::set_expert_shapes(acfg.w1_rows_per_warp, acfg.w2_passes, acfg.expert_int8 ? 1 : 0); ncx::g_expert_i8 = acfg.expert_i8; ncx::g_trunk_dp = acfg.trunk_dp ? 1 : 0;
 #if defined(STRATA_USE_HIP)
             ncx::set_gemm_wmma(acfg.wmma_gemm);
             ncx::set_hip_lds_tb(acfg.hip_lds_tb ? 1 : 0);
@@ -477,6 +477,19 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
 #endif
         const double plan_base_gib = std::min((double)tb0, (double)fb0 + 0.78 * 1073741824.0) / 1073741824.0;
         Plan p = plan(plan_base_gib, vram_cap_gib);
+#if defined(STRATA_USE_HIP)
+        if (arch.cls == ncx::ArchClass::RDNA4 && !tmax_explicit && !std::getenv("NCX_TMAX") && Tmax < 4096 && p.full) {
+            const int saved_tmax = Tmax;
+            Tmax = 4096;
+            Plan p4 = plan(plan_base_gib, vram_cap_gib);
+            if (p4.full && p4.total + 0.5 <= p4.budget) {
+                p = p4;
+                std::fprintf(stderr, "[ncx] RDNA4 full-VRAM fit: raised prefill chunk Tmax %d -> %d (%.2f / %.2f GiB)\n", saved_tmax, Tmax, p.total, p.budget);
+            } else {
+                Tmax = saved_tmax;
+            }
+        }
+#endif
         // Safe bounded long-context adaptation (128K/256K/512K/1M on 12-32 GB cards): if plain KV + scratch would starve the expert pool,
         // automatically step down KV precision (BF16 -> Q8_0 -> Q4_0 unless --kv or NCX_KV_TYPE is pinned) and/or clamp Tmax before allocating.
         auto plan_tight = [&](const Plan& q) {
@@ -554,7 +567,7 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     embed_t = need("tok_embeddings.weight");
     emb_row_bytes = (size_t)ncx::matrix_bytes(embed_t->code, 1, H);
     emb_host.assign(pack.ptr(*embed_t), pack.ptr(*embed_t) + embed_t->bytes);  // the embedding table stays in RAM (rows are gathered per token)
-    CK(cudaMallocHost(&h_emb_raw, (size_t)std::max(tmax, pp_max) * emb_row_bytes));
+    CK(cudaMallocHost(&h_emb_raw, (size_t)std::max(Tmax, pp_max) * emb_row_bytes));
     lm_head = up_q("output.weight", VOCAB, H);
     final_norm = up_bf16("norm.weight", 1, H);
     readout = up_f32("wide_residual_readout.read_logit", 3);

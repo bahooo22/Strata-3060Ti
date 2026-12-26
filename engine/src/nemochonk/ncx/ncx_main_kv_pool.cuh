@@ -3,6 +3,7 @@
     {
         double ram_budget_gib = ram_gib;
         if (ram_budget_gib < 0) {
+            ncx_trim_working_set();
             const double avail_gib = ncx_host_avail_bytes() / 1073741824.0;
             // owner policy 12-19: "Full performance" keeps 2 GiB of RAM free (the host passes --ram-gib itself for "Leave room for my work", 20% of RAM free)
             ram_budget_gib = std::max(0.0, avail_gib - keep_gib);
@@ -117,6 +118,7 @@
             const bool skip_uma = false;
 #endif
             if (!skip_uma) {
+                ncx_trim_working_set();
                 const double avail_now_gib = ncx_host_avail_bytes() / 1073741824.0;
                 const double pg_keep = std::getenv("NCX_RAM_KEEP_GIB") ? keep_gib : std::max(keep_gib, vision_loaded_cpu ? 6.0 : 4.0);
                 pageable_gib = std::max(0.0, avail_now_gib - pg_keep);
@@ -260,16 +262,20 @@
                            : (!peer && (tier.pin_bytes + tier.pageable_bytes < n4_local) && tier.nhot > 64);
     }
     const int hot_slots = tier.nhot;
-    for (int s = 0; s < hot_slots && s < (int)order.size(); ++s) {
+    const int n_seed = std::min(hot_slots, (int)order.size());
+    for (int s = 0; s < n_seed; ++s) {
         fetch_expert(order[(size_t)s], s);
         tier.res[(size_t)order[(size_t)s]] = s;
         tier.slot_g[(size_t)s] = order[(size_t)s];
-        tier.last[(size_t)s] = 1;
+        // P13: rank-ordered seed age so coldest seeded slots are evicted first instead of tying with slot 0 (hottest).
+        tier.last[(size_t)s] = (uint64_t)(n_seed - s);
 #if defined(STRATA_USE_HIP)
         // Windows WDDM / RDNA2 (#10343): flush the seeding queue every 64 slabs so thousands of queued H2D copies never trip WDDM TDR / ULF.
         if ((s & 63) == 63) CK(cudaStreamSynchronize(st));
 #endif
     }
+    if (tier.clock <= (uint64_t)n_seed + 1) tier.clock = (uint64_t)n_seed + 2;
+    vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
     CK(cudaStreamSynchronize(st));
     tier.ssd_reads = 0;
     tier.fetch_bytes = 0;
@@ -364,6 +370,7 @@ void Engine::shrink_hot_pool_for_kv(size_t want_free) {
         new_end = scratch_end;
     }
     tier.nhot_active = nh;
+    vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
     const size_t freed = pool_arena.trim_to(new_end);
     if (d_tab_all) {
         for (size_t sl = 0; sl < tab_dirty.size(); ++sl)
@@ -385,6 +392,7 @@ void Engine::restore_hot_pool_after_kv() {
         std::fprintf(stderr, "[kv] elastic pool restore: hot slots %d -> %d (pool mapped %.2f GiB)\n",
                      tier.nhot_active, nh, mapped / 1073741824.0);
         tier.nhot_active = nh;
+        vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
     }
 }
 
@@ -427,19 +435,24 @@ bool Engine::ensure_kv_for(int tokens) {
     return true;
 }
 
-// sp-pp-pool + Milestone 1: borrow the row scratch + layer-major super-batch buffers + static ExpDesc staging plan
+// sp-pp-pool + Milestone 1 + P07/P15: borrow the row scratch + layer-major super-batch buffers + static ExpDesc staging plan
 // from the coldest hot expert slots. Returns the per-chunk size C (Tmax when borrow is not possible / not useful).
-int Engine::pp_begin(int n_tokens, int tmax) {
+int Engine::pp_begin(int n_tokens, int tmax, bool allow_super) {
     if (pp_on) return pp_T;
+    tmax = ncx::clamp_prefill_tmax(tmax, Tmax);
     if (kv_elastic && pos + n_tokens <= max_ctx) {
         if (!ensure_kv_for(pos + n_tokens)) { std::fprintf(stderr, "elastic KV: out of memory growing to %d tokens\n", pos + n_tokens); std::exit(5); }
     }
     if (std::getenv("NCX_PP_CHUNK") && pp_max <= 0) return tmax;
-    if (!std::getenv("NCX_PP_CHUNK") && (double)arch.vram_bytes < 7.5 * 1073741824.0) return tmax;
+    const double eff_vram_gib = (vram_cap_gib > 0.0)
+        ? std::min((double)arch.vram_bytes / 1073741824.0, vram_cap_gib)
+        : (double)arch.vram_bytes / 1073741824.0;
+    if (!std::getenv("NCX_PP_CHUNK") && eff_vram_gib < 7.5) return tmax;
     if (tmax <= 8 || !pp_cls_ok("NCX_PP_CHUNK") || tier.full || peer || !taps_dir.empty() || sub_cb || tier.nhot_active < 8) return tmax;
     if (n_tokens <= tmax && pp_max <= tmax) return tmax;
     if (n_tokens < 2048 && n_tokens <= tmax) return tmax;
-    const bool small_vram = (double)arch.vram_bytes < 10.5 * 1073741824.0;
+    const bool small_vram = eff_vram_gib < 10.5;
+    const bool mid_vram = !small_vram && eff_vram_gib < 17.0;
     const double frac = std::getenv("NCX_PP_FRAC") ? std::atof(std::getenv("NCX_PP_FRAC")) : (small_vram ? 0.78 : 0.8);
     const size_t hot_base = tier.slot_off[0];
     const size_t hot_end = tier.slot_off[(size_t)tier.nhot_active - 1] + tier.slot_cap[(size_t)tier.nhot_active - 1];
@@ -467,21 +480,24 @@ int Engine::pp_begin(int n_tokens, int tmax) {
     if ((double)(row_need + extra) > frac * (double)hot_span) return tmax;
 
     // Layer-major multi-chunk super-batch sizing (S = 1..max_S chunks of T tokens)
+    // P07: only reserve/evict super_T buffers when allow_super is true (prefill_prompt / P15 serve super-batch).
+    // P15: raise borrow share on 8 GB cards to 0.78 (MAX=32768) so S=7..8 unlocks +31..59% 64K prefill instead of regressing at 0.35 (S=1).
     const bool lm_env = !std::getenv("NCX_PP_LM") || std::atoi(std::getenv("NCX_PP_LM")) != 0;
     const size_t n_moe = pack.moe_ids.size();
     const int nscr_total = tier.nscratch + std::max(0, stage_n);
     const int pf_half_est = std::max(1, nscr_total / 2);
     const size_t max_stg_groups = n_moe * (size_t)((NEXP + pf_half_est - 1) / pf_half_est);
     const size_t tab_need = (n_moe + max_stg_groups) * (size_t)NEXP * sizeof(ncx::ExpDesc) + 4096;
-    const size_t per_tok_lm = (size_t)R * H * 4 + (size_t)LAT * 2 + (size_t)LAT * 4 + (size_t)TOPK * 4 + (size_t)TOPK * 4;
-    const size_t zacc_s1_need = (size_t)T * LAT * 4 + 256;
+    const size_t per_tok_lm = (size_t)R * H * 4 + (size_t)LAT * 2 + (size_t)LAT * 8 + (size_t)TOPK * 4 + (size_t)TOPK * 4;
+    const size_t zacc_s1_need = (size_t)T * LAT * 8 + 256;
 
     int super_T = T;
-    if (lm_env && n_tokens > T) {
+    if (allow_super && lm_env && n_tokens > T) {
         const double hot_gib = (double)hot_span / 1073741824.0;
-        int default_cap = (hot_gib >= 18.0) ? 65536 : (hot_gib >= 10.0 ? 32768 : 16384);
+        int default_cap = (hot_gib >= 18.0) ? 65536 : 32768;
         if (const char* v = std::getenv("NCX_PP_LM_MAX")) default_cap = std::max(T, std::atoi(v));
-        const double lm_frac = std::getenv("NCX_PP_LM_FRAC") ? std::atof(std::getenv("NCX_PP_LM_FRAC")) : 0.35;
+        const double default_lm_frac = small_vram ? 0.78 : (mid_vram ? 0.55 : 0.35);
+        const double lm_frac = std::getenv("NCX_PP_LM_FRAC") ? std::atof(std::getenv("NCX_PP_LM_FRAC")) : default_lm_frac;
         const size_t max_borrow = (size_t)(std::min(frac, lm_frac) * (double)hot_span);
         int cand = std::min(n_tokens, default_cap);
         while (cand > T) {
@@ -491,8 +507,8 @@ int Engine::pp_begin(int n_tokens, int tmax) {
         }
     }
     const bool use_multi = (super_T > T);
-    const size_t lm_need = use_multi ? ((size_t)super_T * per_tok_lm + 4096) : zacc_s1_need;
-    const size_t need = row_need + extra + tab_need + lm_need;
+    const size_t lm_need = use_multi ? ((size_t)super_T * per_tok_lm + 4096) : (allow_super && lm_env ? zacc_s1_need : 0);
+    const size_t need = row_need + extra + (allow_super && lm_env ? tab_need : 0) + lm_need;
 
     int k = tier.nhot_active - 1;
     while (k > 0 && hot_end - ((tier.slot_off[(size_t)k] + 255) & ~(size_t)255) < need) --k;

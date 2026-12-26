@@ -95,6 +95,15 @@ static double now_s() {
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#ifdef PASCAL
+#undef PASCAL  // windows.h defines PASCAL as __stdcall, colliding with ncx::ArchClass::PASCAL
+#endif
+static void ncx_trim_working_set() {
+    using TrimFn = BOOL (WINAPI *)(HANDLE);
+    static const TrimFn fn = reinterpret_cast<TrimFn>(
+        GetProcAddress(GetModuleHandleA("kernel32.dll"), "K32EmptyWorkingSet"));
+    if (fn) (void)fn(GetCurrentProcess());
+}
 static double ncx_host_avail_bytes() {
     MEMORYSTATUSEX ms;
     ms.dwLength = sizeof ms;
@@ -114,6 +123,7 @@ static void ncx_prefetch_mmap(const void* ptr, size_t bytes) {
 }
 #else
 #include <sys/mman.h>
+static void ncx_trim_working_set() {}
 static void ncx_prefetch_mmap(const void* ptr, size_t bytes) {
     if (!ptr || !bytes) return;
     const uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
@@ -224,9 +234,9 @@ static bool pp_dp4a_requested(bool arch_default = false) {
 #endif
 }
 
-static bool pp_x16_requested() {
+static bool pp_x16_requested(ncx::ArchClass cls) {
     const char* value = std::getenv("NCX_PP_X16");
-    return !value || std::atoi(value) != 0;
+    return value ? std::atoi(value) != 0 : cls != ncx::ArchClass::PASCAL;
 }
 
 // DP4A reuses the BF16 dequant buffer. Size it for the widest input.
@@ -457,11 +467,16 @@ struct Engine {
         if (st2) (void)cudaStreamSynchronize(st2);
         if (st3) (void)cudaStreamSynchronize(st3);
         if (st) (void)cudaStreamSynchronize(st);
+#if defined(STRATA_USE_HIP)
+        ncx::hip_iq_dump_w2_zstat();
+#endif
         if (arch_ready) (void)cudaDeviceSynchronize();
     }
     ncx::Pack pack;
     ncx::Pack* P = &pack;  // pack the up_* loaders read from (swapped to the DMTP5 pack while it loads)
     int max_ctx = 8192, Tmax = 512;
+    bool tmax_explicit = false;
+    size_t idx_topk_scratch_words = 0;
     ncx::KvArena kv_arena;      // elastic KV (auto on <=24.5 GiB or ctx > 131072 or NCX_ELASTIC_KV=1): mapped as the context grows, unmapped by reset()
     ncx::PoolArena pool_arena;  // VMM backing for tier.d_pool when kv_elastic is on: unmaps tail hot slots to feed long-ctx KV growth
     bool kv_elastic = false;
@@ -507,6 +522,12 @@ struct Engine {
         std::fprintf(stderr, "[kv] evicted R4 expert cache (freed %.2f GiB VRAM for KV growth; fell back to raw IQ*)\n", freed_gib);
     }
     Tier tier;
+    // NCX_KCOPY=1 (#10872): during decode a kernel on the compute stream reads missed experts from pinned RAM instead of the copy engine.
+    bool kcopy_opt = [] { const char* v = std::getenv("NCX_KCOPY"); return v && std::atoi(v) != 0; }();
+    bool kcopy = false;
+    const uint8_t* d_pin_base = nullptr;
+    const uint8_t* d_stage_base = nullptr;
+    void expert_h2d(int slot, const uint8_t* src, uint32_t bytes, cudaStream_t cs);
     bool pp_readahead = [] { const char* v = std::getenv("NCX_PP_READAHEAD"); return v ? (std::atoi(v) != 0) : true; }();
     std::unique_ptr<PPReadPool> pp_read_pool;  // destroyed before tier and pack
     enum TierHome { HOME_VRAM = 0, HOME_PINNED = 1, HOME_PAGEABLE = 2, HOME_PACK = 3, HOME_COUNT = 4 };

@@ -19,7 +19,7 @@
 void Engine::forward(const int* ids, int T) {
     if (pp_on && T <= 8) pp_end();  // decode steps / verify windows run on the captured graphs of the small scratch
     ++promo_gen;
-    if (T > (pp_on ? Tcap : Tmax) || pos + T > max_ctx) { std::fprintf(stderr, "forward: T=%d pos=%d exceeds limits\n", T, pos); std::exit(4); }
+    if (T > (pp_on ? Tcap : Tmax) || pos + T > max_ctx) { std::fprintf(stderr, "forward: T=%d pos=%d exceeds limits (pp_on=%d Tcap=%d Tmax=%d max_ctx=%d)\n", T, pos, pp_on ? 1 : 0, Tcap, Tmax, max_ctx); std::fflush(stderr); std::exit(4); }
     const double th_fwd0 = now_s();
     static const bool fwd_time = std::getenv("NCX_FWD_TIME") != nullptr;
     static cudaEvent_t ea = nullptr, eb = nullptr;
@@ -34,8 +34,9 @@ void Engine::forward(const int* ids, int T) {
     nc_embed_to_wide_streams(d_emb, d_streams, T, H, R, st);
     int bi = 0;
     static const int dbgp = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;  // timing probes: 4 = no GDP layers, 8 = no shared experts, 16 = no router/down/up of the routed branch
-    static const bool wstep_env = !std::getenv("NCX_WIDE_STEP") || std::atoi(std::getenv("NCX_WIDE_STEP")) != 0;
-    const bool use_wstep = !pack.is_gguf && wstep_env && T <= 8 && R == 3 && (H & 3) == 0 && taps_dir.empty() && !tap_cb && !sub_cb && !fuse_decode_ok(T) && dbgp == 0 && !spec_on;
+    static const int wstep_env = std::getenv("NCX_WIDE_STEP") ? std::atoi(std::getenv("NCX_WIDE_STEP")) : -1;
+    const bool wstep_on = (wstep_env >= 0) ? (wstep_env != 0) : !pack.is_gguf;
+    const bool use_wstep = wstep_on && T <= 8 && R == 3 && (H & 3) == 0 && taps_dir.empty() && !tap_cb && !sub_cb && !fuse_decode_ok(T) && dbgp == 0 && !spec_on;
     struct PendingWrite {
         const bf16* u0 = nullptr;
         const bf16* u1 = nullptr;
@@ -51,7 +52,7 @@ void Engine::forward(const int* ids, int T) {
     auto flush_wstep = [&](const float* rp0, const bf16* nw0, bf16* out0,
                            const float* rp1, const bf16* nw1, bf16* out1) {
         ncx::launch_wide_step(d_streams, pw.u0, pw.u1, pw.wp, pw.rp, MAX_FORGET,
-                              rp0, nw0, out0, rp1, nw1, out1, T, H, EPS, st);
+                              rp0, nw0, out0, rp1, nw1, out1, T, H, EPS, st, pack.is_gguf);
         pw = {};
     };
     bool rd_wait = false;
@@ -68,7 +69,7 @@ void Engine::forward(const int* ids, int T) {
         if (use_wstep && fuse_ffn_read) {
             qlin(wo, m_in, T, d_mixer);
             ncx::launch_wide_step(d_streams, d_mixer, nullptr, l.a_write, l.a_ret, MAX_FORGET,
-                                  l.f_read, l.ffn_norm, d_ffn_in, nullptr, nullptr, nullptr, T, H, EPS, st);
+                                  l.f_read, l.ffn_norm, d_ffn_in, nullptr, nullptr, nullptr, T, H, EPS, st, pack.is_gguf);
             ffn_in_ready = true;
         } else if (use_wstep && l.ffn == 0) {
             qlin(wo, m_in, T, d_mixer);
@@ -383,6 +384,77 @@ void Engine::forward(const int* ids, int T) {
             i = j;
             continue;
         }
+#if defined(STRATA_USE_HIP)
+        static const bool dsa_moe_graph_on = std::getenv("NCX_DSA_MOE_GRAPH") && std::atoi(std::getenv("NCX_DSA_MOE_GRAPH")) != 0;
+        if (graphs && dsa_moe_graph_on && !peer && !acfg.shortcut_overlap && !use_pf && !fuse_decode_ok(T) && dbgp == 0 && !tap_cb && !sub_cb &&
+            L[(size_t)i].mixer == 2 && L[(size_t)i].ffn == 2) {
+            Layer& dl = L[(size_t)i];
+            const uint64_t kpre = (1ull << 62) | ((uint64_t)i * 64 + (uint64_t)T * 2 + (record_hist ? 1u : 0u));
+            const uint64_t kpost = (2ull << 62) | ((uint64_t)i * 64 + (uint64_t)T * 2 + (record_hist ? 1u : 0u));
+            cudaGraphExec_t ge_pre = nullptr, ge_post = nullptr;
+            for (auto& g : seg_graphs) {
+                if (g.first == kpre) ge_pre = g.second;
+                else if (g.first == kpost) ge_post = g.second;
+            }
+            if (!ge_pre) {
+                CK(cudaStreamBeginCapture(st, cudaStreamCaptureModeThreadLocal));
+                if (use_wstep) {
+                    flush_wstep(dl.sc_read, dl.sc_norm, d_shortcut, dl.a_read, dl.attn_norm, d_normed);
+                } else {
+                    nc_wide_read_rmsnorm(d_streams, dl.sc_read, dl.sc_norm, d_shortcut, T, H, R, EPS, st, pack.is_gguf, nullptr);
+                    nc_wide_read_rmsnorm(d_streams, dl.a_read, dl.attn_norm, d_normed, T, H, R, EPS, st, pack.is_gguf, nullptr);
+                }
+                bf16_linear(d_shortcut, dl.gate, d_router, T, NEXP, H);
+                nc_moe_router_topk(d_router, dl.router_bias, d_topk_ids, d_topk_wts, T, NEXP, TOPK, ROUTED_SCALE, true, st);
+                bf16_linear(d_shortcut, dl.down, d_latent, T, LAT, H);
+                static const int dbg_skip = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;
+                if (!(dbg_skip & 1)) {
+                    if (pack.is_gguf) {
+                        const auto& dm = h_tab_meta[(size_t)dl.moe_slot * NEXP];
+                        ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2);
+                    }
+                    ncx::launch_routed_experts(d_exp + (size_t)dl.moe_slot * NEXP, d_topk_ids, d_topk_wts, d_latent, T, TOPK, CLAMP, d_e8p, xs,
+                                               d_zroute, st);
+                }
+                moe_tail(dl, false);
+                cudaGraph_t gr = nullptr;
+                CK(cudaStreamEndCapture(st, &gr));
+                CK(cudaGraphInstantiate(&ge_pre, gr, 0));
+                CK(cudaGraphDestroy(gr));
+                seg_graphs.emplace_back(kpre, ge_pre);
+            }
+            CK(cudaGraphLaunch(ge_pre, st));
+            pw = {};
+            run_dsa(dl.dsa, pos, T, true);
+            if (!ge_post) {
+                CK(cudaStreamBeginCapture(st, cudaStreamCaptureModeThreadLocal));
+                if (use_wstep) {
+                    qlin(dl.dsa.wo, d_dsa_o, T, d_mixer);
+                    ncx::launch_wide_step(d_streams, d_mixer, nullptr, dl.a_write, dl.a_ret, MAX_FORGET,
+                                          dl.f_read, dl.ffn_norm, d_ffn_in, nullptr, nullptr, nullptr, T, H, EPS, st, pack.is_gguf);
+                } else {
+                    qlin_write(dl.dsa.wo, d_dsa_o, T, false, dl.a_write, dl.a_ret, d_mixer, nullptr);
+                    nc_wide_read_rmsnorm(d_streams, dl.f_read, dl.ffn_norm, d_ffn_in, T, H, R, EPS, st, pack.is_gguf, nullptr);
+                }
+                qlin(dl.sh_w1, d_ffn_in, T, d_shared_inter);
+                if (use_wstep) {
+                    qlin_act(dl.sh_w2, d_shared_inter, T, d_shared_out);
+                } else {
+                    qlin_write(dl.sh_w2, d_shared_inter, T, true, dl.f_write, dl.f_ret, d_shared_out, d_routed_out);
+                }
+                cudaGraph_t gr = nullptr;
+                CK(cudaStreamEndCapture(st, &gr));
+                CK(cudaGraphInstantiate(&ge_post, gr, 0));
+                CK(cudaGraphDestroy(gr));
+                seg_graphs.emplace_back(kpost, ge_post);
+            }
+            CK(cudaGraphLaunch(ge_post, st));
+            if (use_wstep) pw = {d_routed_out, d_shared_out, dl.f_write, dl.f_ret};
+            ++bi;
+            ++i;
+            continue;
+        }
+#endif
         run_layer(L[(size_t)i]);
         if (!taps_dir.empty() && pos == 0) {
             const int nt = std::min(T, 24);

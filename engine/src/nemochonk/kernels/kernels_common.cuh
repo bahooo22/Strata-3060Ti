@@ -4,6 +4,7 @@
 #include "dense_lowbit_sm86.cuh"
 #include "strata/kernels/dp4a.hpp"
 #include "pdl.cuh"
+#include "ncx/ncx_hip_dpp.cuh"  // RDNA2: register-file lane exchanges (bit-identical)
 
 #if !defined(STRATA_USE_HIP)
 #include <mma.h>

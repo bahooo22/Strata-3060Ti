@@ -1,6 +1,7 @@
 // cli: main.cpp
 #include "main_parse.cuh"
 #include "main_entry.cuh"
+#include "strata/core/serve_stop_bound.hpp"
     auto t_pp1 = std::chrono::steady_clock::now();
     double pp_s = std::chrono::duration<double>(t_pp1 - t_pp0).count();
 

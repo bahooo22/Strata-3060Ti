@@ -9,11 +9,95 @@
     ncx::ExpDesc* d_pp_stg_tabs = nullptr;
     std::vector<PPStgGroup> pp_stg_groups;
     std::vector<int> pp_layer_g0, pp_layer_gn;
+    struct SuperChunk {
+        int off = 0;
+        int len = 0;
+        bool save_ckpt = false;
+    };
+    cudaEvent_t ev_super_ly[2] = {};
     float* d_lm_streams = nullptr;
     bf16* d_lm_latent = nullptr;
-    float* d_lm_zacc = nullptr;
+    double* d_lm_zacc = nullptr;
     int32_t* d_lm_ids = nullptr;
     float* d_lm_wts = nullptr;
+    // P22: O(1) bucketed LRU victim lists per (size_class, moe_layer) so pick_victim checks <=28 bucket heads instead of 11K slots.
+    struct VictimLru {
+        static constexpr int MAX_LAYERS = 64;
+        static constexpr int FREE_BUCKET = MAX_LAYERS;  // bucket index for empty slots (slot_g < 0)
+        static constexpr int STRIDE = MAX_LAYERS + 1;
+        bool ready = false;
+        int nhot_cap = 0;
+        std::vector<uint32_t> caps;      // sorted distinct hot slot_cap values
+        std::vector<int> slot_ci;        // [nhot] size class index
+        std::vector<int> slot_bkt;       // [nhot] current bucket id (-1 = unlinked)
+        std::vector<int> prev, next;     // [nhot] intrusive doubly-linked list links
+        std::vector<int> head, tail;     // [caps.size() * STRIDE]
+        void clear() { ready = false; nhot_cap = 0; caps.clear(); slot_ci.clear(); slot_bkt.clear(); prev.clear(); next.clear(); head.clear(); tail.clear(); }
+        void unlink(int s) {
+            const int b = slot_bkt[(size_t)s];
+            if (b < 0) return;
+            const int p = prev[(size_t)s], n = next[(size_t)s];
+            if (p >= 0) next[(size_t)p] = n; else head[(size_t)b] = n;
+            if (n >= 0) prev[(size_t)n] = p; else tail[(size_t)b] = p;
+            prev[(size_t)s] = next[(size_t)s] = -1;
+            slot_bkt[(size_t)s] = -1;
+        }
+        void push_back(int s, int b) {
+            const int t = tail[(size_t)b];
+            prev[(size_t)s] = t;
+            next[(size_t)s] = -1;
+            if (t >= 0) next[(size_t)t] = s; else head[(size_t)b] = s;
+            tail[(size_t)b] = s;
+            slot_bkt[(size_t)s] = b;
+        }
+        int bucket_for(int s, int g) const {
+            const int ci = slot_ci[(size_t)s];
+            const int lb = (g < 0) ? FREE_BUCKET : std::min(g / NEXP, MAX_LAYERS - 1);
+            return ci * STRIDE + lb;
+        }
+        void touch(int s, int g) {
+            if (!ready || s < 0 || s >= nhot_cap) return;
+            const int b = bucket_for(s, g);
+            if (slot_bkt[(size_t)s] == b && tail[(size_t)b] == s) return;
+            unlink(s);
+            push_back(s, b);
+        }
+        void rebuild(int nhot_active, const std::vector<uint32_t>& slot_cap, const std::vector<int>& slot_g, const std::vector<uint64_t>& last) {
+            clear();
+            if (nhot_active <= 0) return;
+            nhot_cap = nhot_active;
+            caps.clear();
+            for (int s = 0; s < nhot_active; ++s) {
+                const uint32_t c = slot_cap[(size_t)s];
+                if (std::find(caps.begin(), caps.end(), c) == caps.end()) caps.push_back(c);
+            }
+            std::sort(caps.begin(), caps.end());
+            slot_ci.resize((size_t)nhot_active, 0);
+            for (int s = 0; s < nhot_active; ++s) {
+                const uint32_t c = slot_cap[(size_t)s];
+                slot_ci[(size_t)s] = (int)(std::lower_bound(caps.begin(), caps.end(), c) - caps.begin());
+            }
+            slot_bkt.assign((size_t)nhot_active, -1);
+            prev.assign((size_t)nhot_active, -1);
+            next.assign((size_t)nhot_active, -1);
+            head.assign(caps.size() * STRIDE, -1);
+            tail.assign(caps.size() * STRIDE, -1);
+            std::vector<int> ord((size_t)nhot_active);
+            std::iota(ord.begin(), ord.end(), 0);
+            std::sort(ord.begin(), ord.end(), [&](int a, int b) {
+                if (last[(size_t)a] != last[(size_t)b]) return last[(size_t)a] < last[(size_t)b];
+                return a < b;
+            });
+            for (int s : ord) push_back(s, bucket_for(s, slot_g[(size_t)s]));
+            ready = true;
+        }
+    } vlru;
+    bool is_iq2_xxs_build() const {
+        if (!pack.is_gguf || pack.experts.empty()) return false;
+        size_t low_b = 0;
+        for (const auto& x : pack.experts) if (x.c1 >= ncx::C_IQ1_S && x.c1 <= ncx::C_IQ2_XXS) ++low_b;
+        return low_b * 2 >= pack.experts.size();
+    }
     template <class F> void row_ptrs(F f) {
         f(d_emb_raw); f(d_streams); f(d_ids); f(d_emb); f(d_normed); f(d_shortcut); f(d_mixer); f(d_ffn_in); f(d_ffn_out); f(d_shared_out); f(d_routed_out); f(d_shared_inter); f(d_dense_inter);
         f(d_gdp_fused); f(d_gdp_q); f(d_gdp_k); f(d_gdp_v); f(d_gdp_qc); f(d_gdp_kc); f(d_gdp_vc); f(d_gdp_gate); f(d_gdp_decay); f(d_gdp_beta); f(d_gdp_o); f(d_gdp_onorm);
@@ -33,9 +117,13 @@
         return IDX_TILE;
     }
     void alloc_row_scratch(size_t T);
-    int pp_begin(int n_tokens, int tmax);  // returns the chunk size the caller should use for a prefill of n_tokens rows (Tmax when the borrow is not possible / not useful)
+    int pp_begin(int n_tokens, int tmax, bool allow_super = false);  // returns the chunk size the caller should use for a prefill of n_tokens rows (Tmax when the borrow is not possible / not useful)
     void pp_end();
     void fetch_experts_batch(const int* gs, const int* slots, int count, cudaStream_t cs);
+    void fetch_prefill_readahead_gs(const int* gs, const int* slots, int count, cudaStream_t cs);
+    bool prefill_super_chunks(const int* ids, const std::vector<SuperChunk>& chunks, bool want_last_logits,
+                              std::vector<std::vector<uint8_t>>* ckpt_blobs = nullptr,
+                              const std::function<bool(int, int)>& layer_cb = nullptr);
     void prefill_super(const int* ids, int M_tot, bool want_last_logits);
     void prefill_prompt(const int* ids, int n_tokens, int tmax, bool want_last_logits);
     int* h_cpidx_pin = nullptr;     // pinned CPU-expert pair indices (a pageable cudaMemcpyAsync is synchronous on HIP)
@@ -400,7 +488,12 @@
             w.raw = dalloc<uint8_t>((size_t)t->bytes, &bytes_trunk);
             CK(cudaMemcpy(w.raw, P->ptr(*t), (size_t)t->bytes, cudaMemcpyHostToDevice));
 #else
-            static const bool r4_trunk = !std::getenv("NCX_R4_TRUNK") || std::atoi(std::getenv("NCX_R4_TRUNK")) != 0;
+            const char* r4e = std::getenv("NCX_R4_TRUNK");
+            const double eff_vram_gib = (vram_cap_gib > 0.0)
+                ? std::min((double)arch.vram_bytes / 1073741824.0, vram_cap_gib)
+                : (double)arch.vram_bytes / 1073741824.0;
+            const bool auto_r4_off = !arch.integrated && eff_vram_gib <= 16.5 && is_iq2_xxs_build();
+            const bool r4_trunk = r4e ? (std::atoi(r4e) != 0) : !auto_r4_off;
             const uint8_t r4c = r4_trunk ? ncx::r4_code_for(t->code) : 0;
             w.fwht = false;
             if (r4c != 0) {

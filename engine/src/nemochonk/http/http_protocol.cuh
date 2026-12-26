@@ -55,6 +55,7 @@ struct NcHttpServerConfig {
     float default_min_p = 0.005f;
     int default_top_k = 0;
     uint64_t default_seed = 42;
+    bool has_default_seed = false;
     int default_max_tokens = 2048;
 };
 

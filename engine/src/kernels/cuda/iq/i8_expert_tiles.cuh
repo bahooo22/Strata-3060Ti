@@ -21,7 +21,7 @@ static_assert(I8Smem<16, 2>::bytes <= I8_SMEM_48K && I8Smem<17, 2>::bytes <= I8_
               I8Smem<21, 2>::bytes <= I8_SMEM_48K && I8Smem<22, 2>::bytes <= I8_SMEM_48K && I8Smem<23, 2>::bytes <= I8_SMEM_48K &&
               I8Smem<19, 2>::bytes <= I8_SMEM_48K && I8Smem<29, 2>::bytes <= I8_SMEM_48K && I8Smem<20, 2>::bytes <= I8_SMEM_48K && I8Smem<42, 2>::bytes <= I8_SMEM_48K &&
               I8Smem<6, 2>::bytes <= I8_SMEM_48K && I8Smem<8, 2>::bytes <= I8_SMEM_48K && I8Smem<12, 2>::bytes <= I8_SMEM_48K && I8Smem<13, 2>::bytes <= I8_SMEM_48K &&
-              I8Smem<14, 2>::bytes <= I8_SMEM_48K && I8Smem<7, 2>::bytes <= I8_SMEM_48K,
+              I8Smem<10, 2>::bytes <= I8_SMEM_48K && I8Smem<11, 2>::bytes <= I8_SMEM_48K && I8Smem<14, 2>::bytes <= I8_SMEM_48K && I8Smem<7, 2>::bytes <= I8_SMEM_48K,
               "the TM 2 tile of a covered format must fit 48 KB of shared memory per block");
 
 __global__ void __launch_bounds__(256) i8_tiles_kernel(const int32_t* __restrict__ grp_start, const int32_t* __restrict__ n_groups, int bm,
@@ -174,7 +174,13 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
         uint4* dst = (uint4*) (s_w + b * SM::SZ_W + wr * I8_LD + wp * 8);
         dst[0] = make_uint4(q[0], q[1], q[2], q[3]);
         dst[1] = make_uint4(q[4], q[5], q[6], q[7]);
-        *(uint4*) (s_r + b * SM::SZ_R + wr * I8_RS + wp * 4) = make_uint4((uint32_t) m0, (uint32_t) m1, __float_as_uint(base), __float_as_uint(minv));
+        if constexpr (T == 10) {
+            // Q2_K: fold -dmin into both half minima once per weight row.
+            *(uint4*) (s_r + b * SM::SZ_R + wr * I8_RS + wp * 4) =
+                make_uint4(__float_as_uint(minv * (float) m0), __float_as_uint(minv * (float) m1), __float_as_uint(base), 0u);
+        } else {
+            *(uint4*) (s_r + b * SM::SZ_R + wr * I8_RS + wp * 4) = make_uint4((uint32_t) m0, (uint32_t) m1, __float_as_uint(base), __float_as_uint(minv));
+        }
     };
     auto load_a = [&](int st, uint32_t (&ar)[9]) {
         if (a_thr) {
@@ -189,7 +195,15 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
             d[0] = make_uint4(ar[1], ar[2], ar[3], ar[4]);
             d[1] = make_uint4(ar[5], ar[6], ar[7], ar[8]);
             s_ad[b * SM::SZ_D + tid] = __uint_as_float(ar[0]);
-            if constexpr (i8_min_type(T)) {   // d_x * the sum of the block's 32 codes (exact integer sum, then one float multiply)
+            if constexpr (T == 10) {   // Q2_K: two independent 16-value signed activation sums packed as int16x2 in one raw 32-bit word
+                int sum0 = STRATA_DP4A((int) ar[1], 0x01010101, 0);
+#pragma unroll
+                for (int k = 2; k < 5; ++k) sum0 = STRATA_DP4A((int) ar[k], 0x01010101, sum0);
+                int sum1 = STRATA_DP4A((int) ar[5], 0x01010101, 0);
+#pragma unroll
+                for (int k = 6; k < 9; ++k) sum1 = STRATA_DP4A((int) ar[k], 0x01010101, sum1);
+                ((uint32_t*) s_as)[b * SM::SZ_D + tid] = i8_q2k_pack_sums(sum0, sum1);
+            } else if constexpr (i8_min_type(T)) {   // d_x * the sum of the block's 32 codes (exact integer sum, then one float multiply)
                 int sum = ggml_cuda_dp4a((int) ar[1], 0x01010101, 0);
 #pragma unroll
                 for (int k = 2; k < 9; ++k) sum = ggml_cuda_dp4a((int) ar[k], 0x01010101, sum);
@@ -244,11 +258,22 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
                     const float ax = Db[arow * 4 + blk];
                     const uint4 a0 = *(const uint4*) (Ab + arow * I8_LD + blk * 8);
                     const uint4 a1 = *(const uint4*) (Ab + arow * I8_LD + blk * 8 + 4);
+                    float q2_s0 = 0.0f, q2_s1 = 0.0f;
+                    if constexpr (T == 10) {
+                        const uint32_t ps = ((const uint32_t*) Sb)[arow * 4 + blk];
+                        q2_s0 = ax * (float) i8_q2k_sum0(ps);
+                        q2_s1 = ax * (float) i8_q2k_sum1(ps);
+                    }
 #pragma unroll
                     for (int i = 0; i < 2; ++i) {
                         const int t = i8_row_t<T>(wv[i], rc[i], a0, a1);
                         acc[j][i] = fmaf((float) t, __uint_as_float(rc[i].z) * ax, acc[j][i]);
-                        if constexpr (i8_min_type(T)) acc[j][i] = fmaf(__uint_as_float(rc[i].w), Sb[arow * 4 + blk], acc[j][i]);
+                        if constexpr (T == 10) {
+                            acc[j][i] = fmaf(__uint_as_float(rc[i].x), q2_s0, acc[j][i]);
+                            acc[j][i] = fmaf(__uint_as_float(rc[i].y), q2_s1, acc[j][i]);
+                        } else if constexpr (i8_min_type(T)) {
+                            acc[j][i] = fmaf(__uint_as_float(rc[i].w), Sb[arow * 4 + blk], acc[j][i]);
+                        }
                     }
                 }
             }
@@ -270,6 +295,12 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
                 const float ax = Db[arow * 4 + blk];
                 const uint4 a0 = *(const uint4*) (Ab + arow * I8_LD + blk * 8);
                 const uint4 a1 = *(const uint4*) (Ab + arow * I8_LD + blk * 8 + 4);
+                float q2_s0 = 0.0f, q2_s1 = 0.0f;
+                if constexpr (T == 10) {
+                    const uint32_t ps = ((const uint32_t*) Sb)[arow * 4 + blk];
+                    q2_s0 = ax * (float) i8_q2k_sum0(ps);
+                    q2_s1 = ax * (float) i8_q2k_sum1(ps);
+                }
 #pragma unroll
                 for (int i = 0; i < 4; ++i) {
                     int s0 = i8_dot0((int) wv[i][0].x, (int) a0.x);
@@ -293,7 +324,12 @@ i8_kernel(const unsigned long long* __restrict__ grp_ptr, const int32_t* __restr
                         else t = __mul24(s0, (int) rc[i].x);
                     }
                     acc[j][i] = fmaf((float) t, __uint_as_float(rc[i].z) * ax, acc[j][i]);
-                    if constexpr (i8_min_type(T)) acc[j][i] = fmaf(__uint_as_float(rc[i].w), Sb[arow * 4 + blk], acc[j][i]);
+                    if constexpr (T == 10) {
+                        acc[j][i] = fmaf(__uint_as_float(rc[i].x), q2_s0, acc[j][i]);
+                        acc[j][i] = fmaf(__uint_as_float(rc[i].y), q2_s1, acc[j][i]);
+                    } else if constexpr (i8_min_type(T)) {
+                        acc[j][i] = fmaf(__uint_as_float(rc[i].w), Sb[arow * 4 + blk], acc[j][i]);
+                    }
                 }
             }
         }

@@ -41,6 +41,23 @@ __device__ __forceinline__ void i8_load(I8P blob, const I8Off& of, int st, uint3
 #pragma unroll
             for (int k = 0; k < 8; ++k) r[12 + k] = i8_ldw(b + 16 + 4 * k);
         }
+    } else if constexpr (T == 10) {   // Q2_K (84 bytes: 16 scale/min bytes, 64 low-code bytes, half d, half dmin): 4-byte aligned super-blocks
+        const uint32_t ib = 4 * par + (of.o1 - of.o0);
+        I8P b = blob + bi * 84 + of.o0;
+        I8P q = b + 16 + 32 * par;
+#pragma unroll
+        for (int k = 0; k < 8; ++k) r[k] = i8_ldw(q + 4 * k);
+        r[8] = i8_ld16(b + 2 * ib);
+        r[9] = i8_ldw(b + 80);
+    } else if constexpr (T == 11) {   // Q3_K: odd 110-byte blocks are only 2-byte aligned
+        const uint32_t ib = 4 * par + (of.o1 - of.o0);
+        I8P b = blob + bi * 110 + of.o0;
+        I8P q = b + 32 + 32 * par;
+#pragma unroll
+        for (int k = 0; k < 8; ++k) { r[k] = i8_ld32(q + 4 * k); r[8 + k] = i8_ld32(b + 4 * k); }
+        r[16] = i8_ld16(b + 96 + 2 * (ib & 3));
+        r[17] = i8_ld16(b + 104 + 2 * (ib & 1));
+        r[18] = i8_ld16(b + 108);
     } else if constexpr (T == 14) {   // Q6_K (210 bytes, 2-byte aligned: ql 128, qh 64, 16 int8 scales, d): sub-block ib = 4 h + k of the 256 values (h half, k quarter)
         const uint32_t ib = 4 * par + (of.o1 - of.o0), h = ib >> 2, k4 = ib & 3;
         I8P b = blob + bi * 210 + of.o0;
@@ -118,10 +135,18 @@ __device__ __forceinline__ void i8_pack(const uint32_t (&r)[I8NR<T>], int ib, ui
             for (int k = 0; k < 8; ++k) w[8 + k] = r[12 + k];
             w[16] = r[8]; w[17] = sc | (m << 8);
         }
-    } else if constexpr (T == 14) {
+    } else if constexpr (T == 10) {
+#pragma unroll
+        for (int k = 0; k < 10; ++k) w[k] = r[k];
+    } else if constexpr (T == 11 || T == 14) {
 #pragma unroll
         for (int k = 0; k < 16; ++k) w[k] = r[k];
-        w[16] = r[16]; w[17] = r[17];
+        if constexpr (T == 11) {
+            w[16] = i8_q3k_scales(r[16], r[17], ib);
+            w[17] = r[18];
+        } else {
+            w[16] = r[16]; w[17] = r[17];
+        }
     } else if constexpr (T == 7) {
 #pragma unroll
         for (int k = 0; k < 6; ++k) w[k] = r[k];
@@ -201,6 +226,22 @@ __device__ __forceinline__ void i8_convert(const uint32_t (&w)[I8NW<T>], const u
         m0 = m1 = (int) (w[D + 1] & 255u);
         base = i8_half(w[D]);
         if (minv) *minv = -i8_half(w[D] >> 16) * (float) (w[D + 1] >> 8);
+    } else if constexpr (T == 10) {   // Q2_K: pre-multiply 2-bit codes by 4-bit half scales (<= 45, fits int8); m0/m1 hold 4-bit half minima, minv holds -dmin
+        const uint32_t sc0 = w[8] & 255u, sc1 = (w[8] >> 8) & 255u;
+#pragma unroll
+        for (int k = 0; k < 4; ++k) q[k] = i8_q2k_codes(w[k], sc0, ib);
+#pragma unroll
+        for (int k = 4; k < 8; ++k) q[k] = i8_q2k_codes(w[k], sc1, ib);
+        m0 = (int) (sc0 >> 4);
+        m1 = (int) (sc1 >> 4);
+        base = i8_half(w[9]);
+        if (minv) *minv = -i8_half(w[9] >> 16);
+    } else if constexpr (T == 11) {   // Q3_K: two signed scales, no minimum
+#pragma unroll
+        for (int k = 0; k < 8; ++k) q[k] = i8_q3k_codes(w[k], w[8 + k], ib);
+        m0 = (int) (w[16] & 255u) - 32;
+        m1 = (int) (w[16] >> 8) - 32;
+        base = i8_half(w[17]);
     } else if constexpr (T == 14) {   // Q6_K: (4 low bits | 2 high bits << 4) - 32; sub-block ib = 4 h + k: the low bits are the nibble (k >> 1), the high bits are bits 2 k of qh
         const int k4 = ib & 3;
 #pragma unroll

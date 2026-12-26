@@ -294,6 +294,19 @@ __global__ void k_expert_combine(const float* __restrict__ y, const float* __res
     }
 }
 
+__global__ void k_expert_combine_f64(const float* __restrict__ y, const float* __restrict__ wts, int K10,
+                                     __nv_bfloat16* __restrict__ out) {
+    const int t = blockIdx.x;
+    for (int j = threadIdx.x; j < 768; j += blockDim.x) {
+        double acc = 0.0;
+        for (int k = 0; k < K10; ++k) {
+            const float w = wts[t * K10 + k];
+            if (w != 0.f) acc += (double)y[((size_t)t * K10 + k) * 768 + j] * (double)w;
+        }
+        out[(size_t)t * 768 + j] = __float2bfloat16_rn((float)acc);
+    }
+}
+
 __global__ void k_expert_combine_accum(const ExpDesc* __restrict__ tab, const int32_t* __restrict__ ids,
                                        const float* __restrict__ y, const float* __restrict__ wts, int K10,
                                        float* __restrict__ z_acc, int first_group) {
@@ -308,9 +321,32 @@ __global__ void k_expert_combine_accum(const ExpDesc* __restrict__ tab, const in
     }
 }
 
+__global__ void k_expert_combine_accum_f64(const ExpDesc* __restrict__ tab, const int32_t* __restrict__ ids,
+                                           const float* __restrict__ y, const float* __restrict__ wts, int K10,
+                                           double* __restrict__ z_acc, int first_group) {
+    const int t = blockIdx.x;
+    for (int j = threadIdx.x; j < 768; j += blockDim.x) {
+        double acc = first_group ? 0.0 : z_acc[(size_t)t * 768 + j];
+        for (int k = 0; k < K10; ++k) {
+            const size_t p = (size_t)t * K10 + k;
+            if (tab[ids[p]].base != nullptr) {
+                const float w = wts[p];
+                if (w != 0.f) acc += (double)y[p * 768 + j] * (double)w;
+            }
+        }
+        z_acc[(size_t)t * 768 + j] = acc;
+    }
+}
+
 __global__ void k_f32_to_bf16(const float* __restrict__ src, __nv_bfloat16* __restrict__ dst, size_t n) {
     for (size_t i = (size_t)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t)gridDim.x * blockDim.x) {
         dst[i] = __float2bfloat16_rn(src[i]);
+    }
+}
+
+__global__ void k_f64_to_bf16(const double* __restrict__ src, __nv_bfloat16* __restrict__ dst, size_t n) {
+    for (size_t i = (size_t)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t)gridDim.x * blockDim.x) {
+        dst[i] = __float2bfloat16_rn((float)src[i]);
     }
 }
 
@@ -378,6 +414,7 @@ void set_gguf_iq_experts(bool on) { g_gguf_iq_experts = on ? 1 : 0; }
 #if defined(STRATA_USE_HIP)
 #include "ncx_hip_iq_repack.cuh"
 #include "ncx_hip_iq.cuh"
+void set_iq_dedup(bool) {}
 void set_gguf_iq_layer_codes(int c1, int c2) { hipiq::set_layer_codes(c1, c2); }
 int hip_r4_code_for_iq(int code) { return hipiq::r4_code_for_iq(code); }
 int launch_repack_iq_to_r4_hip(int src_code, const uint8_t* src, uint8_t* dst, int64_t total_blocks, cudaStream_t st) {
@@ -385,6 +422,7 @@ int launch_repack_iq_to_r4_hip(int src_code, const uint8_t* src, uint8_t* dst, i
 }
 #else
 #include "ncx_iq_experts.cuh"
+void set_iq_dedup(bool on) { iqexp::g_iq_dedup_default = on ? 1 : 0; }
 #endif
 
 // Dedicated cleanroom GSQ-RCO IQ* / Q4_K / Q8_0 FP32 fallback (used only when sc.aq == nullptr or NCX_IQ_FP32=1)
@@ -547,16 +585,31 @@ void launch_expert_pairs(const ExpDesc* tab, const int* d_ids, const int* d_pair
     if (g_probe) g_probe("x_w2");
 }
 void launch_expert_combine(const float* y, const float* wts, int T, int K10, __nv_bfloat16* z_out, cudaStream_t st) {
+#if !defined(STRATA_USE_HIP)
+    // P15: FP64 summation on prefill (T > 8) makes forward() and prefill_super() bit-identical regardless of VRAM pool order;
+    // decode/verify (T <= 8) keeps exact FP32 summation.
+    if (T > 8) k_expert_combine_f64<<<T, 256, 0, st>>>(y, wts, K10, z_out);
+    else       k_expert_combine<<<T, 256, 0, st>>>(y, wts, K10, z_out);
+#else
     k_expert_combine<<<T, 256, 0, st>>>(y, wts, K10, z_out);
+#endif
     if (g_probe) g_probe("x_combine");
 }
 void launch_expert_combine_accum(const ExpDesc* tab, const int32_t* ids, const float* y, const float* wts, int T, int K10,
                                  float* z_acc, bool first_group, cudaStream_t st) {
     k_expert_combine_accum<<<T, 256, 0, st>>>(tab, ids, y, wts, K10, z_acc, first_group ? 1 : 0);
 }
+void launch_expert_combine_accum_f64(const ExpDesc* tab, const int32_t* ids, const float* y, const float* wts, int T, int K10,
+                                     double* z_acc, bool first_group, cudaStream_t st) {
+    k_expert_combine_accum_f64<<<T, 256, 0, st>>>(tab, ids, y, wts, K10, z_acc, first_group ? 1 : 0);
+}
 void launch_f32_to_bf16(const float* src, __nv_bfloat16* dst, size_t n, cudaStream_t st) {
     const unsigned blocks = (unsigned)std::min<size_t>((n + 255) / 256, 65535);
     k_f32_to_bf16<<<blocks, 256, 0, st>>>(src, dst, n);
+}
+void launch_f64_to_bf16(const double* src, __nv_bfloat16* dst, size_t n, cudaStream_t st) {
+    const unsigned blocks = (unsigned)std::min<size_t>((n + 255) / 256, 65535);
+    k_f64_to_bf16<<<blocks, 256, 0, st>>>(src, dst, n);
 }
 void launch_routed_experts(const ExpDesc* tab, const int* d_ids, const float* d_wts, const __nv_bfloat16* z, int T,
                            int K10, float clamp_scale, const uint8_t* e8p, ExpertScratch& sc, __nv_bfloat16* z_out,

@@ -266,7 +266,7 @@ int run_serve(NcEngine& eng, const NcEngineOpts& opts) {
                 total_gpu_experts, pl.total_moe_experts,
                 total_gpu_experts, pl.total_moe_experts, expert_cache_mib,
                 (int)pl.mtp_loaded, (int)eng.has_mmproj());
-    std::printf("READY %d stop\n", eng.max_ctx());
+    std::printf("READY %d stop hold\n", eng.max_ctx());
     std::fflush(stdout);
 
     struct ServeCmd {
@@ -360,7 +360,9 @@ int run_serve(NcEngine& eng, const NcEngineOpts& opts) {
 
             float temp = 0.0f, top_p = 1.0f, min_p = 0.005f;
             int top_k = 0;
-            uint64_t seed = 42;
+            int hold_n = -1, hold_id = -1;
+            uint64_t seed = 0;
+            bool has_seed = false;
             bool prefill_only = false;
             std::vector<std::string> image_paths;
             std::string tok_csv;
@@ -383,13 +385,15 @@ int run_serve(NcEngine& eng, const NcEngineOpts& opts) {
                         int iv = top_k;
                         if (parse_i32_safe(v, iv)) top_k = iv;
                     } else if (k == "seed") {
-                        uint64_t uv = seed;
-                        if (parse_u64_safe(v, uv)) seed = uv;
+                        uint64_t uv = 0;
+                        if (parse_u64_safe(v, uv)) { seed = uv; has_seed = true; }
                     } else if (k == "prefill") {
                         int iv = 0;
                         if (parse_i32_safe(v, iv) && iv != 0) prefill_only = true;
                     } else if (k == "image") {
                         image_paths.push_back(nc_decode_serve_path(v));
+                    } else if (k == "hold") {
+                        nc_parse_serve_hold(v, hold_n, hold_id);
                     }
                     // Ignore unknown key=val gracefully
                 } else {
@@ -417,7 +421,7 @@ int run_serve(NcEngine& eng, const NcEngineOpts& opts) {
             }
 
             std::string err;
-            std::mt19937_64 rng(seed);
+            std::mt19937_64 rng(has_seed ? seed : nc_random_seed());
             std::vector<float> logits;
             int next_id = 0;
             const int step_chunk = std::max(1, eng.max_chunk());

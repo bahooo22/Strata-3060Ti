@@ -2,6 +2,7 @@
 void Engine::gdp_layer(int lid, int Tn) {
     const std::string pf = "layers." + std::to_string(lid) + ".attention.";
     const int gi = gdp_idx.at(lid);
+    double tt = now_s();
     if (has(pf + "w_gdp_in.weight")) {
         GEMV_T(pf + "w_gdp_in.weight", xa, proj, Tn);
     } else {
@@ -13,11 +14,19 @@ void Engine::gdp_layer(int lid, int Tn) {
         auto run_part = [&](int p, float* dst) {
             const Tensor& t = T(pf + kParts[p]);
             if (is_r4_soa(t.code) || is_native_soa(t.code)) {
-                if (!quantized) {
-                    iq_quant_x(q, xa, Tn, t.cols, iq_qraw, (Tn >= 2) ? iq_qt8 : nullptr, (Tn >= 2) ? iq_qsp8 : nullptr);
-                    quantized = true;
+                if (Tn == 1) {
+                    if (!quantized) {
+                        iq_quant_x(q, xa, 1, t.cols, iq_qraw, nullptr, nullptr);
+                        quantized = true;
+                    }
+                    iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, 1, iq_qraw, nullptr, nullptr, dst, iq_tbl);
+                } else {
+                    if (!quantized) {
+                        iq_quant_x(q, xa, Tn, t.cols, nullptr, iq_qt8, nullptr);
+                        quantized = true;
+                    }
+                    iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, Tn, nullptr, iq_qt8, nullptr, dst, iq_tbl);
                 }
-                iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, Tn, iq_qraw, (Tn >= 2) ? iq_qt8 : nullptr, (Tn >= 2) ? iq_qsp8 : nullptr, dst, iq_tbl);
             } else {
                 mm(t.code, t.dev, t.rows, t.cols, xa, dst, Tn);
             }
@@ -29,6 +38,7 @@ void Engine::gdp_layer(int lid, int Tn) {
             pack_gdp6_f32(q, y1, proj, Tn);
         }
     }
+    tick("gdp_in", tt); tt = now_s();
     static const int abl = std::getenv("NCSY_ABL") ? std::atoi(std::getenv("NCSY_ABL")) : 0;  // timing experiments only (wrong output)
     if (!(Tn == 1 && (abl & 16))) {
         const Tensor& wc = T(pf + "w_conv1d.weight");
@@ -37,16 +47,19 @@ void Engine::gdp_layer(int lid, int Tn) {
             if (wc.code == C_F32) gdp_conv_hist_f32(q, proj, 18528, gdp_prev[gi], mtp.gdp_prev_hist[gi], reinterpret_cast<const float*>(wc.dev), co, Tn, 16896);
             else gdp_conv_hist(q, proj, 18528, gdp_prev[gi], mtp.gdp_prev_hist[gi], reinterpret_cast<const uint16_t*>(wc.dev), co, Tn, 16896);
             gdp_prep(q, co, proj, 18528, reinterpret_cast<const float*>(T(pf + "decay.A_log").dev), reinterpret_cast<const float*>(T(pf + "decay.dt_bias").dev), qn, kn, beta, decay, Tn);
-            gdp_scan_hist(q, gdp_S[gi], mtp.gdp_S_hist[gi], qn, kn, co, beta, decay, gout, Tn);
+            gdp_scan_hist_esimd(q, gdp_S[gi], mtp.gdp_S_hist[gi], qn, kn, co, beta, decay, gout, Tn);
         } else {
             if (wc.code == C_F32) gdp_conv_f32(q, proj, 18528, gdp_prev[gi], reinterpret_cast<const float*>(wc.dev), co, Tn, 16896);
             else gdp_conv(q, proj, 18528, gdp_prev[gi], reinterpret_cast<const uint16_t*>(wc.dev), co, Tn, 16896);
             gdp_prep(q, co, proj, 18528, reinterpret_cast<const float*>(T(pf + "decay.A_log").dev), reinterpret_cast<const float*>(T(pf + "decay.dt_bias").dev), qn, kn, beta, decay, Tn);
-            gdp_scan(q, gdp_S[gi], qn, kn, co, beta, decay, gout, Tn);
+            tick("gdp_conv_prep", tt); tt = now_s();
+            gdp_scan_esimd(q, gdp_S[gi], qn, kn, co, beta, decay, gout, Tn);
+            tick("gdp_scan", tt); tt = now_s();
         }
         gdp_post(q, gout, proj, 18528, reinterpret_cast<const float*>(T(pf + "o_norm.weight").dev), gu, Tn);
     }
     GEMV_T(pf + "wo.weight", gu, um, Tn);
+    tick("gdp_wo", tt);
 }
 
 void Engine::dsa_layer(int lid, int Tn) {
@@ -57,11 +70,19 @@ void Engine::dsa_layer(int lid, int Tn) {
     bool xa_quantized = false;
     auto run_xa_proj = [&](const Tensor& t, float* dst) {
         if (!t.fwht && (is_r4_soa(t.code) || is_native_soa(t.code))) {
-            if (!xa_quantized) {
-                iq_quant_x(q, xa, Tn, t.cols, iq_qraw, (Tn >= 2) ? iq_qt8 : nullptr, (Tn >= 2) ? iq_qsp8 : nullptr);
-                xa_quantized = true;
+            if (Tn == 1) {
+                if (!xa_quantized) {
+                    iq_quant_x(q, xa, 1, t.cols, iq_qraw, nullptr, nullptr);
+                    xa_quantized = true;
+                }
+                iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, 1, iq_qraw, nullptr, nullptr, dst, iq_tbl);
+            } else {
+                if (!xa_quantized) {
+                    iq_quant_x(q, xa, Tn, t.cols, nullptr, iq_qt8, nullptr);
+                    xa_quantized = true;
+                }
+                iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, Tn, nullptr, iq_qt8, nullptr, dst, iq_tbl);
             }
-            iq_esimd_dense(q, t.code, t.dev, t.rows, t.cols, Tn, iq_qraw, (Tn >= 2) ? iq_qt8 : nullptr, (Tn >= 2) ? iq_qsp8 : nullptr, dst, iq_tbl);
         } else if (t.fwht) {
             q.memcpy(xt, xa, sizeof(float) * static_cast<size_t>(Tn) * D);
             fwht128(q, xt, static_cast<size_t>(Tn) * (t.cols / 128));
@@ -93,7 +114,7 @@ void Engine::dsa_layer(int lid, int Tn) {
         for (int t0 = 0; t0 < Tn; t0 += scores_rows) {
             const int tn = std::min(scores_rows, Tn - t0);
             dsa_scores(q, qi + static_cast<size_t>(t0) * 512, wi + static_cast<size_t>(t0) * 4, ikc[di], scores, static_cast<size_t>(o.max_ctx), tn, past + t0);
-            dsa_topk(q, scores, static_cast<size_t>(o.max_ctx), sel_d + static_cast<size_t>(t0) * 2048, tn, past + t0, 2048);
+            dsa_topk(q, scores, static_cast<size_t>(o.max_ctx), sel_d + static_cast<size_t>(t0) * 2048, tn, past + t0, 2048, &topk_sc);
         }
         sel = sel_d;
     }
@@ -103,11 +124,8 @@ void Engine::dsa_layer(int lid, int Tn) {
     if (Tn == 1 && (abl2 & 64)) {}
     else if (Tn == 1 && !old_dsa) dsa_attn_decode2(q, qd, kc[di], vc[di], sel, 2048, ato, past, dsc, dpart);
     else if (Tn >= 2 && Tn <= 8 && !old_dsa) {
-        // Row-invariant bit-exact verify attention (matches T=1 dsa_attn_decode2 bit-for-bit!)
-        for (int t = 0; t < Tn; ++t) {
-            const int32_t* selt = (past + t + 1 > 2048 && sel) ? (sel + static_cast<size_t>(t) * 2048) : nullptr;
-            dsa_attn_decode2(q, qd + static_cast<size_t>(t) * 4096, kc[di], vc[di], selt, 2048, ato + static_cast<size_t>(t) * 4096, past + t, dsc, dpart);
-        }
+        // Single-launch multi-row bit-exact verify attention (matches T=1 dsa_attn_decode2 bit-for-bit!)
+        dsa_attn_verify2(q, qd, kc[di], vc[di], sel, 2048, ato, past, Tn, dsc, dpart);
     }
     else if (Tn == 1) dsa_attn_decode(q, qd, kc[di], vc[di], sel, 2048, ato, past, dpart);
     else dsa_attn(q, qd, kc[di], vc[di], sel, 2048, ato, Tn, past);
