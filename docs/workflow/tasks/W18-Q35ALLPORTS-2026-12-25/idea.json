@@ -1,0 +1,23 @@
+{
+  "taskId": "W18-Q35ALLPORTS-2026-12-25",
+  "title": "W18 Q35-ALLPORTS: остаток порта qwen4/nemotron в qwen35moe (q36) — FDEC для KV_FP8 и сложность rebalance",
+  "nodes": [
+    {"id": "start", "label": "Старт: q36 — KV F32/Q8/Q4/Q5/Q51/FP8; FDEC знает только TD=Q8 и Q4", "shape": "start"},
+    {"id": "inv", "label": "Инвентарь: своё есть (serve-батч, MTP, pinned, LFU, expert cache, graph, профиль); неприменимо вне QSA — kv_resident, pools_of, ADAPT_FETCH, KV-spill"},
+    {"id": "gap", "label": "gap: fdec is set but KV_58 has no FDEC route — FP8 не проходит arming :2261 и dispatch :3163"},
+    {"id": "unpack", "label": "Распаковщик E4M3→half2 (q36_fdec_decode.cuh): табличный cvt для sm_86, нейтральный код 0, блок 34 Б как у Q8"},
+    {"id": "route", "label": "Маршрут FP8: neutral :613, отступы :622/:641, K :667, V :773, arming :2261, gate :3151, dispatch :3163"},
+    {"id": "algo", "label": "Оптимальность: rebalance :4099 — std::sort O(E log E) → nth_element + sort хвоста O(E+S log S) под env-гейтом"},
+    {"id": "gates", "label": "Гейты: ninja strata_qwen35 RC=0; fdec_decode_golden с FP8-веткой; speed/quality прогоны отложены — идёт сетка W23"},
+    {"id": "end", "label": "MERGE — только после прогона на эффективности по завершении W23", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "inv"},
+    {"from": "inv", "to": "gap"},
+    {"from": "gap", "to": "unpack"},
+    {"from": "unpack", "to": "route"},
+    {"from": "route", "to": "algo"},
+    {"from": "algo", "to": "gates"},
+    {"from": "gates", "to": "end"}
+  ]
+}

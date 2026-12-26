@@ -45,6 +45,8 @@
 #include "q36_divergence_trace.cuh"
 #include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
 #include "strata/core/scorer_indexer.hpp"
+#include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
+#include "strata/core/expert_source.hpp"      // detail::host_available_memory: which host limit a refusal ran into
 #if defined(STRATA_Q36_CPU_POOL)
 #include "strata/kernels/cpu/native_expert.hpp"
 #include "strata/kernels/cpu/pool.hpp"
@@ -280,6 +282,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
 /// KV cache quantization: fp32 or a 32-value block format (see kv_block_bytes).
 enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51, KV_FP8 = 58 };   // KV_FP8: E4M3 codes (kv_fp8.hpp), 34-byte block like q8_0
 static_assert(KV_Q4 == kFdecQ4Type, "the FDEC header spells the q4 KV type value");
+static_assert(KV_FP8 == kFdecFp8Type, "the FDEC header spells the fp8 KV type value");
 
 struct RowSel {
     const int32_t* cell = nullptr;   // device [T]
@@ -548,8 +551,9 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
 
 
 // ---- A14 этап 2: decode-attention на тензорных ядрах (FDEC), порт 4gbVramStrata fattn.cu ----
-// KV_Q8/KV_Q4 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
-// q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа; 32 строки скретча.
+// KV_Q8/KV_Q4/KV_FP8 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
+// fp8: 8 x 32 байт E4M3, q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа;
+// 32 строки скретча.
 constexpr int kFdecSplit = 1024;
 constexpr int kFdecTile = 64;
 constexpr int kFdecWarps = 4;
@@ -572,13 +576,15 @@ __device__ __forceinline__ void fdec_mma(float* c, const uint32_t* a, uint32_t b
 }
 
 // part: [split][kv_head][kFdecRows][HD]; ml: max и сумма на строку (2 * idx); TD — тип KV (KV_Q8 рядовые коды,
-// KV_Q4 нибблы; у обоих служебная часть строки 16 Б из 8 fp16 масштабов)
+// KV_Q4 нибблы, KV_FP8 коды E4M3; у Q8/FP8 служебная часть строки 16 Б из 8 fp16 масштабов и те же отступы кодов,
+// у FP8 меняется только распаковка байта: знак+экспонента вместо вычитания 128)
 template <int MT, int Group, int TD = KV_Q8>
 __global__ void __launch_bounds__(kFdecWarps * 32)
 k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const uint8_t* __restrict__ vc,
             long long pos, int first, int tokens, int n_head, int kv_heads, int ctx, float scale,
             float* __restrict__ part, float* __restrict__ ml) {
     constexpr int kD = 256, Q = MT * 16, QS = kD + 8, PS = kFdecTile + 8;
+    constexpr bool kQ8Like = (TD == KV_Q8 || TD == KV_FP8);   // 32 code bytes per block, two words per lane slice
     __shared__ __align__(16) half Qs[Q * QS];
     __shared__ __align__(16) half Ps[Q * PS];
     __shared__ float red[2][kFdecWarps][Q];
@@ -610,7 +616,8 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
         uint4 ksc[2][2] = {};
         uint32_t vx[4][4][2];
         uint16_t vsc[4][4] = {};
-        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : 0x80808080u;
+        // padding code for a key past the window: q4 nibble 8, q8 the 0x80 bias (both read as zero), fp8 the E4M3 zero
+        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : (TD == KV_FP8 ? 0x00000000u : 0x80808080u);
 #pragma unroll
         for (int nt = 0; nt < 2; ++nt) {
             const long long key = tb + 16 * w + 8 * nt + g8;
@@ -619,9 +626,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
                 if (key > last) {
                     kx[nt][b][0] = kx[nt][b][1] = neutral;
                 } else {
-                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 32 * b + 8 * t : 16 * b + 4 * t);
+                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (kQ8Like ? 32 * b + 8 * t : 16 * b + 4 * t);
                     kx[nt][b][0] = *reinterpret_cast<const uint32_t*>(src);
-                    kx[nt][b][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                    kx[nt][b][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
                 }
             }
 #pragma unroll
@@ -638,9 +645,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
                 if (key > last) {
                     vx[kk][i][0] = vx[kk][i][1] = neutral;
                 } else {
-                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
+                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (kQ8Like ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
                     vx[kk][i][0] = *reinterpret_cast<const uint32_t*>(src);
-                    vx[kk][i][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                    vx[kk][i][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
                 }
                 if (key <= last) vsc[kk][i] = __half_as_ushort(((const __half*) (vg + (size_t) key * rowb))[vblk]);
             }
@@ -663,11 +670,13 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
 #pragma unroll
                 for (int nt = 0; nt < 2; ++nt) {
                     uint32_t pc;
-                    if (TD == KV_Q8) {
-                        pc = kx[nt][b][h] ^ 0x80808080u;
-                    } else {
+                    if (TD == KV_Q4) {
                         const uint32_t hw = h ? (kx[nt][b][0] >> 16) : (kx[nt][b][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
                         pc = __byte_perm(hw & 0x0F0F0F0Fu, (hw >> 4) & 0x0F0F0F0Fu, 0x5140);
+                    } else if (TD == KV_Q8) {
+                        pc = kx[nt][b][h] ^ 0x80808080u;   // the stored int8 becomes the biased byte the unpacker wants
+                    } else {
+                        pc = kx[nt][b][h];   // fp8: the E4M3 byte IS the code, fdec_fp8_pair converts the fields
                     }
                     bk[nt][0] = fdec_code_pair(pc, TD, 0x4140);
                     bk[nt][1] = fdec_code_pair(pc, TD, 0x4342);
@@ -774,6 +783,11 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
                     x1 = vx[kk][1][wd] ^ 0x80808080u;
                     x2 = vx[kk][2][wd] ^ 0x80808080u;
                     x3 = vx[kk][3][wd] ^ 0x80808080u;
+                } else if (TD == KV_FP8) {
+                    x0 = vx[kk][0][wd];
+                    x1 = vx[kk][1][wd];
+                    x2 = vx[kk][2][wd];
+                    x3 = vx[kk][3][wd];
                 } else {
                     const uint32_t hw0 = wd ? (vx[kk][0][0] >> 16) : (vx[kk][0][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
                     const uint32_t hw1 = wd ? (vx[kk][1][0] >> 16) : (vx[kk][1][0] & 0xFFFFu);
@@ -1785,7 +1799,7 @@ struct Engine {
     // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant);
     // 7 = 4x32 lo is reached only through STRATA_Q36_F16LO=1, never through the knob (range 0..6)
     int fa_tile = 0;
-    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8); --fdec / STRATA_Q36_FDEC
+    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8/KV_Q4/KV_FP8); --fdec / STRATA_Q36_FDEC
     // STRATA_Q36_FA_CHECK: rerun the cuBLAS branch on the FA layer and print per-head max abs / cos
     bool fa_check = false;
     // STRATA_Q36_FA_PROF: per-phase clock64 totals of the FA kernel (layers 0 and last, whole prompt)
@@ -2258,9 +2272,9 @@ struct Engine {
         else for (const std::string& l : knob_lines) std::fprintf(stderr, "strata-q36: %s\n", l.c_str());
         // the knob line above prints the VALUE; this one says whether the FDEC route is actually armed
         if (fdec != 0) {
-            if (kv_type == KV_Q8 || kv_type == KV_Q4)
+            if (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8)
                 std::fprintf(stderr, "strata-q36: fdec armed: decode (T <= 4) on KV_%s, split-K above (rows mode bypasses it)\n",
-                             kv_type == KV_Q8 ? "Q8" : "Q4");
+                             kv_type == KV_Q8 ? "Q8" : (kv_type == KV_Q4 ? "Q4" : "FP8"));
             else
                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
                              (int) kv_type);
@@ -3054,7 +3068,8 @@ struct Engine {
                 const bool fa_ok = fa_want && q36fa::q36_fa_shape(fa_var, T, HKV, &fa_shape) &&
                                    q36fa::q36_fa_launch(fa_shape.grid, fa_shape.block, st, q16, k16, v16, att, T, P,
                                                         (int) p0, H, HKV, HD, ctx, 1.0f / sqrtf((float) HD), fa_var, fa_prof);
-                if (fa_ok && std::getenv("STRATA_Q36_FA_LOG"))
+                static const bool fa_log = [] { return std::getenv("STRATA_Q36_FA_LOG") != nullptr; }();   // ALGO-AUDIT2 #1
+                if (fa_ok && fa_log)
                     std::fprintf(stderr, "fa: layer %zu T=%d P=%d p0=%d tile=%d\n", li, T, P, (int) p0, fa_tile);
                 if (fa_ok && fa_prof_li) {
                     unsigned long long h[5] = {0, 0, 0, 0, 0};
@@ -3148,9 +3163,9 @@ struct Engine {
                         }
                 }
                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
-            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4) && T <= 4 && fdec != 0) {
-                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8
-                // и KV_Q4. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
+            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8) && T <= 4 && fdec != 0) {
+                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8,
+                // KV_Q4 и KV_FP8. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
                 const float fdec_scale = 1.0f / sqrtf((float) HD);
                 for (int t0 = 0; t0 < T; t0 += 4) {
                     const int nt_ = std::min(4, T - t0);
@@ -3159,6 +3174,9 @@ struct Engine {
                     if (kv_type == KV_Q8)
                         k_fdec_part<2, 8, KV_Q8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+                    else if (kv_type == KV_FP8)
+                        k_fdec_part<2, 8, KV_FP8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+                            q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
                     else
                         k_fdec_part<2, 8, KV_Q4><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
@@ -3166,7 +3184,8 @@ struct Engine {
                                                                                          t0, H, HKV);
                 }
                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
-                if (std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr) {
+                static const bool fdec_check = [] { return std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr; }();   // ALGO-AUDIT2 #1
+                if (fdec_check) {
                     // сверка FDEC с прежним split-K (нужен --fa-check: буфер att_fa выделен): FDEC -> att_fa,
                     // затем старый путь в att, max_abs/cos на хосте
                     if (att_fa != nullptr) CK(cudaMemcpyAsync(att_fa, att, (size_t) T * H * HD * 4, cudaMemcpyDeviceToDevice, st));
@@ -3242,7 +3261,8 @@ struct Engine {
         const bool one = T == 1;
         // a decode batch of up to 8 rows takes the router and the shared expert's gate in one product too (rows of 257) when the fused
         // router follows; the prompt chunks and the checks keep the separate products
-        const bool ext = one || (fast_k && std::getenv("STRATA_Q36_NO_EXT") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
+        static const bool no_ext = [] { return std::getenv("STRATA_Q36_NO_EXT") != nullptr; }();   // ALGO-AUDIT2 #1: read once, not on every layer of every token
+        const bool ext = one || (fast_k && !no_ext && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
         if (ext) f32mm(L.router_ext, h, logits_r, N, (int) g.n_expert + 1, T);
         else f32mm(L.router, h, logits_r, N, (int) g.n_expert, T);
         // the hybrid rows path: a batch of up to hybrid_t rows; when only the MTP block is hybrid, its every batch
@@ -4049,9 +4069,14 @@ struct Engine {
         const auto t0 = Clock::now();
         // the missed entries per expert (up to MAXT tokens per job)
         jobs.clear();
-        std::vector<char> quantized((size_t) T, 0);
+        // ALGO-AUDIT2 #2: both scratch buffers were built on every call, that is once per hybrid layer per token.  The
+        // capacities survive between calls, and `open` becomes one vector indexed by the expert id - the same range
+        // H.score and H.slot_of are already indexed by - so an entry costs one int instead of a map node.
+        static thread_local std::vector<char> quantized;
+        static thread_local std::vector<int> open_job;
+        quantized.assign((size_t) T, 0);
+        open_job.assign((size_t) g.n_expert, -1);   // expert -> its job with room
         int n_miss = 0;
-        std::map<int, size_t> open;   // expert -> its job with room
         const bool defer = rows_deferred && li < m->layers.size();
         if (defer) {
             if (row_ids.size() < m->layers.size()) row_ids.resize(m->layers.size());
@@ -4068,14 +4093,14 @@ struct Engine {
                 C::native_quant_act(H.fmt, h_h + (size_t) t * N, acts + (size_t) t * C::kNativeActBytes);
                 quantized[(size_t) t] = 1;
             }
-            auto it = open.find(x);
-            if (it == open.end() || jobs[it->second].nt == C::MAXT) {
+            auto& slot = open_job[(size_t) x];
+            if (slot < 0 || jobs[(size_t) slot].nt == C::MAXT) {
                 C::ExpertJobMulti j;
                 j.blob = host_expert(L, H, x);
                 jobs.push_back(j);
-                it = open.insert_or_assign(x, jobs.size() - 1).first;
+                slot = (int) jobs.size() - 1;
             }
-            C::ExpertJobMulti& j = jobs[it->second];
+            C::ExpertJobMulti& j = jobs[(size_t) slot];
             j.nact[j.nt] = acts + (size_t) t * C::kNativeActBytes;
             j.out[j.nt] = cpu_out + (size_t) e * N;
             ++j.nt;
@@ -4098,6 +4123,10 @@ struct Engine {
     /// over all layers, between forwards (the copies are on the engine's stream).
     void rebalance(int max_swaps) {
         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
+        // the eviction prefix only: nth_element + sort of S instead of sorting all experts (O(E + S log S) against
+        // O(E log E)).  Off by default: equal scores may reach the prefix in another order, and a tie decides which
+        // expert takes the slot, so the swaps a run makes can differ from the full sort.
+        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
         if (!m->hybrid || off || warming) return;
         const int64_t ne = m->g.n_expert;
         if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
@@ -4110,12 +4139,23 @@ struct Engine {
             const Layer& L = layer_at((int) li);
             const int S = L.n_slots;
             if (S <= 0 || S >= ne) continue;
-            std::vector<int> order((size_t) ne);
+            // ALGO-AUDIT2 #7: both index vectors were rebuilt for every layer of every rebalance; their capacities
+            // are kept between calls and the fills below rewrite every element they use, so the sorts see the same
+            // ranges as before.
+            static thread_local std::vector<int> order;
+            order.resize((size_t) ne);
             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
-            std::sort(order.begin(), order.end(), [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; });
+            const auto hotter = [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; };
+            if (partial) {   // S < ne here, so the nth_element position is always inside the range
+                std::nth_element(order.begin(), order.begin() + S, order.end(), hotter);
+                std::sort(order.begin(), order.begin() + S, hotter);
+            } else {
+                std::sort(order.begin(), order.end(), hotter);
+            }
             // residents outside the top S, lowest score first: the slots to give away
-            std::vector<int> victims;
-            for (int s = 0; s < S; ++s) victims.push_back(s);
+            static thread_local std::vector<int> victims;
+            victims.resize((size_t) S);
+            for (int s = 0; s < S; ++s) victims[(size_t) s] = s;
             std::sort(victims.begin(), victims.end(), [&](int a, int b) {
                 return H.score[(size_t) H.exp_in_slot[(size_t) a]] < H.score[(size_t) H.exp_in_slot[(size_t) b]];
             });
@@ -4824,8 +4864,27 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
     size_t host = 0;
     for (Layer* L : all)
         if (!mtp_only || L == &m.mtp) host += L->stride * (size_t) ne + kMmqTail;
-    int pinned_layers = 0, arena_layers = 0;
+    int pinned_layers = 0, arena_layers = 0, refused_layers = 0;
+    size_t refused_bytes = 0;
     const int pinned_limit = E.pinned_layers;   // --pinned-layers / STRATA_Q36_PINNED_LAYERS: pin at most N layers (0: all, -1: none)
+    size_t pinned_bytes = 0;
+    // The expert arena pins until the OS refuses, and on Windows that leaves no page-locked memory for the buffers
+    // placed after it.  The shared headroom is taken before the loop and handed back once the arena is placed - the
+    // order qwen4exp uses (program/generate.cpp:11822, :11836, :11838), see core/pin_budget.hpp.
+    strata::core::pin_reserve_take();
+    // One reading of the host, in the words the shared layer uses: on Windows a page-lock runs out of the commit
+    // capacity long before the available RAM looks tight, so the refusal has to say which of the two it was
+    // (core/expert_source.cpp:473).  Called on the first refusal and on the fatal one only.
+    auto host_note = [] {
+        strata::core::detail::HostMemory hm;
+        if (!strata::core::detail::host_available_memory(hm))
+            return std::string("host memory: not readable") + (hm.why ? " (" + std::string(hm.why) + ")" : "");
+        std::string out = "host memory: " + std::to_string(hm.available >> 20) + " MiB available, commit ";
+        out += hm.commit == ~uint64_t{0} ? "not reported" : std::to_string(hm.commit >> 20) + " MiB";
+        if (hm.cgroup_limit != ~uint64_t{0})
+            out += ", cgroup " + std::to_string(hm.cgroup_limit >> 20) + " MiB";
+        return out;
+    };
     size_t off = 0;
     const size_t T = (size_t) E.tmax, N = (size_t) g.n_embd, Kp = (size_t) m.top_k;
     auto alloc_vram = [&](void** p, size_t bytes, const char* what) -> bool {
@@ -4885,9 +4944,22 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
         const size_t hbytes = L.stride * (size_t) (ram_slots > 0 ? ram_slots : ne) + kMmqTail;
         ++arena_layers;
         const bool may_pin = pinned_limit == 0 || (pinned_limit > 0 && pinned_layers < pinned_limit);
-        if (may_pin && cudaHostAlloc((void**) &L.hblobs, hbytes, cudaHostAllocDefault) == cudaSuccess) ++pinned_layers;
-        else {
-            (void) cudaGetLastError();   // one 16 GiB request fails where a layer's few hundred MiB works
+        // guarded: a refusal hands the held headroom back and retries once before the layer falls to pageable memory
+        if (may_pin && strata::core::host_alloc_guarded((void**) &L.hblobs, hbytes, cudaHostAllocDefault) == cudaSuccess) {
+            ++pinned_layers;
+            pinned_bytes += hbytes;
+        } else {
+            // one 16 GiB request fails where a layer's few hundred MiB works - and now says so once, with the host
+            // reading next to it; the layers behind it are counted and reported together after the loop
+            if (may_pin) {
+                ++refused_layers;
+                refused_bytes += hbytes;
+                if (refused_layers == 1)
+                    std::fprintf(stderr, "strata-q36: page-locking %.1f MiB of this layer's experts was refused, it stays "
+                                 "pageable; --pinned-layers / STRATA_Q36_PINNED_LAYERS caps the page-locked layers; %s\n",
+                                 (double) hbytes / (1ull << 20), host_note().c_str());
+            }
+            (void) cudaGetLastError();
             L.hblobs = (uint8_t*) std::malloc(hbytes);
             if (!L.hblobs) {
                 err = "no host memory for a layer's experts (" + std::to_string(hbytes >> 20) + " MiB)";
@@ -4938,11 +5010,26 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             return false;
         }
     }
-    CK(cudaHostAlloc((void**) &E.h_h, T * N * 4, cudaHostAllocDefault));
-    CK(cudaHostAlloc((void**) &E.cpu_out, T * Kp * N * 4, cudaHostAllocDefault));
-    CK(cudaHostAlloc((void**) &E.h_ids, T * Kp * 4, cudaHostAllocDefault));
-    CK(cudaHostAlloc((void**) &E.h_miss, T * Kp * 4, cudaHostAllocDefault));
-    CK(cudaHostAlloc((void**) &E.h_cnt, all.size() * (size_t) ne * 4, cudaHostAllocDefault));
+    if (refused_layers > 1)
+        std::fprintf(stderr, "strata-q36: %d layers stayed pageable (%llu MiB in all, the first refusal above)\n",
+                     refused_layers, (unsigned long long) (refused_bytes >> 20));
+    strata::core::pin_note_arena(pinned_bytes);   // the arena is placed: what it page-locked is now known
+    strata::core::pin_reserve_release_soft();
+    // these five the engine cannot run without: guarded, so a refusal first hands the held headroom back, and the
+    // report names the buffer instead of dying inside a CUDA macro
+    auto pin_host = [&](void** p, size_t bytes, const char* what) -> bool {
+        if (strata::core::host_alloc_guarded(p, bytes, cudaHostAllocDefault) == cudaSuccess) return true;
+        (void) cudaGetLastError();
+        err = "no page-locked memory for " + std::string(what) + " (" + std::to_string(bytes >> 20) +
+              " MiB): the pinned headroom is already spent - try --pinned-layers -1 or a shorter --max-context; " +
+              strata::core::pin_exhausted_hint() + "; " + host_note();
+        return false;
+    };
+    if (!pin_host((void**) &E.h_h, T * N * 4, "the routed hidden states")) return false;
+    if (!pin_host((void**) &E.cpu_out, T * Kp * N * 4, "the expert CPU output")) return false;
+    if (!pin_host((void**) &E.h_ids, T * Kp * 4, "the expert id read-back")) return false;
+    if (!pin_host((void**) &E.h_miss, T * Kp * 4, "the expert miss read-back")) return false;
+    if (!pin_host((void**) &E.h_cnt, all.size() * (size_t) ne * 4, "the per-layer expert counts")) return false;
     if (!alloc_vram((void**) &E.ecpu, T * Kp * N * 4, "expert scratch (E.ecpu)")) return false;
     if (!alloc_vram((void**) &E.d_miss, T * Kp * 4, "expert misses (E.d_miss)")) return false;
     E.acts = (uint8_t*) std::malloc(T * C::kNativeActBytes + 64);
@@ -4959,7 +5046,10 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
             CK(cudaEventCreateWithFlags(&E.ev_used[b], cudaEventDisableTiming));
             CK(cudaEventRecord(E.ev_used[b], E.st));
             if (cache_limit_on()) {   // 0216-accel D1: the prefetch buffers for the mapped-GGUF mode
-                if (cudaHostAlloc((void**) &E.mstage[b], max_layer + kMmqTail, cudaHostAllocDefault) != cudaSuccess)
+                // The guard is what keeps the reserved headroom usable here and names the limit when the page-lock is
+                // refused; a missing staging buffer only switches the mapped-GGUF prefetch off, so it stays soft.
+                if (strata::core::host_alloc_guarded((void**) &E.mstage[b], max_layer + kMmqTail,
+                                                     cudaHostAllocDefault) != cudaSuccess)
                     E.mstage[b] = nullptr;
                 CK(cudaEventCreateWithFlags(&E.ev_mread[b], cudaEventDisableTiming));
             }
@@ -4990,7 +5080,11 @@ int sample(std::vector<float>& lg, const Sampling& s, const std::vector<int32_t>
     strata::qwen35::apply_penalties(lg, s, hist);
     if (s.temperature <= 0.f) return (int) (std::max_element(lg.begin(), lg.end()) - lg.begin());
     const int kk = std::max(1, std::min(s.top_k > 0 ? s.top_k : 64, (int) lg.size()));
-    std::vector<int> idx(lg.size());
+    // ALGO-AUDIT2 #4: the identity index vector is one int per vocabulary entry (~1 MB at V=248320) and was
+    // allocated and filled for every token.  The capacity is kept between calls, and the fill below rewrites
+    // every element, so partial_sort sees exactly the ids it saw before.
+    static thread_local std::vector<int> idx;
+    idx.resize(lg.size());
     for (size_t i = 0; i < idx.size(); ++i) idx[i] = (int) i;
     std::partial_sort(idx.begin(), idx.begin() + kk, idx.end(), [&](int a, int b) { return lg[a] > lg[b]; });
     idx.resize((size_t) kk);
@@ -5180,6 +5274,7 @@ struct Serve {
         poll_control();
         const int N = (int) E.m->g.n_embd;
         std::vector<int> act;
+        act.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: the active slots are at most one per session
         for (int b = 0; b < E.n_sess; ++b)
             if (slots[(size_t) b].active) act.push_back(b);
         const int S = (int) act.size();
@@ -5196,6 +5291,8 @@ struct Serve {
         // a candidate without a proposal gets its first one from the state its last row left
         std::vector<Engine::MtpRow> first;
         std::vector<int> first_of;
+        first.reserve((size_t) S);   // ALGO-AUDIT2 #6: a candidate per active slot at most
+        first_of.reserve((size_t) S);
         for (int i = 0; i < S; ++i) {
             Slot& sl = slots[(size_t) act[(size_t) i]];
             if (cand[(size_t) i] && !sl.draft_ready) {
@@ -5324,6 +5421,7 @@ struct Serve {
     /// One token of every active slot, no proposals.
     void window_plain() {
         std::vector<Engine::Row> rows;
+        rows.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: at most one row per slot, so the growth is known
         for (int b = 0; b < E.n_sess; ++b)
             if (slots[(size_t) b].active) rows.push_back({b, slots[(size_t) b].x});
         if (rows.empty()) return;
@@ -5692,6 +5790,11 @@ struct Serve {
     int run() {
         if (E.n_sess > 1) std::printf("INFO batch_slots=%d slot_cache=1\n", E.n_sess);
         if (E.expert_info.experts > 0) std::fputs(strata::qwen35::expert_info_line(E.expert_info).c_str(), stdout);   // #5012
+        // Every page-locked buffer of the engine is placed before this line, so the hard reserve taken at load is
+        // no longer needed: handing it back is the second half of what pin_reserve_take promised (same pairing as
+        // the generate.cpp load path does at READY).
+        strata::core::pin_sim_report("at READY");
+        strata::core::pin_reserve_release_hard();
         std::printf("READY %d stop\n", E.ctx);
         std::fflush(stdout);
         std::thread reader([&] {
@@ -5826,7 +5929,7 @@ int strata::qwen35::run(int argc, char** argv) {
         else if (a == "--super-chunk") cli_super_chunk = std::atoi(next().c_str());   // N prompt chunks in one pass (see super_n)
         else if (a == "--fa") { const std::string v = next(); cli_fa_layer = v == "all" ? -2 : std::atoi(v.c_str()); }
         else if (a == "--fa-tile") cli_fa_tile = std::atoi(next().c_str());   // 0: 4x32, 1: 8x32, 2: 4x64, 3: 8x64, 4: 16x32, 5: 4x16, 6: 8x16
-        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8)
+        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8/Q4/FP8)
         else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
         else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
         else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
@@ -5937,6 +6040,9 @@ int strata::qwen35::run(int argc, char** argv) {
     E.cli_fa_tile = cli_fa_tile;
     E.cli_pinned_layers = cli_pinned_layers;
     E.cli_read_windows = cli_read_windows;
+    // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
+    // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
+    E.cli_fdec = cli_fdec;
     if (chunk == 0) {
         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
         // experts over PCIe once, so a bigger chunk pays that once for more tokens)

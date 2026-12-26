@@ -1,0 +1,17 @@
+flowchart TD
+  start(["--fdec 1 --kv fp8: kv_of → KV_FP8 (58); строка 34 Б = 8 x fp16 d + 32 кода E4M3 (форма q8_0)"])
+  load["k_fdec_part&lt;2,8,KV_FP8&gt;: kQ8Like даёт отступы Q8 (32*b+8*t для K, 64*w+8*g8 для V) и второе слово кода"]
+  unpack["fdec_fp8_pair: byte_perm(x,0,sel) кладёт байт i в 0..7, j в 16..23; fdec_e4m3_half: mag&gt;=8 → (mag&lt;&lt;7)+0x2000, иначе mag*2^-9"]
+  scale["bk = half2(E4M3) * scale: ksc/vsc читают те же 8 fp16 масштабов строки, mma.m16n8k16.row.col без изменений"]
+  neutral["ключ за окном: нейтраль 0x00000000 (код 0 = +0.0); у Q8 0x80808080 после съёма смещения, у Q4 0x88888888 (ниббл 8)"]
+  algo["rebalance (ne=256): nth_element + sort S → 1.02/1.27 мкс против 1.77/2.93 — быстрее, оставлено под env-гейтом"]
+  probe["Мерка опровергла то же для sample(): vocab 248320 → 1223 против 219 мкс (0.18x); паритет до n≈1024 — пробный патч снят"]
+  gates(["Golden 16384 checks, 0 failed; сборка strata_qwen35; прогоны KAT/fast/full отложены — идёт сетка W23"])
+
+  start --> load
+  load --> unpack
+  unpack --> scale
+  scale --> neutral
+  neutral --> gates
+  algo --> probe
+  probe --> gates

@@ -1,0 +1,1579 @@
+diff --git a/docs/workflow/events.jsonl b/docs/workflow/events.jsonl
+index 86b2004da..4501bad65 100644
+--- a/docs/workflow/events.jsonl
++++ b/docs/workflow/events.jsonl
+@@ -1117,3 +1117,45 @@
+ {"time": "2026-12-24T03:03:09+00:00", "taskId": "W16-UPSTREAM2-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "MERGED", "to": "CLEANUP"}
+ {"time": "2026-12-24T03:03:10+00:00", "taskId": "W17-Q35PORT-2026-12-23", "event": "artifact", "actor": "A", "name": "CLEANUP_REPORT", "path": "docs/workflow/tasks/W17-Q35PORT-2026-12-23/CLEANUP_REPORT.json", "status": "PASS"}
+ {"time": "2026-12-24T03:03:10+00:00", "taskId": "W17-Q35PORT-2026-12-23", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "MERGED", "to": "CLEANUP"}
++{"time": "2026-12-25T00:34:07+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "init", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e", "branch": "task/W18-Q35ALLPORTS-2026-12-25"}
++{"time": "2026-12-25T00:36:21+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md", "status": null}
++{"time": "2026-12-25T00:36:44+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json", "output": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
++{"time": "2026-12-25T00:36:44+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G0", "to": "G1"}
++{"time": "2026-12-25T00:44:24+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md", "status": null}
++{"time": "2026-12-25T00:44:25+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json", "output": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
++{"time": "2026-12-25T00:44:38+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G1", "to": "G2"}
++{"time": "2026-12-25T00:49:51+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "diagram", "actor": "A", "kind": "idea", "spec": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json", "output": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd", "artifacts": ["IDEA", "IDEA_DIAGRAM"]}
++{"time": "2026-12-25T00:49:58+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "TASK_IDEA", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md", "status": null}
++{"time": "2026-12-25T00:49:58+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff", "status": null}
++{"time": "2026-12-25T00:49:58+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md", "status": null}
++{"time": "2026-12-25T00:49:59+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md", "status": null}
++{"time": "2026-12-25T00:50:13+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md", "status": null}
++{"time": "2026-12-25T00:50:27+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "transition", "actor": "443fddf1-c6a1-4de1-a762-0b61e5ca941c", "from": "G2", "to": "G3"}
++{"time": "2026-12-25T00:50:53+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "gate_note", "actor": "H", "note": "G3: PATCH(+42/-17 engine.cu, +23/-3 fdec_decode.cuh, +36/-7 golden), DOC_IMPL, ALGORITHM(+diagram), REVIEW_REPORT(self) registered; G4/G5 blocked by W23 grid - no speed/quality runs"}
++{"time": "2026-12-25T01:16:02+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "build", "actor": "H", "note": "cmake --build F:/tmp/build-w18 --target strata_qwen35 -j 4 -> Q36_RC=0 (15/15, strata_qwen35.lib); fdec_decode_golden 16384 checks / 0 failed"}
++{"time": "2026-12-25T01:16:55+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md", "status": null}
++{"time": "2026-12-25T01:18:55+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "task branch commit d5d433b16 (21 files, +851/-27); body gates: check_body_numstat 0 замечаний, leakcheck --prose rc=0; merge to main awaits post-W23 runs"}
++{"time": "2026-12-25T01:21:35+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff", "status": null}
++{"time": "2026-12-25T01:21:35+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "IMPL_PLAN", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md", "status": null}
++{"time": "2026-12-25T01:22:29+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "3d6c94c52 comments+PATCH.diff re-shoot vs base (5 files +30/-9); rebuild Q36_RC=0"}
++{"time": "2026-12-25T01:38:10+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "ALGORITHM", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json", "status": null}
++{"time": "2026-12-25T01:38:11+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "diagram", "actor": "H", "kind": "algorithm", "spec": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json", "output": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd", "artifacts": ["ALGORITHM", "ALGORITHM_DIAGRAM"]}
++{"time": "2026-12-25T01:38:11+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md", "status": null}
++{"time": "2026-12-25T01:38:21+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "measurement", "actor": "H", "note": "Микробенчмарк хоста top-k: nth_element+sort быстрее partial_sort при n<=1024 (256: 1.74-2.31x), медленнее при n=248320 (0.17-0.18x). rebalance подтверждён, пробный патч sample() снят."}
++{"time": "2026-12-25T01:42:14+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "Коммит f581e61e4: артефакты аудита оптимальности (ALGORITHM, ALGORITHM_DIAGRAM, DOC_IMPL, реестр). Дерево кода = 6a663c344."}
++{"time": "2026-12-25T01:59:49+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "PATCH", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff", "status": null}
++{"time": "2026-12-25T01:59:49+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "H", "name": "DOC_IMPL", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md", "status": null}
++{"time": "2026-12-25T01:59:49+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "flag-repair", "actor": "H", "note": "Мёртвый флаг --fdec: run() парсил его в cli_fdec (:5854), но мост в Engine отсутствовал (:5960-:5964), поэтому knob (:2266) видел только env STRATA_Q36_FDEC и маршрут не вооружался. Правка E.cli_fdec = cli_fdec (:5965), сборка Q36EXE_RC=0, PATCH.diff переснят (355 строк, +11/-1)."}
++{"time": "2026-12-25T02:01:44+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "Коммит 89392aa2d: мост E.cli_fdec = cli_fdec (q36_engine.cu:5965) + пересъёмка PATCH.diff и пункт cli_bridge в DOC_IMPL. Дерево кода после правки, сборка Q36EXE_RC=0."}
++{"time": "2026-12-25T02:03:18+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "N", "name": "REVIEW_REPORT", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md", "status": null}
++{"time": "2026-12-25T02:03:18+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "review", "actor": "N", "note": "Ревью правки моста: пункт 6 (совпадение типов и sentinel, чтение knob() про побочные эффекты, дефолт остаётся defaults held) + условие ложноположительности G4 без маркера fdec armed. independent=false, reviewer=self (owner-approved)."}
++{"time": "2026-12-25T02:10:19+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "measurement", "actor": "H", "note": "Второй проход аудита: 8 мест избыточной работы на decode-шаг (getenv в теле слоя :3260, аллокации :4067/:5018, линейный LRU :2027, пересчёт окна :27-29 в sampling.hpp, пересборка слотов :5342, зеркала в rebalance, match_len :5399). Все не меняют биты; правки не применялись (приоритет W25). Отчёт — ALGO-AUDIT2.md."}
++{"time": "2026-12-25T03:35:46+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md", "status": "applied"}
++{"time": "2026-12-25T03:35:51+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "algo-audit2-applied", "actor": "A", "note": "5 из 8 находок закрыты коммитом 9ac7b27f3 (getenv x3, thread_local ёмкости, reserve в Serve); №3/№5/№8 отложены; гейты Q36_RC=0 Q36EXE_RC=0 qwen35_sampling_test 276 passed"}
++{"time": "2026-12-25T04:38:23+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "d53587c59: перенесён общий pinned-memory headroom (pin_reserve_take / host_alloc_guarded), CPU-мерки сняты, G4 ждёт освобождения карты"}
++{"time": "2026-12-25T04:53:04+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "1571bcdd6: q36 печатает, об какой хост-лимит споткнулся пининг (host_available_memory + pin_exhausted_hint); детальная строка одна на загрузку, остальные слои сводкой"}
++{"time": "2026-12-25T05:02:14+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "f5f1442e2: staging mapped-GGUF (E.mstage) переведён на host_alloc_guarded - отказ пининга перестаёт быть молчаливым; три суб-KiB хост-аллокации записаны в наблюдение G4"}
++{"time": "2026-12-25T05:14:56+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "DECISION_RECORD называет фичу полным именем q36.pinned-expert-host-memory, коммит 1b9fef39b"}
++{"time": "2026-12-25T05:15:05+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md", "status": "accepted"}
++{"time": "2026-12-25T05:15:17+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "artifact", "actor": "A", "name": "DECISION_RECORD", "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md", "status": "applied"}
++{"time": "2026-12-25T05:22:41+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "шаг 4 переноса: Serve::run() отпускает hard-резерв перед READY, пара к pin_reserve_take замкнута (коммит 24003ea04)"}
+diff --git a/docs/workflow/state.json b/docs/workflow/state.json
+index a588663b5..5b77f3bf9 100644
+--- a/docs/workflow/state.json
++++ b/docs/workflow/state.json
+@@ -12031,6 +12031,98 @@
+       },
+       "createdAt": "2026-12-23T21:51:36+00:00",
+       "updatedAt": "2026-12-24T03:03:10+00:00"
++    },
++    "W18-Q35ALLPORTS-2026-12-25": {
++      "taskId": "W18-Q35ALLPORTS-2026-12-25",
++      "gate": "G3",
++      "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
++      "branch": "task/W18-Q35ALLPORTS-2026-12-25",
++      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
++      "artifacts": {
++        "TASK_IDEA": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md",
++          "author": "A",
++          "sha256": "f903550465a56437d3804f37ba2fc0b537cc19ce3b8fdaa7806f5b488d1b94fd",
++          "status": null,
++          "recordedAt": "2026-12-25T00:49:58+00:00"
++        },
++        "IDEA": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json",
++          "author": "A",
++          "sha256": "97af5762f54eced66a8d1648b2144b5ff60b89ac66454c6c50031124b87666d6",
++          "status": "generated",
++          "recordedAt": "2026-12-25T00:49:51+00:00"
++        },
++        "IDEA_DIAGRAM": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd",
++          "author": "A",
++          "sha256": "45fcea9b63f614d1d796ac25058502ac8cf915cc0a47f7cfabc14b7f77c493ff",
++          "status": "generated",
++          "recordedAt": "2026-12-25T00:49:51+00:00"
++        },
++        "IMPL_PLAN": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md",
++          "author": "H",
++          "sha256": "33f3de4f25057e7b7d30f1f582daf9dba5ead6ee74c920084982af57e87cb11d",
++          "status": null,
++          "recordedAt": "2026-12-25T01:21:35+00:00"
++        },
++        "ALGORITHM": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json",
++          "author": "H",
++          "sha256": "2bcea633b9efcf66ce5a3d45c531d07a5a5d39420e88d593160516736fb65636",
++          "status": "generated",
++          "recordedAt": "2026-12-25T01:38:11+00:00"
++        },
++        "ALGORITHM_DIAGRAM": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd",
++          "author": "H",
++          "sha256": "45ddeb443eadc0a044940ee3f6961d5cd48d25baf50e1ba2fea20b3c9b1178f6",
++          "status": "generated",
++          "recordedAt": "2026-12-25T01:38:11+00:00"
++        },
++        "PATCH": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff",
++          "author": "H",
++          "sha256": "da5e12365038d9356b400a83d929ebac3576673242b507272d0a5723ebb0ba41",
++          "status": null,
++          "recordedAt": "2026-12-25T01:59:49+00:00"
++        },
++        "DOC_IMPL": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md",
++          "author": "H",
++          "sha256": "ca875290dd2474b7ebcf776834f8cc6ab5af5518f1787a00d54c0976e611f650",
++          "status": null,
++          "recordedAt": "2026-12-25T01:59:49+00:00"
++        },
++        "REVIEW_REPORT": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md",
++          "author": "N",
++          "sha256": "2a81a8ce2d0b39d537baa62efd6294d040cf682c2cf14f54d051fa5ac0b93649",
++          "status": null,
++          "recordedAt": "2026-12-25T02:03:18+00:00"
++        },
++        "DECISION_RECORD": {
++          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md",
++          "author": "A",
++          "sha256": "321f5e1b23fab2d6b3b08730ce62debb2bd0ea1a93f520a09f2b01e9a9b1f39b",
++          "status": "applied",
++          "recordedAt": "2026-12-25T05:15:17+00:00"
++        }
++      },
++      "metrics": {},
++      "review": {
++        "verdict": "pending",
++        "criteria": {}
++      },
++      "integration": {
++        "verdict": "pending"
++      },
++      "upstreamPr": {
++        "status": "not-run"
++      },
++      "createdAt": "2026-12-25T00:34:07+00:00",
++      "updatedAt": "2026-12-25T05:15:17+00:00"
+     }
+   }
+ }
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/CLEANUP_REPORT.json b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/CLEANUP_REPORT.json
+new file mode 100644
+index 000000000..f714aac28
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/CLEANUP_REPORT.json
+@@ -0,0 +1,30 @@
++{
++  "taskId": "W18-Q35ALLPORTS-2026-12-25",
++  "status": "PENDING",
++  "before": {
++    "branches": [],
++    "worktrees": []
++  },
++  "after": {
++    "branches": [],
++    "worktrees": []
++  },
++  "deletedBranches": [],
++  "removedWorktrees": [],
++  "keptBranches": [
++    "main",
++    "task/W18-Q35ALLPORTS-2026-12-25"
++  ],
++  "toolsDocsOnly": [],
++  "bundleVerify": "PENDING",
++  "zipCrc": "PENDING",
++  "dirtyWorktrees": [],
++  "remoteMutated": false,
++  "postState": {
++    "branches": [
++      "main",
++      "task/W18-Q35ALLPORTS-2026-12-25"
++    ],
++    "worktrees": []
++  }
++}
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md
+new file mode 100644
+index 000000000..c71ad4696
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md
+@@ -0,0 +1,27 @@
++# DECISION_RECORD
++
++- decision: из восьми находок второго алгоритмического прохода (ALGO-AUDIT2) применены пять — №1, №2, №4,
++  №6, №7; три отложены: №3 (мин-куча LRU), №5 (скользящий счётчик штрафов), №8 (инкрементальный хэш
++  префикса). Правка живёт отдельным коммитом `9ac7b27f3` в ветке `task/W18-Q35ALLPORTS-2026-12-25`.
++- reason: пять закрытых находок убирают работу, платимую на каждый decode-шаг (`getenv` на слой,
++  аллокации векторов и узлов `std::map` на вызов), не меняя ни одного бита генерации — значит они
++  принимаются сборкой и хост-тестом, которые доступны при занятом GPU. Отложенные три меняют либо
++  структуру данных, чья выигрышность видна только на замере (№3), либо сигнатуру и юнит-тест функции (№5),
++  либо маршрут resume, а не стоимость шага (№8); делать их «вслепую», пока сетка W23 держит GPU, — значит
++  смешивать порт с правкой, требующей прогона.
++- evidence: `engine/src/qwen35/q36_engine.cu` +34/−13: `static const bool` для `fa_log` (:3069),
++  `fdec_check` (:3185), `no_ext` (:3262); `static thread_local` ёмкости `quantized`/`open_job`
++  (:4073-4074) с плоским `open_job` вместо `std::map` (:4093-4098), `order`/`victims` в `rebalance`
++  (:4143, :4154), `idx` в `sample` (:5034); `reserve` в `Serve` (:5225, :5242, :5372). Гейты 25.12:
++  сборка `strata_qwen35.lib` `Q36_RC=0`, линковка `strata-q36.exe` `Q36EXE_RC=0`,
++  `qwen35_sampling_test: 276 checks passed` (`RC=0`). Полная таблица статусов — в
++  `glm/2026-12-25_session/w18-q35-ports/ALGO-AUDIT2.md`, раздел «Применение — итог хода».
++- feedback: приёмка не считает это замером скорости — `qwen35_sampling_test` покрывает только
++  заголовочные штрафы, `sample`/`moe_hybrid_cpu`/`Serve` тестом не проверены. Эффективность правок №1-№7
++  подтверждается G4-матрицей (fast 32k ≥3 повтора, full 160k/200k) после освобождения GPU; до неё в main
++  коммит не переводится.
++- ledger: три переноса держат поведение, которое реестр W25 называет полным именем
++  `q36.pinned-expert-host-memory` (`engine/src/qwen35/q36_engine.cu:2292` в
++  `task/W25-FEATUREMAP-2026-12-25`): общий headroom `d53587c59`, диагностика отказа page-lock
++  `1571bcdd6`, staging mapped-GGUF поверх общего guard `f5f1442e2`. Борд связывает задачу с фичей только
++  по полному имени записи, поэтому имя стоит в решении, а не в описании диффа.
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md
+new file mode 100644
+index 000000000..be04f3637
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md
+@@ -0,0 +1,52 @@
++# DOC_IMPL
++
++- math: E4M3 (1 знак, 4 экспоненты, 3 мантиссы, смещение 7): код `mag = b & 0x7F`;
++  `mag >= 8` → значение `(1 + (mag&7)/8) * 2^((mag>>3) - 7)`, что в битах half есть
++  `((mag << 7) + 0x2000)` (экспонента `(mag>>3) + 8`, мантисса `(mag&7) << 7`);
++  `mag < 8` → `mag * 2^-9` (субнормальные E4M3 — нормальные half, представимы точно);
++  знак half — `(b & 0x80) << 8`. Значение ячейки: `x' = half(E4M3) * d`, `d = fp16(amax/448)` —
++  та же формула, что `kv_load<KV_FP8>` и `strata::kernels::kv_fp8_to_f32` (kv_fp8.hpp).
++- code_map: `q36_fdec_decode.cuh` — `kFdecFp8Type = 58`, `fdec_e4m3_half`, `fdec_fp8_pair`,
++  третья ветка `fdec_code_pair`; `q36_engine.cu` — `static_assert(KV_FP8 == kFdecFp8Type)`,
++  `k_fdec_part::kQ8Like`, `neutral`, отступы K/V (`32*b + 8*t`, `64*w + 8*g8`), распаковка `pc` и
++  `x0..x3`, арминг `:2273`, мост флага `E.cli_fdec` `:5965`, гейт `:3163`, dispatch `k_fdec_part<2, 8, KV_FP8>` `:3175`;
++  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
++  `e4m3_to_float` (хост-оракул) и fp8-сверка битов half на 4096 семенных слов.
++- cli_bridge: `run()` объявляет `cli_fdec` (`:5802`) и заполняет его из `--fdec` (`:5854`), но в `Engine`
++  пробрасывались только пять рычагов (`E.cli_super_chunk` … `E.cli_read_windows`, `:5960-:5964`);
++  `Engine::cli_fdec` (`:1878`) оставался `kKnobUnset`, поэтому `knob("--fdec", …)` (`:2266`) видел только
++  `STRATA_Q36_FDEC`, а флаг не вооружал маршрут и не печатал ни `clamped`, ни `fdec armed` (проверено на
++  живом выводе: `--fdec 7` даёт `knobs: defaults held` без строки клампинга).  Дефект жил с `ef5dce0ae`
++  (A14 этап 3, где knob и появился).  Правка — `E.cli_fdec = cli_fdec;` `:5965`; без флага поведение не
++  меняется (`kKnobUnset` → env как раньше), сборка `Q36EXE_RC=0`.
++- algorithm_argumentation: FDEC существует, чтобы decode-attention читала квантованный KV тензорными
++  ядрами вместо построчного split-K. FP8 лежит в той же строке 34 Б, что q8_0 (16 Б масштабов + 32
++  кода), поэтому весь путь (загрузка `uint32`, селекторы байт-пар, scales, mma) переиспользуется;
++  отличается только снятие кода: у q8 это съём смещения 128 через mantissa-trick, у fp8 — чтение
++  полей формата. Маршрут opt-in (`--fdec 1 --kv fp8`), дефолт q4_0 и пути Q8/Q4 не тронуты.
++  Partial-сортировка в `rebalance` нужна потому, что слой выбирает только S лучших из E (S ≪ E), а
++  полная сортировка платит log E за хвост; оставляется за env, пока не меряна на качестве.
++- algorithm_measurement: микробенчмарк хоста (`F:/tmp/topk_variants.cpp`, `cl /O2`, MSVC STL, снят 25.12
++  при занятом прогоном GPU; считались минимумы 5 раундов по 300 вызовов, в время входит копирование
++  массива).  Сравнение «nth_element + sort префикса» с «partial_sort» на массиве id с косвенным чтением
++  значений (тот же компаратор, что в движке):
++
++  | n | k | partial_sort, мкс | nth+sort, мкс | итог |
++  |---|---|---|---|---|
++  | 256 (экспертов модели) | 32 | 1.77 | 1.02 | 1.74× быстрее |
++  | 256 | 64 | 2.93 | 1.27 | 2.31× быстрее |
++  | 512 | 64 | 3.95 | 2.59 | 1.53× быстрее |
++  | 1024 | 64 | 7.99 | 8.00 | паритет |
++  | 4096 | 64 | 14.64 | 32.60 | 0.45× (медленнее) |
++  | 248320 (vocab) | 20 | 202.43 | 1204.43 | 0.17× (медленнее) |
++  | 248320 | 64 | 218.77 | 1222.76 | 0.18× (медленнее) |
++
++  Вывод: выигрыш асимптотики `O(E + S log S)` против `O(E log E)` на этом STL проявляется, только пока
++  массив помещается в L1/L2 (n ≲ 1024).  Поэтому правка `rebalance` (n = 256 экспертов, S = число слотов)
++  подтверждена и остаётся под env-гейтом, а та же схема, применённая к top-k в `sample()` (n = 248320),
++  проигрывает partial_sort в ~5,6 раза — пробный патч (`top_order` в `sampling.hpp`, 10 сверок в
++  `sampling_test.cpp`, 276 → 286 проверок) снят с дерева, дифф сохранён в хранилище как
++  `PROBE-top-order.diff`.
++- algorithm_diagram: algorithm-flow.mmd
++- docs: пользовательский текст (`--kv fp8` уже описан в docs/AI_REFERENCE.md после W17) меняется только
++  в одном месте — разрешение `--fdec` для fp8; переносится в docs вместе со speed-прогоном после W23.
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md
+new file mode 100644
+index 000000000..b8c6f2f36
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md
+@@ -0,0 +1,10 @@
++# FAST_RUN_REPORT
++
++- window: 32k
++- runs: >=3
++- hardware:
++- build_flags:
++- median:
++- spread:
++- sanity_threshold:
++- delta_vs_32k_baseline:
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md
+new file mode 100644
+index 000000000..0167f6a9e
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md
+@@ -0,0 +1,5 @@
++# FULL_RUN_REPORT
++
++- 160k: result / baseline / decision
++- 200k: result / baseline / decision
++- comparison_rule: только одноимённые окна и профили
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md
+new file mode 100644
+index 000000000..f050d7ae7
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md
+@@ -0,0 +1,38 @@
++# IMPL_PLAN
++
++- implementation_algorithm: FDEC-маршрут для KV_FP8 и частичный отбор жертв в rebalance.
++  1. `engine/src/q36_fdec_decode.cuh`: `kFdecFp8Type = 58`, `fdec_e4m3_half(b)` (E4M3 → биты half:
++     нормальные `sgn | ((mag << 7) + 0x2000)`, субнормальные `mag * 2^-9` через `__float2half_rn`),
++     `fdec_fp8_pair(x, sel)` (`__byte_perm(x, 0, sel)` кладёт байт i в биты 0..7, байт j в 16..23) и
++     третья ветка `fdec_code_pair(x, td, sel)`. селекторы `0x4140`/`0x4342` общие с Q8/Q4.
++  2. `engine/src/q36_engine.cu`: `static_assert(KV_FP8 == kFdecFp8Type)`; в `k_fdec_part` —
++     `constexpr bool kQ8Like = (TD == KV_Q8 || TD == KV_FP8)` (блок 34 Б, 32 кода, два слова на срез
++     лэйна), `neutral` для FP8 = `0x00000000` (код 0 есть +0.0; у Q8 нейтраль `0x80808080` после съёма
++     смещения, у Q4 — `0x88888888`), отступы кодов K (`32*b + 8*t`) и V (`64*w + 8*g8`) по `kQ8Like`,
++     распаковка `pc`: Q4 → нибблы, Q8 → `^ 0x80808080`, FP8 → байт как есть; то же для `x0..x3`;
++     арминг (`:2273`) печатает `KV_FP8`, гейт (`:3163`) и dispatch (`:3175`) ведут `k_fdec_part<2, 8, KV_FP8>`.
++  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
++     префикса S вместо полной сортировки (O(E + S log S) против O(E log E)); по умолчанию прежний путь.
++  4. Отвергнутые порты плана W18 (см. `TASK_IDEA.md`, инвентарь): KV-resident/`pools_of`/ADAPT_FETCH/
++     KV-spill — привязаны к QSA и ExpertDispatch qwen4, в q36 нет этих объектов; serve-батч, MTP,
++     pinned-арена, перенос слотов при resize, LFU-ранг, expert cache, CUDA graph, профиль — в q36 уже
++     свои реализации (`q36_engine.cu`: MTP `:1644`, слоты экспертов `:1452`, serve-батч `:1966` и `:6036`,
++     pinned-арена `:2267`, CUDA graph `:4226`; LFU-ранг — `src/qwen35/q36_block_stats_adapter.hpp:42`).
++- algorithm_spec: algorithm.json
++- algorithm_diagram: algorithm-flow.mmd
++- code_parts: `engine/src/qwen35/q36_engine.cu` (+44/-19), `engine/src/qwen35/q36_fdec_decode.cuh` (+23/-3),
++  `engine/tests/cuda/fdec_decode_golden.cu` (+36/-7).
++- tests: `nvcc -arch=sm_86 tests/cuda/fdec_decode_golden.cu` → `fdec_decode_golden: 16384 checks, 0 failed`
++  (было 12288; +4096 — по одной fp8-проверке на каждое из 4096 семенных слов, в ней сравниваются обе
++  half-пары, то есть все 4 байта слова); сборка `strata_qwen35` (ninja -j 4) → `Q36_RC=0`.
++  Прогон KAT 32k (якорь `5bdc04e8…` q4_0, `--kv fp8 == q4_0`, `--fdec 1` против `--fdec 0`) и fast/full —
++  ОТЛОЖЕНЫ: идёт сетка W23, GPU занят сервером 8197; до этих прогонов слияние в main не делается.
++- delegation: A+H+N в одном сеансе по разрешению хозяина (independent=false, reviewer=self).
++- risks:
++  - FDEC ведёт себя как отдельный численный путь: при FP8 он обязан сойтись с непотоковым FP8 split-K,
++    иначе якорь greedy разойдётся — это и есть главный гейт после окончания сетки;
++  - `fdec_e4m3_half` читает коды 0x7F/0xFF как +-448..480 (как и `kv_fp8_to_f32`), а движок NaN не пишет;
++  - `nth_element` при равных score может пустить экспертов в ином порядке → выбор слотов отличается от
++    полной сортировки; флаг выключен по умолчанию, включение требует замера качества и скорости;
++  - ветка FP8 компилируется всегда (q36 не гейтится `STRATA_KV_FP8`), поэтому q4_lite-сборка тоже должна
++    собраться без изменения сигнатур существующих ядер.
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/INTEGRATION_REPORT.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/INTEGRATION_REPORT.md
+new file mode 100644
+index 000000000..aeaa7d210
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/INTEGRATION_REPORT.md
+@@ -0,0 +1,6 @@
++# INTEGRATION_REPORT
++
++- fast_32k_dynamics:
++- full_160k_dynamics:
++- full_200k_dynamics:
++- verdict: INTEGRATION_APPROVED | ARCHIVED
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff
+new file mode 100644
+index 000000000..5ea77fe4b
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff
+@@ -0,0 +1,355 @@
++diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
++index f799029be..e5ae58ae6 100644
++--- a/engine/src/qwen35/q36_engine.cu
+++++ b/engine/src/qwen35/q36_engine.cu
++@@ -280,6 +280,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
++ /// KV cache quantization: fp32 or a 32-value block format (see kv_block_bytes).
++ enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51, KV_FP8 = 58 };   // KV_FP8: E4M3 codes (kv_fp8.hpp), 34-byte block like q8_0
++ static_assert(KV_Q4 == kFdecQ4Type, "the FDEC header spells the q4 KV type value");
+++static_assert(KV_FP8 == kFdecFp8Type, "the FDEC header spells the fp8 KV type value");
++ 
++ struct RowSel {
++     const int32_t* cell = nullptr;   // device [T]
++@@ -548,8 +549,9 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
++ 
++ 
++ // ---- A14 этап 2: decode-attention на тензорных ядрах (FDEC), порт 4gbVramStrata fattn.cu ----
++-// KV_Q8/KV_Q4 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
++-// q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа; 32 строки скретча.
+++// KV_Q8/KV_Q4/KV_FP8 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
+++// fp8: 8 x 32 байт E4M3, q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа;
+++// 32 строки скретча.
++ constexpr int kFdecSplit = 1024;
++ constexpr int kFdecTile = 64;
++ constexpr int kFdecWarps = 4;
++@@ -572,13 +574,15 @@ __device__ __forceinline__ void fdec_mma(float* c, const uint32_t* a, uint32_t b
++ }
++ 
++ // part: [split][kv_head][kFdecRows][HD]; ml: max и сумма на строку (2 * idx); TD — тип KV (KV_Q8 рядовые коды,
++-// KV_Q4 нибблы; у обоих служебная часть строки 16 Б из 8 fp16 масштабов)
+++// KV_Q4 нибблы, KV_FP8 коды E4M3; у Q8/FP8 служебная часть строки 16 Б из 8 fp16 масштабов и те же отступы кодов,
+++// у FP8 меняется только распаковка байта: знак+экспонента вместо вычитания 128)
++ template <int MT, int Group, int TD = KV_Q8>
++ __global__ void __launch_bounds__(kFdecWarps * 32)
++ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const uint8_t* __restrict__ vc,
++             long long pos, int first, int tokens, int n_head, int kv_heads, int ctx, float scale,
++             float* __restrict__ part, float* __restrict__ ml) {
++     constexpr int kD = 256, Q = MT * 16, QS = kD + 8, PS = kFdecTile + 8;
+++    constexpr bool kQ8Like = (TD == KV_Q8 || TD == KV_FP8);   // 32 code bytes per block, two words per lane slice
++     __shared__ __align__(16) half Qs[Q * QS];
++     __shared__ __align__(16) half Ps[Q * PS];
++     __shared__ float red[2][kFdecWarps][Q];
++@@ -610,7 +614,8 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
++         uint4 ksc[2][2] = {};
++         uint32_t vx[4][4][2];
++         uint16_t vsc[4][4] = {};
++-        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : 0x80808080u;
+++        // padding code for a key past the window: q4 nibble 8, q8 the 0x80 bias (both read as zero), fp8 the E4M3 zero
+++        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : (TD == KV_FP8 ? 0x00000000u : 0x80808080u);
++ #pragma unroll
++         for (int nt = 0; nt < 2; ++nt) {
++             const long long key = tb + 16 * w + 8 * nt + g8;
++@@ -619,9 +624,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
++                 if (key > last) {
++                     kx[nt][b][0] = kx[nt][b][1] = neutral;
++                 } else {
++-                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 32 * b + 8 * t : 16 * b + 4 * t);
+++                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (kQ8Like ? 32 * b + 8 * t : 16 * b + 4 * t);
++                     kx[nt][b][0] = *reinterpret_cast<const uint32_t*>(src);
++-                    kx[nt][b][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+++                    kx[nt][b][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                 }
++             }
++ #pragma unroll
++@@ -638,9 +643,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
++                 if (key > last) {
++                     vx[kk][i][0] = vx[kk][i][1] = neutral;
++                 } else {
++-                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
+++                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (kQ8Like ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
++                     vx[kk][i][0] = *reinterpret_cast<const uint32_t*>(src);
++-                    vx[kk][i][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+++                    vx[kk][i][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                 }
++                 if (key <= last) vsc[kk][i] = __half_as_ushort(((const __half*) (vg + (size_t) key * rowb))[vblk]);
++             }
++@@ -663,11 +668,13 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
++ #pragma unroll
++                 for (int nt = 0; nt < 2; ++nt) {
++                     uint32_t pc;
++-                    if (TD == KV_Q8) {
++-                        pc = kx[nt][b][h] ^ 0x80808080u;
++-                    } else {
+++                    if (TD == KV_Q4) {
++                         const uint32_t hw = h ? (kx[nt][b][0] >> 16) : (kx[nt][b][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
++                         pc = __byte_perm(hw & 0x0F0F0F0Fu, (hw >> 4) & 0x0F0F0F0Fu, 0x5140);
+++                    } else if (TD == KV_Q8) {
+++                        pc = kx[nt][b][h] ^ 0x80808080u;   // the stored int8 becomes the biased byte the unpacker wants
+++                    } else {
+++                        pc = kx[nt][b][h];   // fp8: the E4M3 byte IS the code, fdec_fp8_pair converts the fields
++                     }
++                     bk[nt][0] = fdec_code_pair(pc, TD, 0x4140);
++                     bk[nt][1] = fdec_code_pair(pc, TD, 0x4342);
++@@ -774,6 +781,11 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
++                     x1 = vx[kk][1][wd] ^ 0x80808080u;
++                     x2 = vx[kk][2][wd] ^ 0x80808080u;
++                     x3 = vx[kk][3][wd] ^ 0x80808080u;
+++                } else if (TD == KV_FP8) {
+++                    x0 = vx[kk][0][wd];
+++                    x1 = vx[kk][1][wd];
+++                    x2 = vx[kk][2][wd];
+++                    x3 = vx[kk][3][wd];
++                 } else {
++                     const uint32_t hw0 = wd ? (vx[kk][0][0] >> 16) : (vx[kk][0][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
++                     const uint32_t hw1 = wd ? (vx[kk][1][0] >> 16) : (vx[kk][1][0] & 0xFFFFu);
++@@ -1785,7 +1797,7 @@ struct Engine {
++     // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant);
++     // 7 = 4x32 lo is reached only through STRATA_Q36_F16LO=1, never through the knob (range 0..6)
++     int fa_tile = 0;
++-    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8); --fdec / STRATA_Q36_FDEC
+++    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8/KV_Q4/KV_FP8); --fdec / STRATA_Q36_FDEC
++     // STRATA_Q36_FA_CHECK: rerun the cuBLAS branch on the FA layer and print per-head max abs / cos
++     bool fa_check = false;
++     // STRATA_Q36_FA_PROF: per-phase clock64 totals of the FA kernel (layers 0 and last, whole prompt)
++@@ -2258,9 +2270,9 @@ struct Engine {
++         else for (const std::string& l : knob_lines) std::fprintf(stderr, "strata-q36: %s\n", l.c_str());
++         // the knob line above prints the VALUE; this one says whether the FDEC route is actually armed
++         if (fdec != 0) {
++-            if (kv_type == KV_Q8 || kv_type == KV_Q4)
+++            if (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8)
++                 std::fprintf(stderr, "strata-q36: fdec armed: decode (T <= 4) on KV_%s, split-K above (rows mode bypasses it)\n",
++-                             kv_type == KV_Q8 ? "Q8" : "Q4");
+++                             kv_type == KV_Q8 ? "Q8" : (kv_type == KV_Q4 ? "Q4" : "FP8"));
++             else
++                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
++                              (int) kv_type);
++@@ -3148,9 +3160,9 @@ struct Engine {
++                         }
++                 }
++                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
++-            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4) && T <= 4 && fdec != 0) {
++-                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8
++-                // и KV_Q4. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
+++            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8) && T <= 4 && fdec != 0) {
+++                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8,
+++                // KV_Q4 и KV_FP8. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
++                 const float fdec_scale = 1.0f / sqrtf((float) HD);
++                 for (int t0 = 0; t0 < T; t0 += 4) {
++                     const int nt_ = std::min(4, T - t0);
++@@ -3159,6 +3171,9 @@ struct Engine {
++                     if (kv_type == KV_Q8)
++                         k_fdec_part<2, 8, KV_Q8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
++                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+++                    else if (kv_type == KV_FP8)
+++                        k_fdec_part<2, 8, KV_FP8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+++                            q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
++                     else
++                         k_fdec_part<2, 8, KV_Q4><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
++                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
++@@ -4098,6 +4113,10 @@ struct Engine {
++     /// over all layers, between forwards (the copies are on the engine's stream).
++     void rebalance(int max_swaps) {
++         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
+++        // the eviction prefix only: nth_element + sort of S instead of sorting all experts (O(E + S log S) against
+++        // O(E log E)).  Off by default: equal scores may reach the prefix in another order, and a tie decides which
+++        // expert takes the slot, so the swaps a run makes can differ from the full sort.
+++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
++         if (!m->hybrid || off || warming) return;
++         const int64_t ne = m->g.n_expert;
++         if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
++@@ -4112,7 +4131,13 @@ struct Engine {
++             if (S <= 0 || S >= ne) continue;
++             std::vector<int> order((size_t) ne);
++             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
++-            std::sort(order.begin(), order.end(), [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; });
+++            const auto hotter = [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; };
+++            if (partial) {   // S < ne here, so the nth_element position is always inside the range
+++                std::nth_element(order.begin(), order.begin() + S, order.end(), hotter);
+++                std::sort(order.begin(), order.begin() + S, hotter);
+++            } else {
+++                std::sort(order.begin(), order.end(), hotter);
+++            }
++             // residents outside the top S, lowest score first: the slots to give away
++             std::vector<int> victims;
++             for (int s = 0; s < S; ++s) victims.push_back(s);
++@@ -5826,7 +5851,7 @@ int strata::qwen35::run(int argc, char** argv) {
++         else if (a == "--super-chunk") cli_super_chunk = std::atoi(next().c_str());   // N prompt chunks in one pass (see super_n)
++         else if (a == "--fa") { const std::string v = next(); cli_fa_layer = v == "all" ? -2 : std::atoi(v.c_str()); }
++         else if (a == "--fa-tile") cli_fa_tile = std::atoi(next().c_str());   // 0: 4x32, 1: 8x32, 2: 4x64, 3: 8x64, 4: 16x32, 5: 4x16, 6: 8x16
++-        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8)
+++        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8/Q4/FP8)
++         else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
++         else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
++         else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
++@@ -5937,6 +5962,9 @@ int strata::qwen35::run(int argc, char** argv) {
++     E.cli_fa_tile = cli_fa_tile;
++     E.cli_pinned_layers = cli_pinned_layers;
++     E.cli_read_windows = cli_read_windows;
+++    // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
+++    // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
+++    E.cli_fdec = cli_fdec;
++     if (chunk == 0) {
++         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
++         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
++diff --git a/engine/src/qwen35/q36_fdec_decode.cuh b/engine/src/qwen35/q36_fdec_decode.cuh
++index 0ece0121e..67a9f36b7 100644
++--- a/engine/src/qwen35/q36_fdec_decode.cuh
+++++ b/engine/src/qwen35/q36_fdec_decode.cuh
++@@ -4,12 +4,16 @@
++ // KV_Q8: one byte per key, signed (the caller removes the 0x80 bias before calling).  KV_Q4: one nibble per key,
++ // value n - 8.  Both use the mantissa trick: a half 0x6400|n reads as 1024 + n (representable exactly up to 2048),
++ // so HSUB2 by 1032 gives n - 8 and by 1152 gives (byte - 128) for the biased q8 codes.
+++// KV_FP8: one E4M3 byte per key (the q36 FP8 pools, kv_fp8.hpp).  No bias and no mantissa trick: the code IS the
+++// float, so the unpacker converts the exponent/mantissa fields.  Ada (sm_890) has a hardware cvt; on sm_86 and
+++// earlier the fields are shifted by hand, which is the same arithmetic kv_fp8_to_f32 does.
++ #pragma once
++ #include <cuda_fp16.h>
++ #include <cstdint>
++ 
++-// the q4_0 KV type value (engine's KvType enum: KV_Q4 = 4); the header stays free of the engine's enum
+++// the q4_0 / fp8 KV type values (engine's KvType enum: KV_Q4 = 4, KV_FP8 = 58); the header stays free of the enum
++ constexpr int kFdecQ4Type = 4;
+++constexpr int kFdecFp8Type = 58;
++ 
++ // q8: four biased bytes -> half2 (b0 - 128, b1 - 128) for the byte pair the selector names (0x4140: bytes 0,1)
++ __device__ __forceinline__ uint32_t fdec_i8pair(uint32_t w, uint32_t sel) {
++@@ -25,13 +29,29 @@ __device__ __forceinline__ uint32_t fdec_nib_pair(uint32_t x, uint32_t sel) {
++     return *reinterpret_cast<uint32_t*>(&v);
++ }
++ 
+++// one E4M3 byte -> the half BIT PATTERN of its value (FP16 holds every E4M3 number exactly, so no rounding and no
+++// dependence on the sm_890 hardware cvt: this is the field arithmetic of kv_fp8_to_f32 in kv_fp8.hpp)
+++__device__ __forceinline__ uint32_t fdec_e4m3_half(uint32_t b) {
+++    const uint32_t mag = b & 0x7Fu, sgn = (b & 0x80u) << 8;
+++    if (mag >= 8u) return sgn | ((mag << 7) + 0x2000u);   // normal: exponent (mag>>3) + 8, mantissa (mag&7) << 7
+++    const half h = __float2half_rn((float) mag * (1.0f / 512.0f));   // subnormal: mag * 2^-9, 0 <= mag < 8
+++    return sgn | (uint32_t) __half_as_ushort(h);
+++}
+++
+++// fp8: four E4M3 bytes -> half2 (v(b_i), v(b_j)) for the same byte pairs the q8/q4 selectors name
+++__device__ __forceinline__ uint32_t fdec_fp8_pair(uint32_t x, uint32_t sel) {
+++    const uint32_t p = __byte_perm(x, 0u, sel);   // byte i lands in bits 0..7, byte j in bits 16..23
+++    return fdec_e4m3_half(p & 0xFFu) | (fdec_e4m3_half((p >> 16) & 0xFFu) << 16);
+++}
+++
++ __device__ __forceinline__ uint32_t fdec_mul2(uint32_t x, half2 s) {
++     half2 h = __hmul2(*reinterpret_cast<half2*>(&x), s);
++     return *reinterpret_cast<uint32_t*>(&h);
++ }
++ 
++ // one 4-code unit -> a half2 code pair: q8 codes are bytes (the 0x80 bias removed by the caller), q4 codes are
++-// nibbles widened to bytes by the caller (__byte_perm with 0x5140)
+++// nibbles widened to bytes by the caller (__byte_perm with 0x5140), fp8 codes are E4M3 bytes taken as they are
++ __device__ __forceinline__ uint32_t fdec_code_pair(uint32_t x, int td, uint32_t sel) {
++-    return td == kFdecQ4Type ? fdec_nib_pair(x, sel) : fdec_i8pair(x, sel);
+++    if (td == kFdecQ4Type) return fdec_nib_pair(x, sel);
+++    return td == kFdecFp8Type ? fdec_fp8_pair(x, sel) : fdec_i8pair(x, sel);
++ }
++diff --git a/engine/tests/cuda/fdec_decode_golden.cu b/engine/tests/cuda/fdec_decode_golden.cu
++index d974dad82..40e37e5da 100644
++--- a/engine/tests/cuda/fdec_decode_golden.cu
+++++ b/engine/tests/cuda/fdec_decode_golden.cu
++@@ -1,15 +1,17 @@
++ // tests/cuda/fdec_decode_golden.cu - the FDEC decode's code unpackers (src/qwen35/q36_fdec_decode.cuh) against a host
++ // oracle, bit for bit.  What it pins: the byte selectors, the 0x80 bias removal (q8) and the n - 8 nibble offset (q4)
++ // that the row-split KV layout depends on; a wrong selector or offset is exactly the defect that once shipped
++-// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).
+++// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).  The fp8 half pins the E4M3 field decode: the
+++// exponent/mantissa shift, the subnormal range and the sign bit.
++ //
++ // How: seeded words (splitmix64) go through the device unpackers; the host computes the same half2 pairs from the
++-// definition (a byte is int8, a nibble is n - 8) and the half BIT PATTERNS must match.  No golden file: the oracle is
++-// arithmetic, so the test carries no state that can rot.
+++// definition (a byte is int8, a nibble is n - 8, an fp8 byte is the E4M3 number it spells) and the half BIT PATTERNS
+++// must match.  No golden file: the oracle is arithmetic, so the test carries no state that can rot.
++ //
++ //   fdec_decode_golden      check (exit 1 on a mismatch, 77 without a card)
++ #include "q36_fdec_decode.cuh"
++ 
+++#include <cmath>
++ #include <cstdio>
++ #include <cstdlib>
++ #include <cstring>
++@@ -18,13 +20,15 @@
++ namespace {
++ 
++ __global__ void unpack_probe(const uint32_t* __restrict__ words, uint32_t* __restrict__ out_q8,
++-                             uint32_t* __restrict__ out_q4, int n) {
+++                             uint32_t* __restrict__ out_q4, uint32_t* __restrict__ out_f8, int n) {
++     const int i = blockIdx.x * blockDim.x + threadIdx.x;
++     if (i >= n) return;
++     const uint32_t w = words[i];
++     const uint32_t p8 = w ^ 0x80808080u;
++     out_q8[2 * i + 0] = fdec_i8pair(p8, 0x4140);
++     out_q8[2 * i + 1] = fdec_i8pair(p8, 0x4342);
+++    out_f8[2 * i + 0] = fdec_code_pair(w, kFdecFp8Type, 0x4140);   // the fp8 codes need no bias removed
+++    out_f8[2 * i + 1] = fdec_code_pair(w, kFdecFp8Type, 0x4342);
++     const uint32_t lo = w & 0x0F0F0F0Fu, hi = (w >> 4) & 0x0F0F0F0Fu;
++     const uint32_t pc = __byte_perm(lo, hi, 0x5140);          // n0..n3 one per byte (low nibble first)
++     out_q4[2 * i + 0] = fdec_nib_pair(pc, 0x4140);
++@@ -47,6 +51,15 @@ uint32_t half_bits_from_float(float f) {
++     return (uint32_t) __half_as_ushort(h);
++ }
++ 
+++// the E4M3 value of a code byte, from the format definition (sign * (1 + m/8) * 2^(e-7), e = 0 -> m * 2^-9).
+++// Codes 0x7F / 0xFF are NaN in E4M3 and are never written; read as fields they spell +-480, which is what the
+++// unpacker yields too, so the seeded words need no special case.
+++float e4m3_to_float(uint32_t b) {
+++    const uint32_t mag = b & 0x7Fu, e = mag >> 3, m = mag & 7u;
+++    const float v = e ? (float) (8u + m) / 8.0f * std::ldexp(1.0f, (int) e - 7) : (float) mag * (1.0f / 512.0f);
+++    return (b & 0x80u) ? -v : v;
+++}
+++
++ }  // namespace
++ 
++ int main() {
++@@ -59,23 +72,26 @@ int main() {
++     uint32_t* words = (uint32_t*) std::malloc(sizeof(uint32_t) * N);
++     uint32_t* q8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
++     uint32_t* q4 = (uint32_t*) std::malloc(sizeof(uint32_t) * 4 * N);
+++    uint32_t* f8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
++     uint64_t seed = 0x5EEDF0DEC0DEull;
++     for (int i = 0; i < N; ++i) words[i] = (uint32_t) splitmix64(seed);
++-    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr;
+++    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr, *df8 = nullptr;
++     if (cudaMalloc(&dw, sizeof(uint32_t) * N) != cudaSuccess ||
++         cudaMalloc(&d8, sizeof(uint32_t) * 2 * N) != cudaSuccess ||
++-        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess) {
+++        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess ||
+++        cudaMalloc(&df8, sizeof(uint32_t) * 2 * N) != cudaSuccess) {
++         std::printf("fdec_decode_golden: cudaMalloc failed\n");
++         return 1;
++     }
++     cudaMemcpy(dw, words, sizeof(uint32_t) * N, cudaMemcpyHostToDevice);
++-    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, N);
+++    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, df8, N);
++     if (cudaDeviceSynchronize() != cudaSuccess) {
++         std::printf("fdec_decode_golden: kernel failed: %s\n", cudaGetErrorString(cudaGetLastError()));
++         return 1;
++     }
++     cudaMemcpy(q8, d8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
++     cudaMemcpy(q4, d4, sizeof(uint32_t) * 4 * N, cudaMemcpyDeviceToHost);
+++    cudaMemcpy(f8, df8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
++ 
++     int bad = 0, checks = 0;
++     for (int i = 0; i < N; ++i) {
++@@ -93,6 +109,19 @@ int main() {
++                             e2 << 16 | e3, e0 << 16 | e1);
++             ++bad;
++         }
+++        // fp8: the same four bytes read as E4M3 numbers - no bias, no nibbles, the fields carry the value
+++        const uint32_t h0 = half_bits_from_float(e4m3_to_float(w & 0xFFu));
+++        const uint32_t h1 = half_bits_from_float(e4m3_to_float((w >> 8) & 0xFFu));
+++        const uint32_t h2 = half_bits_from_float(e4m3_to_float((w >> 16) & 0xFFu));
+++        const uint32_t h3 = half_bits_from_float(e4m3_to_float((w >> 24) & 0xFFu));
+++        const uint32_t j0 = f8[2 * i + 0], j1 = f8[2 * i + 1];
+++        ++checks;
+++        if ((j0 & 0xFFFFu) != h0 || (j0 >> 16) != h1 || (j1 & 0xFFFFu) != h2 || (j1 >> 16) != h3) {
+++            if (bad < 5)
+++                std::printf("fp8 mismatch word %d: w=%08x got %04x %04x %04x %04x want %04x %04x %04x %04x\n", i, w,
+++                            j0 & 0xFFFFu, j0 >> 16, j1 & 0xFFFFu, j1 >> 16, h0, h1, h2, h3);
+++            ++bad;
+++        }
++         // q4: nibbles in code order (low nibble of byte 0 first); first half: bytes 0,1; second: bytes 2,3
++         for (int half_i = 0; half_i < 2; ++half_i) {
++             const uint32_t src = w >> (16 * half_i);
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md
+new file mode 100644
+index 000000000..53d8542df
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md
+@@ -0,0 +1,58 @@
++# REVIEW_REPORT W18-Q35ALLPORTS-2026-12-25
++
++- reviewer: self (independent=false, owner-approved: A+H+N в одном сеансе)
++- scope: `engine/src/qwen35/q36_fdec_decode.cuh`, `engine/src/qwen35/q36_engine.cu`,
++  `engine/tests/cuda/fdec_decode_golden.cu` (PATCH.diff, 355 строк).
++
++## Проверено
++
++1. **Распаковщик E4M3.** `fdec_e4m3_half` сверен с определением формата на всех 256 кодах
++   косвенно: golden-тест прогоняет 4096 семенных слов = 16384 байта кода, то есть все поля
++   `mag` 0..127 и оба знака; сверка идёт по битам half, эталон — независимая хост-формула
++   `e4m3_to_float` (ldexp + `(8+m)/8`), не разделяющая код с устройством. Результат:
++   `fdec_decode_golden: 16384 checks, 0 failed`. Субнормальный диапазон (`mag < 8`) и нули
++   (`0x00` → +0, `0x80` → -0) покрыты теми же словами.
++2. **Укладка.** FP8 в q36 использует `kv_head_bytes = 16`, `kv_code_step = 32`
++   (`q36_engine.cu:316`, `:326`) — то есть байтовые отступы, второе слово кода и индексы
++   масштабов (`ksc` = `uint4` из 8 fp16 в начале строки, `vsc[vblk]`) совпадают с Q8 без
++   оговорок; `kQ8Like` покрывает ровно эти три места (`:585`, `:627`, `:646`).
++3. **Нейтральный код.** Для FP8 взят `0x00000000`: `kv_fp8_to_f32(0) == 0`, а `kv_store<KV_FP8>`
++   пишет 0 при `d == 0` (`:377`) — то есть паддинг за окном даёт нулевой вклад в `mma`, как и
++   `0x80808080` после съёма смещения у Q8. Ошибка здесь проявилась бы как завышенный softmax на
++   неполном тайле — golden-тест её не ловит, ловит только `STRATA_Q36_FDEC_CHECK` на GPU.
++4. **Регрессия по существующим форматам.** Ветки Q8 и Q4 не изменены по смыслу: `pc` и `x0..x3`
++   переписаны как `Q4 → нибблы`, `Q8 → XOR`, `FP8 → как есть`, порядок ветки Q8 относительно
++   прежнего `else` сохранён; `neutral` для Q4/Q8 дал те же константы; dispatch оставил
++   `k_fdec_part<2, 8, KV_Q8>` / `<2, 8, KV_Q4>` без изменений аргументов.
++5. **Сложность.** `rebalance`: прежний путь — `std::sort` по всем `ne` экспертам (O(E log E));
++   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
++   (O(E + S log S)); `S < ne` обеспечено `if (S <= 0 || S >= ne) continue;` (`:4131`), так что
++   итератор `order.begin() + S` легален. Дефолт — прежняя сортировка.
++6. **Мост флага (правка `89392aa2d`).** `E.cli_fdec = cli_fdec;` (`:5965`) добавлен в тот же блок, где
++   стоят остальные пять рычагов, и тип совпадает (`int cli_fdec` `:5802` против `Engine::cli_fdec` `:1878`,
++   оба — sentinel-семантика `kKnobUnset`).  Побочные эффекты проверены чтением `knob()` (`:1888-1909`):
++   при cli-значении env игнорируется с печатью `%s is given, %s=%s is ignored`, вне диапазона — кламп
++   с печатью, и только `value != def` попадает в баннер, поэтому дефолтный прогон (`--fdec` не задан)
++   остаётся `knobs: defaults held` без изменений.  Без правки G4 был бы ложноположительным: обе ветки
++   сравнения шли по split-K.
++
++## Не проверено (остаток, закрытие после сетки W23)
++
++- Численная эквивалентность маршрута: `--fdec 1 --kv fp8` против `--fdec 0 --kv fp8`
++  (`STRATA_Q36_FDEC_CHECK` даёт max_abs/cos на слой) и якорь greedy KAT 32k — прогоны запрещены,
++  GPU занят сервером 8197. Без этого слияние в main не делается.  Равенство id засчитывается только при
++  найденном маркере `fdec armed: … on KV_FP8`: до правки моста флаг не вооружал маршрут, и ровность
++  означала бы повторение одного пути.
++- Производительность FDEC-FP8 против split-K: распаковщик FP8 дороже mantissa-trick
++  (сдвиг + сложение + выбор ветки на байт против `hsub2`), поэтому выигрыш не presumed.
++- Сборка HIP/SYCL/Metal: `q36_engine.cu` CUDA-only (цель `strata_qwen35` строится при
++  `STRATA_ENABLE_CUDA`), других бэкендов правка не касается — проверено чтением
++  `cmake/strata_gpu_engine.cmake:819`, не компилятором.
++- `metrics.template.json` не заполнен: fast 32k ≥3 и full 160k/200k отложены, переход G4
++  требует `validate_fast_metrics` — до прогонов задача остаётся на G3.
++
++## Вердикт
++
++Патч принимает G3 (код + диаграмма алгоритма + DOC_IMPL, гейт сборки RC=0 подтверждается логом),
++G4/G5 и MERGE — заблокированы запрещёнными сейчас прогонами. Замечаний, требующих переделки, нет;
++из обязательных — только подтверждение битов на GPU после окончания W23.
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md
+new file mode 100644
+index 000000000..32ac94bee
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md
+@@ -0,0 +1,41 @@
++# TASK_IDEA W18-Q35ALLPORTS-2026-12-25
++
++- goal: закрыть пробел порта фич из qwen4/nemotron в движок qwen35moe (`strata_qwen35`,
++  `src/qwen35/q36_engine.cu`): после пофайлового инвентаря завести в q36 то, чего в нём нет
++  и что к нему применимо, не ломая биты уже проверенных форматов KV.
++- idea_algorithm: три шага.
++  1. Инвентарь (готов: `_work_with_llm/glm/2026-12-25_session/w18-q35-ports/INVENTORY.md`) —
++     для каждого пункта плана W18 найти в q36 его собственный аналог и пометить
++     «есть / нет / неприменимо». Итог: serve-батч, MTP, pinned-арена, перенос слотов при
++     resize, LFU-ранг слотов, expert-cache, CUDA graph, профиль — у q36 уже свои;
++     KV-resident, `pools_of`, ADAPT_FETCH, KV-spill привязаны к QSA/ExpertDispatch qwen4
++     и в q36 не переносятся (другая модель пулов).
++  2. Единственный отсутствующий и применимый маршрут — **FDEC decode-attention для FP8 KV**
++     (`--kv fp8`, формат E4M3, тип `KV_FP8 = 58`): шаблон `k_fdec_part<MT, Group, TD>`
++     знает только `KV_Q8` и `KV_Q4`, а arming и dispatch (`q36_engine.cu:2261`, `:3151`,
++     `:3163`) пропускают только эти два. FP8-блок лежит так же, как q8_0 (34 Б: 16 Б
++     служебной части + 32 кода, масштаб FP16 на 32 значения), поэтому меняется только
++     распаковщик кода: байт E4M3 → half вместо `byte ^ 0x80`.
++  3. Проверка оптимальности алгоритмов в трассе FDEC/MoE: `rebalance()`
++     (`q36_engine.cu:4099`) на каждый слой сортирует все экспертов полным `std::sort`
++     (O(E log E)), хотя нужны только S лучших жертв → `nth_element` + сортировка хвоста
++     (O(E + S log S)); правка под env-гейтом, поведение по умолчанию не меняется.
++- idea_diagram: idea-flow.mmd
++- constraints:
++  - прогоны на эффективность и качество **запрещены**, пока заполняется сетка W23
++    (GPU занят сервером 8197); разрешены сборки и хост-тесты, не трогающие GPU-стенд;
++  - смещение кодов FP8 — не `32*b + 8*t`, а то же, что у Q8 (блок q8_0-формы), но
++    байты кода начинаются со смещения 2 (масштаб FP16 впереди), а не 0: сверить с
++    `kv_fp8.hpp` и с укладкой пула в q36 до правки;
++  - `kv_fp8_to_f32` на `__CUDA_ARCH__ < 890` (наш sm_86) делает программную конверсию —
++    FDEC обязан дать тот же результат, что и построчный путь, бит-в-бит по logit-якорю;
++  - код только для сборок с `STRATA_KV_FP8`; в `q4_lite`-сборке макросы пусты — маршрут
++    не должен менять текст существующих параметрных списков;
++  - workflow-гейты обязательны; коммиты только ролью A; push и слияние в main — только
++    после успешного прогона на эффективность (отложено до конца сетки) и по слову хозяина.
++- expected_effect:
++  - `--fdec 1 --kv fp8` перестаёт печатать «fdec is set but KV_58 has no FDEC route» и
++     ведёт decode-attention через тензорные ядра: на длинном окне decode растёт, при том
++     что Quality-биты FP8 совпадают с непотоковым FP8-путём;
++  - `rebalance` под env-гейтом сокращает хост-время перераспределения слотов с
++     O(E log E) до O(E + S log S) без изменения выбора жертв при одинаковых score.
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md
+new file mode 100644
+index 000000000..524b3a912
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md
+@@ -0,0 +1,4 @@
++# UPSTREAM_PR_CHECK
++
++- requirements_checked:
++- result: pass | fail
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd
+new file mode 100644
+index 000000000..a17b05569
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd
+@@ -0,0 +1,17 @@
++flowchart TD
++  start(["--fdec 1 --kv fp8: kv_of → KV_FP8 (58); строка 34 Б = 8 x fp16 d + 32 кода E4M3 (форма q8_0)"])
++  load["k_fdec_part&lt;2,8,KV_FP8&gt;: kQ8Like даёт отступы Q8 (32*b+8*t для K, 64*w+8*g8 для V) и второе слово кода"]
++  unpack["fdec_fp8_pair: byte_perm(x,0,sel) кладёт байт i в 0..7, j в 16..23; fdec_e4m3_half: mag&gt;=8 → (mag&lt;&lt;7)+0x2000, иначе mag*2^-9"]
++  scale["bk = half2(E4M3) * scale: ksc/vsc читают те же 8 fp16 масштабов строки, mma.m16n8k16.row.col без изменений"]
++  neutral["ключ за окном: нейтраль 0x00000000 (код 0 = +0.0); у Q8 0x80808080 после съёма смещения, у Q4 0x88888888 (ниббл 8)"]
++  algo["rebalance (ne=256): nth_element + sort S → 1.02/1.27 мкс против 1.77/2.93 — быстрее, оставлено под env-гейтом"]
++  probe["Мерка опровергла то же для sample(): vocab 248320 → 1223 против 219 мкс (0.18x); паритет до n≈1024 — пробный патч снят"]
++  gates(["Golden 16384 checks, 0 failed; сборка strata_qwen35; прогоны KAT/fast/full отложены — идёт сетка W23"])
++
++  start --> load
++  load --> unpack
++  unpack --> scale
++  scale --> neutral
++  neutral --> gates
++  algo --> probe
++  probe --> gates
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json
+new file mode 100644
+index 000000000..f38c7d0ee
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json
+@@ -0,0 +1,23 @@
++{
++  "taskId": "W18-Q35ALLPORTS-2026-12-25",
++  "title": "Алгоритм FDEC для KV_FP8 в q36: распаковка E4M3 в half2, отступы как у Q8, нейтраль 0, и частичный отбор жертв в rebalance",
++  "nodes": [
++    {"id": "start", "label": "--fdec 1 --kv fp8: kv_of → KV_FP8 (58); строка 34 Б = 8 x fp16 d + 32 кода E4M3 (форма q8_0)", "shape": "start"},
++    {"id": "load", "label": "k_fdec_part<2,8,KV_FP8>: kQ8Like даёт отступы Q8 (32*b+8*t для K, 64*w+8*g8 для V) и второе слово кода"},
++    {"id": "unpack", "label": "fdec_fp8_pair: byte_perm(x,0,sel) кладёт байт i в 0..7, j в 16..23; fdec_e4m3_half: mag>=8 → (mag<<7)+0x2000, иначе mag*2^-9"},
++    {"id": "scale", "label": "bk = half2(E4M3) * scale: ksc/vsc читают те же 8 fp16 масштабов строки, mma.m16n8k16.row.col без изменений"},
++    {"id": "neutral", "label": "ключ за окном: нейтраль 0x00000000 (код 0 = +0.0); у Q8 0x80808080 после съёма смещения, у Q4 0x88888888 (ниббл 8)"},
++    {"id": "algo", "label": "rebalance (ne=256): nth_element + sort S → 1.02/1.27 мкс против 1.77/2.93 — быстрее, оставлено под env-гейтом"},
++    {"id": "probe", "label": "Мерка опровергла то же для sample(): vocab 248320 → 1223 против 219 мкс (0.18x); паритет до n≈1024 — пробный патч снят"},
++    {"id": "gates", "label": "Golden 16384 checks, 0 failed; сборка strata_qwen35; прогоны KAT/fast/full отложены — идёт сетка W23", "shape": "end"}
++  ],
++  "edges": [
++    {"from": "start", "to": "load"},
++    {"from": "load", "to": "unpack"},
++    {"from": "unpack", "to": "scale"},
++    {"from": "scale", "to": "neutral"},
++    {"from": "neutral", "to": "gates"},
++    {"from": "algo", "to": "probe"},
++    {"from": "probe", "to": "gates"}
++  ]
++}
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd
+new file mode 100644
+index 000000000..6afb55a6c
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd
+@@ -0,0 +1,17 @@
++flowchart TD
++  start(["Старт: q36 — KV F32/Q8/Q4/Q5/Q51/FP8; FDEC знает только TD=Q8 и Q4"])
++  inv["Инвентарь: своё есть (serve-батч, MTP, pinned, LFU, expert cache, graph, профиль); неприменимо вне QSA — kv_resident, pools_of, ADAPT_FETCH, KV-spill"]
++  gap["gap: fdec is set but KV_58 has no FDEC route — FP8 не проходит arming :2261 и dispatch :3163"]
++  unpack["Распаковщик E4M3→half2 (q36_fdec_decode.cuh): табличный cvt для sm_86, нейтральный код 0, блок 34 Б как у Q8"]
++  route["Маршрут FP8: neutral :613, отступы :622/:641, K :667, V :773, arming :2261, gate :3151, dispatch :3163"]
++  algo["Оптимальность: rebalance :4099 — std::sort O(E log E) → nth_element + sort хвоста O(E+S log S) под env-гейтом"]
++  gates["Гейты: ninja strata_qwen35 RC=0; fdec_decode_golden с FP8-веткой; speed/quality прогоны отложены — идёт сетка W23"]
++  end(["MERGE — только после прогона на эффективности по завершении W23"])
++
++  start --> inv
++  inv --> gap
++  gap --> unpack
++  unpack --> route
++  route --> algo
++  algo --> gates
++  gates --> end
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json
+new file mode 100644
+index 000000000..21fc30e13
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json
+@@ -0,0 +1,23 @@
++{
++  "taskId": "W18-Q35ALLPORTS-2026-12-25",
++  "title": "W18 Q35-ALLPORTS: остаток порта qwen4/nemotron в qwen35moe (q36) — FDEC для KV_FP8 и сложность rebalance",
++  "nodes": [
++    {"id": "start", "label": "Старт: q36 — KV F32/Q8/Q4/Q5/Q51/FP8; FDEC знает только TD=Q8 и Q4", "shape": "start"},
++    {"id": "inv", "label": "Инвентарь: своё есть (serve-батч, MTP, pinned, LFU, expert cache, graph, профиль); неприменимо вне QSA — kv_resident, pools_of, ADAPT_FETCH, KV-spill"},
++    {"id": "gap", "label": "gap: fdec is set but KV_58 has no FDEC route — FP8 не проходит arming :2261 и dispatch :3163"},
++    {"id": "unpack", "label": "Распаковщик E4M3→half2 (q36_fdec_decode.cuh): табличный cvt для sm_86, нейтральный код 0, блок 34 Б как у Q8"},
++    {"id": "route", "label": "Маршрут FP8: neutral :613, отступы :622/:641, K :667, V :773, arming :2261, gate :3151, dispatch :3163"},
++    {"id": "algo", "label": "Оптимальность: rebalance :4099 — std::sort O(E log E) → nth_element + sort хвоста O(E+S log S) под env-гейтом"},
++    {"id": "gates", "label": "Гейты: ninja strata_qwen35 RC=0; fdec_decode_golden с FP8-веткой; speed/quality прогоны отложены — идёт сетка W23"},
++    {"id": "end", "label": "MERGE — только после прогона на эффективности по завершении W23", "shape": "end"}
++  ],
++  "edges": [
++    {"from": "start", "to": "inv"},
++    {"from": "inv", "to": "gap"},
++    {"from": "gap", "to": "unpack"},
++    {"from": "unpack", "to": "route"},
++    {"from": "route", "to": "algo"},
++    {"from": "algo", "to": "gates"},
++    {"from": "gates", "to": "end"}
++  ]
++}
+diff --git a/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/metrics.template.json b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/metrics.template.json
+new file mode 100644
+index 000000000..db704e620
+--- /dev/null
++++ b/docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/metrics.template.json
+@@ -0,0 +1,32 @@
++{
++  "taskId": "W18-Q35ALLPORTS-2026-12-25",
++  "metrics": {
++    "32k": {
++      "profile": "",
++      "baseline": {
++        "window": "32k",
++        "profile": ""
++      },
++      "runs": [],
++      "decision": "pass"
++    },
++    "160k": {
++      "profile": "",
++      "baseline": {
++        "window": "160k",
++        "profile": ""
++      },
++      "runs": [],
++      "decision": "progress"
++    },
++    "200k": {
++      "profile": "",
++      "baseline": {
++        "window": "200k",
++        "profile": ""
++      },
++      "runs": [],
++      "decision": "progress"
++    }
++  }
++}
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index f799029be..bb15802fb 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -45,6 +45,8 @@
+ #include "q36_divergence_trace.cuh"
+ #include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
+ #include "strata/core/scorer_indexer.hpp"
++#include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
++#include "strata/core/expert_source.hpp"      // detail::host_available_memory: which host limit a refusal ran into
+ #if defined(STRATA_Q36_CPU_POOL)
+ #include "strata/kernels/cpu/native_expert.hpp"
+ #include "strata/kernels/cpu/pool.hpp"
+@@ -280,6 +282,7 @@ __global__ void k_gate_rows(float* sh, const float* gate, int n, int T) {
+ /// KV cache quantization: fp32 or a 32-value block format (see kv_block_bytes).
+ enum KvType { KV_F32 = 0, KV_Q8 = 8, KV_Q4 = 4, KV_Q5 = 5, KV_Q51 = 51, KV_FP8 = 58 };   // KV_FP8: E4M3 codes (kv_fp8.hpp), 34-byte block like q8_0
+ static_assert(KV_Q4 == kFdecQ4Type, "the FDEC header spells the q4 KV type value");
++static_assert(KV_FP8 == kFdecFp8Type, "the FDEC header spells the fp8 KV type value");
+ 
+ struct RowSel {
+     const int32_t* cell = nullptr;   // device [T]
+@@ -548,8 +551,9 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
+ 
+ 
+ // ---- A14 этап 2: decode-attention на тензорных ядрах (FDEC), порт 4gbVramStrata fattn.cu ----
+-// KV_Q8/KV_Q4 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
+-// q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа; 32 строки скретча.
++// KV_Q8/KV_Q4/KV_FP8 в раскладке scale-first (этап 1): строка = 8 fp16 scale (16 Б) + коды блоков (q8: 8 x 32 int8,
++// fp8: 8 x 32 байт E4M3, q4: 8 x 16 Б нибблов). Блок на (сплит из 1024 ключей, kv-голова); 128 потоков = 4 варпа;
++// 32 строки скретча.
+ constexpr int kFdecSplit = 1024;
+ constexpr int kFdecTile = 64;
+ constexpr int kFdecWarps = 4;
+@@ -572,13 +576,15 @@ __device__ __forceinline__ void fdec_mma(float* c, const uint32_t* a, uint32_t b
+ }
+ 
+ // part: [split][kv_head][kFdecRows][HD]; ml: max и сумма на строку (2 * idx); TD — тип KV (KV_Q8 рядовые коды,
+-// KV_Q4 нибблы; у обоих служебная часть строки 16 Б из 8 fp16 масштабов)
++// KV_Q4 нибблы, KV_FP8 коды E4M3; у Q8/FP8 служебная часть строки 16 Б из 8 fp16 масштабов и те же отступы кодов,
++// у FP8 меняется только распаковка байта: знак+экспонента вместо вычитания 128)
+ template <int MT, int Group, int TD = KV_Q8>
+ __global__ void __launch_bounds__(kFdecWarps * 32)
+ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const uint8_t* __restrict__ vc,
+             long long pos, int first, int tokens, int n_head, int kv_heads, int ctx, float scale,
+             float* __restrict__ part, float* __restrict__ ml) {
+     constexpr int kD = 256, Q = MT * 16, QS = kD + 8, PS = kFdecTile + 8;
++    constexpr bool kQ8Like = (TD == KV_Q8 || TD == KV_FP8);   // 32 code bytes per block, two words per lane slice
+     __shared__ __align__(16) half Qs[Q * QS];
+     __shared__ __align__(16) half Ps[Q * PS];
+     __shared__ float red[2][kFdecWarps][Q];
+@@ -610,7 +616,8 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+         uint4 ksc[2][2] = {};
+         uint32_t vx[4][4][2];
+         uint16_t vsc[4][4] = {};
+-        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : 0x80808080u;
++        // padding code for a key past the window: q4 nibble 8, q8 the 0x80 bias (both read as zero), fp8 the E4M3 zero
++        const uint32_t neutral = TD == KV_Q4 ? 0x88888888u : (TD == KV_FP8 ? 0x00000000u : 0x80808080u);
+ #pragma unroll
+         for (int nt = 0; nt < 2; ++nt) {
+             const long long key = tb + 16 * w + 8 * nt + g8;
+@@ -619,9 +626,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                 if (key > last) {
+                     kx[nt][b][0] = kx[nt][b][1] = neutral;
+                 } else {
+-                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 32 * b + 8 * t : 16 * b + 4 * t);
++                    const uint8_t* src = kg + (size_t) key * rowb + 16 + (kQ8Like ? 32 * b + 8 * t : 16 * b + 4 * t);
+                     kx[nt][b][0] = *reinterpret_cast<const uint32_t*>(src);
+-                    kx[nt][b][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                    kx[nt][b][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                 }
+             }
+ #pragma unroll
+@@ -638,9 +645,9 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                 if (key > last) {
+                     vx[kk][i][0] = vx[kk][i][1] = neutral;
+                 } else {
+-                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (TD == KV_Q8 ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
++                    const uint8_t* src = vg + (size_t) key * rowb + 16 + (kQ8Like ? 64 * w + 8 * g8 : 32 * w + 4 * g8);
+                     vx[kk][i][0] = *reinterpret_cast<const uint32_t*>(src);
+-                    vx[kk][i][1] = TD == KV_Q8 ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
++                    vx[kk][i][1] = kQ8Like ? *reinterpret_cast<const uint32_t*>(src + 4) : 0u;
+                 }
+                 if (key <= last) vsc[kk][i] = __half_as_ushort(((const __half*) (vg + (size_t) key * rowb))[vblk]);
+             }
+@@ -663,11 +670,13 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+ #pragma unroll
+                 for (int nt = 0; nt < 2; ++nt) {
+                     uint32_t pc;
+-                    if (TD == KV_Q8) {
+-                        pc = kx[nt][b][h] ^ 0x80808080u;
+-                    } else {
++                    if (TD == KV_Q4) {
+                         const uint32_t hw = h ? (kx[nt][b][0] >> 16) : (kx[nt][b][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
+                         pc = __byte_perm(hw & 0x0F0F0F0Fu, (hw >> 4) & 0x0F0F0F0Fu, 0x5140);
++                    } else if (TD == KV_Q8) {
++                        pc = kx[nt][b][h] ^ 0x80808080u;   // the stored int8 becomes the biased byte the unpacker wants
++                    } else {
++                        pc = kx[nt][b][h];   // fp8: the E4M3 byte IS the code, fdec_fp8_pair converts the fields
+                     }
+                     bk[nt][0] = fdec_code_pair(pc, TD, 0x4140);
+                     bk[nt][1] = fdec_code_pair(pc, TD, 0x4342);
+@@ -774,6 +783,11 @@ k_fdec_part(const float* __restrict__ q, const uint8_t* __restrict__ kc, const u
+                     x1 = vx[kk][1][wd] ^ 0x80808080u;
+                     x2 = vx[kk][2][wd] ^ 0x80808080u;
+                     x3 = vx[kk][3][wd] ^ 0x80808080u;
++                } else if (TD == KV_FP8) {
++                    x0 = vx[kk][0][wd];
++                    x1 = vx[kk][1][wd];
++                    x2 = vx[kk][2][wd];
++                    x3 = vx[kk][3][wd];
+                 } else {
+                     const uint32_t hw0 = wd ? (vx[kk][0][0] >> 16) : (vx[kk][0][0] & 0xFFFFu);   // 2 bytes = 4 nibble codes
+                     const uint32_t hw1 = wd ? (vx[kk][1][0] >> 16) : (vx[kk][1][0] & 0xFFFFu);
+@@ -1785,7 +1799,7 @@ struct Engine {
+     // STRATA_Q36_FA_TILE: 0 = 4x32, 1 = 8x32, 2 = 4x64, 3 = 8x64 (see q36fa::Variant);
+     // 7 = 4x32 lo is reached only through STRATA_Q36_F16LO=1, never through the knob (range 0..6)
+     int fa_tile = 0;
+-    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8); --fdec / STRATA_Q36_FDEC
++    int fdec = 0;   // A14: decode-attention FDEC (KV_Q8/KV_Q4/KV_FP8); --fdec / STRATA_Q36_FDEC
+     // STRATA_Q36_FA_CHECK: rerun the cuBLAS branch on the FA layer and print per-head max abs / cos
+     bool fa_check = false;
+     // STRATA_Q36_FA_PROF: per-phase clock64 totals of the FA kernel (layers 0 and last, whole prompt)
+@@ -2258,9 +2272,9 @@ struct Engine {
+         else for (const std::string& l : knob_lines) std::fprintf(stderr, "strata-q36: %s\n", l.c_str());
+         // the knob line above prints the VALUE; this one says whether the FDEC route is actually armed
+         if (fdec != 0) {
+-            if (kv_type == KV_Q8 || kv_type == KV_Q4)
++            if (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8)
+                 std::fprintf(stderr, "strata-q36: fdec armed: decode (T <= 4) on KV_%s, split-K above (rows mode bypasses it)\n",
+-                             kv_type == KV_Q8 ? "Q8" : "Q4");
++                             kv_type == KV_Q8 ? "Q8" : (kv_type == KV_Q4 ? "Q4" : "FP8"));
+             else
+                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
+                              (int) kv_type);
+@@ -3054,7 +3068,8 @@ struct Engine {
+                 const bool fa_ok = fa_want && q36fa::q36_fa_shape(fa_var, T, HKV, &fa_shape) &&
+                                    q36fa::q36_fa_launch(fa_shape.grid, fa_shape.block, st, q16, k16, v16, att, T, P,
+                                                         (int) p0, H, HKV, HD, ctx, 1.0f / sqrtf((float) HD), fa_var, fa_prof);
+-                if (fa_ok && std::getenv("STRATA_Q36_FA_LOG"))
++                static const bool fa_log = [] { return std::getenv("STRATA_Q36_FA_LOG") != nullptr; }();   // ALGO-AUDIT2 #1
++                if (fa_ok && fa_log)
+                     std::fprintf(stderr, "fa: layer %zu T=%d P=%d p0=%d tile=%d\n", li, T, P, (int) p0, fa_tile);
+                 if (fa_ok && fa_prof_li) {
+                     unsigned long long h[5] = {0, 0, 0, 0, 0};
+@@ -3148,9 +3163,9 @@ struct Engine {
+                         }
+                 }
+                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
+-            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4) && T <= 4 && fdec != 0) {
+-                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8
+-                // и KV_Q4. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
++            } else if (!rows_mode && (kv_type == KV_Q8 || kv_type == KV_Q4 || kv_type == KV_FP8) && T <= 4 && fdec != 0) {
++                // A14 этап 2 (opt-in STRATA_Q36_FDEC=1): decode-attention на тензорных ядрах (FDEC) для KV_Q8,
++                // KV_Q4 и KV_FP8. Сплиты по 1024 ключа, 4 токена x 8 голов на блок; part/ml живут в буферах старого split-K.
+                 const float fdec_scale = 1.0f / sqrtf((float) HD);
+                 for (int t0 = 0; t0 < T; t0 += 4) {
+                     const int nt_ = std::min(4, T - t0);
+@@ -3159,6 +3174,9 @@ struct Engine {
+                     if (kv_type == KV_Q8)
+                         k_fdec_part<2, 8, KV_Q8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
++                    else if (kv_type == KV_FP8)
++                        k_fdec_part<2, 8, KV_FP8><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
++                            q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+                     else
+                         k_fdec_part<2, 8, KV_Q4><<<dim3((unsigned) splits, (unsigned) HKV), kFdecWarps * 32, 0, st>>>(
+                             q, kq[li], vq[li], (long long) p0, t0, nt_, H, HKV, ctx, fdec_scale, pacc, pm);
+@@ -3166,7 +3184,8 @@ struct Engine {
+                                                                                          t0, H, HKV);
+                 }
+                 k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
+-                if (std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr) {
++                static const bool fdec_check = [] { return std::getenv("STRATA_Q36_FDEC_CHECK") != nullptr; }();   // ALGO-AUDIT2 #1
++                if (fdec_check) {
+                     // сверка FDEC с прежним split-K (нужен --fa-check: буфер att_fa выделен): FDEC -> att_fa,
+                     // затем старый путь в att, max_abs/cos на хосте
+                     if (att_fa != nullptr) CK(cudaMemcpyAsync(att_fa, att, (size_t) T * H * HD * 4, cudaMemcpyDeviceToDevice, st));
+@@ -3242,7 +3261,8 @@ struct Engine {
+         const bool one = T == 1;
+         // a decode batch of up to 8 rows takes the router and the shared expert's gate in one product too (rows of 257) when the fused
+         // router follows; the prompt chunks and the checks keep the separate products
+-        const bool ext = one || (fast_k && std::getenv("STRATA_Q36_NO_EXT") == nullptr && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
++        static const bool no_ext = [] { return std::getenv("STRATA_Q36_NO_EXT") != nullptr; }();   // ALGO-AUDIT2 #1: read once, not on every layer of every token
++        const bool ext = one || (fast_k && !no_ext && !verify_k && T <= kGemmT && g.n_expert == 256 && Kp == 8);
+         if (ext) f32mm(L.router_ext, h, logits_r, N, (int) g.n_expert + 1, T);
+         else f32mm(L.router, h, logits_r, N, (int) g.n_expert, T);
+         // the hybrid rows path: a batch of up to hybrid_t rows; when only the MTP block is hybrid, its every batch
+@@ -4049,9 +4069,14 @@ struct Engine {
+         const auto t0 = Clock::now();
+         // the missed entries per expert (up to MAXT tokens per job)
+         jobs.clear();
+-        std::vector<char> quantized((size_t) T, 0);
++        // ALGO-AUDIT2 #2: both scratch buffers were built on every call, that is once per hybrid layer per token.  The
++        // capacities survive between calls, and `open` becomes one vector indexed by the expert id - the same range
++        // H.score and H.slot_of are already indexed by - so an entry costs one int instead of a map node.
++        static thread_local std::vector<char> quantized;
++        static thread_local std::vector<int> open_job;
++        quantized.assign((size_t) T, 0);
++        open_job.assign((size_t) g.n_expert, -1);   // expert -> its job with room
+         int n_miss = 0;
+-        std::map<int, size_t> open;   // expert -> its job with room
+         const bool defer = rows_deferred && li < m->layers.size();
+         if (defer) {
+             if (row_ids.size() < m->layers.size()) row_ids.resize(m->layers.size());
+@@ -4068,14 +4093,14 @@ struct Engine {
+                 C::native_quant_act(H.fmt, h_h + (size_t) t * N, acts + (size_t) t * C::kNativeActBytes);
+                 quantized[(size_t) t] = 1;
+             }
+-            auto it = open.find(x);
+-            if (it == open.end() || jobs[it->second].nt == C::MAXT) {
++            auto& slot = open_job[(size_t) x];
++            if (slot < 0 || jobs[(size_t) slot].nt == C::MAXT) {
+                 C::ExpertJobMulti j;
+                 j.blob = host_expert(L, H, x);
+                 jobs.push_back(j);
+-                it = open.insert_or_assign(x, jobs.size() - 1).first;
++                slot = (int) jobs.size() - 1;
+             }
+-            C::ExpertJobMulti& j = jobs[it->second];
++            C::ExpertJobMulti& j = jobs[(size_t) slot];
+             j.nact[j.nt] = acts + (size_t) t * C::kNativeActBytes;
+             j.out[j.nt] = cpu_out + (size_t) e * N;
+             ++j.nt;
+@@ -4098,6 +4123,10 @@ struct Engine {
+     /// over all layers, between forwards (the copies are on the engine's stream).
+     void rebalance(int max_swaps) {
+         static const bool off = std::getenv("STRATA_Q36_FIXED_SLOTS") != nullptr;   // the slots as placed (tests)
++        // the eviction prefix only: nth_element + sort of S instead of sorting all experts (O(E + S log S) against
++        // O(E log E)).  Off by default: equal scores may reach the prefix in another order, and a tie decides which
++        // expert takes the slot, so the swaps a run makes can differ from the full sort.
++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+         if (!m->hybrid || off || warming) return;
+         const int64_t ne = m->g.n_expert;
+         if (scorer_idx) {   // W6 S3-LEFT: refresh the provider mirror; the eviction sort below consumes the same scores
+@@ -4110,12 +4139,23 @@ struct Engine {
+             const Layer& L = layer_at((int) li);
+             const int S = L.n_slots;
+             if (S <= 0 || S >= ne) continue;
+-            std::vector<int> order((size_t) ne);
++            // ALGO-AUDIT2 #7: both index vectors were rebuilt for every layer of every rebalance; their capacities
++            // are kept between calls and the fills below rewrite every element they use, so the sorts see the same
++            // ranges as before.
++            static thread_local std::vector<int> order;
++            order.resize((size_t) ne);
+             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
+-            std::sort(order.begin(), order.end(), [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; });
++            const auto hotter = [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; };
++            if (partial) {   // S < ne here, so the nth_element position is always inside the range
++                std::nth_element(order.begin(), order.begin() + S, order.end(), hotter);
++                std::sort(order.begin(), order.begin() + S, hotter);
++            } else {
++                std::sort(order.begin(), order.end(), hotter);
++            }
+             // residents outside the top S, lowest score first: the slots to give away
+-            std::vector<int> victims;
+-            for (int s = 0; s < S; ++s) victims.push_back(s);
++            static thread_local std::vector<int> victims;
++            victims.resize((size_t) S);
++            for (int s = 0; s < S; ++s) victims[(size_t) s] = s;
+             std::sort(victims.begin(), victims.end(), [&](int a, int b) {
+                 return H.score[(size_t) H.exp_in_slot[(size_t) a]] < H.score[(size_t) H.exp_in_slot[(size_t) b]];
+             });
+@@ -4824,8 +4864,27 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+     size_t host = 0;
+     for (Layer* L : all)
+         if (!mtp_only || L == &m.mtp) host += L->stride * (size_t) ne + kMmqTail;
+-    int pinned_layers = 0, arena_layers = 0;
++    int pinned_layers = 0, arena_layers = 0, refused_layers = 0;
++    size_t refused_bytes = 0;
+     const int pinned_limit = E.pinned_layers;   // --pinned-layers / STRATA_Q36_PINNED_LAYERS: pin at most N layers (0: all, -1: none)
++    size_t pinned_bytes = 0;
++    // The expert arena pins until the OS refuses, and on Windows that leaves no page-locked memory for the buffers
++    // placed after it.  The shared headroom is taken before the loop and handed back once the arena is placed - the
++    // order qwen4exp uses (program/generate.cpp:11822, :11836, :11838), see core/pin_budget.hpp.
++    strata::core::pin_reserve_take();
++    // One reading of the host, in the words the shared layer uses: on Windows a page-lock runs out of the commit
++    // capacity long before the available RAM looks tight, so the refusal has to say which of the two it was
++    // (core/expert_source.cpp:473).  Called on the first refusal and on the fatal one only.
++    auto host_note = [] {
++        strata::core::detail::HostMemory hm;
++        if (!strata::core::detail::host_available_memory(hm))
++            return std::string("host memory: not readable") + (hm.why ? " (" + std::string(hm.why) + ")" : "");
++        std::string out = "host memory: " + std::to_string(hm.available >> 20) + " MiB available, commit ";
++        out += hm.commit == ~uint64_t{0} ? "not reported" : std::to_string(hm.commit >> 20) + " MiB";
++        if (hm.cgroup_limit != ~uint64_t{0})
++            out += ", cgroup " + std::to_string(hm.cgroup_limit >> 20) + " MiB";
++        return out;
++    };
+     size_t off = 0;
+     const size_t T = (size_t) E.tmax, N = (size_t) g.n_embd, Kp = (size_t) m.top_k;
+     auto alloc_vram = [&](void** p, size_t bytes, const char* what) -> bool {
+@@ -4885,9 +4944,22 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+         const size_t hbytes = L.stride * (size_t) (ram_slots > 0 ? ram_slots : ne) + kMmqTail;
+         ++arena_layers;
+         const bool may_pin = pinned_limit == 0 || (pinned_limit > 0 && pinned_layers < pinned_limit);
+-        if (may_pin && cudaHostAlloc((void**) &L.hblobs, hbytes, cudaHostAllocDefault) == cudaSuccess) ++pinned_layers;
+-        else {
+-            (void) cudaGetLastError();   // one 16 GiB request fails where a layer's few hundred MiB works
++        // guarded: a refusal hands the held headroom back and retries once before the layer falls to pageable memory
++        if (may_pin && strata::core::host_alloc_guarded((void**) &L.hblobs, hbytes, cudaHostAllocDefault) == cudaSuccess) {
++            ++pinned_layers;
++            pinned_bytes += hbytes;
++        } else {
++            // one 16 GiB request fails where a layer's few hundred MiB works - and now says so once, with the host
++            // reading next to it; the layers behind it are counted and reported together after the loop
++            if (may_pin) {
++                ++refused_layers;
++                refused_bytes += hbytes;
++                if (refused_layers == 1)
++                    std::fprintf(stderr, "strata-q36: page-locking %.1f MiB of this layer's experts was refused, it stays "
++                                 "pageable; --pinned-layers / STRATA_Q36_PINNED_LAYERS caps the page-locked layers; %s\n",
++                                 (double) hbytes / (1ull << 20), host_note().c_str());
++            }
++            (void) cudaGetLastError();
+             L.hblobs = (uint8_t*) std::malloc(hbytes);
+             if (!L.hblobs) {
+                 err = "no host memory for a layer's experts (" + std::to_string(hbytes >> 20) + " MiB)";
+@@ -4938,11 +5010,26 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             return false;
+         }
+     }
+-    CK(cudaHostAlloc((void**) &E.h_h, T * N * 4, cudaHostAllocDefault));
+-    CK(cudaHostAlloc((void**) &E.cpu_out, T * Kp * N * 4, cudaHostAllocDefault));
+-    CK(cudaHostAlloc((void**) &E.h_ids, T * Kp * 4, cudaHostAllocDefault));
+-    CK(cudaHostAlloc((void**) &E.h_miss, T * Kp * 4, cudaHostAllocDefault));
+-    CK(cudaHostAlloc((void**) &E.h_cnt, all.size() * (size_t) ne * 4, cudaHostAllocDefault));
++    if (refused_layers > 1)
++        std::fprintf(stderr, "strata-q36: %d layers stayed pageable (%llu MiB in all, the first refusal above)\n",
++                     refused_layers, (unsigned long long) (refused_bytes >> 20));
++    strata::core::pin_note_arena(pinned_bytes);   // the arena is placed: what it page-locked is now known
++    strata::core::pin_reserve_release_soft();
++    // these five the engine cannot run without: guarded, so a refusal first hands the held headroom back, and the
++    // report names the buffer instead of dying inside a CUDA macro
++    auto pin_host = [&](void** p, size_t bytes, const char* what) -> bool {
++        if (strata::core::host_alloc_guarded(p, bytes, cudaHostAllocDefault) == cudaSuccess) return true;
++        (void) cudaGetLastError();
++        err = "no page-locked memory for " + std::string(what) + " (" + std::to_string(bytes >> 20) +
++              " MiB): the pinned headroom is already spent - try --pinned-layers -1 or a shorter --max-context; " +
++              strata::core::pin_exhausted_hint() + "; " + host_note();
++        return false;
++    };
++    if (!pin_host((void**) &E.h_h, T * N * 4, "the routed hidden states")) return false;
++    if (!pin_host((void**) &E.cpu_out, T * Kp * N * 4, "the expert CPU output")) return false;
++    if (!pin_host((void**) &E.h_ids, T * Kp * 4, "the expert id read-back")) return false;
++    if (!pin_host((void**) &E.h_miss, T * Kp * 4, "the expert miss read-back")) return false;
++    if (!pin_host((void**) &E.h_cnt, all.size() * (size_t) ne * 4, "the per-layer expert counts")) return false;
+     if (!alloc_vram((void**) &E.ecpu, T * Kp * N * 4, "expert scratch (E.ecpu)")) return false;
+     if (!alloc_vram((void**) &E.d_miss, T * Kp * 4, "expert misses (E.d_miss)")) return false;
+     E.acts = (uint8_t*) std::malloc(T * C::kNativeActBytes + 64);
+@@ -4959,7 +5046,10 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             CK(cudaEventCreateWithFlags(&E.ev_used[b], cudaEventDisableTiming));
+             CK(cudaEventRecord(E.ev_used[b], E.st));
+             if (cache_limit_on()) {   // 0216-accel D1: the prefetch buffers for the mapped-GGUF mode
+-                if (cudaHostAlloc((void**) &E.mstage[b], max_layer + kMmqTail, cudaHostAllocDefault) != cudaSuccess)
++                // The guard is what keeps the reserved headroom usable here and names the limit when the page-lock is
++                // refused; a missing staging buffer only switches the mapped-GGUF prefetch off, so it stays soft.
++                if (strata::core::host_alloc_guarded((void**) &E.mstage[b], max_layer + kMmqTail,
++                                                     cudaHostAllocDefault) != cudaSuccess)
+                     E.mstage[b] = nullptr;
+                 CK(cudaEventCreateWithFlags(&E.ev_mread[b], cudaEventDisableTiming));
+             }
+@@ -4990,7 +5080,11 @@ int sample(std::vector<float>& lg, const Sampling& s, const std::vector<int32_t>
+     strata::qwen35::apply_penalties(lg, s, hist);
+     if (s.temperature <= 0.f) return (int) (std::max_element(lg.begin(), lg.end()) - lg.begin());
+     const int kk = std::max(1, std::min(s.top_k > 0 ? s.top_k : 64, (int) lg.size()));
+-    std::vector<int> idx(lg.size());
++    // ALGO-AUDIT2 #4: the identity index vector is one int per vocabulary entry (~1 MB at V=248320) and was
++    // allocated and filled for every token.  The capacity is kept between calls, and the fill below rewrites
++    // every element, so partial_sort sees exactly the ids it saw before.
++    static thread_local std::vector<int> idx;
++    idx.resize(lg.size());
+     for (size_t i = 0; i < idx.size(); ++i) idx[i] = (int) i;
+     std::partial_sort(idx.begin(), idx.begin() + kk, idx.end(), [&](int a, int b) { return lg[a] > lg[b]; });
+     idx.resize((size_t) kk);
+@@ -5180,6 +5274,7 @@ struct Serve {
+         poll_control();
+         const int N = (int) E.m->g.n_embd;
+         std::vector<int> act;
++        act.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: the active slots are at most one per session
+         for (int b = 0; b < E.n_sess; ++b)
+             if (slots[(size_t) b].active) act.push_back(b);
+         const int S = (int) act.size();
+@@ -5196,6 +5291,8 @@ struct Serve {
+         // a candidate without a proposal gets its first one from the state its last row left
+         std::vector<Engine::MtpRow> first;
+         std::vector<int> first_of;
++        first.reserve((size_t) S);   // ALGO-AUDIT2 #6: a candidate per active slot at most
++        first_of.reserve((size_t) S);
+         for (int i = 0; i < S; ++i) {
+             Slot& sl = slots[(size_t) act[(size_t) i]];
+             if (cand[(size_t) i] && !sl.draft_ready) {
+@@ -5324,6 +5421,7 @@ struct Serve {
+     /// One token of every active slot, no proposals.
+     void window_plain() {
+         std::vector<Engine::Row> rows;
++        rows.reserve((size_t) E.n_sess);   // ALGO-AUDIT2 #6: at most one row per slot, so the growth is known
+         for (int b = 0; b < E.n_sess; ++b)
+             if (slots[(size_t) b].active) rows.push_back({b, slots[(size_t) b].x});
+         if (rows.empty()) return;
+@@ -5692,6 +5790,11 @@ struct Serve {
+     int run() {
+         if (E.n_sess > 1) std::printf("INFO batch_slots=%d slot_cache=1\n", E.n_sess);
+         if (E.expert_info.experts > 0) std::fputs(strata::qwen35::expert_info_line(E.expert_info).c_str(), stdout);   // #5012
++        // Every page-locked buffer of the engine is placed before this line, so the hard reserve taken at load is
++        // no longer needed: handing it back is the second half of what pin_reserve_take promised (same pairing as
++        // the generate.cpp load path does at READY).
++        strata::core::pin_sim_report("at READY");
++        strata::core::pin_reserve_release_hard();
+         std::printf("READY %d stop\n", E.ctx);
+         std::fflush(stdout);
+         std::thread reader([&] {
+@@ -5826,7 +5929,7 @@ int strata::qwen35::run(int argc, char** argv) {
+         else if (a == "--super-chunk") cli_super_chunk = std::atoi(next().c_str());   // N prompt chunks in one pass (see super_n)
+         else if (a == "--fa") { const std::string v = next(); cli_fa_layer = v == "all" ? -2 : std::atoi(v.c_str()); }
+         else if (a == "--fa-tile") cli_fa_tile = std::atoi(next().c_str());   // 0: 4x32, 1: 8x32, 2: 4x64, 3: 8x64, 4: 16x32, 5: 4x16, 6: 8x16
+-        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8)
++        else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8/Q4/FP8)
+         else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
+         else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
+         else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
+@@ -5937,6 +6040,9 @@ int strata::qwen35::run(int argc, char** argv) {
+     E.cli_fa_tile = cli_fa_tile;
+     E.cli_pinned_layers = cli_pinned_layers;
+     E.cli_read_windows = cli_read_windows;
++    // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
++    // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
++    E.cli_fdec = cli_fdec;
+     if (chunk == 0) {
+         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
+         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
+diff --git a/engine/src/qwen35/q36_fdec_decode.cuh b/engine/src/qwen35/q36_fdec_decode.cuh
+index 0ece0121e..67a9f36b7 100644
+--- a/engine/src/qwen35/q36_fdec_decode.cuh
++++ b/engine/src/qwen35/q36_fdec_decode.cuh
+@@ -4,12 +4,16 @@
+ // KV_Q8: one byte per key, signed (the caller removes the 0x80 bias before calling).  KV_Q4: one nibble per key,
+ // value n - 8.  Both use the mantissa trick: a half 0x6400|n reads as 1024 + n (representable exactly up to 2048),
+ // so HSUB2 by 1032 gives n - 8 and by 1152 gives (byte - 128) for the biased q8 codes.
++// KV_FP8: one E4M3 byte per key (the q36 FP8 pools, kv_fp8.hpp).  No bias and no mantissa trick: the code IS the
++// float, so the unpacker converts the exponent/mantissa fields.  Ada (sm_890) has a hardware cvt; on sm_86 and
++// earlier the fields are shifted by hand, which is the same arithmetic kv_fp8_to_f32 does.
+ #pragma once
+ #include <cuda_fp16.h>
+ #include <cstdint>
+ 
+-// the q4_0 KV type value (engine's KvType enum: KV_Q4 = 4); the header stays free of the engine's enum
++// the q4_0 / fp8 KV type values (engine's KvType enum: KV_Q4 = 4, KV_FP8 = 58); the header stays free of the enum
+ constexpr int kFdecQ4Type = 4;
++constexpr int kFdecFp8Type = 58;
+ 
+ // q8: four biased bytes -> half2 (b0 - 128, b1 - 128) for the byte pair the selector names (0x4140: bytes 0,1)
+ __device__ __forceinline__ uint32_t fdec_i8pair(uint32_t w, uint32_t sel) {
+@@ -25,13 +29,29 @@ __device__ __forceinline__ uint32_t fdec_nib_pair(uint32_t x, uint32_t sel) {
+     return *reinterpret_cast<uint32_t*>(&v);
+ }
+ 
++// one E4M3 byte -> the half BIT PATTERN of its value (FP16 holds every E4M3 number exactly, so no rounding and no
++// dependence on the sm_890 hardware cvt: this is the field arithmetic of kv_fp8_to_f32 in kv_fp8.hpp)
++__device__ __forceinline__ uint32_t fdec_e4m3_half(uint32_t b) {
++    const uint32_t mag = b & 0x7Fu, sgn = (b & 0x80u) << 8;
++    if (mag >= 8u) return sgn | ((mag << 7) + 0x2000u);   // normal: exponent (mag>>3) + 8, mantissa (mag&7) << 7
++    const half h = __float2half_rn((float) mag * (1.0f / 512.0f));   // subnormal: mag * 2^-9, 0 <= mag < 8
++    return sgn | (uint32_t) __half_as_ushort(h);
++}
++
++// fp8: four E4M3 bytes -> half2 (v(b_i), v(b_j)) for the same byte pairs the q8/q4 selectors name
++__device__ __forceinline__ uint32_t fdec_fp8_pair(uint32_t x, uint32_t sel) {
++    const uint32_t p = __byte_perm(x, 0u, sel);   // byte i lands in bits 0..7, byte j in bits 16..23
++    return fdec_e4m3_half(p & 0xFFu) | (fdec_e4m3_half((p >> 16) & 0xFFu) << 16);
++}
++
+ __device__ __forceinline__ uint32_t fdec_mul2(uint32_t x, half2 s) {
+     half2 h = __hmul2(*reinterpret_cast<half2*>(&x), s);
+     return *reinterpret_cast<uint32_t*>(&h);
+ }
+ 
+ // one 4-code unit -> a half2 code pair: q8 codes are bytes (the 0x80 bias removed by the caller), q4 codes are
+-// nibbles widened to bytes by the caller (__byte_perm with 0x5140)
++// nibbles widened to bytes by the caller (__byte_perm with 0x5140), fp8 codes are E4M3 bytes taken as they are
+ __device__ __forceinline__ uint32_t fdec_code_pair(uint32_t x, int td, uint32_t sel) {
+-    return td == kFdecQ4Type ? fdec_nib_pair(x, sel) : fdec_i8pair(x, sel);
++    if (td == kFdecQ4Type) return fdec_nib_pair(x, sel);
++    return td == kFdecFp8Type ? fdec_fp8_pair(x, sel) : fdec_i8pair(x, sel);
+ }
+diff --git a/engine/tests/cuda/fdec_decode_golden.cu b/engine/tests/cuda/fdec_decode_golden.cu
+index d974dad82..40e37e5da 100644
+--- a/engine/tests/cuda/fdec_decode_golden.cu
++++ b/engine/tests/cuda/fdec_decode_golden.cu
+@@ -1,15 +1,17 @@
+ // tests/cuda/fdec_decode_golden.cu - the FDEC decode's code unpackers (src/qwen35/q36_fdec_decode.cuh) against a host
+ // oracle, bit for bit.  What it pins: the byte selectors, the 0x80 bias removal (q8) and the n - 8 nibble offset (q4)
+ // that the row-split KV layout depends on; a wrong selector or offset is exactly the defect that once shipped
+-// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).
++// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).  The fp8 half pins the E4M3 field decode: the
++// exponent/mantissa shift, the subnormal range and the sign bit.
+ //
+ // How: seeded words (splitmix64) go through the device unpackers; the host computes the same half2 pairs from the
+-// definition (a byte is int8, a nibble is n - 8) and the half BIT PATTERNS must match.  No golden file: the oracle is
+-// arithmetic, so the test carries no state that can rot.
++// definition (a byte is int8, a nibble is n - 8, an fp8 byte is the E4M3 number it spells) and the half BIT PATTERNS
++// must match.  No golden file: the oracle is arithmetic, so the test carries no state that can rot.
+ //
+ //   fdec_decode_golden      check (exit 1 on a mismatch, 77 without a card)
+ #include "q36_fdec_decode.cuh"
+ 
++#include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -18,13 +20,15 @@
+ namespace {
+ 
+ __global__ void unpack_probe(const uint32_t* __restrict__ words, uint32_t* __restrict__ out_q8,
+-                             uint32_t* __restrict__ out_q4, int n) {
++                             uint32_t* __restrict__ out_q4, uint32_t* __restrict__ out_f8, int n) {
+     const int i = blockIdx.x * blockDim.x + threadIdx.x;
+     if (i >= n) return;
+     const uint32_t w = words[i];
+     const uint32_t p8 = w ^ 0x80808080u;
+     out_q8[2 * i + 0] = fdec_i8pair(p8, 0x4140);
+     out_q8[2 * i + 1] = fdec_i8pair(p8, 0x4342);
++    out_f8[2 * i + 0] = fdec_code_pair(w, kFdecFp8Type, 0x4140);   // the fp8 codes need no bias removed
++    out_f8[2 * i + 1] = fdec_code_pair(w, kFdecFp8Type, 0x4342);
+     const uint32_t lo = w & 0x0F0F0F0Fu, hi = (w >> 4) & 0x0F0F0F0Fu;
+     const uint32_t pc = __byte_perm(lo, hi, 0x5140);          // n0..n3 one per byte (low nibble first)
+     out_q4[2 * i + 0] = fdec_nib_pair(pc, 0x4140);
+@@ -47,6 +51,15 @@ uint32_t half_bits_from_float(float f) {
+     return (uint32_t) __half_as_ushort(h);
+ }
+ 
++// the E4M3 value of a code byte, from the format definition (sign * (1 + m/8) * 2^(e-7), e = 0 -> m * 2^-9).
++// Codes 0x7F / 0xFF are NaN in E4M3 and are never written; read as fields they spell +-480, which is what the
++// unpacker yields too, so the seeded words need no special case.
++float e4m3_to_float(uint32_t b) {
++    const uint32_t mag = b & 0x7Fu, e = mag >> 3, m = mag & 7u;
++    const float v = e ? (float) (8u + m) / 8.0f * std::ldexp(1.0f, (int) e - 7) : (float) mag * (1.0f / 512.0f);
++    return (b & 0x80u) ? -v : v;
++}
++
+ }  // namespace
+ 
+ int main() {
+@@ -59,23 +72,26 @@ int main() {
+     uint32_t* words = (uint32_t*) std::malloc(sizeof(uint32_t) * N);
+     uint32_t* q8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
+     uint32_t* q4 = (uint32_t*) std::malloc(sizeof(uint32_t) * 4 * N);
++    uint32_t* f8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
+     uint64_t seed = 0x5EEDF0DEC0DEull;
+     for (int i = 0; i < N; ++i) words[i] = (uint32_t) splitmix64(seed);
+-    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr;
++    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr, *df8 = nullptr;
+     if (cudaMalloc(&dw, sizeof(uint32_t) * N) != cudaSuccess ||
+         cudaMalloc(&d8, sizeof(uint32_t) * 2 * N) != cudaSuccess ||
+-        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess) {
++        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess ||
++        cudaMalloc(&df8, sizeof(uint32_t) * 2 * N) != cudaSuccess) {
+         std::printf("fdec_decode_golden: cudaMalloc failed\n");
+         return 1;
+     }
+     cudaMemcpy(dw, words, sizeof(uint32_t) * N, cudaMemcpyHostToDevice);
+-    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, N);
++    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, df8, N);
+     if (cudaDeviceSynchronize() != cudaSuccess) {
+         std::printf("fdec_decode_golden: kernel failed: %s\n", cudaGetErrorString(cudaGetLastError()));
+         return 1;
+     }
+     cudaMemcpy(q8, d8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
+     cudaMemcpy(q4, d4, sizeof(uint32_t) * 4 * N, cudaMemcpyDeviceToHost);
++    cudaMemcpy(f8, df8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
+ 
+     int bad = 0, checks = 0;
+     for (int i = 0; i < N; ++i) {
+@@ -93,6 +109,19 @@ int main() {
+                             e2 << 16 | e3, e0 << 16 | e1);
+             ++bad;
+         }
++        // fp8: the same four bytes read as E4M3 numbers - no bias, no nibbles, the fields carry the value
++        const uint32_t h0 = half_bits_from_float(e4m3_to_float(w & 0xFFu));
++        const uint32_t h1 = half_bits_from_float(e4m3_to_float((w >> 8) & 0xFFu));
++        const uint32_t h2 = half_bits_from_float(e4m3_to_float((w >> 16) & 0xFFu));
++        const uint32_t h3 = half_bits_from_float(e4m3_to_float((w >> 24) & 0xFFu));
++        const uint32_t j0 = f8[2 * i + 0], j1 = f8[2 * i + 1];
++        ++checks;
++        if ((j0 & 0xFFFFu) != h0 || (j0 >> 16) != h1 || (j1 & 0xFFFFu) != h2 || (j1 >> 16) != h3) {
++            if (bad < 5)
++                std::printf("fp8 mismatch word %d: w=%08x got %04x %04x %04x %04x want %04x %04x %04x %04x\n", i, w,
++                            j0 & 0xFFFFu, j0 >> 16, j1 & 0xFFFFu, j1 >> 16, h0, h1, h2, h3);
++            ++bad;
++        }
+         // q4: nibbles in code order (low nibble of byte 0 first); first half: bytes 0,1; second: bytes 2,3
+         for (int half_i = 0; half_i < 2; ++half_i) {
+             const uint32_t src = w >> (16 * half_i);

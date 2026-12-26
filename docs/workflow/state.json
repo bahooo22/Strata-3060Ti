@@ -12031,6 +12031,362 @@
       },
       "createdAt": "2026-12-23T21:51:36+00:00",
       "updatedAt": "2026-12-24T03:03:10+00:00"
+    },
+    "W18-Q35ALLPORTS-2026-12-25": {
+      "taskId": "W18-Q35ALLPORTS-2026-12-25",
+      "gate": "MERGED",
+      "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+      "branch": "task/W18-Q35ALLPORTS-2026-12-25",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "f903550465a56437d3804f37ba2fc0b537cc19ce3b8fdaa7806f5b488d1b94fd",
+          "status": null,
+          "recordedAt": "2026-12-25T00:49:58+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea.json",
+          "author": "A",
+          "sha256": "97af5762f54eced66a8d1648b2144b5ff60b89ac66454c6c50031124b87666d6",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:49:51+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/idea-flow.mmd",
+          "author": "A",
+          "sha256": "45fcea9b63f614d1d796ac25058502ac8cf915cc0a47f7cfabc14b7f77c493ff",
+          "status": "generated",
+          "recordedAt": "2026-12-25T00:49:51+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "33f3de4f25057e7b7d30f1f582daf9dba5ead6ee74c920084982af57e87cb11d",
+          "status": null,
+          "recordedAt": "2026-12-25T01:21:35+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm.json",
+          "author": "H",
+          "sha256": "2bcea633b9efcf66ce5a3d45c531d07a5a5d39420e88d593160516736fb65636",
+          "status": "generated",
+          "recordedAt": "2026-12-25T01:38:11+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "45ddeb443eadc0a044940ee3f6961d5cd48d25baf50e1ba2fea20b3c9b1178f6",
+          "status": "generated",
+          "recordedAt": "2026-12-25T01:38:11+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff",
+          "author": "H",
+          "sha256": "922f19cb4334d05700ac079c41030d2c754da465472e96a7947b4f6b230871d6",
+          "status": null,
+          "recordedAt": "2026-12-25T05:29:57+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "2c072a78f62ea57f3b2d32ea594f10f467eac33d098542bb84d762b0364c138e",
+          "status": null,
+          "recordedAt": "2026-12-25T05:34:45+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "03376072743f733ce73511207bab0049f220b09da4cfadf58b48007e72287449",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-25T09:07:29+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "321f5e1b23fab2d6b3b08730ce62debb2bd0ea1a93f520a09f2b01e9a9b1f39b",
+          "status": "applied",
+          "recordedAt": "2026-12-25T05:15:17+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "5285fc44e617892fd2a510595342910f3a09d9e6341a6416aa4e7a839969a30c",
+          "status": null,
+          "recordedAt": "2026-12-25T09:07:22+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "fca72a602164f3eb0f4eac686b81bbd0e3872c96f5f3e53fb150deb0d25ebc5f",
+          "status": null,
+          "recordedAt": "2026-12-25T13:00:29+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "0d37e7400bcc612e1a755e355d68e08d6c9b072e76124f1c6229702fbaeaccec",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-25T13:00:29+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "d93971a455e864311e24f3b6251bce27e8babf076a1e1f3cd5d5d5c3037e0111",
+          "status": "pass",
+          "recordedAt": "2026-12-25T13:00:35+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "q36-3060Ti-3060-fa-all",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-3060Ti-3060-fa-all"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "baseline",
+              "tag": "q4_0-fdecx-r1",
+              "kv_type": "q4_0",
+              "fdec": null,
+              "rc": 0,
+              "tg_tok_s": 20.2,
+              "pp_tok_s": 1450.7,
+              "prompt_tokens": 32000,
+              "decode_ms": 3118.1,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": false,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.q4_0-fdecx-r1.stdout.log"
+            },
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "baseline",
+              "tag": "q4_0-fdecx-r2",
+              "kv_type": "q4_0",
+              "fdec": null,
+              "rc": 0,
+              "tg_tok_s": 20.9,
+              "pp_tok_s": 1456.7,
+              "prompt_tokens": 32000,
+              "decode_ms": 3013.4,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": false,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.q4_0-fdecx-r2.stdout.log"
+            },
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "baseline",
+              "tag": "q4_0-fdecx-r3",
+              "kv_type": "q4_0",
+              "fdec": null,
+              "rc": 0,
+              "tg_tok_s": 20.3,
+              "pp_tok_s": 1455.1,
+              "prompt_tokens": 32000,
+              "decode_ms": 3098.3,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": false,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.q4_0-fdecx-r3.stdout.log"
+            },
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "candidate",
+              "tag": "fp8-fdec1-r1",
+              "kv_type": "fp8",
+              "fdec": 1,
+              "rc": 0,
+              "tg_tok_s": 21.9,
+              "pp_tok_s": 1456.3,
+              "prompt_tokens": 32000,
+              "decode_ms": 2877.7,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": true,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.fp8-fdec1-r1.stdout.log"
+            },
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "candidate",
+              "tag": "fp8-fdec1-r2",
+              "kv_type": "fp8",
+              "fdec": 1,
+              "rc": 0,
+              "tg_tok_s": 21.8,
+              "pp_tok_s": 1457.3,
+              "prompt_tokens": 32000,
+              "decode_ms": 2885.2,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": true,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.fp8-fdec1-r2.stdout.log"
+            },
+            {
+              "window": "32k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "candidate",
+              "tag": "fp8-fdec1-r3",
+              "kv_type": "fp8",
+              "fdec": 1,
+              "rc": 0,
+              "tg_tok_s": 22.8,
+              "pp_tok_s": 1454.7,
+              "prompt_tokens": 32000,
+              "decode_ms": 2764.3,
+              "gen_sha256": "435b2f5207c66a1dc2a4b22ad435755f9db593938719fd8a05094664cafa4fce",
+              "armed": true,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "",
+              "log": "fast32k.fp8-fdec1-r3.stdout.log"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q36-3060Ti-3060-fa-all",
+          "baseline": {
+            "window": "160k",
+            "profile": "q36-3060Ti-3060-fa-all"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "profile": "q36-3060Ti-3060-fa-all",
+              "side": "candidate",
+              "tag": "fp8-fdec1",
+              "kv_type": "fp8",
+              "fdec": 1,
+              "rc": 0,
+              "tg_tok_s": 16.0,
+              "pp_tok_s": 821.0,
+              "prompt_tokens": 160000,
+              "decode_ms": 3936.1,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "armed": true,
+              "reserve": "512",
+              "super_chunk": "8",
+              "att_mb": "256",
+              "max_new": 64,
+              "note": "bit-exact with the q4_0 baseline of the same window",
+              "log": "full160k.fp8-fdec1.stdout.log"
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
+          "baseline": {
+            "window": "200k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
+              "side": "candidate",
+              "tag": "q4_0-fdec1",
+              "kv_type": "q4_0",
+              "fdec": 1,
+              "rc": 0,
+              "tg_tok_s": 17.7,
+              "pp_tok_s": 600.0,
+              "prompt_tokens": 192000,
+              "prompt_ms": 319988.6,
+              "decode_ms": 3559.1,
+              "wall_s": 403.1,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "armed": true,
+              "route_miss": null,
+              "reserve": "16",
+              "super_chunk": "2",
+              "att_mb": "256",
+              "max_new": 64,
+              "exe": "F:/tmp/build-w18/strata-q36.exe",
+              "head": "0a2089e01",
+              "baseline": {
+                "side": "baseline",
+                "tag": "q4_0-fdecx",
+                "kv_type": "q4_0",
+                "fdec": null,
+                "rc": 0,
+                "tg_tok_s": 11.9,
+                "pp_tok_s": 601.0,
+                "prompt_tokens": 192000,
+                "prompt_ms": 319477.1,
+                "decode_ms": 5280.2,
+                "wall_s": 402.1,
+                "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base": "1ad0a16b6 (main)"
+              },
+              "delta_tg_pct": 48.74,
+              "delta_pp_pct": -0.17,
+              "bit_exact": true,
+              "note": "Окно снято на q4_0 KV: fdec вооружается и без fp8 (32k-зонд q4_0:1 дал fdec_route=true, tg 22.2 против 20.2-20.9 у fdec unset). Прежний no_change опирался на то, что fp8-KV на 200k не влезает (0.71 GiB против 0.80 GiB для пары staging) и на падение выключенного staging-пути (q36_engine.cu:4039); обе причины остаются верны для fp8, но не мешают измерить выигрыш fdec на q4_0. Съёмка 25.12 15:43-16:05 в тишине, glm/2026-12-25_session/w18-200k/."
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-25T13:00:30+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-25T00:34:07+00:00",
+      "updatedAt": "2026-12-25T13:00:35+00:00"
     }
   }
 }

@@ -1,15 +1,17 @@
 // tests/cuda/fdec_decode_golden.cu - the FDEC decode's code unpackers (src/qwen35/q36_fdec_decode.cuh) against a host
 // oracle, bit for bit.  What it pins: the byte selectors, the 0x80 bias removal (q8) and the n - 8 nibble offset (q4)
 // that the row-split KV layout depends on; a wrong selector or offset is exactly the defect that once shipped
-// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).
+// (V codes read 32*vblk+8*t instead of the byte pair 64*w+8*g8).  The fp8 half pins the E4M3 field decode: the
+// exponent/mantissa shift, the subnormal range and the sign bit.
 //
 // How: seeded words (splitmix64) go through the device unpackers; the host computes the same half2 pairs from the
-// definition (a byte is int8, a nibble is n - 8) and the half BIT PATTERNS must match.  No golden file: the oracle is
-// arithmetic, so the test carries no state that can rot.
+// definition (a byte is int8, a nibble is n - 8, an fp8 byte is the E4M3 number it spells) and the half BIT PATTERNS
+// must match.  No golden file: the oracle is arithmetic, so the test carries no state that can rot.
 //
 //   fdec_decode_golden      check (exit 1 on a mismatch, 77 without a card)
 #include "q36_fdec_decode.cuh"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -18,13 +20,15 @@
 namespace {
 
 __global__ void unpack_probe(const uint32_t* __restrict__ words, uint32_t* __restrict__ out_q8,
-                             uint32_t* __restrict__ out_q4, int n) {
+                             uint32_t* __restrict__ out_q4, uint32_t* __restrict__ out_f8, int n) {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
     const uint32_t w = words[i];
     const uint32_t p8 = w ^ 0x80808080u;
     out_q8[2 * i + 0] = fdec_i8pair(p8, 0x4140);
     out_q8[2 * i + 1] = fdec_i8pair(p8, 0x4342);
+    out_f8[2 * i + 0] = fdec_code_pair(w, kFdecFp8Type, 0x4140);   // the fp8 codes need no bias removed
+    out_f8[2 * i + 1] = fdec_code_pair(w, kFdecFp8Type, 0x4342);
     const uint32_t lo = w & 0x0F0F0F0Fu, hi = (w >> 4) & 0x0F0F0F0Fu;
     const uint32_t pc = __byte_perm(lo, hi, 0x5140);          // n0..n3 one per byte (low nibble first)
     out_q4[2 * i + 0] = fdec_nib_pair(pc, 0x4140);
@@ -47,6 +51,15 @@ uint32_t half_bits_from_float(float f) {
     return (uint32_t) __half_as_ushort(h);
 }
 
+// the E4M3 value of a code byte, from the format definition (sign * (1 + m/8) * 2^(e-7), e = 0 -> m * 2^-9).
+// Codes 0x7F / 0xFF are NaN in E4M3 and are never written; read as fields they spell +-480, which is what the
+// unpacker yields too, so the seeded words need no special case.
+float e4m3_to_float(uint32_t b) {
+    const uint32_t mag = b & 0x7Fu, e = mag >> 3, m = mag & 7u;
+    const float v = e ? (float) (8u + m) / 8.0f * std::ldexp(1.0f, (int) e - 7) : (float) mag * (1.0f / 512.0f);
+    return (b & 0x80u) ? -v : v;
+}
+
 }  // namespace
 
 int main() {
@@ -59,23 +72,26 @@ int main() {
     uint32_t* words = (uint32_t*) std::malloc(sizeof(uint32_t) * N);
     uint32_t* q8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
     uint32_t* q4 = (uint32_t*) std::malloc(sizeof(uint32_t) * 4 * N);
+    uint32_t* f8 = (uint32_t*) std::malloc(sizeof(uint32_t) * 2 * N);
     uint64_t seed = 0x5EEDF0DEC0DEull;
     for (int i = 0; i < N; ++i) words[i] = (uint32_t) splitmix64(seed);
-    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr;
+    uint32_t *dw = nullptr, *d8 = nullptr, *d4 = nullptr, *df8 = nullptr;
     if (cudaMalloc(&dw, sizeof(uint32_t) * N) != cudaSuccess ||
         cudaMalloc(&d8, sizeof(uint32_t) * 2 * N) != cudaSuccess ||
-        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess) {
+        cudaMalloc(&d4, sizeof(uint32_t) * 4 * N) != cudaSuccess ||
+        cudaMalloc(&df8, sizeof(uint32_t) * 2 * N) != cudaSuccess) {
         std::printf("fdec_decode_golden: cudaMalloc failed\n");
         return 1;
     }
     cudaMemcpy(dw, words, sizeof(uint32_t) * N, cudaMemcpyHostToDevice);
-    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, N);
+    unpack_probe<<<(N + 255) / 256, 256>>>(dw, d8, d4, df8, N);
     if (cudaDeviceSynchronize() != cudaSuccess) {
         std::printf("fdec_decode_golden: kernel failed: %s\n", cudaGetErrorString(cudaGetLastError()));
         return 1;
     }
     cudaMemcpy(q8, d8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
     cudaMemcpy(q4, d4, sizeof(uint32_t) * 4 * N, cudaMemcpyDeviceToHost);
+    cudaMemcpy(f8, df8, sizeof(uint32_t) * 2 * N, cudaMemcpyDeviceToHost);
 
     int bad = 0, checks = 0;
     for (int i = 0; i < N; ++i) {
@@ -91,6 +107,19 @@ int main() {
             if (bad < 5)
                 std::printf("q8 mismatch word %d: w=%08x got %08x %08x want %08x %08x\n", i, w, g0, g1,
                             e2 << 16 | e3, e0 << 16 | e1);
+            ++bad;
+        }
+        // fp8: the same four bytes read as E4M3 numbers - no bias, no nibbles, the fields carry the value
+        const uint32_t h0 = half_bits_from_float(e4m3_to_float(w & 0xFFu));
+        const uint32_t h1 = half_bits_from_float(e4m3_to_float((w >> 8) & 0xFFu));
+        const uint32_t h2 = half_bits_from_float(e4m3_to_float((w >> 16) & 0xFFu));
+        const uint32_t h3 = half_bits_from_float(e4m3_to_float((w >> 24) & 0xFFu));
+        const uint32_t j0 = f8[2 * i + 0], j1 = f8[2 * i + 1];
+        ++checks;
+        if ((j0 & 0xFFFFu) != h0 || (j0 >> 16) != h1 || (j1 & 0xFFFFu) != h2 || (j1 >> 16) != h3) {
+            if (bad < 5)
+                std::printf("fp8 mismatch word %d: w=%08x got %04x %04x %04x %04x want %04x %04x %04x %04x\n", i, w,
+                            j0 & 0xFFFFu, j0 >> 16, j1 & 0xFFFFu, j1 >> 16, h0, h1, h2, h3);
             ++bad;
         }
         // q4: nibbles in code order (low nibble of byte 0 first); first half: bytes 0,1; second: bytes 2,3
