@@ -1,0 +1,27 @@
+# anchors P3-algo-audit2
+oursAnchor: REBALANCE_PARTIAL
+--- git grep -F -n 'REBALANCE_PARTIAL' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=1)
+(no matches)
+--- git grep -F -n 'REBALANCE_PARTIAL' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=1)
+(no matches)
+--- git grep -F -n 'REBALANCE_PARTIAL' HEAD -- (rc=0)
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:13:  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md:28:  `fp8 --fdec 1` == `fp8 --fdec 0` == `q4_0` == якорь; `STRATA_Q36_REBALANCE_PARTIAL=1` бит не меняет.
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:14:  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:241:+  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:327:+  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:525:++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:758:+   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1218:+        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md:28:   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md:45:  (`accept.jsonl`, `full.jsonl`), и то же с `STRATA_Q36_REBALANCE_PARTIAL=1` - частичный `rebalance`
+HEAD:engine/src/qwen35/q36_engine.cu:4177:        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+--- candidate symbol REBALANCE_PARTIAL: rc=0
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:13:  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md:28:  `fp8 --fdec 1` == `fp8 --fdec 0` == `q4_0` == якорь; `STRATA_Q36_REBALANCE_PARTIAL=1` бит не меняет.
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:14:  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:241:+  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:327:+  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:525:++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:758:+   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1218:+        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;

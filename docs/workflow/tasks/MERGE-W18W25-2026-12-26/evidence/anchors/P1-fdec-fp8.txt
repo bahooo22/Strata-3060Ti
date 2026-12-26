@@ -1,0 +1,39 @@
+# anchors P1-fdec-fp8
+oursAnchor: engine/src/qwen35/q36_fdec_decode.cuh
+--- git grep -F -n 'engine/src/qwen35/q36_fdec_decode.cuh' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=0)
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:9:    "engine/src/qwen35/q36_fdec_decode.cuh",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2616:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_i8pair:15",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2620:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2624:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:15",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2628:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_nib_pair:22",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2632:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2636:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:22",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2640:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_mul2:28",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2644:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2648:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:28",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2652:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_code_pair:35",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/symbol-index.json:2656:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+--- git grep -F -n 'engine/src/qwen35/q36_fdec_decode.cuh' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=1)
+(no matches)
+--- git grep -F -n 'engine/src/qwen35/q36_fdec_decode.cuh' HEAD -- (rc=0)
+HEAD:docs/architecture/qwen35-core/symbol-index.json:9:    "engine/src/qwen35/q36_fdec_decode.cuh",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2616:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_i8pair:15",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2620:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2624:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:15",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2628:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_nib_pair:22",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2632:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2636:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:22",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2640:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_mul2:28",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2644:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2648:      "sourceRef": "engine/src/qwen35/q36_fdec_decode.cuh:28",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2652:      "id": "engine/src/qwen35/q36_fdec_decode.cuh:symbol:fdec_code_pair:35",
+HEAD:docs/architecture/qwen35-core/symbol-index.json:2656:      "file": "engine/src/qwen35/q36_fdec_decode.cuh",
+--- candidate symbol fdec_fp8_pair: rc=0
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:9:- code_map: `q36_fdec_decode.cuh` — `kFdecFp8Type = 58`, `fdec_e4m3_half`, `fdec_fp8_pair`,
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:6:     `fdec_fp8_pair(x, sel)` (`__byte_perm(x, 0, sel)` кладёт байт i в биты 0..7, байт j в 16..23) и
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:237:+- code_map: `q36_fdec_decode.cuh` — `kFdecFp8Type = 58`, `fdec_e4m3_half`, `fdec_fp8_pair`,
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:319:+     `fdec_fp8_pair(x, sel)` (`__byte_perm(x, 0, sel)` кладёт байт i в биты 0..7, байт j в 16..23) и
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:458:++                        pc = kx[nt][b][h];   // fp8: the E4M3 byte IS the code, fdec_fp8_pair converts the fields
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:599:++__device__ __forceinline__ uint32_t fdec_fp8_pair(uint32_t x, uint32_t sel) {
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:615:++    return td == kFdecFp8Type ? fdec_fp8_pair(x, sel) : fdec_i8pair(x, sel);
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:855:+  unpack["fdec_fp8_pair: byte_perm(x,0,sel) кладёт байт i в 0..7, j в 16..23; fdec_e4m3_half: mag&gt;=8 → (mag&lt;&lt;7)+0x2000, иначе mag*2^-9"]

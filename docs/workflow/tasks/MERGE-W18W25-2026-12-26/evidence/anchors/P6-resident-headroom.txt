@@ -1,0 +1,50 @@
+# anchors P6-resident-headroom
+oursAnchor: STRATA_RESIDENT_HEADROOM_GIB
+--- git grep -F -n 'STRATA_RESIDENT_HEADROOM_GIB' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=0)
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:97: // 10 GB), and a STRATA_RESIDENT_HEADROOM_GIB of 20% of the RAM. Full performance (and `strata serve`) pass nothing: the whole system, the arena whenever it fits; either rule is taken out again.
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:101: if(baseline.ramHeadroom)dropEnv('STRATA_RESIDENT_HEADROOM_GIB');
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:104: // The person's own RAM choice wins: a RAM mode or --ram-keep-gib in their args, and STRATA_RAM_KEEP_GIB or STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (the engine reads those first).
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:112:   if(!(env??config.env)?.STRATA_RESIDENT_HEADROOM_GIB){env={...(env??config.env??{}),STRATA_RESIDENT_HEADROOM_GIB:String(Math.ceil(ram*.2))};ramHeadroom=true;}
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:124: *  STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (their RAM setting says how much to leave: no number of ours). `cfg` is the config of the start, its env after resourceSettings.
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:129: if(flagValue(capture(cfg),'--resident-budget-gib')!==null||args.includes('--ram-keep-gib')||cfg.env?.STRATA_RAM_KEEP_GIB||cfg.env?.STRATA_RESIDENT_HEADROOM_GIB)return cfg.args;
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:145: if(env.STRATA_RESIDENT_HEADROOM_GIB!==undefined&&Number(env.STRATA_RESIDENT_HEADROOM_GIB)<reserve)
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/server/native-resources.mjs:146:  env.STRATA_RESIDENT_HEADROOM_GIB=String(reserve);
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/tests/resource-ram.test.mjs:28:    env: { STRATA_RESIDENT_HEADROOM_GIB: '6' } };
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/tests/resource-ram.test.mjs:32:  assert.equal(launch.env.STRATA_RESIDENT_HEADROOM_GIB, '12');
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/tests/resource-ram.test.mjs:68:  assert.equal(work.env.STRATA_RESIDENT_HEADROOM_GIB, undefined, 'and no STRATA_RESIDENT_HEADROOM_GIB of 20%');
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:app/host/tests/resource-ram.test.mjs:76:    assert.equal(w.env.STRATA_RESIDENT_HEADROOM_GIB, '13', `${v}: 20% of 63 GB, rounded up`);
+--- git grep -F -n 'STRATA_RESIDENT_HEADROOM_GIB' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=0)
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:97: // 10 GB), and a STRATA_RESIDENT_HEADROOM_GIB of 20% of the RAM. Full performance (and `strata serve`) pass nothing: the whole system, the arena whenever it fits; either rule is taken out again.
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:101: if(baseline.ramHeadroom)dropEnv('STRATA_RESIDENT_HEADROOM_GIB');
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:104: // The person's own RAM choice wins: a RAM mode or --ram-keep-gib in their args, and STRATA_RAM_KEEP_GIB or STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (the engine reads those first).
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:112:   if(!(env??config.env)?.STRATA_RESIDENT_HEADROOM_GIB){env={...(env??config.env??{}),STRATA_RESIDENT_HEADROOM_GIB:String(Math.ceil(ram*.2))};ramHeadroom=true;}
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:124: *  STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (their RAM setting says how much to leave: no number of ours). `cfg` is the config of the start, its env after resourceSettings.
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:129: if(flagValue(capture(cfg),'--resident-budget-gib')!==null||args.includes('--ram-keep-gib')||cfg.env?.STRATA_RAM_KEEP_GIB||cfg.env?.STRATA_RESIDENT_HEADROOM_GIB)return cfg.args;
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:145: if(env.STRATA_RESIDENT_HEADROOM_GIB!==undefined&&Number(env.STRATA_RESIDENT_HEADROOM_GIB)<reserve)
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/server/native-resources.mjs:146:  env.STRATA_RESIDENT_HEADROOM_GIB=String(reserve);
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/tests/resource-ram.test.mjs:28:    env: { STRATA_RESIDENT_HEADROOM_GIB: '6' } };
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/tests/resource-ram.test.mjs:32:  assert.equal(launch.env.STRATA_RESIDENT_HEADROOM_GIB, '12');
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/tests/resource-ram.test.mjs:68:  assert.equal(work.env.STRATA_RESIDENT_HEADROOM_GIB, undefined, 'and no STRATA_RESIDENT_HEADROOM_GIB of 20%');
+b931c30634583e5db46bb8ef95433b13d588c249:app/host/tests/resource-ram.test.mjs:76:    assert.equal(w.env.STRATA_RESIDENT_HEADROOM_GIB, '13', `${v}: 20% of 63 GB, rounded up`);
+--- git grep -F -n 'STRATA_RESIDENT_HEADROOM_GIB' HEAD -- (rc=0)
+HEAD:app/host/server/native-resources.mjs:97: // 10 GB), and a STRATA_RESIDENT_HEADROOM_GIB of 20% of the RAM. Full performance (and `strata serve`) pass nothing: the whole system, the arena whenever it fits; either rule is taken out again.
+HEAD:app/host/server/native-resources.mjs:101: if(baseline.ramHeadroom)dropEnv('STRATA_RESIDENT_HEADROOM_GIB');
+HEAD:app/host/server/native-resources.mjs:104: // The person's own RAM choice wins: a RAM mode or --ram-keep-gib in their args, and STRATA_RAM_KEEP_GIB or STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (the engine reads those first).
+HEAD:app/host/server/native-resources.mjs:112:   if(!(env??config.env)?.STRATA_RESIDENT_HEADROOM_GIB){env={...(env??config.env??{}),STRATA_RESIDENT_HEADROOM_GIB:String(Math.ceil(ram*.2))};ramHeadroom=true;}
+HEAD:app/host/server/native-resources.mjs:124: *  STRATA_RESIDENT_HEADROOM_GIB of theirs in the env (their RAM setting says how much to leave: no number of ours). `cfg` is the config of the start, its env after resourceSettings.
+HEAD:app/host/server/native-resources.mjs:129: if(flagValue(capture(cfg),'--resident-budget-gib')!==null||args.includes('--ram-keep-gib')||cfg.env?.STRATA_RAM_KEEP_GIB||cfg.env?.STRATA_RESIDENT_HEADROOM_GIB)return cfg.args;
+HEAD:app/host/server/native-resources.mjs:145: if(env.STRATA_RESIDENT_HEADROOM_GIB!==undefined&&Number(env.STRATA_RESIDENT_HEADROOM_GIB)<reserve)
+HEAD:app/host/server/native-resources.mjs:146:  env.STRATA_RESIDENT_HEADROOM_GIB=String(reserve);
+HEAD:app/host/tests/resource-ram.test.mjs:28:    env: { STRATA_RESIDENT_HEADROOM_GIB: '6' } };
+HEAD:app/host/tests/resource-ram.test.mjs:32:  assert.equal(launch.env.STRATA_RESIDENT_HEADROOM_GIB, '12');
+HEAD:app/host/tests/resource-ram.test.mjs:68:  assert.equal(work.env.STRATA_RESIDENT_HEADROOM_GIB, undefined, 'and no STRATA_RESIDENT_HEADROOM_GIB of 20%');
+HEAD:app/host/tests/resource-ram.test.mjs:76:    assert.equal(w.env.STRATA_RESIDENT_HEADROOM_GIB, '13', `${v}: 20% of 63 GB, rounded up`);
+--- candidate symbol resident_headroom: rc=0
+HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/measurements.csv:1:﻿model,weights_mode,context,group,workload,target,resident_budget_gib,resident_headroom_gib,file_io,attempts,valid_fresh,actual_prompt_tokens,output_tokens,recall_pass,recall_trials,prefill_tok_s,decode_tok_s,client_ttft_s,client_elapsed_s,decode_file_mb,decode_ram_blobs,decode_file_blobs,expert_hit_rate,pcie_share,ram_available_bytes_min,commit_fraction_max,vram_mib_max,temperature_c_max,graphics_mhz_min,gpu_power_w_max
+HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/scripts/strata_bench_summarize.py:55:            "resident_budget_gib": budget, "resident_headroom_gib": headroom, "file_io": file_io,
+HEAD:engine/src/program/generate.cpp:1190:    uint64_t resident_headroom = 8ull << 30;
+HEAD:engine/src/program/generate.cpp:4911:            o.resident_headroom = 4ull << 30;
+HEAD:engine/src/program/generate.cpp:4916:                o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
+HEAD:engine/src/program/generate.cpp:4942:                o.resident_headroom = 4ull << 30;
+HEAD:engine/src/program/generate.cpp:4944:                    o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
+HEAD:engine/src/program/generate.cpp:4972:        if (o.ram_keep > 0 && !(hv != nullptr && std::atof(hv) >= 0.0) && o.resident_headroom < o.ram_keep)

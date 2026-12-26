@@ -1,0 +1,34 @@
+# anchors P4-pin-q36
+oursAnchor: engine/include/strata/core/pin_budget.hpp
+--- git grep -F -n 'engine/include/strata/core/pin_budget.hpp' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=0)
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/workflow/tasks/UPSTREAM-3C18849D1/PATCH.diff:947425:++     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/workflow/tasks/UPSTREAM-3C18849D1/PATCH.diff:950303:+-     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/workflow/tasks/UPSTREAM-7F7DDA380/PATCH.diff:505555:+     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/workflow/tasks/UPSTREAM-7F7DDA380/PATCH.diff:508433:-     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/workflow/tasks/W13-UPSTREAM-2026-12-23/PATCH.diff:194: engine/include/strata/core/pin_budget.hpp          |     8 +
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:terminal/data/settings-register.json:69570:     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:terminal/data/settings-register.json:104022:     "file": "engine/include/strata/core/pin_budget.hpp",
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:terminal/data/settings-register.json:104055:     "file": "engine/include/strata/core/pin_budget.hpp",
+--- git grep -F -n 'engine/include/strata/core/pin_budget.hpp' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=0)
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:65369:     "file": "engine/include/strata/core/pin_budget.hpp",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:98212:     "file": "engine/include/strata/core/pin_budget.hpp",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:98245:     "file": "engine/include/strata/core/pin_budget.hpp",
+--- git grep -F -n 'engine/include/strata/core/pin_budget.hpp' HEAD -- (rc=0)
+HEAD:docs/workflow/tasks/UPSTREAM-3C18849D1/PATCH.diff:947425:++     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:docs/workflow/tasks/UPSTREAM-3C18849D1/PATCH.diff:950303:+-     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:docs/workflow/tasks/UPSTREAM-7F7DDA380/PATCH.diff:505555:+     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:docs/workflow/tasks/UPSTREAM-7F7DDA380/PATCH.diff:508433:-     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:docs/workflow/tasks/W13-UPSTREAM-2026-12-23/PATCH.diff:194: engine/include/strata/core/pin_budget.hpp          |     8 +
+HEAD:terminal/data/settings-register.json:69570:     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:terminal/data/settings-register.json:104022:     "file": "engine/include/strata/core/pin_budget.hpp",
+HEAD:terminal/data/settings-register.json:104055:     "file": "engine/include/strata/core/pin_budget.hpp",
+--- upstream path engine/include/strata/core/pin_budget.hpp: engine/include/strata/core/pin_budget.hpp
+--- candidate symbol pin_reserve_take: rc=0
+HEAD:docs/workflow/events.jsonl:1178:{"time": "2026-12-25T04:38:23+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "d53587c59: перенесён общий pinned-memory headroom (pin_reserve_take / host_alloc_guarded), CPU-мерки сняты, G4 ждёт освобождения карты"}
+HEAD:docs/workflow/events.jsonl:1185:{"time": "2026-12-25T05:22:41+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "шаг 4 переноса: Serve::run() отпускает hard-резерв перед READY, пара к pin_reserve_take замкнута (коммит 24003ea04)"}
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:52:  арены (`pin_reserve_take` `:4874`), проводит аллокацию аренных блобов через бюджет (`host_alloc_guarded`
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:44:+{"time": "2026-12-25T04:38:23+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "d53587c59: перенесён общий pinned-memory headroom (pin_reserve_take / host_alloc_guarded), CPU-мерки сняты, G4 ждёт освобождения карты"}
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:50:+{"time": "2026-12-25T05:22:41+00:00", "taskId": "W18-Q35ALLPORTS-2026-12-25", "event": "commit", "actor": "A", "note": "шаг 4 переноса: Serve::run() отпускает hard-резерв перед READY, пара к pin_reserve_take замкнута (коммит 24003ea04)"}
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:996:+#include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1262:+    strata::core::pin_reserve_take();
+HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1392:+        // no longer needed: handing it back is the second half of what pin_reserve_take promised (same pairing as

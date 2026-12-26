@@ -1,0 +1,2158 @@
+{
+  "version": 1,
+  "author": "self (owner-approved, A+H+N в одном сеансе)",
+  "oursRef": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+  "upstreamRef": "b931c30634583e5db46bb8ef95433b13d588c249",
+  "candidateRef": "merge-w18w25-candidate",
+  "decision": "ours",
+  "rationale": "Переписывание переноса W18/W25 в main по правилам merge-with-evidence вместо squash-коммитов. upstreamRef — синкнутый якорь апстрима v0.2.41 (b931c3063, merge-base main<->upstream/main на 25.12): дерево кандидата обязано содержать этот якорь, а следующий мерж с обновлениями апстрима (90 коммитов после b931c3063) — отдельная задача этапа 4 плана. Все 11 патчей (P1–P4, P6–P12) W18/W25 перечислены в matrix и решаются как ours: в апстриме на b931c3063 ни FDEC, ни ledger, ни resident-headroom не существуют (P4 — partial: инфраструктура pin_budget в апстриме полная, подключения в q36 нет). HISTORY: sync/w18-w25-merge = merge --no-ff task/W18 + cherry-pick resident + merge --no-ff task/W25; дерево совпадает с прежним squash f9a86ebf1 до байта, дальше — пост-мерж SPR-волна.",
+  "matrix": [
+    {
+      "id": "P1-fdec-fp8",
+      "oursAnchor": "engine/src/qwen35/q36_fdec_decode.cuh",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/src/qwen35/q36_fdec_decode.cuh"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/src/qwen35/q36_fdec_decode.cuh",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P1-fdec-fp8.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "FDEC decode-attention для KV_FP8 (E4M3->half2, kFdecFp8Type=58); маршрут kv_type==KV_FP8 в fdec; O(ctx) на слой, тот же шаблон k_fdec_part<2,8,T>, что для Q8/Q4.",
+      "upstreamAlgorithm": "В апстриме (b931c3063, v0.2.41) FDEC и KV_FP8 в q36 отсутствуют: q36_fdec_decode.cuh нет, STRATA_Q36_FDEC не находится; искать замену не у чего.",
+      "contract": {
+        "ours": "fp8-значения KV декодируются E4M3->half2 в decode-attention; форматы Q8/Q4/FP8 дают идентичный логический результат на одних K/V",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "T>4 или KV_F32 — прежний скалярный путь без fdec",
+        "errorBehavior": "ошибок разбора нет: флаг opt-in",
+        "sessionSemantics": "сессии и KV-раскладка не меняются"
+      },
+      "route": {
+        "ours": "q36 decode -> k_fdec_part<2,8,KV_FP8> (tensor cores)",
+        "upstream": "нет",
+        "candidate": "как ours; включается --fdec/STRATA_Q36_FDEC",
+        "gate": "--fdec и KV_FP8",
+        "dispatch": "один маршрут внутри q36",
+        "fallback": "--fdec не задан -> прежний скалярный путь",
+        "defaultFlags": "--fdec opt-in (дефолт выкл)",
+        "target": "qwen35moe, CUDA sm_86",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "quality"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "fdec-fp8-exact",
+          "statement": "fp8-распаковка совпадает с оракулом e4m3_to_float",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "pp": null,
+          "tg": null
+        },
+        "upstream": {
+          "pp": null,
+          "tg": null
+        },
+        "comparison": "W18: 32k +7.4..12.3 % tg, 160k +22.1 % tg (fp8), 200k (q4_0 диагностика) +48.7 % tg; генерация бит-в-бит 680bed1b…",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ],
+        "candidate": {
+          "pp": null,
+          "tg": null
+        }
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [
+            "CUDA"
+          ],
+          "formats": [
+            "fp8",
+            "q8_0",
+            "q4_0"
+          ],
+          "flags": [
+            "--fdec"
+          ],
+          "edgeCases": [
+            "T<=4"
+          ]
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen35moe"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "fp8",
+            "q8_0",
+            "q4_0"
+          ],
+          "flags": [
+            "--fdec"
+          ],
+          "edgeCases": [
+            "T<=4",
+            "ctx 160k",
+            "ctx 200k"
+          ]
+        },
+        "gaps": [
+          "HIP/SYCL/Metal не собирались в этом ходе"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "CUDA-путь q36"
+        ],
+        "upstream": [],
+        "candidate": [
+          "CUDA-путь q36 (файлы наши, апстрим их не содержит)"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 3,
+        "changedLines": 207,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "наши файлы q36_fdec_decode.cuh и q36_engine.cu; апстрим их не трогает"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "наш патч; в апстриме отсутствует (full/partial нет) — оставляем ours",
+      "evidence": [
+        {
+          "category": "build"
+        },
+        {
+          "category": "tests"
+        },
+        {
+          "category": "correctness"
+        },
+        {
+          "category": "quality"
+        },
+        {
+          "category": "route"
+        }
+      ],
+      "commitRef": "d5d433b16"
+    },
+    {
+      "id": "P2-fdec-cli",
+      "oursAnchor": "STRATA_Q36_FDEC",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "STRATA_Q36_FDEC"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "STRATA_Q36_FDEC",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P2-fdec-cli.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "мост --fdec -> E.cli_fdec: один bool в Engine, читается knob() в decode; до правки флаг разбирался и терялся (мёртвый флаг).",
+      "upstreamAlgorithm": "В апстриме STRATA_Q36_FDEC и мост --fdec отсутствуют.",
+      "contract": {
+        "ours": "--fdec вооружает FDEC-маршрут",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "без --fdec поведение прежнее",
+        "errorBehavior": "неизвестный флаг по-прежнему ошибка",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "CLI -> Engine.cli_fdec -> knob() -> fdec-маршрут",
+        "upstream": "нет",
+        "candidate": "как ours",
+        "gate": "--fdec",
+        "dispatch": "один путь",
+        "fallback": "нет -> скалярный путь",
+        "defaultFlags": "--fdec opt-in",
+        "target": "qwen35moe, CUDA sm_86",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "route"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "fdec-flag-reaches-knob",
+          "statement": "--fdec доходит до knob()",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "pp": null,
+          "tg": null
+        },
+        "upstream": {
+          "pp": null,
+          "tg": null
+        },
+        "comparison": "зонд 32k на exe W18: fdec_route=true при --fdec 1 (и на q4_0), иначе false",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ],
+        "candidate": {
+          "pp": null,
+          "tg": null
+        }
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [
+            "CUDA"
+          ],
+          "formats": [
+            "fp8",
+            "q8_0",
+            "q4_0"
+          ],
+          "flags": [
+            "--fdec"
+          ],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen35moe"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "fp8",
+            "q8_0",
+            "q4_0"
+          ],
+          "flags": [
+            "--fdec"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [
+          "прочие backend не затронуты"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "CUDA-путь q36"
+        ],
+        "upstream": [],
+        "candidate": [
+          "CUDA-путь q36"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 1,
+        "changedLines": 3,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "одна строка моста в q36_engine.cu"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "наш патч; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "build"
+        },
+        {
+          "category": "tests"
+        },
+        {
+          "category": "route"
+        }
+      ],
+      "commitRef": "89392aa2d"
+    },
+    {
+      "id": "P3-algo-audit2",
+      "oursAnchor": "REBALANCE_PARTIAL",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "REBALANCE_PARTIAL"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "REBALANCE_PARTIAL",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "пять находок второго аудита: static const bool вместо getenv на шаге, thread_local контейнеры вместо std::map, nth_element под STRATA_Q36_REBALANCE_PARTIAL (O(E) вместо O(E log E) на кэше), idx в sample, reserve в Serve.",
+      "upstreamAlgorithm": "В апстриме этих правок нет: grep open_job/REBALANCE_PARTIAL/thread_local в q36_engine.cu пуст.",
+      "contract": {
+        "ours": "поведение по умолчанию не меняется; частичная сортировка под флагом",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "nth_element включается только под STRATA_Q36_REBALANCE_PARTIAL",
+        "errorBehavior": "ошибок разбора нет",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "q36 rebalance/sample/Serve",
+        "upstream": "нет",
+        "candidate": "как ours",
+        "gate": "STRATA_Q36_REBALANCE_PARTIAL (opt-in)",
+        "dispatch": "один путь",
+        "fallback": "флаг снят -> прежний sort",
+        "defaultFlags": "дефолт не меняется",
+        "target": "qwen35moe, CUDA sm_86",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "audit-default-identical",
+          "statement": "дефолтные биты при снятом флаге идентичны",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "pp": null,
+          "tg": null
+        },
+        "upstream": {
+          "pp": null,
+          "tg": null
+        },
+        "comparison": "W18: rebalance 1.7-2.3x только пока массив в кэше (n<=1024); top-k в сэмплере снят (проигрывал 5.6x)",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ],
+        "candidate": {
+          "pp": null,
+          "tg": null
+        }
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [
+            "CUDA"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_Q36_REBALANCE_PARTIAL"
+          ],
+          "edgeCases": [
+            "n<=1024"
+          ]
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen35moe"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_Q36_REBALANCE_PARTIAL"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [
+          "замеры только на одном exe/окне"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "CUDA-путь q36"
+        ],
+        "upstream": [],
+        "candidate": [
+          "CUDA-путь q36"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 1,
+        "changedLines": 47,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "мелкие правки в q36_engine.cu, распределены по функциям"
+      },
+      "reworkEffect": "better",
+      "decision": "ours",
+      "reason": "наш патч; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "tests"
+        },
+        {
+          "category": "benchmarksResources"
+        }
+      ],
+      "commitRef": "7ff9d5780"
+    },
+    {
+      "id": "P4-pin-q36",
+      "oursAnchor": "engine/include/strata/core/pin_budget.hpp",
+      "upstreamAnchor": "engine/include/strata/core/pin_budget.hpp",
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/include/strata/core/pin_budget.hpp"
+        },
+        "upstream": {
+          "ref": "b931c30634583e5db46bb8ef95433b13d588c249",
+          "path": "engine/include/strata/core/pin_budget.hpp"
+        }
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/include/strata/core/pin_budget.hpp",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P4-pin-q36.txt"
+      ],
+      "upstreamStatus": "partial",
+      "oursAlgorithm": "подключение общего pin-бюджета в q36 place_experts: pin_reserve_take, host_alloc_guarded, pin_note_arena, pin_reserve_release_soft/hard, host_available_memory; отказ слоёв при нехватке RAM.",
+      "upstreamAlgorithm": "Инфраструктура pin_budget.hpp и expert_source.hpp в апстриме полная и идентичная (git diff upstream -- pin_budget.hpp пуст), но подключения в q36_engine.cu нет (grep pin_reserve_take по upstream q36 пуст).",
+      "contract": {
+        "ours": "резерв pinned-памяти берётся до арены и возвращается на READY; при нехватке — отказ слоя",
+        "upstream": "апстрим даёт те же функции, но q36 их не зовёт",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "отказ слоя не роняет процесс",
+        "errorBehavior": "host_alloc_guarded возвращает nullptr и код отказывает слой",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "q36 place_experts -> pin_budget.hpp -> host_alloc_guarded",
+        "upstream": "нет подключения в q36",
+        "candidate": "как ours; инфраструктура апстримная, без копирования",
+        "gate": "place_experts",
+        "dispatch": "один путь",
+        "fallback": "нет резерва -> отказ слоя",
+        "defaultFlags": "дефолт не меняется",
+        "target": "qwen35moe, CUDA sm_86",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "build"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "pin-reserve-paired",
+          "statement": "pin_reserve_take и pin_reserve_release_hard парны (READY)",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "pp": null,
+          "tg": null
+        },
+        "upstream": {
+          "pp": null,
+          "tg": null
+        },
+        "comparison": "W18: сборка sm_86 зелёная; прогоны 32k/160k/200k на exe W18 с pin-headroom",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ],
+        "candidate": {
+          "pp": null,
+          "tg": null
+        }
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [
+            "CUDA"
+          ],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [
+            "CUDA"
+          ],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen35moe"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [],
+          "edgeCases": [
+            "отказ слоя по RAM"
+          ]
+        },
+        "gaps": [
+          "отказ слоя по RAM не воспроизведён на этой машине"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "CUDA-путь q36"
+        ],
+        "upstream": [
+          "pin_budget.hpp (идентичен)"
+        ],
+        "candidate": [
+          "CUDA-путь q36 + общий pin_budget.hpp"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 4,
+        "changedLines": 90,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "инфраструктура не копируется — только подключение в нашем q36"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "инфраструктура уже апстримная, наша часть — подключение в q36; решения upstream не добавляют — ours",
+      "evidence": [
+        {
+          "category": "build"
+        },
+        {
+          "category": "tests"
+        },
+        {
+          "category": "correctness"
+        }
+      ],
+      "commitRef": "d53587c59"
+    },
+    {
+      "id": "P6-resident-headroom",
+      "oursAnchor": "STRATA_RESIDENT_HEADROOM_GIB",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "STRATA_RESIDENT_HEADROOM_GIB"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "STRATA_RESIDENT_HEADROOM_GIB",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "STRATA_RESIDENT_HEADROOM_GIB доходит до обычной формы --resident-cpu-experts (generate.cpp): подбор o.resident_headroom из переменной; +2 строки справки usage().",
+      "upstreamAlgorithm": "В апстриме переменная есть (ple_residency, generate.cpp), но 8 добавленных строк (usage и подбор для --resident-cpu-experts) отсутствуют: grep каждой строки по upstream пуст.",
+      "contract": {
+        "ours": "переменная задаёт headroom для всех явных RAM-режимов",
+        "upstream": "апстрим даёт её только --resident-experts/--resident-budget-gib",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "0 и отрицательные — прежнее поведение",
+        "errorBehavior": "нет ошибок разбора",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "generate.cpp main() -> o.resident_headroom",
+        "upstream": "частично",
+        "candidate": "как ours",
+        "gate": "прямой текст",
+        "dispatch": "один путь",
+        "fallback": "переменная не задана -> 8 GiB",
+        "defaultFlags": "дефолт не меняется",
+        "target": "qwen4 (--resident-cpu-experts)",
+        "verified": false,
+        "evidence": [
+          {
+            "category": "build"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "resident-headroom-env",
+          "statement": "env-переменная применяется к --resident-cpu-experts",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "сборка sm_86 зелёная; живого прогона с переменной не было",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [
+            "STRATA_RESIDENT_HEADROOM_GIB"
+          ],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen4"
+          ],
+          "backends": [],
+          "formats": [],
+          "flags": [
+            "STRATA_RESIDENT_HEADROOM_GIB"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [
+          "живой прогон с STRATA_RESIDENT_HEADROOM_GIB не снят; этап 3 плана"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "generate.cpp"
+        ],
+        "upstream": [
+          "generate.cpp"
+        ],
+        "candidate": [
+          "generate.cpp"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 1,
+        "changedLines": 8,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "8 строк в generate.cpp; регион не пересекается с апстримом"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "наш патч (перенесён из рабочего дерева main); в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "build"
+        },
+        {
+          "category": "tests"
+        }
+      ],
+      "commitRef": "ddb982f66"
+    },
+    {
+      "id": "P7-ledger-core",
+      "oursAnchor": "engine/src/qwen35/q36_engine.cu",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/src/qwen35/q36_engine.cu"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/src/qwen35/q36_engine.cu",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "новый модуль реестра: strata::core::feature(name, state, why), FeatureStatus{On,Off,Degraded}, feature_count/feature_line_at, print_feature_banner() (stderr, идемпотентно, под мьютексом); O(1) добавление и O(n) вывод на старте (n<=25).",
+      "upstreamAlgorithm": "В апстриме feature_ledger.hpp/.cpp и feature() отсутствуют (grep по upstream пуст).",
+      "contract": {
+        "ours": "реестр печатает on/off/degraded на старте",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "вывод в stderr, stdout не трогается",
+        "errorBehavior": "ошибок разбора нет",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "startup -> feature() -> print_feature_banner()",
+        "upstream": "нет",
+        "candidate": "как ours",
+        "gate": "всегда (баннер)",
+        "dispatch": "один путь",
+        "fallback": "без вызовов баннер пуст",
+        "defaultFlags": "дефолт не меняется",
+        "target": "q36, q4, nemotron",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "tests"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "banner-idempotent",
+          "statement": "print_feature_banner идемпотентен и не пишет в stdout",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "перф не мерился: один блок печати при старте; тест feature_ledger_test PASS",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [
+            "CPU"
+          ],
+          "formats": [],
+          "flags": [],
+          "edgeCases": [
+            "race/повтор"
+          ]
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [],
+          "backends": [
+            "CPU"
+          ],
+          "formats": [],
+          "flags": [],
+          "edgeCases": [
+            "повторный вызов",
+            "гонка"
+          ]
+        },
+        "gaps": [
+          "GPU-стенд не нужен: механизм host-only"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "новые файлы"
+        ],
+        "upstream": [],
+        "candidate": [
+          "новые файлы (не конфликтует с апстримом)"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 4,
+        "changedLines": 282,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "новые файлы + 1 строка в cmake-списке исходников"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "новая возможность (новая фича); в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "tests"
+        },
+        {
+          "category": "build"
+        }
+      ],
+      "commitRef": "8cb9a5304"
+    },
+    {
+      "id": "P8-ledger-q36",
+      "oursAnchor": "engine/src/qwen35/q36_engine.cu",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/src/qwen35/q36_engine.cu"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/src/qwen35/q36_engine.cu",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P8-ledger-q36.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "12 записей q36.* (fdec-decode, kv-fp8, fa-variant, f16lo-residual-softmax, pinned-expert-host-memory, read-windows, super-chunk, gdn-checkpoints, batch-sessions, scorer-indexer, request-profile, fa-check) и print_feature_banner() перед READY; +64/-3 в q36_engine.cu.",
+      "upstreamAlgorithm": "В апстриме q36.* записей и print_feature_banner нет.",
+      "contract": {
+        "ours": "q36 печатает состояние своих гейтов",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "stdout не меняется",
+        "errorBehavior": "ошибок разбора нет",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "run() перед READY -> feature(...) -> banner",
+        "upstream": "нет",
+        "candidate": "как ours; SPR-волна вынесет список в q36_feature_map.cuh",
+        "gate": "всегда",
+        "dispatch": "один путь",
+        "fallback": "—",
+        "defaultFlags": "дефолт не меняется",
+        "target": "qwen35moe",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "tests"
+          },
+          {
+            "category": "route"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "q36-banner-live",
+          "statement": "живой баннер перечисляет q36.* на старте",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "W25: паритет окон 160k/200k; 32k pass",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen35moe"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "q36.*"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "q36_engine.cu"
+        ],
+        "upstream": [
+          "q36_engine.cu"
+        ],
+        "candidate": [
+          "q36_engine.cu"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 1,
+        "changedLines": 64,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "rationale": "вставки в апстримный q36_engine.cu; SPR-волна сократит их до вызова q36_report_features() + include"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "новая возможность; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "tests"
+        },
+        {
+          "category": "route"
+        },
+        {
+          "category": "benchmarksResources"
+        }
+      ],
+      "commitRef": "8cb9a5304"
+    },
+    {
+      "id": "P9-ledger-q4",
+      "oursAnchor": "engine/src/program/generate.cpp",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/src/program/generate.cpp"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/src/program/generate.cpp",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P9-ledger-q4.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "5 записей q4.* (l3-prefetch, layer-graphs, cpu-expert-pool, native-expert-pack, gpu-stage-split) и print_feature_banner() в generate.cpp; +22 строки.",
+      "upstreamAlgorithm": "В апстриме q4.* записей и print_feature_banner нет.",
+      "contract": {
+        "ours": "q4 печатает состояние гейтов",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "stdout не меняется",
+        "errorBehavior": "ошибок разбора нет",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "generate main() -> feature(...) -> banner",
+        "upstream": "нет",
+        "candidate": "как ours; SPR-волна вынесет список в q4_feature_map.hpp",
+        "gate": "всегда",
+        "dispatch": "один путь",
+        "fallback": "—",
+        "defaultFlags": "дефолт не меняется",
+        "target": "qwen4",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "route"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "q4-banner-live",
+          "statement": "q4_lite-сборка подтверждает пять q4.* баннером",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "W25: q4_lite-баннер подтвердил пять q4.*; 32k pass",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "qwen4"
+          ],
+          "backends": [
+            "CUDA sm_86 (q4_lite-сборка)"
+          ],
+          "formats": [],
+          "flags": [
+            "q4.*"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "generate.cpp"
+        ],
+        "upstream": [
+          "generate.cpp"
+        ],
+        "candidate": [
+          "generate.cpp"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 1,
+        "changedLines": 22,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "вставки в апстримный generate.cpp; SPR-волна сократит их до вызова q4_report_features() + include"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "новая возможность; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "route"
+        },
+        {
+          "category": "tests"
+        }
+      ],
+      "commitRef": "8cb9a5304"
+    },
+    {
+      "id": "P10-ledger-nemotron",
+      "oursAnchor": "engine/src/nemotron/gpu/init.cu",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "engine/src/nemotron/gpu/init.cu"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "engine/src/nemotron/gpu/init.cu",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "8 записей nemo.* (staging-v2, pinned-expert-cache, kv-mix, async-routing, expert-prefetch, band-prefill, sparse-prefill, chat-reuse-v2), print_feature_banner в http/serve, выделенный стенд strata-nemotron.exe (exe_main.cpp + cmake).",
+      "upstreamAlgorithm": "Каталога engine/src/nemotron в апстриме нет (каталог форковый), сравнивать не с чем — фича наша целиком.",
+      "contract": {
+        "ours": "nemotron печатает состояние гейтов",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "stdout не меняется",
+        "errorBehavior": "ошибок разбора нет",
+        "sessionSemantics": "сессии не меняются"
+      },
+      "route": {
+        "ours": "nemotron init -> feature(...) -> banner",
+        "upstream": "нет",
+        "candidate": "как ours; SPR-волна вынесет список в feature_map.cuh",
+        "gate": "всегда",
+        "dispatch": "один путь",
+        "fallback": "—",
+        "defaultFlags": "дефолт не меняется",
+        "target": "nemotron",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "tests"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "nemo-banner-live",
+          "statement": "strata-nemotron.exe печатает баннер",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "W25: срез 160k на кандидате pp 947.5, tg 25.0 (без baseline: база main без nemotron-цели); сборка sm_86 зелёная",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [
+            "nemotron ThinkingCap"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "nemo.*"
+          ],
+          "edgeCases": []
+        },
+        "gaps": [
+          "прогон baseline не строится: main-база собрана без nemotron-цели"
+        ],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "nemotron (форковый каталог)"
+        ],
+        "upstream": [],
+        "candidate": [
+          "nemotron (форковый каталог)"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 7,
+        "changedLines": 80,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "форковые файлы; SPR-волна сократит записи до вызова feature_map"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "новая возможность; в апстриме каталога нет — ours",
+      "evidence": [
+        {
+          "category": "build"
+        },
+        {
+          "category": "tests"
+        }
+      ],
+      "commitRef": "f6763b263"
+    },
+    {
+      "id": "P11-showcase",
+      "oursAnchor": "docs/TERMINAL.md",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "docs/TERMINAL.md"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "docs/TERMINAL.md",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "витрины реестра: FEATURE-REGISTRY.json (663), feature-registry-board.html (910), FEATURE-MAP.auto.md (127), FEATURE-MAP.md (125), FEATURE-REGISTRY.md (52), TERMINAL.md (1).",
+      "upstreamAlgorithm": "В апстриме файлов FEATURE-* и строки Feature ledger в TERMINAL.md нет.",
+      "contract": {
+        "ours": "документация соответствует коду реестра",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "—",
+        "errorBehavior": "—",
+        "sessionSemantics": "—"
+      },
+      "route": {
+        "ours": "docs -> README/борд",
+        "upstream": "нет",
+        "candidate": "как ours",
+        "gate": "—",
+        "dispatch": "один путь",
+        "fallback": "—",
+        "defaultFlags": "—",
+        "target": "документация",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "tests"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "showcase-synced",
+          "statement": "снимок реестра сверен с кодом (610 проверок без находок)",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "перф не применим: документация",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [],
+          "backends": [],
+          "formats": [
+            "json",
+            "md",
+            "html"
+          ],
+          "flags": [],
+          "edgeCases": []
+        },
+        "gaps": [],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "docs/TERMINAL.md"
+        ],
+        "upstream": [
+          "docs/TERMINAL.md"
+        ],
+        "candidate": [
+          "docs/TERMINAL.md"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 6,
+        "changedLines": 1878,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "доки и борд; пересечение с апстримом только TERMINAL.md (+1 строка)"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "новая витрина; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "tests"
+        }
+      ],
+      "commitRef": "6fe9d637b"
+    },
+    {
+      "id": "P12-workflow",
+      "oursAnchor": "docs/workflow/state.json",
+      "upstreamAnchor": null,
+      "anchorLocations": {
+        "ours": {
+          "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "path": "engine/src/qwen35/q36_engine.cu",
+          "symbol": "docs/workflow/state.json"
+        },
+        "upstream": null
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": [
+          "git",
+          "grep",
+          "-I",
+          "-F",
+          "-n",
+          "docs/workflow/state.json",
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "--"
+        ],
+        "checkedRefs": [
+          "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+          "b931c30634583e5db46bb8ef95433b13d588c249",
+          "merge-w18w25-candidate"
+        ],
+        "notes": "поиск якоря в ours, upstream-якоре и кандидате; вывод — в anchorEvidence"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P12-workflow.txt"
+      ],
+      "upstreamStatus": "none",
+      "oursAlgorithm": "артефакты workflow v3 задач W18 и W25 (TASK_IDEA..UPSTREAM_PR_CHECK, PATCH.diff, metrics.json), union state.json (tasks=75) и events.jsonl (1237).",
+      "upstreamAlgorithm": "Контур docs/workflow — форковый; в апстриме отсутствует.",
+      "contract": {
+        "ours": "журнал задач workflow v3",
+        "upstream": "в апстриме отсутствует",
+        "equivalence": "unknown",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "—",
+        "errorBehavior": "—",
+        "sessionSemantics": "—"
+      },
+      "route": {
+        "ours": "workflow.py",
+        "upstream": "нет",
+        "candidate": "как ours; union при слиянии скриптом wf_stage_union.py",
+        "gate": "—",
+        "dispatch": "один путь",
+        "fallback": "—",
+        "defaultFlags": "—",
+        "target": "workflow",
+        "verified": true,
+        "evidence": [
+          {
+            "category": "tests"
+          }
+        ]
+      },
+      "invariants": [
+        {
+          "id": "state-union",
+          "statement": "union state.json не теряет записи обеих задач; tasks=75",
+          "ours": "not-applicable",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {},
+        "upstream": {},
+        "comparison": "перф не применим",
+        "evidence": [
+          {
+            "category": "benchmarksResources"
+          }
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "upstream": {
+          "models": [],
+          "backends": [],
+          "formats": [],
+          "flags": [],
+          "edgeCases": []
+        },
+        "candidate": {
+          "models": [],
+          "backends": [],
+          "formats": [
+            "json",
+            "jsonl",
+            "md",
+            "diff",
+            "mmd"
+          ],
+          "flags": [],
+          "edgeCases": []
+        },
+        "gaps": [],
+        "evidence": [
+          {
+            "category": "targetCoverage"
+          }
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "docs/workflow"
+        ],
+        "upstream": [],
+        "candidate": [
+          "docs/workflow"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          {
+            "category": "backends"
+          }
+        ]
+      },
+      "adaptationCost": {
+        "changedFiles": 34,
+        "changedLines": 2317,
+        "conflictZones": 0,
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "rationale": "форковые артефакты; при слиянии — union"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "форковый контур; в апстриме отсутствует — ours",
+      "evidence": [
+        {
+          "category": "tests"
+        }
+      ],
+      "commitRef": "026bf6ab0"
+    }
+  ],
+  "invariantsChanged": [],
+  "evidence": {
+    "build": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/build-logs/configure.txt",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/build-logs/build-86.txt",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/build-logs/build-first-arch120.txt"
+      ],
+      "details": "F:/tmp/build-main-1225: configure RC=0; сборка целей strata-q36.exe strata-nemotron.exe feature_ledger_test fdec_decode_golden с CMAKE_CUDA_ARCHITECTURES=86: BUILD_RC=0 (201/201). Первая сборка с дефолтным arch=120 собралась, но ядра не запускаются на sm_86 — пересобрано с 86."
+    },
+    "tests": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/test-logs/feature_ledger_test.txt",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/test-logs/fdec_decode_golden.txt"
+      ],
+      "details": "feature_ledger_test: PASS (banner records=260 printed=1 again=1); fdec_decode_golden: 16384 checks, 0 failed (sm_86)."
+    },
+    "correctness": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md",
+        "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md"
+      ],
+      "details": "Генерация бит-в-бит: W18 160k/200k sha 680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14; W25 160k/200k те же sha; 32k паритет; golden fp8-оракул."
+    },
+    "quality": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md",
+        "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/test-logs/fdec_decode_golden.txt"
+      ],
+      "details": "CODE_APPROVED обеих задач (C1..C10), golden-фикстура E4M3, численная семантика дефолта не меняется (new features opt-in)."
+    },
+    "route": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/UPSTREAM_PR_CHECK.md",
+        "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/UPSTREAM_PR_CHECK.md"
+      ],
+      "details": "Маршруты: --fdec включает FDEC (fdec_route=true, зонд 32k); --kv fp8/q4_0 маршруты; feature-баннер печатается на старте."
+    },
+    "fallback": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FAST_RUN_REPORT.md",
+        "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md"
+      ],
+      "details": "Дефолт без флагов не изменён: --fdec не задан -> скалярный путь; без ledger-вызова баннер пуст; fp8 KV только по --kv."
+    },
+    "backends": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/build-logs/build-86.txt"
+      ],
+      "details": "CUDA sm_86 собрана и проверена. HIP/SYCL/Metal в этом ходе не собирались: правки лежат в CUDA-путях qwen35/nemotron/program и общих cmake-целях CUDA-сборки."
+    },
+    "architectureReview": {
+      "status": "not-run",
+      "revision": "merge-w18w25-candidate",
+      "reason": "подпись независимого ревьюера ожидается (architecture-review-request.md подготовлен)",
+      "details": "Запрошена подпись у хозяйки/выделенного N-сеанса; до неё гейт вернёт architecture-review-incomplete и reviewer-not-independent."
+    },
+    "benchmarksResources": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "baseline": {
+        "label": "1ad0a16b6 (main до переноса)",
+        "revision": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+        "artifact": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md"
+      },
+      "experimentProfile": {
+        "id": "w18-w25-full-windows",
+        "model": "qwen35moe (KAT Coder qwen35moe) — W18; Qwen4-35B-A3B Abiray IQ4_XS — W25",
+        "hardware": "RTX 3060 Ti 8 GiB, 32 GiB RAM, Windows x64",
+        "backend": "CUDA",
+        "format": "GGUF",
+        "quantization": "IQ4_XS",
+        "contextTokens": 200000,
+        "flags": {
+          "max_new": 64
+        }
+      },
+      "repeats": 2,
+      "results": [
+        {
+          "name": "W18 160k tg (fp8, fdec)",
+          "value": 16.0,
+          "baselineValue": 13.1,
+          "unit": "tok/s",
+          "delta": 22.1,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md"
+        },
+        {
+          "name": "W18 200k tg (q4_0, fdec, диагностика)",
+          "value": 17.7,
+          "baselineValue": 11.9,
+          "unit": "tok/s",
+          "delta": 48.7,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md"
+        },
+        {
+          "name": "W25 160k pp (кандидат vs база)",
+          "value": 819.5,
+          "baselineValue": 821.4,
+          "unit": "tok/s",
+          "delta": -0.24,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md"
+        },
+        {
+          "name": "W25 200k pp (кандидат vs база)",
+          "value": 602.0,
+          "baselineValue": 598.1,
+          "unit": "tok/s",
+          "delta": 0.65,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md"
+        }
+      ],
+      "tolerances": [],
+      "details": "Замеры W18/W25 (25.12, тихие повторы); 200k fp8 на 8 GiB не стартует — снимает W26."
+    },
+    "implementationCombinations": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "combinations": [
+        {
+          "implementation": "ours-only",
+          "revision": "merge-w18w25-candidate",
+          "status": "passed",
+          "evidence": [
+            {
+              "category": "tests"
+            },
+            {
+              "category": "correctness"
+            }
+          ]
+        }
+      ],
+      "details": "Все решения matrix — ours; комбинации upstream-only/hybrid не применяются (в апстриме наших фич нет)."
+    },
+    "targetCoverage": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "targets": {
+        "models": [
+          "qwen35moe (KAT)",
+          "qwen4 (Abiray IQ4)",
+          "nemotron ThinkingCap"
+        ],
+        "backends": [
+          "CUDA sm_86"
+        ],
+        "formats": [
+          "GGUF"
+        ],
+        "flags": [
+          "--fdec",
+          "--kv fp8",
+          "--kv q4_0",
+          "--resident-cpu-experts"
+        ],
+        "edgeCases": [
+          "ctx 160k",
+          "ctx 200k"
+        ]
+      },
+      "gaps": [
+        "HIP/SYCL/Metal не собирались в этом ходе",
+        "живой прогон STRATA_RESIDENT_HEADROOM_GIB не снят"
+      ],
+      "details": "Покрытие по артефактам W18/W25 и сборке/тестам sm_86."
+    },
+    "regression": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FULL_RUN_REPORT.md",
+        "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/test-logs/feature_ledger_test.txt"
+      ],
+      "details": "Дефолт без флагов не меняется; 32k паритет; 160k/200k W25 паритет."
+    },
+    "bisect": {
+      "status": "not-applicable",
+      "revision": "merge-w18w25-candidate",
+      "reason": "регрессии не обнаружено — бисект не требуется",
+      "details": "все решения ours, дельта изолирована флагами",
+      "manualVerdict": "accepted",
+      "reviewer": "self (owner-approved)",
+      "date": "2026-12-26"
+    },
+    "rollback": {
+      "status": "passed",
+      "revision": "merge-w18w25-candidate",
+      "artifacts": [
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/rollback.md"
+      ],
+      "details": "revert merge-коммитов sync-ветки и cherry-pick resident; каждая фича opt-in."
+    }
+  },
+  "checks": [],
+  "warningAcknowledgments": [],
+  "thresholds": {
+    "maxFileLines": 600,
+    "minOurRegionLines": 100
+  },
+  "architectureReview": {
+    "status": "pending",
+    "scope": [
+      "P1-fdec-fp8",
+      "P2-fdec-cli",
+      "P3-algo-audit2",
+      "P4-pin-q36",
+      "P6-resident-headroom",
+      "P7-ledger-core",
+      "P8-ledger-q36",
+      "P9-ledger-q4",
+      "P10-ledger-nemotron",
+      "P11-showcase",
+      "P12-workflow"
+    ],
+    "author": "self (owner-approved, A+H+N в одном сеансе)",
+    "questions": {
+      "q1_contract": "pending: не хуже ли наш контракт апстримного (в апстриме фич нет — контракт единственный наш)",
+      "q2_route": "pending: маршрут подтверждён зондом fdec_route/баннерами",
+      "q3_invariants": "pending: инварианты дефолта сохранены (биты 32k/160k/200k)",
+      "q4_resources": "pending: ресурсы — W18 +7..+48 % tg, W25 паритет",
+      "q5_alternatives": "pending: наши патчи уникальны; upstream/main ушёл на 90 коммитов — отдельный мерж",
+      "q6_rollback": "pending: revert коммитов; фичи opt-in"
+    },
+    "alternatives": [
+      {
+        "id": "alt-keep-squash",
+        "text": "оставить squash-коммиты f9a86ebf1 — отклонено хозяйкой: правила мержа требуют матрицу, commitRef и evidence"
+      },
+      {
+        "id": "alt-upstream-first",
+        "text": "сначала слить 90 коммитов upstream/main — отложено: по плану апстрим-мерж идёт перед финальной сеткой (этап 4)"
+      },
+      {
+        "id": "alt-no-spr",
+        "text": "оставить списки фич в апстримных файлах — отклонено SrP-правилом; вынос делает пост-мерж волна"
+      }
+    ]
+  },
+  "acceptance": {
+    "status": "pending",
+    "gateResult": "not-run",
+    "notes": "E1: артефакты merge-plan; ожидается подпись независимого architecture review, затем SPR-волна и финальный merge-gate --run-checks",
+    "postMergeRefactor": {
+      "status": "queued",
+      "queueStep": "SPR-волна: q36_feature_map.cuh, q4_feature_map.hpp, nemotron feature_map.cuh",
+      "owner": "self (owner-approved)",
+      "unblockCondition": "после merge-коммитов sync-ветки",
+      "ruleReview": {
+        "date": "2026-12-26",
+        "verdict": "unchanged",
+        "reviewer": "self (owner-approved)"
+      }
+    }
+  }
+}
