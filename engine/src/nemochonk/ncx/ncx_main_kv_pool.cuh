@@ -594,13 +594,13 @@ int Engine::pp_begin(int n_tokens, int tmax, bool allow_super) {
     if (use_multi) {
         d_lm_streams = dalloc<float>((size_t)super_T * R * H);
         d_lm_latent = dalloc<bf16>((size_t)super_T * LAT);
-        d_lm_zacc = dalloc<float>((size_t)super_T * LAT);
+        d_lm_zacc = dalloc<double>((size_t)super_T * LAT);
         d_lm_ids = dalloc<int32_t>((size_t)super_T * TOPK);
         d_lm_wts = dalloc<float>((size_t)super_T * TOPK);
     } else {
         d_lm_streams = d_streams;
         d_lm_latent = d_latent;
-        d_lm_zacc = dalloc<float>((size_t)T * LAT);
+        d_lm_zacc = dalloc<double>((size_t)T * LAT);
         d_lm_ids = d_topk_ids;
         d_lm_wts = d_topk_wts;
     }

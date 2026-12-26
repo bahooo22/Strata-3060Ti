@@ -12,7 +12,10 @@
 //   ncx golden  --model PACK --prompts prompts.json --out DIR [--max-prompts N]   teacher-forced top-64 + lse per position
 //   ncx dumptaps --model PACK --ids ... --taps DIR    streams after every block (first 24 tokens), float32
 #include "kernels/kernels.hpp"
+#include "sampling/sampling.hpp"
+#include "strata/core/serve_stop_bound.hpp"
 #include "ncx_arch.hpp"
+#include "ncx_prefill_clamp.hpp"
 #include "ncx_cpu_expert.hpp"
 #include "ncx_kernels.hpp"
 #include "ncx_kvarena.hpp"
