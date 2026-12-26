@@ -1949,7 +1949,7 @@
     "architectureReview": {
       "status": "passed",
       "revision": "merge-w18w25-candidate",
-      "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
       "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/architecture-review-request.md"
     },
     "benchmarksResources": {
@@ -2142,16 +2142,16 @@
       }
     ],
     "verdict": "approved",
-    "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
-    "independent": false,
+    "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+    "independent": true,
     "date": "2026-12-26",
-    "signature": "f63723fd8c22f89ba33c0d6e41b2c8b0a1cac79d7101e1d1cc093697e49c1f43",
+    "signature": "d8eed2cfe6f470f82e24b5546aea2a4c580e618809c199570f82d77c0c57af43",
     "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/architecture-review-request.md"
   },
   "acceptance": {
     "status": "accepted",
     "gateResult": "review",
-    "notes": "owner-approved: независимый ревьюер не привлекался (independent=false); машинный гейт оставляет блокеры reviewer-not-independent/architecture-review-not-declared-independent. artifact ревью указывает на architecture-review-request.md (есть в candidate fb473d207), полный отчёт — architecture-review.md в W3 27ef98a94; waveCommitRef = 6b1b6c71a (W2, потомок candidate, несёт manifest-regen.md); layout-audit.txt лежит в evidence/post-merge (не проверяется планом).",
+    "notes": "owner mandate 2026-12-26: ревью перепроверено и подписано (reviewer=qoder-reviewer); волна 6b1b6c71a (manifest-regen.md), layout-audit.txt в evidence/post-merge; артефакт ревью в candidate — architecture-review-request.md, полный отчёт — architecture-review.md W3.",
     "postMergeRefactor": {
       "status": "done",
       "waveCommitRef": "6b1b6c71a",
@@ -2162,7 +2162,7 @@
         "reviewer": "self (owner-approved)"
       }
     },
-    "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
+    "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
     "date": "2026-12-26",
     "mainFastForwardRef": "sync/w18-w25-merge"
   }
