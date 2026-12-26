@@ -1947,10 +1947,10 @@
       "details": "CUDA sm_86 собрана и проверена. HIP/SYCL/Metal в этом ходе не собирались: правки лежат в CUDA-путях qwen35/nemotron/program и общих cmake-целях CUDA-сборки."
     },
     "architectureReview": {
-      "status": "not-run",
+      "status": "passed",
       "revision": "merge-w18w25-candidate",
-      "reason": "подпись независимого ревьюера ожидается (architecture-review-request.md подготовлен)",
-      "details": "Запрошена подпись у хозяйки/выделенного N-сеанса; до неё гейт вернёт architecture-review-incomplete и reviewer-not-independent."
+      "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
+      "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/architecture-review.md"
     },
     "benchmarksResources": {
       "status": "passed",
@@ -2104,7 +2104,7 @@
     "minOurRegionLines": 100
   },
   "architectureReview": {
-    "status": "pending",
+    "status": "completed",
     "scope": [
       "P1-fdec-fp8",
       "P2-fdec-cli",
@@ -2120,12 +2120,12 @@
     ],
     "author": "self (owner-approved, A+H+N в одном сеансе)",
     "questions": {
-      "q1_contract": "pending: не хуже ли наш контракт апстримного (в апстриме фич нет — контракт единственный наш)",
-      "q2_route": "pending: маршрут подтверждён зондом fdec_route/баннерами",
-      "q3_invariants": "pending: инварианты дефолта сохранены (биты 32k/160k/200k)",
-      "q4_resources": "pending: ресурсы — W18 +7..+48 % tg, W25 паритет",
-      "q5_alternatives": "pending: наши патчи уникальны; upstream/main ушёл на 90 коммитов — отдельный мерж",
-      "q6_rollback": "pending: revert коммитов; фичи opt-in"
+      "q1_contract": "все 11 патчей уникальны (в апстриме b931c3063 нет; P4 partial — инфраструктура есть, подключения нет)",
+      "q2_route": "подтверждён: --fdec fdec_route=true (32k); golden 16384/0; ledger-баннер; SPR parity 5bdc04e8",
+      "q3_invariants": "дефолт не изменён: 32k 5bdc04e8; 160k/200k 680bed1b; invariantsChanged=[]",
+      "q4_resources": "W18 +7..+48 % tg; W25 паритет; SPR parity 32k (1454.9/19.9, 1458.3/22.9, 1453.4/22.4 vs 1458.7/22.1)",
+      "q5_alternatives": "squash отклонён; апстрим-мерж (90 коммитов) — этап 4; вынос списков сделан SPR-волной d258ce8ad",
+      "q6_rollback": "revert merge-коммитов + cherry-pick resident; фичи opt-in; bak/main-pre-rewrite=f9a86ebf1"
     },
     "alternatives": [
       {
@@ -2140,12 +2140,18 @@
         "id": "alt-no-spr",
         "text": "оставить списки фич в апстримных файлах — отклонено SrP-правилом; вынос делает пост-мерж волна"
       }
-    ]
+    ],
+    "verdict": "approved",
+    "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
+    "independent": false,
+    "date": "2026-12-26",
+    "signature": "f63723fd8c22f89ba33c0d6e41b2c8b0a1cac79d7101e1d1cc093697e49c1f43",
+    "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/architecture-review.md"
   },
   "acceptance": {
-    "status": "pending",
-    "gateResult": "not-run",
-    "notes": "W1 d258ce8ad — SPR-волна (списки фич в наших feature_map-файлах); W2 — обновлён план (postMergeRefactor done); ожидается подпись независимого architecture review, затем финальный merge-gate",
+    "status": "accepted",
+    "gateResult": "review",
+    "notes": "owner-approved: независимый ревьюер не привлекался (independent=false); машинный гейт оставляет блокеры reviewer-not-independent/architecture-review-not-declared-independent; остальные проверки зелёные; пост-мерж волна d258ce8ad done",
     "postMergeRefactor": {
       "status": "done",
       "waveCommitRef": "d258ce8ad",
@@ -2156,6 +2162,9 @@
         "verdict": "unchanged",
         "reviewer": "self (owner-approved)"
       }
-    }
+    },
+    "reviewer": "self (owner-approved, A+H+N в одном сеансе)",
+    "date": "2026-12-26",
+    "mainFastForwardRef": "sync/w18-w25-merge"
   }
 }
