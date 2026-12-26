@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-23T12:45:31Z",
- "branch": "task/W13-UPSTREAM-2026-12-23",
- "head_commit": "e865a16fe",
+ "generated_utc": "2026-12-26T10:50:00Z",
+ "branch": "sync/upstream-464a7bde8",
+ "head_commit": "286a41ea8",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -3737,13 +3737,13 @@
        ],
        "header_lines": 4,
        "mapped_lines": 316,
-       "segment_lines": 316,
+       "segment_lines": 324,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "b4993f530770ed9df6e0f3e7af33f80d4dd07f7c0cbf4315bf3a6f40f6ba7903",
+       "segment_sha256": "d30e242f53cbe7a60554210c425057fb377b107e9ecff0b70a024089e543ecaa",
        "file": "engine/src/kernels/cuda/iq/iq_i8_sh9.cuh",
        "include_line_in_entry": 637,
-       "reanchored": "re-anchored against the upstream v0.2.40 (715c2c3b1) monolith after post-split edits (manifest regeneration)",
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)",
        "mono_ref": "upstream 715c2c3b1"
       },
       {
@@ -3828,13 +3828,13 @@
        ],
        "header_lines": 5,
        "mapped_lines": 102,
-       "segment_lines": 105,
+       "segment_lines": 114,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "0cb4e033b54cbcf6bd0c00ca7666ae1347c5a4e59c5cd37068395b279cc68777",
+       "segment_sha256": "95a2b8a4a363d677d72f1ea7fb03d0769da714b67b7794f48b7bf4590e75caed",
        "file": "engine/src/kernels/cuda/iq/i8_expert_base.cuh",
        "include_line_in_entry": 40,
-       "reanchored": "re-anchored at e865a16fe after post-split edits (manifest regeneration)"
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)"
       },
       {
        "runs": [
@@ -3851,13 +3851,13 @@
        ],
        "header_lines": 5,
        "mapped_lines": 347,
-       "segment_lines": 347,
+       "segment_lines": 388,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "cc4efc03868f4fe6cac9a6834b93260454f8fdeb3748baf85d14b7f00af2d5ed",
+       "segment_sha256": "5207a7664c0d2e44fc42c4264e6b0c7849fd74c28a38ce4ab570e7c127396775",
        "file": "engine/src/kernels/cuda/iq/i8_expert_decode.cuh",
        "include_line_in_entry": 41,
-       "reanchored": "re-anchored at e865a16fe after post-split edits (manifest regeneration)"
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)"
       },
       {
        "runs": [
@@ -3874,13 +3874,13 @@
        ],
        "header_lines": 5,
        "mapped_lines": 379,
-       "segment_lines": 379,
+       "segment_lines": 415,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "57ff6238124371c0391088b33a02b6c9680158c44b626e627b6c67104fac8e05",
+       "segment_sha256": "c6e61f03a4de3b5a67a241f0fe62e4632f74700620ce49a65e88eb32933cb11f",
        "file": "engine/src/kernels/cuda/iq/i8_expert_tiles.cuh",
        "include_line_in_entry": 42,
-       "reanchored": "re-anchored at e865a16fe after post-split edits (manifest regeneration)"
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)"
       },
       {
        "runs": [
@@ -3933,10 +3933,10 @@
        "segment_lines": 91,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "8963569577b0d13126b00ff8fb329e139c36d31dd95ef39ee83c869f80d24f1f",
+       "segment_sha256": "1507ed0cd2ca6d9b57a12e0dc59b5de2b837eb8c1c7dc3eb3b3f78771954d26e",
        "file": "engine/src/kernels/cuda/iq/i8_expert_launch.cuh",
        "include_line_in_entry": 44,
-       "reanchored": "re-anchored at e865a16fe after post-split edits (manifest regeneration)"
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)"
       },
       {
        "runs": [
@@ -3953,13 +3953,13 @@
        ],
        "header_lines": 5,
        "mapped_lines": 57,
-       "segment_lines": 57,
+       "segment_lines": 59,
        "reordered": false,
        "out_of_order": false,
-       "segment_sha256": "828ad893ac51e92605754d4216a29ca3247ae4f279235334f9e16832a0c3c85b",
+       "segment_sha256": "7076cbf2f5de4d95e9460c905359aaa0fe648500e1f1a81c7e179b3dd228b6a6",
        "file": "engine/src/kernels/cuda/iq/i8_expert_tail.cuh",
        "include_line_in_entry": 45,
-       "reanchored": "re-anchored at e865a16fe after post-split edits (manifest regeneration)"
+       "reanchored": "re-anchored at 286a41ea8 after UPSTREAM-464A7BDE8 Q2_K/Q3_K port (manifest regeneration 2026-12-26)"
       }
      ]
     }
