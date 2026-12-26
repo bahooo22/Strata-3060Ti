@@ -1,0 +1,40 @@
+{
+  "taskId": "UPSTREAM-464A7BDE8",
+  "metrics": {
+    "32k": {
+      "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8",
+      "baseline": {
+        "window": "32k",
+        "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8"
+      },
+      "runs": [
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-up4-1226/strata-q36.exe", "rc": 0, "pp_tok_s": 1458.5, "tg_tok_s": 21.6, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-up4-1226/strata-q36.exe", "rc": 0, "pp_tok_s": 1456.0, "tg_tok_s": 22.8, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-up4-1226/strata-q36.exe", "rc": 0, "pp_tok_s": 1456.5, "tg_tok_s": 22.2, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"}
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8",
+      "baseline": {
+        "window": "160k",
+        "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8"
+      },
+      "runs": [
+        {"window": "160k", "engine": "qwen35moe", "rc": 0, "prompt_tokens": 160000, "max_new": 64, "pp_tok_s": 821.3, "tg_tok_s": 17.5, "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14", "note": "pre-merge (build-w26-1226): 821.7/17.3, тот же gen_sha — паритет; progress по прецеденту обновления базы."}
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | upstream-merge-464a7bde8",
+      "baseline": {
+        "window": "200k",
+        "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | upstream-merge-464a7bde8"
+      },
+      "runs": [
+        {"window": "200k", "engine": "qwen35moe", "rc": 0, "prompt_tokens": 192000, "max_new": 64, "pp_tok_s": 595.9, "tg_tok_s": 9.6, "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14", "note": "--kv-stream on (VRAM 9 + RAM 2); pre-merge (build-w26-1226): 596.3/10.0, тот же gen_sha — паритет."}
+      ],
+      "decision": "progress"
+    }
+  }
+}

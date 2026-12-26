@@ -1,22 +1,21 @@
 {
   "taskId": "UPSTREAM-464A7BDE8",
-  "title": "Алгоритм реализации",
+  "title": "UPSTREAM-464A7BDE8: алгоритм разрешения 15 конфликтов мержа upstream 464a7bde8",
   "nodes": [
-    {
-      "id": "start",
-      "label": "Старт",
-      "shape": "start"
-    },
-    {
-      "id": "finish",
-      "label": "Завершение",
-      "shape": "end"
-    }
+    {"id": "start", "label": "merge --no-ff upstream/main в sync/upstream-464a7bde8 (база main 262dff8b9): 15 конфликтов: 6 DU + 9 content", "shape": "start"},
+    {"id": "union", "label": "union: check_isa_guard (SK+Hy4), NativeSettings (+W10 kv_policy), http seed, engine.hpp, mtp_vision max_drafts"},
+    {"id": "hold", "label": "serve-hold: nc_parse_serve_hold/max_drafts; cli: READY hold, hold=N:ID, random seed, step_max_drafts, checkpoint skip"},
+    {"id": "du_iq", "label": "DU iq: i8_expert 12/12 (Q2_K/Q3_K) -> части; iq_i8_sh9 (tile8_allowed, case 10/11); iq_kernels supported()"},
+    {"id": "ncx", "label": "ncx: ncx_main 67/67 (hunk 31 pp_begin руками в kv_pool+prefill), ncx_kernels 17/17 (3/16/17); include+double zacc"},
+    {"id": "sycl", "label": "ncsy: engine 25/25, kernels 4/5, main 4/4 -> части; ncsy_kernels hunk 5 руками"},
+    {"id": "gates", "label": "гейты: BUILD_RC=0 (q36/nemotron), ncx+unit tests PASS, 32k x3 5bdc04e8, 160k/200k 680bed1b (паритет)", "shape": "end"}
   ],
   "edges": [
-    {
-      "from": "start",
-      "to": "finish"
-    }
+    {"from": "start", "to": "union"},
+    {"from": "union", "to": "hold"},
+    {"from": "hold", "to": "du_iq"},
+    {"from": "du_iq", "to": "ncx"},
+    {"from": "ncx", "to": "sycl"},
+    {"from": "sycl", "to": "gates"}
   ]
 }

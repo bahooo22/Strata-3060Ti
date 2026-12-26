@@ -12953,7 +12953,7 @@
     },
     "UPSTREAM-464A7BDE8": {
       "taskId": "UPSTREAM-464A7BDE8",
-      "gate": "G1",
+      "gate": "CLEANUP",
       "baseSha": "262dff8b9656fb08defa65b9333b140e8fd50faa",
       "branch": "sync/upstream-464a7bde8",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12978,21 +12978,199 @@
           "sha256": "528de0f7a62dc5deedb3afe2ef8914bd1d97860a0092a0a98c35c79cad18e9bf",
           "status": "generated",
           "recordedAt": "2026-12-26T09:40:50+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "a162c30cb24e61d90d4f7a2ba495ad81a35a4cbd1f83c04331bf0ee0bdc506a7",
+          "status": null,
+          "recordedAt": "2026-12-26T10:47:55+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/PATCH.diff",
+          "author": "H",
+          "sha256": "9df94ec62694e64c3f4049380e6cfd343fa61dc37278a30af40ad9ba3e18f754",
+          "status": null,
+          "recordedAt": "2026-12-26T10:47:55+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "7f2d2e525fbb56a6a34a8a79411dc4ace8c53db74063ba1fd65c883e965f2f71",
+          "status": null,
+          "recordedAt": "2026-12-26T10:47:55+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/algorithm.json",
+          "author": "H",
+          "sha256": "580b1bf9a5eaba050d97f9470b33642f18dab218c072a9e9c3d749baf8607b71",
+          "status": "generated",
+          "recordedAt": "2026-12-26T10:48:04+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "96d297f77e0d9828d7dbf5fd7b1fd16df3e2c595ad06ac1d1f4ae168232a96a8",
+          "status": "generated",
+          "recordedAt": "2026-12-26T10:48:04+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "1d86309bd6b91bf7cc9e661a78149dabd8cffcb7b8ea956f215de2bb1ba2a31c",
+          "status": "pass",
+          "recordedAt": "2026-12-26T10:48:16+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "b18d5327e56d219c6bc4c1ca51099caae12cbf7e767b466914fd14f7e4b18958",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-26T10:48:33+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "96c4223cff2b34608ea3084f0094a195a967dfd563122edb48bd83e475c5c896",
+          "status": "pass",
+          "recordedAt": "2026-12-26T10:48:34+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "438bc365f33fb12f409e38f90b78c16fbe642390afb29659eb4e72ed37b46c74",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-26T10:48:34+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "31b5676a7732513e6ef9213015b022419ce9a31e86b8b23d8de0593cf1b97677",
+          "status": "pass",
+          "recordedAt": "2026-12-26T10:48:34+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "440578a294aaf1b6b9299a97ec61e98338443d4aa72f4211a009cb2b865c7136",
+          "status": null,
+          "recordedAt": "2026-12-26T10:48:51+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "c60fa4b7a3b91264316533d6cbbe4571873e86345cb50991cd03a67a3c22b49e",
+          "status": "PASS",
+          "recordedAt": "2026-12-26T10:48:51+00:00"
         }
       },
-      "metrics": {},
+      "metrics": {
+        "32k": {
+          "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-up4-1226/strata-q36.exe",
+              "rc": 0,
+              "pp_tok_s": 1458.5,
+              "tg_tok_s": 21.6,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-up4-1226/strata-q36.exe",
+              "rc": 0,
+              "pp_tok_s": 1456.0,
+              "tg_tok_s": 22.8,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-up4-1226/strata-q36.exe",
+              "rc": 0,
+              "pp_tok_s": 1456.5,
+              "tg_tok_s": 22.2,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8",
+          "baseline": {
+            "window": "160k",
+            "profile": "q36-3060Ti-3060-fa-all | upstream-merge-464a7bde8"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 160000,
+              "max_new": 64,
+              "pp_tok_s": 821.3,
+              "tg_tok_s": 17.5,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "note": "pre-merge (build-w26-1226): 821.7/17.3, тот же gen_sha — паритет; progress по прецеденту обновления базы."
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | upstream-merge-464a7bde8",
+          "baseline": {
+            "window": "200k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | upstream-merge-464a7bde8"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 192000,
+              "max_new": 64,
+              "pp_tok_s": 595.9,
+              "tg_tok_s": 9.6,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "note": "--kv-stream on (VRAM 9 + RAM 2); pre-merge (build-w26-1226): 596.3/10.0, тот же gen_sha — паритет."
+            }
+          ],
+          "decision": "progress"
+        }
+      },
       "review": {
-        "verdict": "pending",
-        "criteria": {}
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/UPSTREAM-464A7BDE8/REVIEW_REPORT.md"
       },
       "integration": {
-        "verdict": "pending"
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-26T10:48:34+00:00"
       },
       "upstreamPr": {
         "status": "not-run"
       },
       "createdAt": "2026-12-26T09:40:30+00:00",
-      "updatedAt": "2026-12-26T09:40:51+00:00"
+      "updatedAt": "2026-12-26T10:48:51+00:00"
     }
   }
 }

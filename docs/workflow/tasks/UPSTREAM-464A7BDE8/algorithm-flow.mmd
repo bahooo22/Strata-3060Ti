@@ -1,0 +1,15 @@
+flowchart TD
+  start(["merge --no-ff upstream/main в sync/upstream-464a7bde8 (база main 262dff8b9): 15 конфликтов: 6 DU + 9 content"])
+  union["union: check_isa_guard (SK+Hy4), NativeSettings (+W10 kv_policy), http seed, engine.hpp, mtp_vision max_drafts"]
+  hold["serve-hold: nc_parse_serve_hold/max_drafts; cli: READY hold, hold=N:ID, random seed, step_max_drafts, checkpoint skip"]
+  du_iq["DU iq: i8_expert 12/12 (Q2_K/Q3_K) -&gt; части; iq_i8_sh9 (tile8_allowed, case 10/11); iq_kernels supported()"]
+  ncx["ncx: ncx_main 67/67 (hunk 31 pp_begin руками в kv_pool+prefill), ncx_kernels 17/17 (3/16/17); include+double zacc"]
+  sycl["ncsy: engine 25/25, kernels 4/5, main 4/4 -&gt; части; ncsy_kernels hunk 5 руками"]
+  gates(["гейты: BUILD_RC=0 (q36/nemotron), ncx+unit tests PASS, 32k x3 5bdc04e8, 160k/200k 680bed1b (паритет)"])
+
+  start --> union
+  union --> hold
+  hold --> du_iq
+  du_iq --> ncx
+  ncx --> sycl
+  sycl --> gates
