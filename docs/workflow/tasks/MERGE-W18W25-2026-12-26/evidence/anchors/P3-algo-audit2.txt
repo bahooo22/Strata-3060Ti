@@ -1,27 +1,50 @@
 # anchors P3-algo-audit2
-oursAnchor: REBALANCE_PARTIAL
---- git grep -F -n 'REBALANCE_PARTIAL' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=1)
-(no matches)
---- git grep -F -n 'REBALANCE_PARTIAL' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=1)
-(no matches)
---- git grep -F -n 'REBALANCE_PARTIAL' HEAD -- (rc=0)
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:13:  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md:28:  `fp8 --fdec 1` == `fp8 --fdec 0` == `q4_0` == якорь; `STRATA_Q36_REBALANCE_PARTIAL=1` бит не меняет.
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:14:  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:241:+  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:327:+  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:525:++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:758:+   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1218:+        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md:28:   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/REVIEW_REPORT.md:45:  (`accept.jsonl`, `full.jsonl`), и то же с `STRATA_Q36_REBALANCE_PARTIAL=1` - частичный `rebalance`
-HEAD:engine/src/qwen35/q36_engine.cu:4177:        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+oursAnchor: engine/src/qwen35/q36_engine.cu
+--- git grep -F -n 'engine/src/qwen35/q36_engine.cu' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=0)
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:3:  class RowSel["RowSel<br/>engine/src/qwen35/q36_engine.cu:258"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:4:  class Mat["Mat<br/>engine/src/qwen35/q36_engine.cu:1366"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:5:  class Layer["Layer<br/>engine/src/qwen35/q36_engine.cu:1372"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:6:  class Model["Model<br/>engine/src/qwen35/q36_engine.cu:1397"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:7:  class ImgKey["ImgKey<br/>engine/src/qwen35/q36_engine.cu:1713"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:8:  class Engine["Engine<br/>engine/src/qwen35/q36_engine.cu:1719"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:81:  class GSet["GSet<br/>engine/src/qwen35/q36_engine.cu:1769"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:82:  class Knob["Knob<br/>engine/src/qwen35/q36_engine.cu:1807"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:83:  class Sess["Sess<br/>engine/src/qwen35/q36_engine.cu:1847"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:84:  class Hy["Hy<br/>engine/src/qwen35/q36_engine.cu:1888"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:85:  class Row["Row<br/>engine/src/qwen35/q36_engine.cu:3741"]
+1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/architecture/qwen35-core/core-classes.mmd:86:  class Group["Group<br/>engine/src/qwen35/q36_engine.cu:3746"]
+--- git grep -F -n 'engine/src/qwen35/q36_engine.cu' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=0)
+b931c30634583e5db46bb8ef95433b13d588c249:docs/bench-results/2026-11-20-q36-kv-precision/README.md:43:(`engine/src/qwen35/q36_engine.cu`, binary md5 `2c5a884a821286b5bcf9b74fae458f32`). Each rep sends a fresh nonce
+b931c30634583e5db46bb8ef95433b13d588c249:docs/bench-results/2026-11-20-q36-kv-precision/README.md:132:- No HIP or SYCL build: this file is CUDA-only in the tree (`engine/src/qwen35/q36_engine.cu`), with no twin for
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:4061:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:4067:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:13691:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:53831:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:53842:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:53846:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:60829:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:61476:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:61487:     "file": "engine/src/qwen35/q36_engine.cu",
+b931c30634583e5db46bb8ef95433b13d588c249:terminal/data/settings-register.json:61491:     "file": "engine/src/qwen35/q36_engine.cu",
+--- git grep -F -n 'engine/src/qwen35/q36_engine.cu' HEAD -- (rc=0)
+HEAD:docs/FEATURE-MAP.auto.md:20:| | файлы | | `engine/src/qwen35/q36_engine.cu` | | |
+HEAD:docs/FEATURE-MAP.auto.md:44:| | файлы | | `engine/include/strata/qwen35/engine.hpp`, `engine/src/inkling2/cuda/ink_cuda_backend.cu`, `engine/src/inkling2/cuda/ink_hybrid.cuh`, `engine/src/inkling2/cuda/ink_runner.cuh`, `engine/src/inkling2/ink2_block_stats_adapter.hpp`, `engine/src/qwen35/q36_engine.cu` | | |
+HEAD:docs/FEATURE-MAP.auto.md:52:| | файлы | | `engine/src/qwen35/q36_engine.cu`, `engine/src/qwen35/q36_fa.cuh` | | |
+HEAD:docs/FEATURE-MAP.auto.md:69:| **R2** | R2-q36-upstream-sync | 8 (`f7205739f`..`1769c25a9`) | R2: финал — чекпойнты по дельтам/границе промпта, match_len по общему префиксу, без диагностик | Наш форк-main несёт СТАРУЮ версию `engine/src/qwen35/q36_engine.cu`: diff к апстриму v0.2.28 — 2005 вставок / 1770 удалений (это не только наши adapter/trace: при мерже 209be8e61 файл остался форковым, и новые возможност | STRATA_Q36_CKPT_EVERY, STRATA_Q36_CKPT_N |
+HEAD:docs/FEATURE-MAP.auto.md:70:| | файлы | | `engine/src/qwen35/q36_engine.cu` | | |
+HEAD:docs/FEATURE-MAP.md:40:| `strata-q36.exe` (qwen35moe) | `strata-q36` | `engine/src/qwen35/q36_engine.cu:5755`, перед `READY` | 12 |
+HEAD:docs/FEATURE-REGISTRY.json:24:    "engine/src/qwen35/q36_engine.cu:2271",
+HEAD:docs/FEATURE-REGISTRY.json:25:    "engine/src/qwen35/q36_engine.cu:2273",
+HEAD:docs/FEATURE-REGISTRY.json:26:    "engine/src/qwen35/q36_engine.cu:2276"
+HEAD:docs/FEATURE-REGISTRY.json:52:    "engine/src/qwen35/q36_engine.cu:2279"
+HEAD:docs/FEATURE-REGISTRY.json:76:    "engine/src/qwen35/q36_engine.cu:2283"
+HEAD:docs/FEATURE-REGISTRY.json:102:    "engine/src/qwen35/q36_engine.cu:2287"
 --- candidate symbol REBALANCE_PARTIAL: rc=0
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:13:  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md:28:  `fp8 --fdec 1` == `fp8 --fdec 0` == `q4_0` == якорь; `STRATA_Q36_REBALANCE_PARTIAL=1` бит не меняет.
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:14:  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:241:+  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:327:+  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:525:++        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:758:+   новый под `STRATA_Q36_REBALANCE_PARTIAL=1` — `nth_element` + сортировка префикса S
-HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:1218:+        static const bool partial = std::getenv("STRATA_Q36_REBALANCE_PARTIAL") != nullptr;
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:2:oursAnchor: REBALANCE_PARTIAL
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:3:--- git grep -F -n 'REBALANCE_PARTIAL' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=1)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:5:--- git grep -F -n 'REBALANCE_PARTIAL' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=1)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:7:--- git grep -F -n 'REBALANCE_PARTIAL' HEAD -- (rc=0)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:8:HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/DOC_IMPL.md:13:  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:9:HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/FAST_RUN_REPORT.md:28:  `fp8 --fdec 1` == `fp8 --fdec 0` == `q4_0` == якорь; `STRATA_Q36_REBALANCE_PARTIAL=1` бит не меняет.
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:10:HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/IMPL_PLAN.md:14:  3. `rebalance` (`:4114`): при `STRATA_Q36_REBALANCE_PARTIAL=1` — `std::nth_element` + сортировка
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P3-algo-audit2.txt:11:HEAD:docs/workflow/tasks/W18-Q35ALLPORTS-2026-12-25/PATCH.diff:241:+  `rebalance` `:4114` — `STRATA_Q36_REBALANCE_PARTIAL`; тест `tests/cuda/fdec_decode_golden.cu` —

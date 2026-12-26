@@ -10,14 +10,21 @@ b931c30634583e5db46bb8ef95433b13d588c249:docs/TERMINAL_TELEMETRY_FIELDS.md:49:- 
 HEAD:AGENTS.md:75:- The Terminal: [docs/TERMINAL.md](docs/TERMINAL.md) and [docs/TERMINAL_LAUNCH.md](docs/TERMINAL_LAUNCH.md). The app,
 HEAD:docs/FEATURE-MAP.md:32:  `docs/TERMINAL.md` (пункт «Feature ledger»). Таблица печатается один раз за процесс
 HEAD:docs/TERMINAL_TELEMETRY_FIELDS.md:49:- Server response: `terminal/serve/server.py` `/v1/telemetry`; opt-in engine batch and pipeline samples are described in `docs/TERMINAL.md`.
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md:106:| парсеры логов якорятся на `^strata (generate|serve):` | префикс `[feature]` зафиксирован в документации как отдельная поверхность лога: `docs/TERMINAL.md` (пункт «Feature ledger») и `docs/FEATURE-MAP.md` («Как читать») | grep по репозиторию: якоря `^strata (generate|serve):` в читалках логов не найдены, значит риск относится к будущим парсерам — и они получают письменный контракт вместо неявного |
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:75:    split: ...` (`docs/TERMINAL.md:291`), поэтому префикс `[feature]` зафиксирован в docs как
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:76:    отдельная поверхность (`docs/TERMINAL.md`, пункт «Feature ledger», и `docs/FEATURE-MAP.md`), а не
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:1:diff --git a/docs/TERMINAL.md b/docs/TERMINAL.md
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:3:--- a/docs/TERMINAL.md
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:4:+++ b/docs/TERMINAL.md
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:656:+  `docs/TERMINAL.md` (пункт «Feature ledger»). Таблица печатается один раз за процесс
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:2:oursAnchor: docs/TERMINAL.md
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:3:--- git grep -F -n 'docs/TERMINAL.md' 1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e -- (rc=0)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:4:1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:AGENTS.md:75:- The Terminal: [docs/TERMINAL.md](docs/TERMINAL.md) and [docs/TERMINAL_LAUNCH.md](docs/TERMINAL_LAUNCH.md). The app,
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:5:1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e:docs/TERMINAL_TELEMETRY_FIELDS.md:49:- Server response: `terminal/serve/server.py` `/v1/telemetry`; opt-in engine batch and pipeline samples are described in `docs/TERMINAL.md`.
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:6:--- git grep -F -n 'docs/TERMINAL.md' b931c30634583e5db46bb8ef95433b13d588c249 -- (rc=0)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:7:b931c30634583e5db46bb8ef95433b13d588c249:AGENTS.md:75:- The Terminal: [docs/TERMINAL.md](docs/TERMINAL.md) and [docs/TERMINAL_LAUNCH.md](docs/TERMINAL_LAUNCH.md). The app,
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:8:b931c30634583e5db46bb8ef95433b13d588c249:docs/TERMINAL_TELEMETRY_FIELDS.md:49:- Server response: `terminal/serve/server.py` `/v1/telemetry`; opt-in engine batch and pipeline samples are described in `docs/TERMINAL.md`.
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:9:--- git grep -F -n 'docs/TERMINAL.md' HEAD -- (rc=0)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P11-showcase.txt:10:HEAD:AGENTS.md:75:- The Terminal: [docs/TERMINAL.md](docs/TERMINAL.md) and [docs/TERMINAL_LAUNCH.md](docs/TERMINAL_LAUNCH.md). The app,
 --- candidate symbol docs/FEATURE-REGISTRY.json: rc=0
 HEAD:docs/FEATURE-MAP.md:17:  `docs/FEATURE-REGISTRY.json` (схема `strata-feature-registry-v1`); оба файла генерируются
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DECISION_RECORD.md:3:- decision: носителем статуса-борда выбраны файлы в репозитории — `docs/FEATURE-REGISTRY.json`
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md:11:- Scope: `docs/FEATURE-REGISTRY.json`, `docs/FEATURE-REGISTRY.md`, `docs/feature-registry-board.html`,
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:24:HEAD:docs/FEATURE-REGISTRY.json:467:    "engine/src/nemotron/gpu/init.cu:175",
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:25:HEAD:docs/FEATURE-REGISTRY.json:468:    "engine/src/nemotron/gpu/init.cu:668"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:26:HEAD:docs/FEATURE-REGISTRY.json:490:    "engine/src/nemotron/gpu/init.cu:467"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:27:HEAD:docs/FEATURE-REGISTRY.json:516:    "engine/src/nemotron/gpu/init.cu:640"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:28:HEAD:docs/FEATURE-REGISTRY.json:545:    "engine/src/nemotron/gpu/init.cu:646"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:29:HEAD:docs/FEATURE-REGISTRY.json:571:    "engine/src/nemotron/gpu/init.cu:649"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P10-ledger-nemotron.txt:30:HEAD:docs/FEATURE-REGISTRY.json:597:    "engine/src/nemotron/gpu/init.cu:654"

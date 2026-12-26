@@ -42,9 +42,9 @@ HEAD:app/host/tests/resource-ram.test.mjs:76:    assert.equal(w.env.STRATA_RESID
 --- candidate symbol resident_headroom: rc=0
 HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/measurements.csv:1:﻿model,weights_mode,context,group,workload,target,resident_budget_gib,resident_headroom_gib,file_io,attempts,valid_fresh,actual_prompt_tokens,output_tokens,recall_pass,recall_trials,prefill_tok_s,decode_tok_s,client_ttft_s,client_elapsed_s,decode_file_mb,decode_ram_blobs,decode_file_blobs,expert_hit_rate,pcie_share,ram_available_bytes_min,commit_fraction_max,vram_mib_max,temperature_c_max,graphics_mhz_min,gpu_power_w_max
 HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/scripts/strata_bench_summarize.py:55:            "resident_budget_gib": budget, "resident_headroom_gib": headroom, "file_io": file_io,
-HEAD:engine/src/program/generate.cpp:1190:    uint64_t resident_headroom = 8ull << 30;
-HEAD:engine/src/program/generate.cpp:4911:            o.resident_headroom = 4ull << 30;
-HEAD:engine/src/program/generate.cpp:4916:                o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
-HEAD:engine/src/program/generate.cpp:4942:                o.resident_headroom = 4ull << 30;
-HEAD:engine/src/program/generate.cpp:4944:                    o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);
-HEAD:engine/src/program/generate.cpp:4972:        if (o.ram_keep > 0 && !(hv != nullptr && std::atof(hv) >= 0.0) && o.resident_headroom < o.ram_keep)
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:42:--- candidate symbol resident_headroom: rc=0
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:43:HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/measurements.csv:1:﻿model,weights_mode,context,group,workload,target,resident_budget_gib,resident_headroom_gib,file_io,attempts,valid_fresh,actual_prompt_tokens,output_tokens,recall_pass,recall_trials,prefill_tok_s,decode_tok_s,client_ttft_s,client_elapsed_s,decode_file_mb,decode_ram_blobs,decode_file_blobs,expert_hit_rate,pcie_share,ram_available_bytes_min,commit_fraction_max,vram_mib_max,temperature_c_max,graphics_mhz_min,gpu_power_w_max
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:44:HEAD:docs/bench-results/2026-10-09-community-rtx-3060-0141/scripts/strata_bench_summarize.py:55:            "resident_budget_gib": budget, "resident_headroom_gib": headroom, "file_io": file_io,
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:45:HEAD:engine/src/program/generate.cpp:1190:    uint64_t resident_headroom = 8ull << 30;
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:46:HEAD:engine/src/program/generate.cpp:4911:            o.resident_headroom = 4ull << 30;
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P6-resident-headroom.txt:47:HEAD:engine/src/program/generate.cpp:4916:                o.resident_headroom = (uint64_t) (std::atof(v) * 1073741824.0);

@@ -40,11 +40,11 @@ HEAD:docs/FEATURE-REGISTRY.json:52:    "engine/src/qwen35/q36_engine.cu:2279"
 HEAD:docs/FEATURE-REGISTRY.json:76:    "engine/src/qwen35/q36_engine.cu:2283"
 HEAD:docs/FEATURE-REGISTRY.json:102:    "engine/src/qwen35/q36_engine.cu:2287"
 --- candidate symbol feature_ledger.hpp: rc=0
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md:5:**Реестр фич** (`engine/include/strata/core/feature_ledger.hpp`, `engine/src/core/feature_ledger.cpp`):
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md:61:`server.cpp` собственный `#include "strata/core/feature_ledger.hpp"`: каталог `src/nemotron` не
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:7:  1. `engine/include/strata/core/feature_ledger.hpp` — публичный API:
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:41:  - новые: `engine/include/strata/core/feature_ledger.hpp`, `engine/src/core/feature_ledger.cpp`,
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:135:+#include "strata/core/feature_ledger.hpp"
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:147:+#include "strata/core/feature_ledger.hpp"
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:167:+#include "strata/core/feature_ledger.hpp"
-HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:187:+#include "strata/core/feature_ledger.hpp"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:42:--- candidate symbol feature_ledger.hpp: rc=0
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:43:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md:5:**Реестр фич** (`engine/include/strata/core/feature_ledger.hpp`, `engine/src/core/feature_ledger.cpp`):
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:44:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md:61:`server.cpp` собственный `#include "strata/core/feature_ledger.hpp"`: каталог `src/nemotron` не
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:45:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:7:  1. `engine/include/strata/core/feature_ledger.hpp` — публичный API:
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:46:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md:41:  - новые: `engine/include/strata/core/feature_ledger.hpp`, `engine/src/core/feature_ledger.cpp`,
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:47:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:135:+#include "strata/core/feature_ledger.hpp"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:48:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:147:+#include "strata/core/feature_ledger.hpp"
+HEAD:docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/anchors/P7-ledger-core.txt:49:HEAD:docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff:167:+#include "strata/core/feature_ledger.hpp"

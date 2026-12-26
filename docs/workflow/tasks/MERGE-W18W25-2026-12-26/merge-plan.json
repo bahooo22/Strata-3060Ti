@@ -393,13 +393,13 @@
     },
     {
       "id": "P3-algo-audit2",
-      "oursAnchor": "REBALANCE_PARTIAL",
+      "oursAnchor": "engine/src/qwen35/q36_engine.cu",
       "upstreamAnchor": null,
       "anchorLocations": {
         "ours": {
           "ref": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
           "path": "engine/src/qwen35/q36_engine.cu",
-          "symbol": "REBALANCE_PARTIAL"
+          "symbol": "engine/src/qwen35/q36_engine.cu"
         },
         "upstream": null
       },
@@ -412,7 +412,7 @@
           "-I",
           "-F",
           "-n",
-          "REBALANCE_PARTIAL",
+          "engine/src/qwen35/q36_engine.cu",
           "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
           "--"
         ],
@@ -2012,11 +2012,13 @@
         }
       ],
       "tolerances": [],
+      "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/reports.md",
       "details": "Замеры W18/W25 (25.12, тихие повторы); 200k fp8 на 8 GiB не стартует — снимает W26."
     },
     "implementationCombinations": {
       "status": "passed",
       "revision": "merge-w18w25-candidate",
+      "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/reports.md",
       "combinations": [
         {
           "implementation": "ours-only",
@@ -2064,6 +2066,7 @@
         "HIP/SYCL/Metal не собирались в этом ходе",
         "живой прогон STRATA_RESIDENT_HEADROOM_GIB не снят"
       ],
+      "artifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/reports.md",
       "details": "Покрытие по артефактам W18/W25 и сборке/тестам sm_86."
     },
     "regression": {
