@@ -1,0 +1,21 @@
+{
+  "taskId": "UPSTREAM-464A7BDE8",
+  "title": "UPSTREAM-464A7BDE8: мерж upstream/main 464a7bde8 (138 коммитов) в форк по правилам",
+  "nodes": [
+    {"id": "start", "label": "Старт: upstream/main 464a7bde8 = 138 коммитов, 462 файла от b931c3063; пробный merge-tree даёт 15 конфликтов", "shape": "start"},
+    {"id": "matrix", "label": "Матрица: 6 modify/delete (nemochonk, i8_expert, iq_kernels) и 9 content (ncx, sycl, NativeSettings, check_isa_guard) + авто-файлы"},
+    {"id": "du", "label": "DU-конфликты: upstream-правки перенести в наши части/обёртки по LAYOUT.md и MIGRATION-MANIFEST (как W16)"},
+    {"id": "content", "label": "Content-конфликты: ручной merge по матрице; web/NativeSettings — upstream-редизайн; check_isa_guard — сравнить намерения"},
+    {"id": "gates", "label": "Гейты: cuda-compile + cmake-cpu (+hip-compile), парити логитов 4096/32768 bit-exact, fast 32k x3, полные окна"},
+    {"id": "manifest", "label": "После мержа: перегенерировать MIGRATION-MANIFEST, layout-audit/пост-мерж волна, MERGE_MATRIX + mermaid, отчёт RU/EN"},
+    {"id": "end", "label": "MERGE: main на 464a7bde8, наши патчи и дефолты сохранены, evidence зелёные", "shape": "end"}
+  ],
+  "edges": [
+    {"from": "start", "to": "matrix"},
+    {"from": "matrix", "to": "du"},
+    {"from": "du", "to": "content"},
+    {"from": "content", "to": "gates"},
+    {"from": "gates", "to": "manifest"},
+    {"from": "manifest", "to": "end"}
+  ]
+}

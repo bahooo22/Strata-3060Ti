@@ -12950,6 +12950,49 @@
       },
       "createdAt": "2026-12-26T08:10:02+00:00",
       "updatedAt": "2026-12-26T09:32:08+00:00"
+    },
+    "UPSTREAM-464A7BDE8": {
+      "taskId": "UPSTREAM-464A7BDE8",
+      "gate": "G1",
+      "baseSha": "262dff8b9656fb08defa65b9333b140e8fd50faa",
+      "branch": "sync/upstream-464a7bde8",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "4442044204970d3c900d3476b4bbb72ff7cebe82d7979648a6a5fd7ff7ffcb57",
+          "status": null,
+          "recordedAt": "2026-12-26T09:40:50+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/idea.json",
+          "author": "A",
+          "sha256": "181f5111a6782978b5d0ea4aa16eb0513dfba35fc21653f06fa3be87aed5b992",
+          "status": "generated",
+          "recordedAt": "2026-12-26T09:40:50+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/UPSTREAM-464A7BDE8/idea-flow.mmd",
+          "author": "A",
+          "sha256": "528de0f7a62dc5deedb3afe2ef8914bd1d97860a0092a0a98c35c79cad18e9bf",
+          "status": "generated",
+          "recordedAt": "2026-12-26T09:40:50+00:00"
+        }
+      },
+      "metrics": {},
+      "review": {
+        "verdict": "pending",
+        "criteria": {}
+      },
+      "integration": {
+        "verdict": "pending"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-26T09:40:30+00:00",
+      "updatedAt": "2026-12-26T09:40:51+00:00"
     }
   }
 }
