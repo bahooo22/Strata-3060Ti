@@ -1,0 +1,78 @@
+{
+  "taskId": "W26-Q35KVSTREAM-2026-12-26",
+  "title": "W26 Q35-KVSTREAM: трёхступенчатый KV-стор VRAM→RAM→SSD для q36 — 200k на fp8 в 8 GiB",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Старт: q36 держит KV только в VRAM; 200k на fp8 (9-11 GB) не стартует на 8 GiB; fp8 — политика точности, q4_0 — диагностика",
+      "shape": "start"
+    },
+    {
+      "id": "page",
+      "label": "Единица: страница KV = P позиций всех KV-голов (K и V), байтовый отрезок на слой; карта page_table[pos/P] -> slot в device-памяти"
+    },
+    {
+      "id": "tier0",
+      "label": "Tier 0 VRAM: окно из n_slots страниц на слой (пул) + device-карта; читатели attention получают слот через карту"
+    },
+    {
+      "id": "tier1",
+      "label": "Tier 1 RAM: авторитетная pinned mapped host-копия KV (host_alloc_guarded); append всегда пишет host, в VRAM-слот — если страница резидентна"
+    },
+    {
+      "id": "tier2",
+      "label": "Tier 2 SSD: файл O_DIRECT с выравниванием 4 KiB, LRU-вытеснение холодных страниц из RAM; автоопределение профиля sata3 (<1500 МБ/с) | nvme"
+    },
+    {
+      "id": "attn",
+      "label": "Attention по окнам: окно страниц в VRAM, part-вклад по чанкам и merge, затем следующее окно; промах — H2D копия страницы из RAM или с диска"
+    },
+    {
+      "id": "hooks",
+      "label": "SPR-хуки: новые q36_kv_stream.cuh / q36_kv_tiers.cuh; в апстримном q36_engine.cu только include и вызовы; дефолт off — биты прежние"
+    },
+    {
+      "id": "gates",
+      "label": "Гейты: сборка sm_86; 32k off == якорь; 32k on == off (вместимый случай); 160k/200k fp8+stream on/off; автоопределение sata3"
+    },
+    {
+      "id": "end",
+      "label": "MERGE — 200k fp8 стартует и отвечает; дефолт не изменён; tg честно записан (PCIe-bound)",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "page"
+    },
+    {
+      "from": "page",
+      "to": "tier0"
+    },
+    {
+      "from": "tier0",
+      "to": "tier1"
+    },
+    {
+      "from": "tier1",
+      "to": "tier2"
+    },
+    {
+      "from": "tier2",
+      "to": "attn"
+    },
+    {
+      "from": "attn",
+      "to": "hooks"
+    },
+    {
+      "from": "hooks",
+      "to": "gates"
+    },
+    {
+      "from": "gates",
+      "to": "end"
+    }
+  ]
+}

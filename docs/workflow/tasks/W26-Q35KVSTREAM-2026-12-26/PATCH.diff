@@ -1,0 +1,520 @@
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index e1cc242b1..a892b9627 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -46,7 +46,9 @@
+ #include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
+ #include "strata/core/scorer_indexer.hpp"
+ #include "q36_feature_map.cuh"
++#include "q36_kv_stream.cuh"
+ namespace q36fm = strata::qwen35::q36fm;
++namespace qkv = strata::qwen35::kvstream;
+ #include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
+ #include "strata/core/expert_source.hpp"      // detail::host_available_memory: which host limit a refusal ran into
+ #if defined(STRATA_Q36_CPU_POOL)
+@@ -1880,6 +1882,8 @@ struct Engine {
+     static constexpr int kKnobUnset = -2147483640;
+     int cli_super_chunk = kKnobUnset, cli_fa_layer = kKnobUnset, cli_fa_tile = kKnobUnset,
+         cli_fdec = kKnobUnset;
++    int cli_kv_stream = kKnobUnset, cli_kv_resident = kKnobUnset, cli_kv_ram_mib = kKnobUnset;
++    std::string cli_kv_ssd_profile, cli_kv_ssd_dir;
+     int cli_pinned_layers = kKnobUnset, cli_read_windows = kKnobUnset;
+     int pinned_layers = 0;    // 0: pin every layer the driver allows, -1: none, N: at most N
+     int read_windows = 1;     // decode windows of the other slots between two chunks of a prompt read
+@@ -2097,15 +2101,16 @@ struct Engine {
+         const size_t C = (size_t) g.ssm_conv_channels;
+         const size_t kv_n = (size_t) g.n_head_kv * ctx * g.head_dim;
+         const size_t kv_b = kv_n / 32 * (size_t) kv_block_bytes(kv_type);
+-        for (const Layer& L : m->layers) {
++        for (size_t li = 0; li < m->layers.size(); ++li) {
++            const Layer& L = m->layers[li];
+             if (L.attn) {
+                 ss.conv.push_back(nullptr);
+                 ss.S.push_back(nullptr);
+                 if (kv_type != KV_F32) {
+                     ss.kc.push_back(nullptr);
+                     ss.vc.push_back(nullptr);
+-                    ss.kq.push_back(dalloc_t<uint8_t>(kv_b));
+-                    ss.vq.push_back(dalloc_t<uint8_t>(kv_b));
++                    ss.kq.push_back((uint8_t*) qkv::store().alloc_layer((int) li, kv_b));
++                    ss.vq.push_back((uint8_t*) qkv::store().alloc_layer((int) li, kv_b));
+                 } else {
+                     ss.kc.push_back(dalloc(kv_n));
+                     ss.vc.push_back(dalloc(kv_n));
+@@ -2122,13 +2127,14 @@ struct Engine {
+             }
+         }
+         if (m->has_mtp) {   // the MTP block's own K / V (an attention layer at index n_layers)
++            const int mli = (int) m->layers.size();
+             ss.conv.push_back(nullptr);
+             ss.S.push_back(nullptr);
+             if (kv_type != KV_F32) {
+                 ss.kc.push_back(nullptr);
+                 ss.vc.push_back(nullptr);
+-                ss.kq.push_back(dalloc_t<uint8_t>(kv_b));
+-                ss.vq.push_back(dalloc_t<uint8_t>(kv_b));
++                ss.kq.push_back((uint8_t*) qkv::store().alloc_layer(mli, kv_b));
++                ss.vq.push_back((uint8_t*) qkv::store().alloc_layer(mli, kv_b));
+             } else {
+                 ss.kc.push_back(dalloc(kv_n));
+                 ss.vc.push_back(dalloc(kv_n));
+@@ -2270,6 +2276,13 @@ struct Engine {
+         fdec = knob("--fdec", "STRATA_Q36_FDEC", cli_fdec, 0, 1, 0, knob_lines).value;
+         pinned_layers = knob("--pinned-layers", "STRATA_Q36_PINNED_LAYERS", cli_pinned_layers, -1, 4096, 0, knob_lines).value;
+         read_windows = knob("--read-windows", "STRATA_Q36_READ_WINDOWS", cli_read_windows, 0, 64, 1, knob_lines).value;
++        int kv_stream_on = knob("--kv-stream", "STRATA_Q36_KV_STREAM", cli_kv_stream, 0, 1, 0, knob_lines).value;
++        int kv_stream_resident = knob("--kv-resident-layers", "STRATA_Q36_KV_RESIDENT_LAYERS", cli_kv_resident, -1, 4096, -1, knob_lines).value;
++        int kv_stream_ram_mib = knob("--kv-ram-mib", "STRATA_Q36_KV_RAM_MIB", cli_kv_ram_mib, 0, 1048576, 0, knob_lines).value;
++        std::string kv_ssd_profile = cli_kv_ssd_profile;
++        if (const char* v = std::getenv("STRATA_Q36_KV_SSD_PROFILE")) kv_ssd_profile = v;
++        std::string kv_ssd_dir = cli_kv_ssd_dir;
++        if (const char* v = std::getenv("STRATA_Q36_KV_SSD_DIR")) kv_ssd_dir = v;
+         if (knob_lines.empty()) std::fprintf(stderr, "strata-q36: knobs: defaults held\n");
+         else for (const std::string& l : knob_lines) std::fprintf(stderr, "strata-q36: %s\n", l.c_str());
+         // the knob line above prints the VALUE; this one says whether the FDEC route is actually armed
+@@ -2281,7 +2294,7 @@ struct Engine {
+                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
+                              (int) kv_type);
+         }
+-        q36fm::report_fdec(fdec, kv_type == KV_Q8, kv_type == KV_Q4, (int) kv_type);
++        q36fm::report_fdec(fdec, kv_type == KV_Q8, kv_type == KV_Q4, kv_type == KV_FP8, (int) kv_type);
+         q36fm::report_kv_fp8(kv_type == KV_FP8);
+         q36fm::report_fa(fa_tile == q36fa::k4x32, std::getenv("STRATA_Q36_F16LO") != nullptr);
+         q36fm::report_pinned_expert_host_memory(pinned_layers);
+@@ -2517,10 +2530,19 @@ struct Engine {
+                     {(size_t) ctx, kv_tok, shared_tok, per - kv_tok_f32 * (size_t) ctx, fr0, total_main, packed,
+                      kAttScoreFloats > ((size_t) 16 << 20) ? (kAttScoreFloats - ((size_t) 16 << 20)) * 6 : 0,
+                      use_mmq ? 2 * (max_layer + kMmqTail) : 0, T * Kp * N * 4 + T * Kp * 4});
+-                if (f.refuse) {   // the old ending: the bare cudaMalloc line in alloc_session, or the hybrid buffers' text in place_experts
++                if (f.refuse && !kv_stream_on) {   // the old ending: the bare cudaMalloc line in alloc_session, or the hybrid buffers' text in place_experts
+                     std::fprintf(stderr, "strata-q36: %s\n", strata::qwen35::one_session_fit_line(ctx, f).c_str());
+                     std::exit(1);
+                 }
++                if (kv_stream_on) {
++                    const size_t kv_b_layer = (size_t) g.n_head_kv * (size_t) ctx * (size_t) g.head_dim / 32 *
++                                              (size_t) kv_block_bytes(kv_type);
++                    qkv::store().configure(kv_stream_resident, kv_stream_ram_mib,
++                                           kv_ssd_profile.empty() ? "auto" : kv_ssd_profile, kv_ssd_dir,
++                                           (int64_t) ctx, (int) kv_type, kv_b_layer, n_attn, fr0, n_sess);
++                    if (qkv::store().no_graph) use_graph = false;
++                }
++                q36fm::report_kv_stream(kv_stream_on != 0, kv_stream_on ? qkv::store().summary().c_str() : "");
+             }
+         }
+         for (Sess& ss : sess) alloc_session(ss);
+@@ -2961,6 +2983,7 @@ struct Engine {
+     /// `verify`: a verify window - the GDN state is read, not written (commit() writes it for the kept rows).
+     void layer(const Layer& L, size_t li, int T, int64_t p0, const int32_t* dpos, bool graph_mode, bool verify,
+                const float* wn, float* hout, const uint8_t* stream_base = nullptr) {
++        qkv::store().touch((int) li);
+         const auto& g = m->g;
+         const int N = (int) g.n_embd, Kp = (int) m->top_k, FF = (int) g.n_ff, FS = (int) g.n_ff_shexp;
+         const int HK = (int) g.ssm_k_heads, HV = (int) g.ssm_v_heads, D = (int) g.ssm_state_size;
+@@ -5889,6 +5912,8 @@ int strata::qwen35::run(int argc, char** argv) {
+     int cli_super_chunk = Engine::kKnobUnset, cli_fa_layer = Engine::kKnobUnset, cli_fa_tile = Engine::kKnobUnset,
+         cli_pinned_layers = Engine::kKnobUnset, cli_read_windows = Engine::kKnobUnset,
+         cli_fdec = Engine::kKnobUnset;
++    int cli_kv_stream = Engine::kKnobUnset, cli_kv_resident = Engine::kKnobUnset, cli_kv_ram_mib = Engine::kKnobUnset;
++    std::string cli_kv_ssd_profile, cli_kv_ssd_dir;
+     bool chunk_given = false;   // --chunk beats STRATA_Q36_CHUNK, as every other lever does
+     std::string ck, cv;   // --cache-type-k / --cache-type-v, kept aside: they only make sense as a pair
+     // strata's KV names on this engine's formats: int8 is our q8_0 (a 34 B block of 32 values), and there is no
+@@ -5941,6 +5966,11 @@ int strata::qwen35::run(int argc, char** argv) {
+         else if (a == "--fa") { const std::string v = next(); cli_fa_layer = v == "all" ? -2 : std::atoi(v.c_str()); }
+         else if (a == "--fa-tile") cli_fa_tile = std::atoi(next().c_str());   // 0: 4x32, 1: 8x32, 2: 4x64, 3: 8x64, 4: 16x32, 5: 4x16, 6: 8x16
+         else if (a == "--fdec") cli_fdec = std::atoi(next().c_str());   // 1: decode-attention на тензорных ядрах (KV_Q8/Q4/FP8)
++        else if (a == "--kv-stream") { const std::string v = next(); cli_kv_stream = (v == "on" || v == "1") ? 1 : ((v == "off" || v == "0") ? 0 : -1); }
++        else if (a == "--kv-resident-layers") cli_kv_resident = std::atoi(next().c_str());   // -1: auto by free VRAM
++        else if (a == "--kv-ram-mib") cli_kv_ram_mib = std::atoi(next().c_str());   // 0: the whole host part in RAM
++        else if (a == "--kv-ssd-profile") cli_kv_ssd_profile = next();   // auto|sata3|nvme
++        else if (a == "--kv-ssd-dir") cli_kv_ssd_dir = next();
+         else if (a == "--pinned-layers") cli_pinned_layers = std::atoi(next().c_str());   // 0: all, -1: none, N: at most N
+         else if (a == "--read-windows") cli_read_windows = std::atoi(next().c_str());   // decode windows between two prompt chunks
+         else if (a == "--vision") vision = true;                                  // pictures (GENI): the encoder is strata-vision's
+@@ -6054,6 +6084,11 @@ int strata::qwen35::run(int argc, char** argv) {
+     // without this line --fdec never reaches knob(): the parser fills its own copy and the engine keeps reading
+     // only STRATA_Q36_FDEC, so the flag arms nothing and a comparison against --fdec 0 compares one path twice
+     E.cli_fdec = cli_fdec;
++    E.cli_kv_stream = cli_kv_stream;
++    E.cli_kv_resident = cli_kv_resident;
++    E.cli_kv_ram_mib = cli_kv_ram_mib;
++    E.cli_kv_ssd_profile = cli_kv_ssd_profile;
++    E.cli_kv_ssd_dir = cli_kv_ssd_dir;
+     if (chunk == 0) {
+         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
+         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
+diff --git a/engine/src/qwen35/q36_feature_map.cuh b/engine/src/qwen35/q36_feature_map.cuh
+index 2be6711dd..de8ebd5d6 100644
+--- a/engine/src/qwen35/q36_feature_map.cuh
++++ b/engine/src/qwen35/q36_feature_map.cuh
+@@ -9,13 +9,13 @@
+ 
+ namespace strata::qwen35::q36fm {
+ 
+-inline void report_fdec(int fdec, bool kv_q8, bool kv_q4, int kv_type) {
++inline void report_fdec(int fdec, bool kv_q8, bool kv_q4, bool kv_fp8, int kv_type) {
+     using strata::core::FeatureStatus;
+     if (fdec == 0) strata::core::feature("q36.fdec-decode", FeatureStatus::Off, "--fdec unset: every decode step runs split-K");
+-    else if (kv_q8 || kv_q4)
++    else if (kv_q8 || kv_q4 || kv_fp8)
+         strata::core::feature("q36.fdec-decode", FeatureStatus::On,
+                               (std::string("unpack in the attention kernel for T <= 4 on KV_") +
+-                               (kv_q8 ? "Q8" : "Q4") + " (--fdec)").c_str());
++                               (kv_fp8 ? "FP8" : (kv_q8 ? "Q8" : "Q4")) + " (--fdec)").c_str());
+     else strata::core::feature("q36.fdec-decode", FeatureStatus::Degraded,
+                                (std::string("KV type ") + std::to_string(kv_type) +
+                                 " has no FDEC route: the flag is set and every step still runs split-K").c_str());
+@@ -73,6 +73,10 @@ inline void report_gdn_checkpoints(int ckpt_n, std::size_t ckpt_bytes, long long
+                                              : "no GDN layers in this model: there is nothing to snapshot");
+ }
+ 
++inline void report_kv_stream(bool on, const char* detail) {
++    strata::core::feature("q36.kv-stream", on, on && detail && detail[0] ? detail : "off: KV lives in VRAM only");
++}
++
+ inline void report_run(int n_sess, bool scorer_gate, bool profile, bool fa_check) {
+     strata::core::feature("q36.batch-sessions", n_sess > 1,
+                           (std::to_string(n_sess) + (n_sess > 1 ? " sessions share one decode window (--batch)"
+diff --git a/engine/src/qwen35/q36_kv_stream.cuh b/engine/src/qwen35/q36_kv_stream.cuh
+new file mode 100644
+index 000000000..72662e8b9
+--- /dev/null
++++ b/engine/src/qwen35/q36_kv_stream.cuh
+@@ -0,0 +1,337 @@
++// q36_kv_stream.cuh - three-tier KV store for the qwen35moe engine (W26, our file).
++//
++// Tiers: VRAM (resident layers) -> pinned mapped RAM (authoritative UVA copy of the rest) ->
++// SSD file (O_DIRECT swap for layers beyond the RAM budget; profile auto-detected sata3/nvme).
++// The upstream engine only calls: configure() once before alloc_session, alloc_layer() instead
++// of the device allocation, and touch(li) at the top of layer().  With the flag off every call
++// falls through to the stock device allocation and nothing changes.
++#pragma once
++
++#include <chrono>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++#include <cuda_runtime.h>
++
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#else
++#include <fcntl.h>
++#include <unistd.h>
++#endif
++
++namespace strata::qwen35::kvstream {
++
++struct Store {
++    // --- configuration (set once per process, before alloc_session) ---
++    bool on = false;
++    int n_attn = 0;
++    int n_resident = 0;      // R: layers kept in VRAM
++    int n_host = 0;          // S = n_attn - R: layers whose KV lives in RAM (or on SSD)
++    int n_ram_slots = 0;     // host layers that own a pinned RAM slot
++    int n_ssd = 0;           // host layers served from the SSD tier through the staging slot
++    size_t layer_bytes = 0;  // K+V of one layer
++    bool no_graph = false;   // SSD tier needs the host hooks at every step -> graphs off
++    std::string ssd_profile = "off";
++    double ssd_mb_s = 0.0;
++    std::string ssd_dir;
++
++    enum Kind { NON_ATTN = 0, VRAM = 1, RAM_SLOT = 2, SSD = 3 };
++    std::vector<unsigned char> kind;
++    int attn_seen = 0;
++    int host_seen = 0;
++
++    struct Slot { void* host = nullptr; void* dev = nullptr; };
++    std::vector<Slot> ram_slots;
++    Slot staging;
++    int staging_owner = -1;
++
++#ifdef _WIN32
++    HANDLE ssd_handle = INVALID_HANDLE_VALUE;
++#else
++    int ssd_fd = -1;
++#endif
++
++    // ---------------------------------------------------------------- helpers
++    static size_t align4k(size_t v) { return (v + 4095u) & ~size_t(4095u); }
++
++    static bool mapped_alloc(size_t bytes, Slot& out) {
++        out = Slot();
++        bytes = align4k(bytes);
++#ifdef _WIN32
++        void* host = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
++        if (!host) return false;
++        if (cudaHostRegister(host, bytes, cudaHostRegisterMapped | cudaHostRegisterPortable) != cudaSuccess) {
++            cudaGetLastError();
++            VirtualFree(host, 0, MEM_RELEASE);
++            return false;
++        }
++#else
++        void* host = nullptr;
++        if (cudaHostAlloc(&host, bytes, cudaHostAllocMapped | cudaHostAllocPortable) != cudaSuccess) {
++            cudaGetLastError();
++            return false;
++        }
++#endif
++        void* dev = nullptr;
++        if (cudaHostGetDevicePointer(&dev, host, 0) != cudaSuccess) { cudaGetLastError(); dev = host; }
++        out.host = host;
++        out.dev = dev;
++        return true;
++    }
++
++    static void mapped_free(Slot& s) {
++        if (!s.host) return;
++#ifdef _WIN32
++        cudaHostUnregister(s.host);
++        VirtualFree(s.host, 0, MEM_RELEASE);
++#else
++        cudaFreeHost(s.host);
++#endif
++        s = Slot();
++    }
++
++    // ------------------------------------------------------------ SSD file I/O
++    bool ssd_open(const std::string& dir) {
++        ssd_dir = dir;
++        std::string path = dir;
++        if (!path.empty() && path.back() != '/' && path.back() != '\\') path += '/';
++        path += "strata-q36-kvswap.bin";
++#ifdef _WIN32
++        int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
++        std::wstring wpath((size_t) (wlen > 0 ? wlen : 0), L'\0');
++        if (wlen > 0) MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, &wpath[0], wlen);
++        ssd_handle = CreateFileW(wpath.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
++                                 OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH,
++                                 nullptr);
++        return ssd_handle != INVALID_HANDLE_VALUE;
++#else
++        ssd_fd = ::open(path.c_str(), O_RDWR | O_CREAT, 0600);
++        return ssd_fd >= 0;
++#endif
++    }
++
++    void ssd_close() {
++#ifdef _WIN32
++        if (ssd_handle != INVALID_HANDLE_VALUE) { CloseHandle(ssd_handle); ssd_handle = INVALID_HANDLE_VALUE; }
++#else
++        if (ssd_fd >= 0) { ::close(ssd_fd); ssd_fd = -1; }
++#endif
++    }
++
++    bool ssd_io(uint64_t off, void* buf, size_t len, bool write) {
++        size_t alen = align4k(len);
++        if (off % 4096) return false;
++#ifdef _WIN32
++        if (ssd_handle == INVALID_HANDLE_VALUE) return false;
++        OVERLAPPED ov;
++        std::memset(&ov, 0, sizeof(ov));
++        uint64_t o = off;
++        ov.Offset = (DWORD) (o & 0xffffffffu);
++        ov.OffsetHigh = (DWORD) (o >> 32);
++        DWORD done = 0;
++        BOOL ok = write ? WriteFile(ssd_handle, buf, (DWORD) alen, &done, &ov)
++                        : ReadFile(ssd_handle, buf, (DWORD) alen, &done, &ov);
++        return ok && done == (DWORD) alen;
++#else
++        if (ssd_fd < 0) return false;
++        ssize_t n = write ? ::pwrite(ssd_fd, buf, alen, (off_t) off) : ::pread(ssd_fd, buf, alen, (off_t) off);
++        return n == (ssize_t) alen;
++#endif
++    }
++
++    // Sequential probe of the device class: a 32 MiB O_DIRECT write + read.
++    void ssd_probe() {
++        if (ssd_profile != "auto") return;
++        const size_t chunk = 32ull << 20;
++        Slot buf;
++        if (!mapped_alloc(chunk, buf)) { ssd_profile = "sata3"; return; }
++        std::memset(buf.host, 0x5a, chunk);
++        auto t0 = std::chrono::steady_clock::now();
++        bool ok = ssd_io(0, buf.host, chunk, true);
++        auto t1 = std::chrono::steady_clock::now();
++        size_t done = 0;
++        for (int r = 0; r < 2 && ok; ++r) ok = ssd_io(0, buf.host, chunk, false);
++        auto t2 = std::chrono::steady_clock::now();
++        mapped_free(buf);
++        if (!ok) { ssd_profile = "sata3"; return; }
++        done = chunk * 2;
++        double secs = std::chrono::duration<double>(t2 - t1).count();
++        (void) t0; (void) t1;
++        ssd_mb_s = secs > 0 ? (double) done / secs / 1e6 : 0.0;
++        ssd_profile = ssd_mb_s >= 500.0 ? "nvme" : "sata3";
++    }
++
++    // --------------------------------------------------------------- planning
++    void configure(int resident_layers, int ram_mib, const std::string& profile, const std::string& dir,
++                   int64_t ctx, int kv_type_int, size_t kv_b, int n_attn_, size_t free_bytes, int n_sess) {
++        on = true;
++        if (n_sess > 1) {
++            std::fprintf(stderr, "strata-q36: --kv-stream is not supported with --batch (n_sess=%d)\n", n_sess);
++            std::exit(1);
++        }
++        if (kv_b == 0) {
++            std::fprintf(stderr, "strata-q36: --kv-stream needs a quantized KV (--kv-type fp8|q8_0|q5_1|q5_0|q4_0), not fp32\n");
++            std::exit(1);
++        }
++        (void) kv_type_int;
++        n_attn = n_attn_;
++        layer_bytes = kv_b * 2;
++        const size_t reserve = 1024ull << 20;   // leaves room for the 0.80 GiB prompt staging pair and buffers
++        int r_auto = (free_bytes > reserve) ? (int) ((free_bytes - reserve) / layer_bytes) : 0;
++        int R = resident_layers >= 0 ? resident_layers : r_auto;
++        if (R > n_attn) R = n_attn;
++        if (R < 0) R = 0;
++        n_resident = R;
++        n_host = n_attn - R;
++        size_t host_bytes = (size_t) n_host * layer_bytes;
++        size_t ram_bytes = ram_mib > 0 ? (size_t) ram_mib << 20 : host_bytes;
++        int slots = layer_bytes ? (int) (ram_bytes / layer_bytes) : 0;
++        if (slots > n_host) slots = n_host;
++        if (slots < 0) slots = 0;
++        n_ram_slots = slots;
++        n_ssd = n_host - n_ram_slots;
++        if (n_ssd > 0 && dir.empty()) {
++            std::fprintf(stderr, "strata-q36: --kv-stream: %d host layers do not fit in %d MiB of RAM; "
++                         "pass --kv-ssd-dir DIR (or STRATA_Q36_KV_SSD_DIR) for the SSD tier\n", n_ssd, ram_mib);
++            std::exit(1);
++        }
++        for (int i = 0; i < n_ram_slots; ++i) {
++            Slot s;
++            if (!mapped_alloc(layer_bytes, s)) {
++                std::fprintf(stderr, "strata-q36: --kv-stream: cannot pin %d MiB of host KV (slot %d of %d)\n",
++                             (int) ((layer_bytes + (1 << 20) - 1) >> 20), i + 1, n_ram_slots);
++                std::exit(1);
++            }
++            ram_slots.push_back(s);
++        }
++        if (n_ssd > 0) {
++            if (!mapped_alloc(layer_bytes, staging)) {
++                std::fprintf(stderr, "strata-q36: --kv-stream: cannot pin the SSD staging slot (%d MiB)\n",
++                             (int) ((layer_bytes + (1 << 20) - 1) >> 20));
++                std::exit(1);
++            }
++            if (!ssd_open(ssd_dir)) {
++                std::fprintf(stderr, "strata-q36: --kv-stream: cannot open the swap file under %s (O_DIRECT)\n",
++                             ssd_dir.c_str());
++                std::exit(1);
++            }
++            ssd_profile = profile.empty() ? "auto" : profile;
++            if (ssd_profile == "auto") ssd_probe();
++            no_graph = true;
++        }
++        std::fprintf(stderr, "strata-q36: kv-stream on: units=%lld MiB/layer, VRAM %d, RAM %d, SSD %d%s%s (ctx %lld)\n",
++                     (long long) ((layer_bytes + (1 << 20) - 1) >> 20), n_resident, n_ram_slots, n_ssd,
++                     n_ssd > 0 ? ", profile " : "", n_ssd > 0 ? ssd_profile.c_str() : "",
++                     (long long) ctx);
++        if (n_ssd > 0 && ssd_mb_s > 0.0)
++            std::fprintf(stderr, "strata-q36: kv-stream: ssd probe %.0f MiB/s -> %s\n", ssd_mb_s, ssd_profile.c_str());
++    }
++
++    // ------------------------------------------------------- per-layer pointers
++    // Returns the device-visible K pointer for layer li; the next call for the same li returns V.
++    void* alloc_layer(int li, size_t bytes) {
++        if (!on) { void* p = nullptr; cudaMalloc(&p, bytes); return p; }
++        size_t i = (size_t) li;
++        if (kind.size() <= i) kind.resize(i + 1, NON_ATTN);
++        size_t lbytes = bytes * 2;
++        bool first = kind[i] == NON_ATTN;
++        if (first) {
++            if (layer_k.size() <= i) layer_k.resize(i + 1, nullptr);
++            unsigned char k;
++            if (attn_seen < n_resident) {
++                k = VRAM;
++                void* p = nullptr;
++                if (cudaMalloc(&p, lbytes) != cudaSuccess) { cudaGetLastError(); p = nullptr; }
++                if (!p) {
++                    std::fprintf(stderr, "strata-q36: kv-stream: cudaMalloc of layer %d (%zu MiB) failed\n", li,
++                                 lbytes >> 20);
++                    std::exit(1);
++                }
++                kind[i] = VRAM;
++                layer_k[i] = p;
++                ++attn_seen;
++                return p;
++            }
++            int hidx = host_seen++;
++            if (hidx < n_ram_slots) {
++                k = RAM_SLOT;
++                kind[i] = k;
++                layer_k[i] = ram_slots[(size_t) hidx].dev;
++            } else {
++                k = SSD;
++                kind[i] = k;
++                layer_k[i] = staging.dev;
++            }
++            ++attn_seen;
++            return layer_k[i];
++        }
++        return (char*) layer_k[i] + bytes;
++    }
++
++    std::vector<void*> layer_k;
++
++    void set_non_attn(int li) {
++        size_t i = (size_t) li;
++        if (kind.size() <= i) kind.resize(i + 1, NON_ATTN);
++    }
++
++    // Called at the top of layer(): SSD tier swaps the staging slot to this layer.
++    void touch(int li) {
++        if (!on || n_ssd == 0) return;
++        size_t i = (size_t) li;
++        if (i >= kind.size() || kind[i] != SSD) return;
++        if (staging_owner == li) return;
++        if (on_disk.size() < kind.size()) on_disk.resize(kind.size(), 0);
++        if (cudaDeviceSynchronize() != cudaSuccess) cudaGetLastError();
++        if (staging_owner >= 0) {
++            if (!ssd_io((uint64_t) staging_owner * align4k(layer_bytes), staging.host, layer_bytes, true)) {
++                std::fprintf(stderr, "strata-q36: kv-stream: SSD write of layer %d failed\n", staging_owner);
++                std::exit(1);
++            }
++            on_disk[(size_t) staging_owner] = 1;
++        }
++        if (on_disk[i]) {
++            if (!ssd_io((uint64_t) li * align4k(layer_bytes), staging.host, layer_bytes, false)) {
++                std::fprintf(stderr, "strata-q36: kv-stream: SSD read of layer %d failed\n", li);
++                std::exit(1);
++            }
++        }
++        staging_owner = li;
++    }
++
++    std::vector<unsigned char> on_disk;
++
++    std::string summary() const {
++        if (!on) return "off";
++        char buf[160];
++        if (n_ssd > 0)
++            std::snprintf(buf, sizeof(buf), "kv-stream: VRAM %d + RAM %d + SSD %d layers (%s, %.0f MiB/s)",
++                          n_resident, n_ram_slots, n_ssd, ssd_profile.c_str(), ssd_mb_s);
++        else
++            std::snprintf(buf, sizeof(buf), "kv-stream: VRAM %d + pinned RAM %d layers, %d MiB per layer",
++                          n_resident, n_ram_slots, (int) ((layer_bytes + (1 << 20) - 1) >> 20));
++        return std::string(buf);
++    }
++
++    ~Store() {
++        if (!on) return;
++        for (Slot& s : ram_slots) mapped_free(s);
++        mapped_free(staging);
++        ssd_close();
++    }
++};
++
++inline Store& store() {
++    static Store s;
++    return s;
++}
++
++}  // namespace strata::qwen35::kvstream

@@ -9,13 +9,13 @@
 
 namespace strata::qwen35::q36fm {
 
-inline void report_fdec(int fdec, bool kv_q8, bool kv_q4, int kv_type) {
+inline void report_fdec(int fdec, bool kv_q8, bool kv_q4, bool kv_fp8, int kv_type) {
     using strata::core::FeatureStatus;
     if (fdec == 0) strata::core::feature("q36.fdec-decode", FeatureStatus::Off, "--fdec unset: every decode step runs split-K");
-    else if (kv_q8 || kv_q4)
+    else if (kv_q8 || kv_q4 || kv_fp8)
         strata::core::feature("q36.fdec-decode", FeatureStatus::On,
                               (std::string("unpack in the attention kernel for T <= 4 on KV_") +
-                               (kv_q8 ? "Q8" : "Q4") + " (--fdec)").c_str());
+                               (kv_fp8 ? "FP8" : (kv_q8 ? "Q8" : "Q4")) + " (--fdec)").c_str());
     else strata::core::feature("q36.fdec-decode", FeatureStatus::Degraded,
                                (std::string("KV type ") + std::to_string(kv_type) +
                                 " has no FDEC route: the flag is set and every step still runs split-K").c_str());
@@ -71,6 +71,10 @@ inline void report_gdn_checkpoints(int ckpt_n, std::size_t ckpt_bytes, long long
         strata::core::feature("q36.gdn-checkpoints", FeatureStatus::Off,
                               ckpt_bytes > 0 ? "STRATA_Q36_CKPT_N unset or 0: a resume rereads the prompt"
                                              : "no GDN layers in this model: there is nothing to snapshot");
+}
+
+inline void report_kv_stream(bool on, const char* detail) {
+    strata::core::feature("q36.kv-stream", on, on && detail && detail[0] ? detail : "off: KV lives in VRAM only");
 }
 
 inline void report_run(int n_sess, bool scorer_gate, bool profile, bool fa_check) {

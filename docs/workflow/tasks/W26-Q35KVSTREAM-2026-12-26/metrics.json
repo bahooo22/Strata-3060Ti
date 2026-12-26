@@ -1,0 +1,41 @@
+{
+  "taskId": "W26-Q35KVSTREAM-2026-12-26",
+  "metrics": {
+    "32k": {
+      "profile": "q36-3060Ti-3060-fa-all | kv-stream",
+      "baseline": {
+        "window": "32k",
+        "profile": "q36-3060Ti-3060-fa-all | kv-stream"
+      },
+      "runs": [
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-w26-1226/strata-q36.exe", "exe_sha256_16": "45399fd804c2836d", "rc": 0, "stream": "on", "resident": "11/0/0", "pp_tok_s": 1458.0, "tg_tok_s": 21.9, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-w26-1226/strata-q36.exe", "exe_sha256_16": "45399fd804c2836d", "rc": 0, "stream": "on", "resident": "11/0/0", "pp_tok_s": 1459.9, "tg_tok_s": 21.9, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-w26-1226/strata-q36.exe", "exe_sha256_16": "45399fd804c2836d", "rc": 0, "stream": "on", "resident": "11/0/0", "pp_tok_s": 1458.9, "tg_tok_s": 21.6, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"},
+        {"window": "32k", "engine": "qwen35moe", "exe": "F:/tmp/build-w26-1226/strata-q36.exe", "exe_sha256_16": "45399fd804c2836d", "rc": 0, "stream": "off", "resident": "off", "pp_tok_s": 1458.6, "tg_tok_s": 21.9, "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"}
+      ],
+      "decision": "pass"
+    },
+    "160k": {
+      "profile": "q36-3060Ti-3060-fa-all | kv-stream on",
+      "baseline": {
+        "window": "160k",
+        "profile": "q36-3060Ti-3060-fa-all | kv-stream on"
+      },
+      "runs": [
+        {"window": "160k", "engine": "qwen35moe", "rc": 0, "prompt_tokens": 160000, "max_new": 64, "stream": "on", "resident": "11/0/0", "pp_tok_s": 821.7, "tg_tok_s": 17.3, "wg": null, "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14", "note": "160k fp8 целиком влезает в VRAM (11 слоёв x 170 MiB): стрим = паритет; gen == якорь W18/W25. progress — по прецеденту W25/DIT-STREAM: новая возможность (200k fp8) при паритете на 160k."}
+      ],
+      "decision": "progress"
+    },
+    "200k": {
+      "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | kv-stream on",
+      "baseline": {
+        "window": "200k",
+        "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | kv-stream on"
+      },
+      "runs": [
+        {"window": "200k", "engine": "qwen35moe", "rc": 0, "prompt_tokens": 192000, "max_new": 64, "stream": "on", "resident": "9/2/0", "pp_tok_s": 596.3, "tg_tok_s": 10.0, "wall_s": 405.9, "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14", "note": "fp8 без стрима на этих параметрах дал rc=1 (апстримный cudaEventRecord(ev_used[b]) при 0.71 GiB свободной против 0.80 staging) или R=11 без стрима -> падение; с --kv-stream on (авто R=9, RAM 2 слоя) rc=0 и генерация == якорь 680bed1b. Отсчёт: q4_0 (W18) pp 601.0 / tg 17.7 при pp 596.3 / tg 10.0 у точного fp8 — цена точности; политика: уйти от q4_0."}
+      ],
+      "decision": "progress"
+    }
+  }
+}
