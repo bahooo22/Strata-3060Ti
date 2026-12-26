@@ -1,26 +1,6 @@
 // ncx: ncx_main_prefill.cuh - part 07 of the ncx_main split. pp_end, ensure_stage, fetch_experts_batch, prefill_super/prompt
-    dmode = 0;
-    pp_arena_lo = start + extra;
-    pp_arena_hi = start + extra + arena_used;
-    pp_arena_bytes = arena_used;
-    // Upload static resident + staging ExpDesc tables ONCE (sync memcpy from local stack vectors)
-    CK(cudaMemcpy(d_pp_res_tab, h_res.data(), h_res.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
-    if (n_stg > 0) {
-        std::vector<ncx::ExpDesc> h_stg(n_stg * NEXP, ncx::ExpDesc{nullptr, 0, 0, 0, 0});
-        for (size_t gi = 0; gi < n_stg; ++gi) {
-            const PPStgGroup& grp = pp_stg_groups[gi];
-            for (size_t j = 0; j < grp.gs.size(); ++j) {
-                const int g = grp.gs[j];
-                const int e = g % NEXP;
-                ncx::ExpDesc d = h_tab_meta[(size_t)g];
-                d.base = tier.d_pool + tier.slot_off[(size_t)grp.slots[j]];
-                h_stg[gi * NEXP + (size_t)e] = d;
-            }
-        }
-        CK(cudaMemcpy(d_pp_stg_tabs, h_stg.data(), h_stg.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
-    }
     pp_on = true;
-    pp_lm_on = lm_env && (tier.nscratch >= 2);
+    pp_lm_on = allow_super && lm_env && (tier.nscratch >= 2);
     pp_super_had_prev = false;
     pp_T = T;
     pp_super_T = super_T;
