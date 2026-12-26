@@ -1,0 +1,30 @@
+{
+  "taskId": "W25-FEATUREMAP-2026-12-25",
+  "status": "PENDING",
+  "before": {
+    "branches": [],
+    "worktrees": []
+  },
+  "after": {
+    "branches": [],
+    "worktrees": []
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/W25-FEATUREMAP-2026-12-25"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PENDING",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "postState": {
+    "branches": [
+      "main",
+      "task/W25-FEATUREMAP-2026-12-25"
+    ],
+    "worktrees": []
+  }
+}

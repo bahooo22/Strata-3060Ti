@@ -21,6 +21,7 @@
 
 #include "prof.hpp"
 #include "env.hpp"
+#include "strata/core/feature_ledger.hpp"
 #include "gpu/gpu.hpp"
 #include "tensor/tensor.hpp"
 #include "strata/core/live_cache.hpp"

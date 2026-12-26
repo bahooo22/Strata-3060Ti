@@ -1,0 +1,17 @@
+flowchart TD
+  start(["Старт: 666 RU-коммитов main по 35 волнам; при запуске сервера не видно, какая фича включилась, а какая ушла на запасной путь"])
+  map["Шаг 1 — карта: git log --no-merges main (фильтр `RU: `) + TASK_IDEA реестра; тег волны из subject, безтеговые — кластерами; env/флаги из +-строк кода"]
+  manual["Ручная вычитка колонок «зачем/почему» (роль H): генератор пишет FEATURE-MAP.auto.md рядом, чтобы не затереть вычитку FEATURE-MAP.md"]
+  ledger["Шаг 2 — ledger в strata_core: feature(name, on|off|degraded, detail) в static vector; повтор имени заменяет статус; banner() печатает в stderr"]
+  points["Точки: qwen4 generate.cpp:14366; q36 knob() :1893, fdec-arming :2269, печать до READY :5695; nemotron serve.cpp:56, server.cpp:170"]
+  guard["Границы: новых флагов нет; stdout не трогать — server.py:1156 парсит его на READY/ERR; вызов в strata_core, а не в каждом main.cpp"]
+  gates["Гейты: CPU-тест feature_ledger_test (дубль-имя, три статуса, порядок); сборка RC=0 трёх движков; стартап-лог на 3 конфигурациях"]
+  end(["MERGE — карта и реестр слиты; строки лога сверяются с колонкой «где включается» той же строки карты"])
+
+  start --> map
+  map --> manual
+  manual --> ledger
+  ledger --> points
+  points --> guard
+  guard --> gates
+  gates --> end

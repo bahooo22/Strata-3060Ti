@@ -12387,6 +12387,321 @@
       },
       "createdAt": "2026-12-25T00:34:07+00:00",
       "updatedAt": "2026-12-25T13:00:35+00:00"
+    },
+    "W25-FEATUREMAP-2026-12-25": {
+      "taskId": "W25-FEATUREMAP-2026-12-25",
+      "gate": "MERGED",
+      "baseSha": "1ad0a16b6fd1a83d89b9f10e0d4bda4b3b82996e",
+      "branch": "task/W25-FEATUREMAP-2026-12-25",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "99ee7117ebe649111858fd1baf609c60b6c33746621f8f2e93ad208473303831",
+          "status": null,
+          "recordedAt": "2026-12-25T02:18:50+00:00"
+        },
+        "IDEA": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/idea.json",
+          "author": "A",
+          "sha256": "780d41c02cd3d3a2eae6abe2f48204f4b0a888afb579d77346ba2d1d8b642e6f",
+          "status": "generated",
+          "recordedAt": "2026-12-25T02:19:23+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/idea-flow.mmd",
+          "author": "A",
+          "sha256": "ed0aa30cb0145cbd7f49a15cb77f6952763afae9dfb128d5a1b2b93dce1e0080",
+          "status": "generated",
+          "recordedAt": "2026-12-25T02:19:23+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "0731b03e8664b38a68fb4e1c741db1faf42a848ad89f0aad2d2ae54f03f2a535",
+          "status": null,
+          "recordedAt": "2026-12-25T03:15:58+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/algorithm.json",
+          "author": "H",
+          "sha256": "d7ac272030d400225ca9321e1977fe758d675c5d09f0faaa9b4ced647174c77c",
+          "status": "generated",
+          "recordedAt": "2026-12-25T03:15:53+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "f15db2c2e9379368810e0d019c034e288810f54a2e09b3aba8552ec7930d39b6",
+          "status": "generated",
+          "recordedAt": "2026-12-25T03:15:53+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "8bf583b30ab747eff8f973b0e7c4a14d4cf68402d65b4346cda0bed3c9a0e00e",
+          "status": null,
+          "recordedAt": "2026-12-25T03:15:59+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/PATCH.diff",
+          "author": "H",
+          "sha256": "9f386e4a9592faead38af962d80be63a5eed1ed3d07a831b793445860098a4c9",
+          "status": null,
+          "recordedAt": "2026-12-25T03:15:59+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "fdfd06733d59448339e3f3a4b26cd1b0980d414e0a9c2ee08a9e6a1d44c3d09a",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-25T04:06:32+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "a44cba2a89386d6c5c62191ddd306f00896202650378d256f8e656d2886ec57c",
+          "status": "done",
+          "recordedAt": "2026-12-25T10:49:41+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "f4d090675465f65a5336497cda7472b7647e9694d9aeadd8b228063f873f8b2d",
+          "status": "done",
+          "recordedAt": "2026-12-25T10:49:41+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "07e8643b5ff34e2ccadf94fe8899d64c2a01ebf07de693c5c95ece20fb54a4ed",
+          "status": null,
+          "recordedAt": "2026-12-25T12:48:25+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "cce1c689206ec4291e3b723a663e6d50763dc6f93713b31db821df3447837d76",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-25T12:48:25+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "8997d1d7faa220696636bb531a823dd3bd7415774fa312692366c42bae42d9b2",
+          "status": "pass",
+          "recordedAt": "2026-12-25T12:48:30+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | nemo-3060Ti-cuda"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36.r1.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 74609,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36.r2.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 76187,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "strata-q36.exe",
+              "exe_sha256_16": "a50afe162f3b0660",
+              "log": "ledger32.q36x.r1.stderr.log",
+              "feature_lines": 12,
+              "start_to_banner_ms": 74672,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "nemotron",
+              "exe": "strata.exe",
+              "exe_sha256_16": "0eca3074c8124232",
+              "log": "ledger32.nemo.r1.stderr.log",
+              "feature_lines": 8,
+              "start_to_banner_ms": 4015,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "nemotron",
+              "exe": "strata.exe",
+              "exe_sha256_16": "0eca3074c8124232",
+              "log": "ledger32.nemo.r2.stderr.log",
+              "feature_lines": 8,
+              "start_to_banner_ms": 4047,
+              "gen": null
+            },
+            {
+              "window": "32k",
+              "engine": "qwen4exp",
+              "exe": "F:/tmp/build-q4lite2/strata.exe",
+              "exe_sha256_16": "b29500890b5c4a21",
+              "log": "ledger32.q4lite.r1.stderr.log",
+              "feature_lines": 5,
+              "start_to_banner_ms": 300218,
+              "gen": null,
+              "note": "без рычага: q4.layer-graphs=degraded, q4.gpu-stage-split=off"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen4exp",
+              "exe": "F:/tmp/build-q4lite2/strata.exe",
+              "exe_sha256_16": "b29500890b5c4a21",
+              "log": "ledger32.q4lite.r2.stderr.log",
+              "feature_lines": 5,
+              "start_to_banner_ms": 300171,
+              "gen": null,
+              "note": "STRATA_L3_PF=1: q4.l3-prefetch=on (cond-запись подтверждена живьём)"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q36-3060Ti-3060-fa-all",
+          "baseline": {
+            "window": "160k",
+            "profile": "q36-3060Ti-3060-fa-all"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 160000,
+              "max_new": 64,
+              "repeats": 2,
+              "base": {
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base_commit": "1ad0a16b6 (main, flash_next)",
+                "pp_tok_s": 821.4,
+                "tg_tok_s": 13.45,
+                "points": [
+                  {
+                    "pp_tok_s": 821.1,
+                    "tg_tok_s": 13.4,
+                    "wall_s": 277.9
+                  },
+                  {
+                    "pp_tok_s": 821.7,
+                    "tg_tok_s": 13.5,
+                    "wall_s": null
+                  }
+                ]
+              },
+              "cand": {
+                "exe": "F:/tmp/build-w25/strata-q36.exe",
+                "head": "35c707b70",
+                "pp_tok_s": 819.5,
+                "tg_tok_s": 13.2,
+                "points": [
+                  {
+                    "pp_tok_s": 818.0,
+                    "tg_tok_s": 13.1,
+                    "wall_s": 276.7
+                  },
+                  {
+                    "pp_tok_s": 820.9,
+                    "tg_tok_s": 13.3,
+                    "wall_s": 278.0
+                  }
+                ]
+              },
+              "delta_pp_pct": -0.24,
+              "delta_tg_pct": -1.9,
+              "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "bit_exact": true,
+              "note": "Стенд: --matrix 'q4_0:' --reserve 512 --super-chunk 8, greedy, 64 шага; съёмка в тишине (без параллельной компиляции), два повтора на сторону. Первая съёмка дала tg 7.7 на кандидате из-за конкуренции CPU expert-pool со сборкой — брак, заменена тихой."
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2",
+          "baseline": {
+            "window": "200k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 192000,
+              "max_new": 64,
+              "repeats": 1,
+              "base": {
+                "exe": "F:/tmp/build-base-fn/strata-q36.exe",
+                "base_commit": "1ad0a16b6 (main, flash_next)",
+                "pp_tok_s": 598.1,
+                "tg_tok_s": 12.2,
+                "wall_s": 404.2
+              },
+              "cand": {
+                "exe": "F:/tmp/build-w25/strata-q36.exe",
+                "head": "35c707b70",
+                "pp_tok_s": 602.0,
+                "tg_tok_s": 12.3,
+                "wall_s": 402.4
+              },
+              "delta_pp_pct": 0.65,
+              "delta_tg_pct": 0.82,
+              "gen_sha256_base": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "gen_sha256_cand": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "bit_exact": true,
+              "note": "Профиль r16-sc2: --ctx 200000 --vram-reserve-mib 16 --super-chunk 2 (минимальный резерв, допускающий пару staging-буферов на 8 GiB); KV q4_0. Съёмка в тишине."
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W25-FEATUREMAP-2026-12-25/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-25T12:48:25+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-25T02:11:12+00:00",
+      "updatedAt": "2026-12-25T12:48:30+00:00"
     }
   }
 }

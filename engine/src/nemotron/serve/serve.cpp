@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "gpu/env.hpp"
+#include "strata/core/feature_ledger.hpp"
 #include "gpu/gpu.hpp"
 #include "tokenizer/tokenizer.hpp"
 
@@ -53,6 +54,7 @@ int run_serve(const GgufFile& f, const Geometry& g, const Weights& w, int64_t ma
         int eos = 11;
         if (const MetaValue* v = f.get("tokenizer.ggml.eos_token_id")) eos = (int)v->u;
         const int im_end = tk.token_id("<|im_end|>");
+        strata::core::print_feature_banner();   // stderr: stdout is the READY/ERR protocol the harness parses
         std::printf("READY %lld\n", (long long)max_ctx);
         std::fflush(stdout);
 

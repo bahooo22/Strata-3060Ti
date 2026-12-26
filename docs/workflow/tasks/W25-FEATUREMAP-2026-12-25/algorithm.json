@@ -1,0 +1,134 @@
+{
+  "taskId": "W25-FEATUREMAP-2026-12-25",
+  "title": "Алгоритм feature ledger: регистрация состояния фичи и однократный баннер в stderr",
+  "nodes": [
+    {
+      "id": "start",
+      "shape": "start",
+      "label": "Точка движка, где состояние фичи уже известно (после чтения флага/env и после развязки маршрута)"
+    },
+    {
+      "id": "nameguard",
+      "shape": "decision",
+      "label": "feature(name, status, detail): имя непустое?"
+    },
+    {
+      "id": "drop",
+      "shape": "process",
+      "label": "имя пустое — вызов игнорируется: движок не получает строку, которую нельзя соотнести с фичей"
+    },
+    {
+      "id": "lock",
+      "shape": "process",
+      "label": "std::lock_guard(ledger_mtx()): вектор один на процесс, batch-сессии nemotron регистрируют параллельно инициализации"
+    },
+    {
+      "id": "scan",
+      "shape": "process",
+      "label": "линейный проход по ledger(): deque из десятков записей, поиск по имени за O(n) при n < 32"
+    },
+    {
+      "id": "found",
+      "shape": "decision",
+      "label": "запись с таким именем уже есть?"
+    },
+    {
+      "id": "replace",
+      "shape": "process",
+      "label": "замена status/detail на месте: одна фича даёт одну строку, даже если её уточняют в нескольких ветках инициализации"
+    },
+    {
+      "id": "append",
+      "shape": "process",
+      "label": "записи нет — push_back: порядок вставки становится порядком строк баннера"
+    },
+    {
+      "id": "banner",
+      "shape": "decision",
+      "label": "print_feature_banner(): static printed уже true?"
+    },
+    {
+      "id": "silent",
+      "shape": "process",
+      "label": "feature_line_at(): snprintf '[feature] %s: %s - %s' и fputs в stderr; stdout остаётся протоколом READY/ERR, печать идёт под одним локом"
+    },
+    {
+      "id": "line",
+      "shape": "process",
+      "label": "feature_line_at(): snprintf '[feature] %s: %s - %s' и fputs в stderr, stdout остаётся протоколом READY/ERR"
+    },
+    {
+      "id": "end",
+      "shape": "end",
+      "label": "терминал показывает, какие фичи вооружены, какие нет и почему"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "nameguard",
+      "label": "вызов feature()"
+    },
+    {
+      "from": "nameguard",
+      "to": "drop",
+      "label": "нет"
+    },
+    {
+      "from": "nameguard",
+      "to": "lock",
+      "label": "да"
+    },
+    {
+      "from": "lock",
+      "to": "scan",
+      "label": "вектор закрыт до конца вызова"
+    },
+    {
+      "from": "drop",
+      "to": "end",
+      "label": "без строки"
+    },
+    {
+      "from": "scan",
+      "to": "found"
+    },
+    {
+      "from": "found",
+      "to": "replace",
+      "label": "да"
+    },
+    {
+      "from": "found",
+      "to": "append",
+      "label": "нет"
+    },
+    {
+      "from": "replace",
+      "to": "banner"
+    },
+    {
+      "from": "append",
+      "to": "banner"
+    },
+    {
+      "from": "banner",
+      "to": "silent",
+      "label": "да"
+    },
+    {
+      "from": "banner",
+      "to": "line",
+      "label": "нет: печать один раз"
+    },
+    {
+      "from": "silent",
+      "to": "end"
+    },
+    {
+      "from": "line",
+      "to": "end",
+      "label": "N строк, N = feature_count()"
+    }
+  ]
+}
