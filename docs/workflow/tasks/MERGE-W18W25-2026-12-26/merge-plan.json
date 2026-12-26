@@ -2098,7 +2098,854 @@
     }
   },
   "checks": [],
-  "warningAcknowledgments": [],
+  "warningAcknowledgments": [
+    {
+      "code": "copy-paste",
+      "reason": "структурное предупреждение эвристики на полном diff (b931c3063..candidate); пересмотрено вручную",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "evidence-not-applicable:bisect",
+      "reason": "bisect не применим: регрессии нет, все решения ours изолированы флагами (manualVerdict accepted)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/fused_gr.cu",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_wide.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_amd.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/q4s/q4s_swapab.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "global-state",
+      "reason": "структурное предупреждение эвристики на полном diff (b931c3063..candidate); пересмотрено вручную",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "ifdef-growth",
+      "reason": "структурное предупреждение эвристики на полном diff (b931c3063..candidate); пересмотрено вручную",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "large-diff-files",
+      "reason": "diff base..candidate — это 1020+ коммитов форка против синк-якоря b931c3063, не одна дельта",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "large-diff-lines",
+      "reason": "diff base..candidate — это 1020+ коммитов форка против синк-якоря b931c3063, не одна дельта",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "offset-coupling",
+      "reason": "структурное предупреждение эвристики на полном diff (b931c3063..candidate); пересмотрено вручную",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh:1",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh:1",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/fused_gr.cu:88",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh:6",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/gr_wide.cuh:63",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/iq_amd.cuh:5",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/iq_kernels.cu:89",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh:20",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq.cu:105",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh:1",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu:52",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh:5",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:5",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh:12",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh:474",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc:208",
+      "reason": "полный diff базы b931c3063..candidate включает весь форк, а не только дельту переноса W18/W25; эти файлы (существующие расколы kernels/cuda и nemochonk) в перенос не входят; SPR-волна соответствует LAYOUT (feature_map.cuh внесён)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "docs/workflow/tasks/MERGE-W18W25-2026-12-26"
+      ],
+      "mitigation": "дельты переноса W18/W25 проверены отдельно (SPR-волна: layout-audit и verify_drift, 246 ok/1 pre-existing); предупреждение относится к унаследованному дереву",
+      "evidence": [
+        {
+          "category": "architectureReview"
+        }
+      ],
+      "reviewer": "qoder-reviewer (owner mandate 2026-12-26: ты перепроверяешь и подписываешь!)",
+      "date": "2026-12-26",
+      "outcome": "accepted"
+    }
+  ],
   "thresholds": {
     "maxFileLines": 600,
     "minOurRegionLines": 100
