@@ -48,6 +48,7 @@ void usage() {
         "  --tokenize TEXT           tokenize TEXT with the GGUF's gpt2/pixtral tokenizer and print the ids\n"
         "  --detokenize 1,2,3        print the text of these ids\n"
         "  --http PORT               serve an OpenAI-compatible HTTP API on 127.0.0.1:PORT (CUDA path, greedy)\n"
+        "  --thinking-budget N       --http: default reasoning-token cap for requests that name none (0 = off)\n"
         "  --serve                   the engine stdin/stdout line protocol (READY, GEN, T, DONE; serve.server)\n");
 }
 
@@ -196,6 +197,7 @@ int run(int argc, char** argv) {
     double vram_frac = 0.98;
     std::string tokenize_text, detokenize_ids;
     int serve_port = 0;
+    int thinking_budget = 0;
     bool serve_stdin = false;
     bool bench_gpu = false;
     bool have_prompt = false;
@@ -224,6 +226,7 @@ int run(int argc, char** argv) {
             else if (std::strcmp(a, "--tokenize") == 0) tokenize_text = next("--tokenize");
             else if (std::strcmp(a, "--detokenize") == 0) detokenize_ids = next("--detokenize");
             else if (std::strcmp(a, "--http") == 0) serve_port = std::atoi(next("--http").c_str());
+            else if (std::strcmp(a, "--thinking-budget") == 0) thinking_budget = std::atoi(next("--thinking-budget").c_str());
             else if (std::strcmp(a, "--serve") == 0) serve_stdin = true;
             else if (std::strcmp(a, "--bench-gpu") == 0) bench_gpu = true;
             else if (a[0] != '-' && path.empty()) path = a;
@@ -237,7 +240,7 @@ int run(int argc, char** argv) {
         std::fprintf(stderr, "strata nemotron_h_moe: no model path given (a Nemotron 3.5 Lightning GGUF)\n");
         return 2;
     }
-    if (serve_port > 0) return run_http(path, serve_port, max_ctx, vram_frac);
+    if (serve_port > 0) return run_http(path, serve_port, max_ctx, vram_frac, thinking_budget);
     try {
         const GgufFile f(path);
         const std::string err = check_architecture(f);

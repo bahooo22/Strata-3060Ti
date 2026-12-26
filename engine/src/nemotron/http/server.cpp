@@ -100,9 +100,22 @@ bool read_request(SOCKET s, Request& r) {
     return true;
 }
 
+// What the server writes into the reasoning when reasoning_budget_tokens is spent (the Python serve's
+// REASONING_WRAP_UP): the model reads it as its own tokens, sees </think>, and answers.
+const char* const kReasoningWrapUp = "\n\nI have thought about this long enough; time to give my answer.\n</think>\n\n";
+
+// Length of the longest suffix of s that is a prefix of </think> (0..7): those bytes may still grow into the tag.
+size_t partial_close_tail(const std::string& s) {
+    static const char kClose[] = "</think>";
+    const size_t maxl = sizeof kClose - 2;   // 7
+    for (size_t l = (maxl < s.size() ? maxl : s.size()); l > 0; --l)
+        if (s.compare(s.size() - l, l, kClose, l) == 0) return l;
+    return 0;
+}
+
 }  // namespace
 
-int run_http(const std::string& model_path, int port, int64_t max_ctx, double vram_frac) {
+int run_http(const std::string& model_path, int port, int64_t max_ctx, double vram_frac, int thinking_budget_default) {
     try {
         const GgufFile f(model_path);
         const std::string err = check_architecture(f);
@@ -201,8 +214,14 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 const bool stream = req.flag("stream", false);
                 int max_tokens = (int)req.n("max_tokens", 512.0);
                 if (max_tokens <= 0) max_tokens = 512;
-                if (max_tokens > 8192) max_tokens = 8192;
-                const std::string prompt_text = render_chat(*msgs, true);
+                std::string opterr;
+                const ThinkOpts topts = parse_think_opts(req, &opterr);
+                if (!opterr.empty()) {
+                    respond(cs, 400, "application/json", "{\"error\":{\"message\":\"" + jesc(opterr) + "\"}}");
+                    continue;
+                }
+                const int budget = topts.enable_thinking ? (topts.budget > 0 ? topts.budget : thinking_budget_default) : 0;
+                const std::string prompt_text = render_chat(*msgs, true, topts.enable_thinking);
                 const std::vector<int32_t> prompt = tk.encode(prompt_text);
                 if ((int64_t)prompt.size() + max_tokens > max_ctx) {
                     respond(cs, 400, "application/json", "{\"error\":{\"message\":\"prompt + max_tokens exceeds max_ctx\"}}");
@@ -282,8 +301,55 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     std::string hdr =
                         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
                     send_str(cs, hdr);
-                    std::string pending;
-                    for (int i = 0; i < max_tokens; ++i) {
+                    // delta.reasoning_content up to </think>, delta.content after it (the split the non-stream reply
+                    // makes); a tail that may still grow into </think> is held back until the next pieces settle it
+                    bool in_think = topts.enable_thinking;
+                    std::string outbuf;
+                    bool wrap_done = budget <= 0;
+                    const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
+                    auto send_delta = [&](const char* field, const std::string& piece) -> bool {
+                        if (piece.empty()) return true;
+                        char head[256];
+                        std::snprintf(head, sizeof head,
+                                      "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
+                                      "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{\"%s\":\"",
+                                      created, field);
+                        std::string ev = head;
+                        ev += jesc(piece);
+                        ev += "\"},\"finish_reason\":null}]}\n\n";
+                        return send_str(cs, ev);
+                    };
+                    auto flush_delta = [&]() -> bool {
+                        while (!outbuf.empty()) {
+                            if (in_think) {
+                                const size_t te = outbuf.find("</think>");
+                                if (te != std::string::npos) {
+                                    const std::string piece = outbuf.substr(0, te);
+                                    outbuf.erase(0, te + 8);
+                                    in_think = false;
+                                    const std::string whole = piece.substr(0, utf8_complete(piece));
+                                    if (!send_delta("reasoning_content", whole)) return false;
+                                    continue;
+                                }
+                                const size_t hold = partial_close_tail(outbuf);
+                                const size_t avail = outbuf.size() - hold;
+                                const size_t take = avail ? utf8_complete(outbuf.substr(0, avail)) : 0;
+                                if (take == 0) return true;
+                                const std::string piece = outbuf.substr(0, take);
+                                outbuf.erase(0, take);
+                                if (!send_delta("reasoning_content", piece)) return false;
+                                continue;
+                            }
+                            const size_t take = utf8_complete(outbuf);
+                            if (take == 0) return true;
+                            const std::string piece = outbuf.substr(0, take);
+                            outbuf.erase(0, take);
+                            if (!send_delta("content", piece)) return false;
+                        }
+                        return true;
+                    };
+                    bool alive = true;
+                    for (int i = 0; i < max_tokens && alive; ++i) {
                         const std::vector<float>& lg = fw.logits();
                         const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
                         if (best == eos || best == im_end) {
@@ -291,33 +357,28 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                             break;
                         }
                         ++n_gen;
-                        pending += tk.piece_bytes(best);
-                        const size_t take = utf8_complete(pending);
-                        if (take > 0) {
-                            const std::string chunk = pending.substr(0, take);
-                            pending.erase(0, take);
-                            char head[256];
-                            std::snprintf(head, sizeof head,
-                                          "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
-                                          "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"",
-                                          created);
-                            std::string ev = head;
-                            ev += jesc(chunk);
-                            ev += "\"},\"finish_reason\":null}]}\n\n";
-                            if (!send_str(cs, ev)) break;
+                        outbuf += tk.piece_bytes(best);
+                        if (i + 1 < max_tokens) fw.step(best);
+                        alive = flush_delta();
+                        if (!alive) break;
+                        if (!wrap_done && n_gen >= budget && in_think && i + 1 < max_tokens) {
+                            wrap_done = true;
+                            const size_t cut = partial_close_tail(outbuf);
+                            if (cut) outbuf.resize(outbuf.size() - cut);
+                            const int room = max_tokens - (i + 1);
+                            const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
+                            for (int k = 0; k < feed; ++k) {
+                                fw.step(wrap_ids[k]);
+                                outbuf += tk.piece_bytes(wrap_ids[k]);
+                            }
+                            n_gen += feed;
+                            i += feed;
+                            alive = flush_delta();
                         }
-                        fw.step(best);
                     }
-                    if (!pending.empty()) {
-                        char head[256];
-                        std::snprintf(head, sizeof head,
-                                      "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
-                                      "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"",
-                                      created);
-                        std::string ev = head;
-                        ev += jesc(pending);
-                        ev += "\"},\"finish_reason\":null}]}\n\n";
-                        send_str(cs, ev);
+                    if (!outbuf.empty()) {
+                        const std::string rest = utf8_clean(outbuf);
+                        send_delta(in_think ? "reasoning_content" : "content", rest);
                     }
                     char tail[512];
                     std::snprintf(tail, sizeof tail,
@@ -336,7 +397,11 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     }
                     continue;
                 }
-                std::vector<int32_t> out_ids;
+                const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
+                bool wrap_done = budget <= 0;
+                bool saw_close = false;
+                size_t scan_from = 0;
+                std::string acc;
                 for (int i = 0; i < max_tokens; ++i) {
                     const std::vector<float>& lg = fw.logits();
                     const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
@@ -344,11 +409,30 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                         finish = "stop";
                         break;
                     }
-                    out_ids.push_back(best);
+                    acc += tk.piece_bytes(best);
                     ++n_gen;
+                    if (!saw_close) {
+                        if (acc.find("</think>", scan_from > 7 ? scan_from - 7 : 0) != std::string::npos) saw_close = true;
+                        scan_from = acc.size();
+                    }
                     if (i + 1 < max_tokens) fw.step(best);
+                    if (!wrap_done && n_gen >= budget && !saw_close && i + 1 < max_tokens) {
+                        // the budget is spent while the model is still inside <think>: close the block the way the
+                        // server does (the model reads the wrap-up as its own tokens and answers after </think>)
+                        wrap_done = true;
+                        const size_t cut = partial_close_tail(acc);
+                        if (cut) acc.resize(acc.size() - cut);
+                        const int room = max_tokens - (i + 1);
+                        const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
+                        for (int k = 0; k < feed; ++k) {
+                            fw.step(wrap_ids[k]);
+                            acc += tk.piece_bytes(wrap_ids[k]);
+                        }
+                        n_gen += feed;
+                        i += feed;
+                    }
                 }
-                out = tk.decode(out_ids);
+                out = acc;
                 // the token budget may stop inside a multi-byte UTF-8 sequence: keep the complete prefix
                 // (the JSON body must be valid UTF-8)
                 out.resize(utf8_complete(out));
@@ -356,7 +440,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 // reasoning_content is the thought before it (when the budget ran out inside the think block the
                 // content stays empty and the reasoning is all there is)
                 std::string thinking, answer;
-                {
+                if (!topts.enable_thinking) {
+                    // the generation prompt closed <think></think> itself: the whole reply is the answer
+                    answer = out;
+                } else {
                     const size_t te = out.rfind("</think>");
                     if (te != std::string::npos) {
                         thinking = out.substr(0, te);
