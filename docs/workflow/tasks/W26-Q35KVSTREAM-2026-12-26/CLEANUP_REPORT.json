@@ -1,0 +1,64 @@
+{
+  "taskId": "W26-Q35KVSTREAM-2026-12-26",
+  "status": "PASS",
+  "before": {
+    "branches": [
+      "main",
+      "task/W26-Q35KVSTREAM-2026-12-26"
+    ],
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine",
+      "C:/Projects/Strata-3060Ti/tmp/wt-sync-w18w25",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w13-up-1223",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w18-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w25-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w26-1226"
+    ]
+  },
+  "after": {
+    "branches": [
+      "main",
+      "task/W26-Q35KVSTREAM-2026-12-26"
+    ],
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine",
+      "C:/Projects/Strata-3060Ti/tmp/wt-sync-w18w25",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w13-up-1223",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w18-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w25-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w26-1226"
+    ]
+  },
+  "deletedBranches": [],
+  "removedWorktrees": [],
+  "keptBranches": [
+    "main",
+    "task/W26-Q35KVSTREAM-2026-12-26",
+    "sync/w18-w25-merge",
+    "task/W18-Q35ALLPORTS-2026-12-25",
+    "task/W25-FEATUREMAP-2026-12-25"
+  ],
+  "toolsDocsOnly": [],
+  "bundleVerify": "PASS",
+  "zipCrc": "PENDING",
+  "dirtyWorktrees": [],
+  "remoteMutated": false,
+  "notes": "Ветка и worktree сохранены: перенос в main ждёт переписывания main по merge-plan W18/W25 (подпись независимого ревьюера) и последующего ff-only. Внешних бранчей не удалялось, remote не тронут.",
+  "postState": {
+    "branches": [
+      "main",
+      "task/W26-Q35KVSTREAM-2026-12-26",
+      "sync/w18-w25-merge",
+      "task/W18-Q35ALLPORTS-2026-12-25",
+      "task/W25-FEATUREMAP-2026-12-25"
+    ],
+    "worktrees": [
+      "C:/Projects/Strata-3060Ti/engine",
+      "C:/Projects/Strata-3060Ti/tmp/wt-sync-w18w25",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w13-up-1223",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w18-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w25-1225",
+      "C:/Projects/Strata-3060Ti/tmp/wt-w26-1226"
+    ]
+  }
+}

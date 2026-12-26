@@ -1,0 +1,17 @@
+flowchart TD
+  start(["init: --kv-stream on -&gt; configure(ctx, kv_type, kv_b, n_attn, free): R = (free-256MiB)/layer, S = n_attn-R, RAM-слоты и SSD"])
+  alloc["alloc_session -&gt; alloc_layer(li, kv_b): K и V по постоянным адресам: VRAM cudaMalloc | pinned mapped RAM | SSD staging"]
+  decode["decode/forward -&gt; layer(li) -&gt; touch(li): VRAM/RAM no-op; SSD: flush прошлого staging на диск + read слоя в staging"]
+  kernels["ядра без изменений: k_attn_prep/k_attn_part/k_fdec_part/k_kv_f16 читают/пишут по указателю слоя (device или UVA)"]
+  graphs["указатели постоянны: при n_ssd=0 графы decode снимаются как обычно; при n_ssd&gt;0 графы выключены (хук на каждом шаге)"]
+  probe["профиль SSD: пробное O_DIRECT-чтение 32 MiB, &gt;=1500 МБ/с -&gt; nvme, иначе sata3; печать и ledger q36.kv-stream"]
+  off["off (дефолт) или R=n_attn: alloc_layer = cudaMalloc, touch = return, биты и скорость как без стрима"]
+  end(["итог: 200k fp8 стартует на 8 GiB; 32k off==якорь; 32k on(всё в VRAM)==off; 160k/200k on/off измерены"])
+
+  start --> alloc
+  alloc --> decode
+  decode --> kernels
+  kernels --> graphs
+  graphs --> probe
+  probe --> off
+  off --> end

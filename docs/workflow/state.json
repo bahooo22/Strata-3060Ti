@@ -12702,6 +12702,254 @@
       },
       "createdAt": "2026-12-25T02:11:12+00:00",
       "updatedAt": "2026-12-25T12:48:30+00:00"
+    },
+    "W26-Q35KVSTREAM-2026-12-26": {
+      "taskId": "W26-Q35KVSTREAM-2026-12-26",
+      "gate": "CLEANUP",
+      "baseSha": "6b1b6c71a41730b4fff5e4848a752e437374021e",
+      "branch": "task/W26-Q35KVSTREAM-2026-12-26",
+      "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
+      "artifacts": {
+        "IDEA": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/idea.json",
+          "author": "A",
+          "sha256": "59270a48853ddc352ecd0c18f3c416ea4ade0f40e4a59438c439cbc3d2c44241",
+          "status": "generated",
+          "recordedAt": "2026-12-26T08:10:38+00:00"
+        },
+        "IDEA_DIAGRAM": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/idea-flow.mmd",
+          "author": "A",
+          "sha256": "af3aea74725b335a13bc2930aba42e967863c1e056aa24d0b603e3cd76d7f3f9",
+          "status": "generated",
+          "recordedAt": "2026-12-26T08:10:38+00:00"
+        },
+        "TASK_IDEA": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/TASK_IDEA.md",
+          "author": "A",
+          "sha256": "f912d8addbbc7085fd58c2d9346683ff7eca892f576ef7f150fac4c58ea1e27f",
+          "status": null,
+          "recordedAt": "2026-12-26T08:10:38+00:00"
+        },
+        "IMPL_PLAN": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/IMPL_PLAN.md",
+          "author": "H",
+          "sha256": "2c83787219d8e32671b1a4609bf12d837468c8f827d65caebe1333a901fd16dc",
+          "status": null,
+          "recordedAt": "2026-12-26T08:12:30+00:00"
+        },
+        "ALGORITHM": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/algorithm.json",
+          "author": "H",
+          "sha256": "29ec22f55abf80a9301beb9bcadcbf9bd445ac35520b35097caef5238010ea88",
+          "status": "generated",
+          "recordedAt": "2026-12-26T08:49:16+00:00"
+        },
+        "ALGORITHM_DIAGRAM": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/algorithm-flow.mmd",
+          "author": "H",
+          "sha256": "9ebb6aee5265fa4bcc1c623816fa18bd71cd180ee8eb1165a0bc945f3bb9a5a7",
+          "status": "generated",
+          "recordedAt": "2026-12-26T08:49:16+00:00"
+        },
+        "PATCH": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/PATCH.diff",
+          "author": "H",
+          "sha256": "5db205204fd828580b42ae729aa308c514fcd4ae39884cf9573702bd24a96180",
+          "status": null,
+          "recordedAt": "2026-12-26T09:32:08+00:00"
+        },
+        "DOC_IMPL": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/DOC_IMPL.md",
+          "author": "H",
+          "sha256": "592d714114fc2fe6775d102ea04d87dcbd6743caea90fa63034ae56d6f77a71a",
+          "status": null,
+          "recordedAt": "2026-12-26T09:32:08+00:00"
+        },
+        "FAST_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/FAST_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "9df642452091be25316cdf1055d7715d554075919022ddea2b1f5ecbe0f1313a",
+          "status": "pass",
+          "recordedAt": "2026-12-26T09:19:46+00:00"
+        },
+        "REVIEW_REPORT": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/REVIEW_REPORT.md",
+          "author": "N",
+          "sha256": "50e32445dedbe3dc53cdb346df8c6c46b24701ed2016ce6b22d6dcc0ad6ae806",
+          "status": "CODE_APPROVED",
+          "recordedAt": "2026-12-26T09:19:56+00:00"
+        },
+        "FULL_RUN_REPORT": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/FULL_RUN_REPORT.md",
+          "author": "A",
+          "sha256": "aa76084db25629b2971d23e10ac1f52579d29e6f28b3d15ba57c8c7e4dd91244",
+          "status": "pass",
+          "recordedAt": "2026-12-26T09:20:11+00:00"
+        },
+        "INTEGRATION_REPORT": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/INTEGRATION_REPORT.md",
+          "author": "A",
+          "sha256": "6bd42980c1508b5ead162638b2c02b2bbabe427fbb72dde9b548f88150483907",
+          "status": "INTEGRATION_APPROVED",
+          "recordedAt": "2026-12-26T09:20:12+00:00"
+        },
+        "UPSTREAM_PR_CHECK": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/UPSTREAM_PR_CHECK.md",
+          "author": "A",
+          "sha256": "14ee16472e48e8c96c27c896bca217dc88841124da0dab360701f20db98b2dda",
+          "status": "pass",
+          "recordedAt": "2026-12-26T09:20:12+00:00"
+        },
+        "DECISION_RECORD": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/DECISION_RECORD.md",
+          "author": "A",
+          "sha256": "5aab2574befd03be78f98074c8efe405138c7aeb36c82318aa8d0042092e5e5e",
+          "status": null,
+          "recordedAt": "2026-12-26T09:20:35+00:00"
+        },
+        "CLEANUP_REPORT": {
+          "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/CLEANUP_REPORT.json",
+          "author": "A",
+          "sha256": "e37f0c0c2c16a0cdc293ccf5f0f3b7041ec359a3d71a87233a631282abe83cd5",
+          "status": "PASS",
+          "recordedAt": "2026-12-26T09:20:35+00:00"
+        }
+      },
+      "metrics": {
+        "32k": {
+          "profile": "q36-3060Ti-3060-fa-all | kv-stream",
+          "baseline": {
+            "window": "32k",
+            "profile": "q36-3060Ti-3060-fa-all | kv-stream"
+          },
+          "runs": [
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-w26-1226/strata-q36.exe",
+              "exe_sha256_16": "45399fd804c2836d",
+              "rc": 0,
+              "stream": "on",
+              "resident": "11/0/0",
+              "pp_tok_s": 1458.0,
+              "tg_tok_s": 21.9,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-w26-1226/strata-q36.exe",
+              "exe_sha256_16": "45399fd804c2836d",
+              "rc": 0,
+              "stream": "on",
+              "resident": "11/0/0",
+              "pp_tok_s": 1459.9,
+              "tg_tok_s": 21.9,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-w26-1226/strata-q36.exe",
+              "exe_sha256_16": "45399fd804c2836d",
+              "rc": 0,
+              "stream": "on",
+              "resident": "11/0/0",
+              "pp_tok_s": 1458.9,
+              "tg_tok_s": 21.6,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            },
+            {
+              "window": "32k",
+              "engine": "qwen35moe",
+              "exe": "F:/tmp/build-w26-1226/strata-q36.exe",
+              "exe_sha256_16": "45399fd804c2836d",
+              "rc": 0,
+              "stream": "off",
+              "resident": "off",
+              "pp_tok_s": 1458.6,
+              "tg_tok_s": 21.9,
+              "gen_sha256": "5bdc04e8c19cd013d29770efc25ad06ae9ad354af7e0c7458f22ea5b4a48362d"
+            }
+          ],
+          "decision": "pass"
+        },
+        "160k": {
+          "profile": "q36-3060Ti-3060-fa-all | kv-stream on",
+          "baseline": {
+            "window": "160k",
+            "profile": "q36-3060Ti-3060-fa-all | kv-stream on"
+          },
+          "runs": [
+            {
+              "window": "160k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 160000,
+              "max_new": 64,
+              "stream": "on",
+              "resident": "11/0/0",
+              "pp_tok_s": 821.7,
+              "tg_tok_s": 17.3,
+              "wg": null,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "note": "160k fp8 целиком влезает в VRAM (11 слоёв x 170 MiB): стрим = паритет; gen == якорь W18/W25. progress — по прецеденту W25/DIT-STREAM: новая возможность (200k fp8) при паритете на 160k."
+            }
+          ],
+          "decision": "progress"
+        },
+        "200k": {
+          "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | kv-stream on",
+          "baseline": {
+            "window": "200k",
+            "profile": "q36-3060Ti-3060-fa-all-r16-sc2 | kv-stream on"
+          },
+          "runs": [
+            {
+              "window": "200k",
+              "engine": "qwen35moe",
+              "rc": 0,
+              "prompt_tokens": 192000,
+              "max_new": 64,
+              "stream": "on",
+              "resident": "9/2/0",
+              "pp_tok_s": 596.3,
+              "tg_tok_s": 10.0,
+              "wall_s": 405.9,
+              "gen_sha256": "680bed1b736f3ebb4d80b13f9ec2b48817be0b4479a4a3319511e113b310ef14",
+              "note": "fp8 без стрима на этих параметрах дал rc=1 (апстримный cudaEventRecord(ev_used[b]) при 0.71 GiB свободной против 0.80 staging) или R=11 без стрима -> падение; с --kv-stream on (авто R=9, RAM 2 слоя) rc=0 и генерация == якорь 680bed1b. Отсчёт: q4_0 (W18) pp 601.0 / tg 17.7 при pp 596.3 / tg 10.0 у точного fp8 — цена точности; политика: уйти от q4_0."
+            }
+          ],
+          "decision": "progress"
+        }
+      },
+      "review": {
+        "verdict": "CODE_APPROVED",
+        "reviewer": "9ba7a8a6-9973-4bce-8a66-93acde030932",
+        "criteria": {
+          "C1": true,
+          "C2": true,
+          "C3": true,
+          "C4": true,
+          "C5": true,
+          "C6": true,
+          "C7": true,
+          "C8": true,
+          "C9": true,
+          "C10": true
+        },
+        "report": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/REVIEW_REPORT.md"
+      },
+      "integration": {
+        "verdict": "INTEGRATION_APPROVED",
+        "at": "2026-12-26T09:20:12+00:00"
+      },
+      "upstreamPr": {
+        "status": "not-run"
+      },
+      "createdAt": "2026-12-26T08:10:02+00:00",
+      "updatedAt": "2026-12-26T09:32:08+00:00"
     }
   }
 }

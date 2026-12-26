@@ -1,0 +1,70 @@
+{
+  "taskId": "W26-Q35KVSTREAM-2026-12-26",
+  "title": "W26 Q35-KVSTREAM: алгоритм трёхступенчатого KV-стора и хуков q36",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "init: --kv-stream on -> configure(ctx, kv_type, kv_b, n_attn, free): R = (free-256MiB)/layer, S = n_attn-R, RAM-слоты и SSD",
+      "shape": "start"
+    },
+    {
+      "id": "alloc",
+      "label": "alloc_session -> alloc_layer(li, kv_b): K и V по постоянным адресам: VRAM cudaMalloc | pinned mapped RAM | SSD staging"
+    },
+    {
+      "id": "decode",
+      "label": "decode/forward -> layer(li) -> touch(li): VRAM/RAM no-op; SSD: flush прошлого staging на диск + read слоя в staging"
+    },
+    {
+      "id": "kernels",
+      "label": "ядра без изменений: k_attn_prep/k_attn_part/k_fdec_part/k_kv_f16 читают/пишут по указателю слоя (device или UVA)"
+    },
+    {
+      "id": "graphs",
+      "label": "указатели постоянны: при n_ssd=0 графы decode снимаются как обычно; при n_ssd>0 графы выключены (хук на каждом шаге)"
+    },
+    {
+      "id": "probe",
+      "label": "профиль SSD: пробное O_DIRECT-чтение 32 MiB, >=1500 МБ/с -> nvme, иначе sata3; печать и ledger q36.kv-stream"
+    },
+    {
+      "id": "off",
+      "label": "off (дефолт) или R=n_attn: alloc_layer = cudaMalloc, touch = return, биты и скорость как без стрима"
+    },
+    {
+      "id": "end",
+      "label": "итог: 200k fp8 стартует на 8 GiB; 32k off==якорь; 32k on(всё в VRAM)==off; 160k/200k on/off измерены",
+      "shape": "end"
+    }
+  ],
+  "edges": [
+    {
+      "from": "start",
+      "to": "alloc"
+    },
+    {
+      "from": "alloc",
+      "to": "decode"
+    },
+    {
+      "from": "decode",
+      "to": "kernels"
+    },
+    {
+      "from": "kernels",
+      "to": "graphs"
+    },
+    {
+      "from": "graphs",
+      "to": "probe"
+    },
+    {
+      "from": "probe",
+      "to": "off"
+    },
+    {
+      "from": "off",
+      "to": "end"
+    }
+  ]
+}
