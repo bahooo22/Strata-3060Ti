@@ -12705,7 +12705,7 @@
     },
     "W26-Q35KVSTREAM-2026-12-26": {
       "taskId": "W26-Q35KVSTREAM-2026-12-26",
-      "gate": "MERGED",
+      "gate": "CLEANUP",
       "baseSha": "6b1b6c71a41730b4fff5e4848a752e437374021e",
       "branch": "task/W26-Q35KVSTREAM-2026-12-26",
       "codeAuthor": "b8bd12b8-6374-404d-a27b-d1937edfbc11",
@@ -12755,16 +12755,16 @@
         "PATCH": {
           "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/PATCH.diff",
           "author": "H",
-          "sha256": "774711fb4ad57d4377d3d70b5375edd8f61504b7790f48b5b4403bf19d30a018",
+          "sha256": "5db205204fd828580b42ae729aa308c514fcd4ae39884cf9573702bd24a96180",
           "status": null,
-          "recordedAt": "2026-12-26T09:16:18+00:00"
+          "recordedAt": "2026-12-26T09:32:08+00:00"
         },
         "DOC_IMPL": {
           "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/DOC_IMPL.md",
           "author": "H",
-          "sha256": "fe9d55874ba2ecd1d6cc9ec050fcf34b496aef3b8eeebc294d726bb61de46cd8",
+          "sha256": "592d714114fc2fe6775d102ea04d87dcbd6743caea90fa63034ae56d6f77a71a",
           "status": null,
-          "recordedAt": "2026-12-26T09:16:18+00:00"
+          "recordedAt": "2026-12-26T09:32:08+00:00"
         },
         "FAST_RUN_REPORT": {
           "path": "docs/workflow/tasks/W26-Q35KVSTREAM-2026-12-26/FAST_RUN_REPORT.md",
@@ -12949,7 +12949,7 @@
         "status": "not-run"
       },
       "createdAt": "2026-12-26T08:10:02+00:00",
-      "updatedAt": "2026-12-26T09:20:35+00:00"
+      "updatedAt": "2026-12-26T09:32:08+00:00"
     }
   }
 }

@@ -2,7 +2,7 @@
 
 ## Что добавлено (новые файлы, SPR)
 - `engine/src/qwen35/q36_kv_stream.cuh` — трёхступенчатый KV-стор: `Store::configure`,
-  `alloc_layer(li, kv_b)`, `touch(li)`, `summary()`, автоопределение профиля SSD (порог 500 МБ/с; профиль — метка в логе/ledger)
+  `alloc_layer(li, kv_b)`, `touch(li)`, `summary()`, автоопределение профиля SSD (порог 500 МБ/с; профиль — метка в логе/ledger) и протокол пробы: 32 MiB O_DIRECT write + два чтения; на этой машине проба в движке дала 38-40 МБ/с на C: (SATA SSD) и 36 МБ/с на F: (HDD), тогда как сырой тест того же O_DIRECT чтения на C: даёт 249 МБ/с — метод в движке занижает скорость; профиль всё равно sata3, порог 500 — справочный, на I/O-ветку профиль не влияет (обмен слой-цельный)
   (`ssd_probe`), O_DIRECT I/O (Windows `CreateFileW(FILE_FLAG_NO_BUFFERING|
   FILE_FLAG_WRITE_THROUGH)`; POSIX `O_DIRECT`+`pread/pwrite`), pinned mapped аллокации
   (`VirtualAlloc`+`cudaHostRegister(Mapped|Portable)` на Windows, `cudaHostAlloc(Mapped|

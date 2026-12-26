@@ -147,24 +147,31 @@ struct Store {
 #endif
     }
 
-    // Sequential probe of the device class: a 32 MiB O_DIRECT write + read.
+    // Sequential probe of the device class: a 32 MiB O_DIRECT write + two reads.  The probe buffer is
+    // ordinary (not pinned/mapped) memory: the mapped host buffers above measure ~6x slower under O_DIRECT
+    // on this host (40 MB/s against 250 MB/s on the same SATA SSD), which would misclassify an NVMe.
     void ssd_probe() {
         if (ssd_profile != "auto") return;
         const size_t chunk = 32ull << 20;
-        Slot buf;
-        if (!mapped_alloc(chunk, buf)) { ssd_profile = "sata3"; return; }
-        std::memset(buf.host, 0x5a, chunk);
-        auto t0 = std::chrono::steady_clock::now();
-        bool ok = ssd_io(0, buf.host, chunk, true);
+#ifdef _WIN32
+        void* raw = VirtualAlloc(nullptr, chunk, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+#else
+        void* raw = std::aligned_alloc(4096, chunk);
+#endif
+        if (!raw) { ssd_profile = "sata3"; return; }
+        std::memset(raw, 0x5a, chunk);
+        bool ok = ssd_io(0, raw, chunk, true);
         auto t1 = std::chrono::steady_clock::now();
-        size_t done = 0;
-        for (int r = 0; r < 2 && ok; ++r) ok = ssd_io(0, buf.host, chunk, false);
+        for (int r = 0; r < 2 && ok; ++r) ok = ssd_io(0, raw, chunk, false);
         auto t2 = std::chrono::steady_clock::now();
-        mapped_free(buf);
+#ifdef _WIN32
+        VirtualFree(raw, 0, MEM_RELEASE);
+#else
+        std::free(raw);
+#endif
         if (!ok) { ssd_profile = "sata3"; return; }
-        done = chunk * 2;
+        size_t done = chunk * 2;
         double secs = std::chrono::duration<double>(t2 - t1).count();
-        (void) t0; (void) t1;
         ssd_mb_s = secs > 0 ? (double) done / secs / 1e6 : 0.0;
         ssd_profile = ssd_mb_s >= 500.0 ? "nvme" : "sata3";
     }
