@@ -45,7 +45,8 @@
 #include "q36_divergence_trace.cuh"
 #include "q36_block_stats_adapter.hpp"    // W6 S3-LEFT (S3 step 8): Qwen35StatsProvider, routing scores -> core::BlockStats
 #include "strata/core/scorer_indexer.hpp"
-#include "strata/core/feature_ledger.hpp"
+#include "q36_feature_map.cuh"
+namespace q36fm = strata::qwen35::q36fm;
 #include "strata/core/pin_budget.hpp"         // the shared pinned-memory headroom: pin_reserve_take / host_alloc_guarded
 #include "strata/core/expert_source.hpp"      // detail::host_available_memory: which host limit a refusal ran into
 #if defined(STRATA_Q36_CPU_POOL)
@@ -2280,36 +2281,11 @@ struct Engine {
                 std::fprintf(stderr, "strata-q36: fdec is set but KV_%d has no FDEC route: every step runs split-K\n",
                              (int) kv_type);
         }
-        // the ledger answers "did the route get armed", which is not the same question as "what did the knob read":
-        // a flag that reached the engine and still fell back to split-K is degraded, not off
-        if (fdec == 0) strata::core::feature("q36.fdec-decode", strata::core::FeatureStatus::Off, "--fdec unset: every decode step runs split-K");
-        else if (kv_type == KV_Q8 || kv_type == KV_Q4)
-            strata::core::feature("q36.fdec-decode", strata::core::FeatureStatus::On,
-                    (std::string("unpack in the attention kernel for T <= 4 on KV_") +
-                     (kv_type == KV_Q8 ? "Q8" : "Q4") + " (--fdec)").c_str());
-        else strata::core::feature("q36.fdec-decode", strata::core::FeatureStatus::Degraded,
-                     (std::string("KV type ") + std::to_string((int) kv_type) +
-                      " has no FDEC route: the flag is set and every step still runs split-K").c_str());
-        strata::core::feature("q36.kv-fp8", kv_type == KV_FP8,
-                              kv_type == KV_FP8 ? "E4M3 KV cells, the 34-byte block ported from qwen4 and nemotron (--kv-type fp8)"
-                                                : "KV cells are not E4M3: the ported fp8 route stays unused (--kv-type)");
-        // the ledger names the route, the `knobs:` banner above prints the value: no number is repeated here
-        strata::core::feature("q36.fa-variant", fa_tile == q36fa::k4x32 ? strata::core::FeatureStatus::Off
-                                                                       : strata::core::FeatureStatus::On,
-                              fa_tile == q36fa::k4x32 ? "the 4x32 baseline tile runs (--fa-tile unset)"
-                                                      : "a non-baseline tile runs the attention launch (--fa-tile)");
-        strata::core::feature("q36.f16lo-residual-softmax", std::getenv("STRATA_Q36_F16LO") != nullptr,
-                              std::getenv("STRATA_Q36_F16LO") != nullptr
-                                  ? "STRATA_Q36_F16LO forces the lo-mirror tile"
-                                  : "unset: the tile chosen by --fa-tile runs");
-        // 0 pins every layer the driver allows, -1 pins none, N caps the count - so "off" is -1, not the default 0
-        strata::core::feature("q36.pinned-expert-host-memory", pinned_layers != -1,
-                              pinned_layers == -1 ? "the expert host blobs stay pageable (--pinned-layers -1)"
-                                     : (pinned_layers == 0 ? "the driver's whole pinning budget is taken (--pinned-layers default)"
-                                                           : "a limited number of layers is pinned (--pinned-layers N)"));
-        strata::core::feature("q36.read-windows", read_windows > 1,
-                              read_windows > 1 ? "the other slots' decode windows are read between two prompt chunks (--read-windows)"
-                                               : "one window: the slots are read once per prompt chunk (--read-windows default)");
+        q36fm::report_fdec(fdec, kv_type == KV_Q8, kv_type == KV_Q4, (int) kv_type);
+        q36fm::report_kv_fp8(kv_type == KV_FP8);
+        q36fm::report_fa(fa_tile == q36fa::k4x32, std::getenv("STRATA_Q36_F16LO") != nullptr);
+        q36fm::report_pinned_expert_host_memory(pinned_layers);
+        q36fm::report_read_windows(read_windows);
         fa_check = std::getenv("STRATA_Q36_FA_CHECK") != nullptr;
         bool super_capped = false;
         if (super_n > 8) {   // xsuper + hsuper take 32 MiB per 2048-token chunk, 2 GiB at N=64
@@ -2317,13 +2293,7 @@ struct Engine {
             super_n = 8;
             super_capped = true;
         }
-        // capped is degraded, not off: the caller asked for the feature and the buffer budget cut it down
-        strata::core::feature("q36.super-chunk",
-                              super_n > 1 ? (super_capped ? strata::core::FeatureStatus::Degraded : strata::core::FeatureStatus::On)
-                                          : strata::core::FeatureStatus::Off,
-                              super_capped ? "more sub-chunks were asked for than the xsuper/hsuper budget holds, so the cap binds (--super-chunk)"
-                              : (super_n > 1 ? "the prompt is split into sub-chunks (--super-chunk)"
-                                             : "one chunk: --super-chunk unset"));
+        q36fm::report_super_chunk(super_n, super_capped);
         if (super_n > 1) {
             xsuper = dalloc((size_t) T * super_n * N);
             hsuper = dalloc((size_t) T * super_n * N);
@@ -2566,19 +2536,11 @@ struct Engine {
             ckpt_bytes = (size_t) n_gdn * (ckpt_conv_bytes + ckpt_S_bytes) + ckpt_h_bytes;
             if (const char* e = std::getenv("STRATA_Q36_CKPT_EVERY")) ckpt_every = std::max<int64_t>(1, std::atoll(e));
             if (const char* n = std::getenv("STRATA_Q36_CKPT_N")) ckpt_n = std::max(0, std::atoi(n));
-            if (ckpt_n > 0 && ckpt_bytes > 0) {
+            if (ckpt_n > 0 && ckpt_bytes > 0)
                 std::fprintf(stderr, "strata-q36: GDN checkpoints: %d slot(s) x %.2f MiB every %lld tokens (STRATA_Q36_CKPT_N/EVERY)\n",
                              ckpt_n, (double) ckpt_bytes / 1048576.0, (long long) ckpt_every);
-                strata::core::feature("q36.gdn-checkpoints", strata::core::FeatureStatus::On,
-                                      (std::to_string(ckpt_n) + " slots x " + std::to_string(ckpt_bytes / 1048576) +
-                                       " MiB every " + std::to_string((long long) ckpt_every) +
-                                       " tokens (STRATA_Q36_CKPT_N/EVERY)").c_str());
-            } else {
-                ckpt_n = 0;
-                strata::core::feature("q36.gdn-checkpoints", strata::core::FeatureStatus::Off,
-                                      ckpt_bytes > 0 ? "STRATA_Q36_CKPT_N unset or 0: a resume rereads the prompt"
-                                                     : "no GDN layers in this model: there is nothing to snapshot");
-            }
+            else ckpt_n = 0;
+            q36fm::report_gdn_checkpoints(ckpt_n, ckpt_bytes, ckpt_every);
         }
         if (n_sess > 1) {   // the batch rows' tables: per state index the session pointers, on the device
             const size_t ns = sess[0].conv.size();
@@ -5843,19 +5805,7 @@ struct Serve {
         // the generate.cpp load path does at READY).
         strata::core::pin_sim_report("at READY");
         strata::core::pin_reserve_release_hard();
-        strata::core::feature("q36.batch-sessions", E.n_sess > 1,
-                              (std::to_string(E.n_sess) + (E.n_sess > 1 ? " sessions share one decode window (--batch)"
-                                                                        : " session: --batch unset")).c_str());
-        strata::core::feature("q36.scorer-indexer", E.scorer_gate,
-                              E.scorer_gate ? "STRATA_Q36_SCORER_INDEXER=1: eviction reads the scorer, not the LFU stamp"
-                                            : "unset: eviction stays LFU (byte-identical path)");
-        strata::core::feature("q36.request-profile", E.profile,
-                              E.profile ? "STRATA_Q36_PROFILE=1: a phase breakdown after every DONE"
-                                         : "unset: no phase timings");
-        strata::core::feature("q36.fa-check", E.fa_check,
-                              E.fa_check ? "STRATA_Q36_FA_CHECK=1: attention compared against the GEMM path"
-                                         : "unset: no attention cross-check");
-        strata::core::print_feature_banner();   // stderr only: stdout is the READY/ERR protocol the harness parses
+        q36fm::report_run(E.n_sess, E.scorer_gate, E.profile, E.fa_check);
         std::printf("READY %d stop\n", E.ctx);
         std::fflush(stdout);
         std::thread reader([&] {

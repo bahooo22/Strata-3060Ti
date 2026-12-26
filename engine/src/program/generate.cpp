@@ -2,7 +2,8 @@
 #include "strata/artifact/pack_file.hpp"
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/core/logit_bias.hpp"
-#include "strata/core/feature_ledger.hpp"
+#include "q4_feature_map.hpp"
+namespace q4fm = strata::program::q4_features;
 #include "strata/core/tap_plan.hpp"
 #include "../comm/split_dflash2.hpp"
 // src/program/generate.cpp - P2.S6: `strata generate`.
@@ -14305,14 +14306,11 @@ int main(int argc, char** argv) {
                 if (const char* v = ::strata::program::RuntimeConfig::value("STRATA_L3_PF_TOP")) drive.l3_top = std::max(1, std::min(16, std::atoi(v)));
                 std::fprintf(stderr, "strata generate: L3 prefetch on: the next layer's top %d non-resident experts, %lld MiB of routers in RAM\n",
                              drive.l3_top, (long long) (g.n_layers * g.n_expert * g.n_embd * 2 >> 20));
-                strata::core::feature("q4.l3-prefetch", strata::core::FeatureStatus::On,
-                                      ("the next layer's top " + std::to_string(drive.l3_top) +
-                                       " non-resident experts, routers mirrored in RAM (STRATA_L3_PF_TOP)").c_str());
+                q4fm::report_l3_prefetch(true, drive.l3_top);
             } else {
                 (void) cudaGetLastError();
                 std::fprintf(stderr, "strata generate: L3 prefetch off (needs the RAM copy, AVX2, one GPU and BF16 routers)\n");
-                strata::core::feature("q4.l3-prefetch", strata::core::FeatureStatus::Off,
-                                      "asked for, but the RAM copy / AVX2 / single GPU / BF16 router conditions failed");
+                q4fm::report_l3_prefetch(false, 0);
             }
         }
     }
@@ -14376,24 +14374,9 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    strata::core::feature("q4.layer-graphs",
-                          gr.captured ? strata::core::FeatureStatus::On
-                                       : (o.no_capture ? strata::core::FeatureStatus::Off : strata::core::FeatureStatus::Degraded),
-                          gr.captured ? "one captured graph per layer, replayed by session_loop"
-                          : (o.no_capture ? "--no-capture: session_token launches every layer separately"
-                                          : "capture was asked for and did not happen: the engine runs without graphs"));
-    strata::core::feature("q4.cpu-expert-pool", !o.no_pool,
-                          (!o.no_pool ? "the routed experts run on the CPU pool between the captured graphs"
-                                       : "--no-pool: the GPU-only floor, no host experts"));
-    strata::core::feature("q4.native-expert-pack", native_pack,
-                          native_pack ? "the native expert pack: verify windows only, no session graphs"
-                                      : "the packed expert layout is not native to this build");
-    strata::core::feature("q4.gpu-stage-split", multi_gpu || o.gpu_stages,
-                          multi_gpu || o.gpu_stages ? "layers split across stages; whole-model replay is refused"
-                                                   : "one stage owns the whole model");
+    q4fm::report_session(gr.captured, o.no_capture, o.no_pool, native_pack, multi_gpu || o.gpu_stages);
     mem_mark("the expert cache and the graphs");
     std::fprintf(stderr, "strata generate: session is up (engine %s)\n", STRATA_VERSION);
-    strata::core::print_feature_banner();   // stderr only: the protocol line that follows is the harness's
     auto run_head = [&](void* stream) -> bool {
         if (!native_head.loaded())
             return strata::core::lm_head(wt, g, ss.block, d_logits, stream, err);
