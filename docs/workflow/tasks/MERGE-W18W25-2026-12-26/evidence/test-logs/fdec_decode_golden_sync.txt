@@ -1,0 +1,1 @@
+fdec_decode_golden: 16384 checks, 0 failed

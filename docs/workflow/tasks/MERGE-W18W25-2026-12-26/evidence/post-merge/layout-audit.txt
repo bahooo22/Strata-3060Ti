@@ -1,0 +1,12 @@
+LAYOUT AUDIT
+Scope: diff; candidate=d258ce8adcb8; base=1ad0a16b6fd1
+Thresholds: maxFileLines=600, minOurRegionLines=100
+Файлов в дереве: 3577; просвечено: 514
+Счётчики: {'file-over-limit': 2, 'new-file-not-in-layout': 4, 'region-oversized': 1}
+  - engine/src/nemotron/gpu/init.cu: 763 строк [over-limit]
+    регионы: 5–763 include-gap
+  - engine/src/nemotron/gpu/fa.cuh: 625 строк [over-limit]
+  - engine/src/nemotron/gpu/sparse_fa.cuh: 495 строк [not-in-layout]
+  - engine/src/nemotron/gpu/live_policy.hpp: 75 строк [not-in-layout]
+  - engine/src/nemotron/gpu/stats_log.hpp: 52 строк [not-in-layout]
+  - engine/src/nemotron/cli/exe_main.cpp: 9 строк [not-in-layout]

@@ -2145,12 +2145,12 @@
   "acceptance": {
     "status": "pending",
     "gateResult": "not-run",
-    "notes": "E1: артефакты merge-plan; ожидается подпись независимого architecture review, затем SPR-волна и финальный merge-gate --run-checks",
+    "notes": "W1 d258ce8ad — SPR-волна (списки фич в наших feature_map-файлах); W2 — обновлён план (postMergeRefactor done); ожидается подпись независимого architecture review, затем финальный merge-gate",
     "postMergeRefactor": {
-      "status": "queued",
-      "queueStep": "SPR-волна: q36_feature_map.cuh, q4_feature_map.hpp, nemotron feature_map.cuh",
-      "owner": "self (owner-approved)",
-      "unblockCondition": "после merge-коммитов sync-ветки",
+      "status": "done",
+      "waveCommitRef": "d258ce8ad",
+      "manifestRegenArtifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/post-merge/manifest-regen.md",
+      "layoutArtifact": "docs/workflow/tasks/MERGE-W18W25-2026-12-26/evidence/post-merge/layout-audit.txt",
       "ruleReview": {
         "date": "2026-12-26",
         "verdict": "unchanged",
