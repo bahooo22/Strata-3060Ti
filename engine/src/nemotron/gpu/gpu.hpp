@@ -61,6 +61,7 @@ public:
     /// Uses the per-step scratch; the trunk KV cache and the mamba state are not modified.
     int32_t nextn_draft(int32_t token);
     int64_t pos() const { return pos_; }
+    int batch_cap() const { return batch_cap_; }
     uint64_t hits() const { return hits_; }
     uint64_t misses() const { return misses_; }
     uint64_t slot_count() const { return slots_; }

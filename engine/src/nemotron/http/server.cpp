@@ -21,6 +21,7 @@
 #define closesocket close
 #endif
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -208,6 +209,12 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
 
         // One GPU forward state: every chat request runs under this mutex, start to finish.
         std::mutex gpu_mu;
+        // /metrics counters (atomic: read by the accept loop without gpu_mu while a request is generating)
+        std::atomic<bool> m_busy(false);
+        std::atomic<int64_t> m_prompt(0), m_max_tokens(0), m_gen(0);
+        std::atomic<int64_t> m_req_total(0), m_tok_prompt_total(0), m_tok_out_total(0), m_reused_total(0);
+        std::atomic<int64_t> m_last_prompt_n(0), m_last_gen_n(0);
+        std::atomic<double> m_t0(0.0), m_last_prefill_ms(0.0), m_last_gen_ms(0.0), m_last_pp(0.0), m_last_tg(0.0);
         // One chat request; runs with gpu_mu held (prefill, decode, stats and the reply all belong to one request).
         auto handle_chat = [&](SOCKET cs, const Request& rq) {
             std::lock_guard<std::mutex> lk(gpu_mu);
@@ -238,6 +245,13 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 return;
             }
             if ((int64_t)max_tokens > room) max_tokens = (int)room;   // fit like the qwen4 serve does
+            {
+                m_busy.store(true);
+                m_prompt.store((int64_t)prompt.size());
+                m_max_tokens.store((int64_t)max_tokens);
+                m_gen.store(0);
+                m_t0.store(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+            }
             const long long created = (long long)std::time(nullptr);
             const auto t_pre0 = std::chrono::steady_clock::now();
             const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
@@ -307,6 +321,22 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                             (double)n_gen / (gen_s > 1e-9 ? gen_s : 1e-9), kind);
                 std::fflush(stdout);
             };
+            auto finish_metrics = [&]() {
+                const double pre_s = std::chrono::duration<double>(t_gen0 - t_pre0).count();
+                const double gen_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_gen0).count();
+                const long long rd = (long long)n_prompt - reused;
+                m_req_total.fetch_add(1);
+                m_tok_prompt_total.fetch_add(n_prompt);
+                m_tok_out_total.fetch_add(n_gen);
+                m_reused_total.fetch_add(reused);
+                m_last_prefill_ms.store(pre_s * 1000.0);
+                m_last_gen_ms.store(gen_s * 1000.0);
+                m_last_prompt_n.store(n_prompt);
+                m_last_gen_n.store(n_gen);
+                m_last_pp.store(pre_s > 1e-9 ? (double)rd / pre_s : 0.0);
+                m_last_tg.store(gen_s > 1e-9 ? (double)n_gen / gen_s : 0.0);
+                m_busy.store(false);
+            };
             if (stream) {
                 std::string hdr =
                     "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
@@ -367,6 +397,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                         break;
                     }
                     ++n_gen;
+                    m_gen.store(n_gen);
                     outbuf += tk.piece_bytes(best);
                     if (i + 1 < max_tokens) fw.step(best);
                     alive = flush_delta();
@@ -398,6 +429,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                               created, finish.c_str());
                 send_str(cs, tail);
                 closesocket(cs);
+                finish_metrics();
                 emit_stats("stream");
                 std::printf("chat stream: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
                 std::fflush(stdout);
@@ -421,6 +453,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 }
                 acc += tk.piece_bytes(best);
                 ++n_gen;
+                m_gen.store(n_gen);
                 if (!saw_close) {
                     if (acc.find("</think>", scan_from > 7 ? scan_from - 7 : 0) != std::string::npos) saw_close = true;
                     scan_from = acc.size();
@@ -483,6 +516,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                           finish.c_str(), n_prompt, n_gen, n_prompt + n_gen);
             body += tail;
             respond(cs, 200, "application/json", body);
+            finish_metrics();
             emit_stats("chat");
             std::printf("chat: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
             std::fflush(stdout);
@@ -548,6 +582,40 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     q_work.emplace_back(cs, std::move(rq));
                 }
                 q_cv.notify_one();
+                continue;
+            }
+            if (rq.method == "GET" && rq.path == "/v1/status") {
+                char sb[320];
+                std::snprintf(sb, sizeof sb,
+                              "{\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,\"predicted_per_second\":%.1f}}",
+                              (long long)m_last_prompt_n.load(), m_last_pp.load(), (long long)m_last_gen_n.load(), m_last_tg.load());
+                respond(cs, 200, "application/json", sb);
+                continue;
+            }
+            if (rq.method == "GET" && rq.path == "/metrics") {
+                const double noww = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                const bool busy = m_busy.load();
+                const double elapsed = busy ? (noww - m_t0.load()) : 0.0;
+                const int64_t gen = m_gen.load();
+                char mb[1024];
+                std::snprintf(mb, sizeof mb,
+                              "{\"engine\":{\"model\":\"nemotron-h-moe\",\"max_context\":%lld,\"kv\":\"fp8\",\"kv_resident\":0,"
+                              "\"spec\":0,\"prefill_cap\":%d,\"slots\":%llu,\"batch_cap\":%d},"
+                              "\"live\":{\"state\":\"%s\",\"phase\":\"%s\",\"prompt_tokens\":%lld,\"generated\":%lld,"
+                              "\"max_tokens\":%lld,\"elapsed_s\":%.1f,\"tok_s\":%.1f,\"reused\":0},"
+                              "\"totals\":{\"requests\":%lld,\"prompt_tokens\":%lld,\"output_tokens\":%lld,\"reused_tokens\":%lld},"
+                              "\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,\"predicted_per_second\":%.1f,"
+                              "\"prefill_ms\":%.0f,\"gen_ms\":%.0f}}",
+                              (long long)max_ctx, http_batch, (unsigned long long)fw.slot_count(), fw.batch_cap(),
+                              busy ? "generating" : "idle", busy ? "answering" : "idle",
+                              (long long)m_prompt.load(), (long long)gen, (long long)m_max_tokens.load(),
+                              elapsed, elapsed > 1e-9 ? (double)gen / elapsed : 0.0,
+                              (long long)m_req_total.load(), (long long)m_tok_prompt_total.load(),
+                              (long long)m_tok_out_total.load(), (long long)m_reused_total.load(),
+                              (long long)m_last_prompt_n.load(), m_last_pp.load(),
+                              (long long)m_last_gen_n.load(), m_last_tg.load(),
+                              m_last_prefill_ms.load(), m_last_gen_ms.load());
+                respond(cs, 200, "application/json", mb);
                 continue;
             }
             respond(cs, 400, "application/json", "{\"error\":{\"message\":\"unknown endpoint\"}}");
