@@ -274,6 +274,14 @@ struct GpuForward::Impl {
     int64_t seq = 0;
     int64_t reuse_next = 0;    // ring cursor: the slot save_chat_slot writes next
 
+    // NEMO-MTP (STRATA_NEMO_MTP): a one-step rollback snapshot of the mamba conv/ssm state (device scratch) and the
+    // per-row logits of a verify batch (step_many_verify); the KV rows below pos are never touched.
+    float* d_verify_conv = nullptr;
+    float* d_verify_ssm = nullptr;
+    int64_t verify_pos = 0;
+    bool verify_on = false;
+    std::vector<float> verify_logits;
+
 
     size_t dense_bytes = 0;
     size_t kv_bytes = 0;

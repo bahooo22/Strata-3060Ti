@@ -215,6 +215,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         std::atomic<int64_t> m_req_total(0), m_tok_prompt_total(0), m_tok_out_total(0), m_reused_total(0);
         std::atomic<int64_t> m_last_prompt_n(0), m_last_gen_n(0);
         std::atomic<double> m_t0(0.0), m_last_prefill_ms(0.0), m_last_gen_ms(0.0), m_last_pp(0.0), m_last_tg(0.0);
+        std::atomic<int64_t> m_draft_off_total(0), m_draft_acc_total(0), m_last_draft_n(0), m_last_draft_acc_n(0);
         // One chat request; runs with gpu_mu held (prefill, decode, stats and the reply all belong to one request).
         auto handle_chat = [&](SOCKET cs, const Request& rq) {
             std::lock_guard<std::mutex> lk(gpu_mu);
@@ -308,6 +309,24 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
             std::string out;
             const int n_prompt = (int)prompt.size();
             int n_gen = 0;
+            int64_t draft_off = 0, draft_acc = 0;
+            const bool mtp_on = std::getenv("STRATA_NEMO_MTP") != nullptr && fw.has_nextn();
+            const bool look_on = std::getenv("STRATA_NEMO_LOOKUP") != nullptr;
+            std::vector<int32_t> hist(prompt.begin(), prompt.end());
+            // suffix lookup drafter (qwen4's --lookup analogue): the token that followed the last occurrence of
+            // the last L tokens of this request, -1 when the suffix is new
+            auto lookup_draft = [&]() -> int32_t {
+                const size_t L = 5;
+                const size_t n = hist.size();
+                if (n <= L) return -1;
+                for (size_t i = n - L; i-- > 0;) {
+                    bool m = true;
+                    for (size_t k = 0; k < L; ++k)
+                        if (hist[i + k] != hist[n - L + k]) { m = false; break; }
+                    if (m) return hist[i + L];
+                }
+                return -1;
+            };
             std::string finish = "length";
             const auto t_gen0 = std::chrono::steady_clock::now();
             // the engine line the ctx_bench parser reads: prompt N tokens = X reused + Y read in T ms (pp), G generated
@@ -335,6 +354,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 m_last_gen_n.store(n_gen);
                 m_last_pp.store(pre_s > 1e-9 ? (double)rd / pre_s : 0.0);
                 m_last_tg.store(gen_s > 1e-9 ? (double)n_gen / gen_s : 0.0);
+                m_draft_off_total.fetch_add(draft_off);
+                m_draft_acc_total.fetch_add(draft_acc);
+                m_last_draft_n.store(draft_off);
+                m_last_draft_acc_n.store(draft_acc);
                 m_busy.store(false);
             };
             if (stream) {
@@ -398,8 +421,38 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     }
                     ++n_gen;
                     m_gen.store(n_gen);
+                    hist.push_back(best);
                     outbuf += tk.piece_bytes(best);
-                    if (i + 1 < max_tokens) fw.step(best);
+                    if (i + 1 < max_tokens) {
+                        bool advanced = false;
+                        if (mtp_on || look_on) {
+                            int32_t d = look_on ? lookup_draft() : -1;
+                            if (d < 0 && mtp_on) d = fw.nextn_draft(best);
+                            if (d >= 0) {
+                                const int32_t pair[2] = {best, d};
+                                fw.save_verify_state();
+                                fw.step_many_verify(pair, 2);
+                                const std::vector<float>& vl = fw.verify_logits();
+                                const size_t V = vl.size() / 2;
+                                const int32_t l0 = V ? (int32_t)(std::max_element(vl.begin(), vl.begin() + (long)V) - vl.begin()) : 0;
+                                ++draft_off;
+                                if (std::getenv("STRATA_NEMO_MT_DEBUG")) std::fprintf(stderr, "[mtp] stream best=%d d=%d l0=%d take=%d\n", best, d, l0, (int)(l0 == d));
+                                if (l0 == d) {
+                                    ++draft_acc;
+                                    if (d == eos || d == im_end) { finish = "stop"; alive = flush_delta(); break; }
+                                    ++n_gen;
+                                    m_gen.store(n_gen);
+                                    hist.push_back(d);
+                                    outbuf += tk.piece_bytes(d);
+                                    ++i;
+                                    advanced = true;
+                                } else {
+                                    fw.restore_verify_state();
+                                }
+                            }
+                        }
+                        if (!advanced) fw.step(best);
+                    }
                     alive = flush_delta();
                     if (!alive) break;
                     if (!wrap_done && n_gen >= budget && i + 1 < max_tokens) {
@@ -454,11 +507,41 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 acc += tk.piece_bytes(best);
                 ++n_gen;
                 m_gen.store(n_gen);
+                hist.push_back(best);
                 if (!saw_close) {
                     if (acc.find("</think>", scan_from > 7 ? scan_from - 7 : 0) != std::string::npos) saw_close = true;
                     scan_from = acc.size();
                 }
-                if (i + 1 < max_tokens) fw.step(best);
+                if (i + 1 < max_tokens) {
+                    bool advanced = false;
+                    if (mtp_on || look_on) {
+                        int32_t d = look_on ? lookup_draft() : -1;
+                        if (d < 0 && mtp_on) d = fw.nextn_draft(best);
+                        if (d >= 0) {
+                            const int32_t pair[2] = {best, d};
+                            fw.save_verify_state();
+                            fw.step_many_verify(pair, 2);
+                            const std::vector<float>& vl = fw.verify_logits();
+                            const size_t V = vl.size() / 2;
+                            const int32_t l0 = V ? (int32_t)(std::max_element(vl.begin(), vl.begin() + (long)V) - vl.begin()) : 0;
+                            ++draft_off;
+                            if (std::getenv("STRATA_NEMO_MT_DEBUG")) std::fprintf(stderr, "[mtp] best=%d d=%d l0=%d take=%d\n", best, d, l0, (int)(l0 == d));
+                            if (l0 == d) {
+                                ++draft_acc;
+                                if (d == eos || d == im_end) { finish = "stop"; break; }
+                                acc += tk.piece_bytes(d);
+                                ++n_gen;
+                                m_gen.store(n_gen);
+                                hist.push_back(d);
+                                ++i;
+                                advanced = true;
+                            } else {
+                                fw.restore_verify_state();
+                            }
+                        }
+                    }
+                    if (!advanced) fw.step(best);
+                }
                 if (!wrap_done && n_gen >= budget && !saw_close && i + 1 < max_tokens) {
                     // the budget is spent while the model is still inside <think>: close the block the way the
                     // server does (the model reads the wrap-up as its own tokens and answers after </think>)
@@ -587,8 +670,10 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
             if (rq.method == "GET" && rq.path == "/v1/status") {
                 char sb[320];
                 std::snprintf(sb, sizeof sb,
-                              "{\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,\"predicted_per_second\":%.1f}}",
-                              (long long)m_last_prompt_n.load(), m_last_pp.load(), (long long)m_last_gen_n.load(), m_last_tg.load());
+                              "{\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,"
+                              "\"predicted_per_second\":%.1f,\"draft_n\":%lld,\"draft_n_accepted\":%lld}}",
+                              (long long)m_last_prompt_n.load(), m_last_pp.load(), (long long)m_last_gen_n.load(), m_last_tg.load(),
+                              (long long)m_last_draft_n.load(), (long long)m_last_draft_acc_n.load());
                 respond(cs, 200, "application/json", sb);
                 continue;
             }
@@ -603,17 +688,20 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                               "\"spec\":0,\"prefill_cap\":%d,\"slots\":%llu,\"batch_cap\":%d},"
                               "\"live\":{\"state\":\"%s\",\"phase\":\"%s\",\"prompt_tokens\":%lld,\"generated\":%lld,"
                               "\"max_tokens\":%lld,\"elapsed_s\":%.1f,\"tok_s\":%.1f,\"reused\":0},"
-                              "\"totals\":{\"requests\":%lld,\"prompt_tokens\":%lld,\"output_tokens\":%lld,\"reused_tokens\":%lld},"
+                              "\"totals\":{\"requests\":%lld,\"prompt_tokens\":%lld,\"output_tokens\":%lld,\"reused_tokens\":%lld,"
+                              "\"drafts_offered\":%lld,\"drafts_accepted\":%lld},"
                               "\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,\"predicted_per_second\":%.1f,"
-                              "\"prefill_ms\":%.0f,\"gen_ms\":%.0f}}",
+                              "\"draft_n\":%lld,\"draft_n_accepted\":%lld,\"prefill_ms\":%.0f,\"gen_ms\":%.0f}}",
                               (long long)max_ctx, http_batch, (unsigned long long)fw.slot_count(), fw.batch_cap(),
                               busy ? "generating" : "idle", busy ? "answering" : "idle",
                               (long long)m_prompt.load(), (long long)gen, (long long)m_max_tokens.load(),
                               elapsed, elapsed > 1e-9 ? (double)gen / elapsed : 0.0,
                               (long long)m_req_total.load(), (long long)m_tok_prompt_total.load(),
                               (long long)m_tok_out_total.load(), (long long)m_reused_total.load(),
+                              (long long)m_draft_off_total.load(), (long long)m_draft_acc_total.load(),
                               (long long)m_last_prompt_n.load(), m_last_pp.load(),
                               (long long)m_last_gen_n.load(), m_last_tg.load(),
+                              (long long)m_last_draft_n.load(), (long long)m_last_draft_acc_n.load(),
                               m_last_prefill_ms.load(), m_last_gen_ms.load());
                 respond(cs, 200, "application/json", mb);
                 continue;

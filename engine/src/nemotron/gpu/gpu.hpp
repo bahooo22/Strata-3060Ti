@@ -60,6 +60,14 @@ public:
     /// last row of the last step_many/prefill) and the argmax of its logits - the predicted next token.
     /// Uses the per-step scratch; the trunk KV cache and the mamba state are not modified.
     int32_t nextn_draft(int32_t token);
+    /// step_many that also keeps the logits of every row (row i at [i*n_vocab, (i+1)*n_vocab) in verify_logits()).
+    void step_many_verify(const int32_t* tokens, int n);
+    /// The logits of each row of the last step_many_verify.
+    const std::vector<float>& verify_logits() const;
+    /// One-step rollback snapshot of the mamba conv/ssm state (device scratch): call before a speculative verify.
+    void save_verify_state();
+    /// Restores that snapshot and the position: the KV rows past it are overwritten by the next step.
+    void restore_verify_state();
     int64_t pos() const { return pos_; }
     int batch_cap() const { return batch_cap_; }
     uint64_t hits() const { return hits_; }

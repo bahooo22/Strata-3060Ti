@@ -426,18 +426,23 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
         }
         if (prof_on) cu(cudaEventRecord(I.prof_ev[(size_t)il + 1], I.st), "prof ev");
     }
-    // final norm for all rows; logits only for the last token
+    // final norm for all rows; the logits of the last token, and of every row for a verify batch (step_many_verify)
     k_rmsnorm_rows<<<(unsigned)n, 256, 0, I.st>>>(I.d_xb, I.d_outnorm, I.d_xnb, (int)e, (float)g.eps);
     strata::kernels::quantize_q8_1_rows(I.d_xnb, n, e, I.d_xqb, I.st);
-    {
-        const int i = n - 1;
-        const void* xq_last = reinterpret_cast<const uint8_t*>(I.d_xqb) + (size_t)i * (size_t)(e / 32) * 36;
-        strata::kernels::native_mmvq(I.head.type, I.head.w, xq_last, I.d_y, (int)I.head.n_in, (int)I.head.n_out, 1, I.st);
+    const int n_logit_rows = I.verify_on ? n : 1;
+    if (I.verify_on) I.verify_logits.assign((size_t)n * (size_t)g.n_vocab, 0.0f);
+    for (int i = n - n_logit_rows; i < n; ++i) {
+        const void* xq_row = reinterpret_cast<const uint8_t*>(I.d_xqb) + (size_t)i * (size_t)(e / 32) * 36;
+        strata::kernels::native_mmvq(I.head.type, I.head.w, xq_row, I.d_y, (int)I.head.n_in, (int)I.head.n_out, 1, I.st);
+        float* dst = I.verify_on ? (I.verify_logits.data() + (size_t)i * (size_t)g.n_vocab) : logits_.data();
+        I.d2h(dst, I.d_y, (int)g.n_vocab);
     }
-    I.d2h(logits_.data(), I.d_y, (int)g.n_vocab);
     I.d2h(I.x_.data(), I.d_xb + (size_t)(n - 1) * (size_t)e, (int)e);
     I.d_hidden_last = I.d_xb + (size_t)(n - 1) * (size_t)e;   // the last row's trunk hidden (nextn_draft)
     I.sync();
+    if (I.verify_on)
+        std::memcpy(logits_.data(), I.verify_logits.data() + (size_t)(n - 1) * (size_t)g.n_vocab,
+                    (size_t)g.n_vocab * sizeof(float));
     if (prof_on) {
         double sm = 0, sa = 0, sf = 0;
         for (uint64_t il = 0; il < g.n_trunk; ++il) {
@@ -460,6 +465,48 @@ void GpuForward::step_many(const int32_t* tokens, int n) {
     hits_ = I.hits;
     misses_ = I.misses;
     last_step_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+
+void GpuForward::step_many_verify(const int32_t* tokens, int n) {
+    if (!impl_) throw std::runtime_error("nemotron gpu: step_many_verify without init");
+    Impl& I = *impl_;
+    I.verify_on = true;
+    try {
+        step_many(tokens, n);
+    } catch (...) {
+        I.verify_on = false;
+        throw;
+    }
+    I.verify_on = false;
+}
+
+const std::vector<float>& GpuForward::verify_logits() const {
+    static const std::vector<float> empty;
+    return impl_ ? impl_->verify_logits : empty;
+}
+
+void GpuForward::save_verify_state() {
+    if (!impl_) return;
+    Impl& I = *impl_;
+    const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
+    const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
+    if (nc && !I.d_verify_conv) cu(cudaMalloc((void**)&I.d_verify_conv, nc * sizeof(float)), "verify conv");
+    if (ns && !I.d_verify_ssm) cu(cudaMalloc((void**)&I.d_verify_ssm, ns * sizeof(float)), "verify ssm");
+    if (nc) cu(cudaMemcpyAsync(I.d_verify_conv, I.d_conv_st, nc * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "verify save conv");
+    if (ns) cu(cudaMemcpyAsync(I.d_verify_ssm, I.d_ssm_st, ns * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "verify save ssm");
+    I.verify_pos = pos_;
+}
+
+void GpuForward::restore_verify_state() {
+    if (!impl_) return;
+    Impl& I = *impl_;
+    const size_t nc = (size_t)I.mamba_slots * (size_t)I.conv_state_per;
+    const size_t ns = (size_t)I.mamba_slots * (size_t)I.ssm_state_per;
+    if (nc && I.d_verify_conv) cu(cudaMemcpyAsync(I.d_conv_st, I.d_verify_conv, nc * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "verify restore conv");
+    if (ns && I.d_verify_ssm) cu(cudaMemcpyAsync(I.d_ssm_st, I.d_verify_ssm, ns * sizeof(float), cudaMemcpyDeviceToDevice, I.st), "verify restore ssm");
+    pos_ = I.verify_pos;
+    I.pos = I.verify_pos;
+    ++I.seq;   // the live state was rolled back; reuse slots keep their own snapshots and reload D2D on resume
 }
 
 const std::vector<float>& GpuForward::hidden() const {
