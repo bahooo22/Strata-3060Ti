@@ -1,5 +1,7 @@
 // http: server - sockets, request parsing and the OpenAI-compatible endpoints.
-// Greedy decode only; one request at a time (the decode path is stateful).  No deps beyond winsock2.
+// Greedy decode only; one request at a time on the GPU (the decode path is stateful), but the HTTP loop is
+// multi-threaded: /health and /v1/models answer at once, chat requests wait in a FIFO pool queue and run one by
+// one under gpu_mu.  No deps beyond winsock2.
 #include "http/http.hpp"
 
 #include "http/json.hpp"
@@ -12,6 +14,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #define SOCKET int
 #define INVALID_SOCKET (-1)
@@ -19,11 +22,15 @@
 #endif
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <deque>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 #include "gpu/gpu.hpp"
@@ -50,6 +57,20 @@ bool send_all(SOCKET s, const char* p, size_t n) {
 }
 
 bool send_str(SOCKET s, const std::string& x) { return send_all(s, x.data(), x.size()); }
+
+void set_socket_timeout(SOCKET s, int ms) {
+#ifdef _WIN32
+    const DWORD tv = (DWORD)ms;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof tv);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof tv);
+#else
+    timeval tv{};
+    tv.tv_sec = ms / 1000;
+    tv.tv_usec = (ms % 1000) * 1000;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+#endif
+}
 
 void respond(SOCKET s, int code, const char* ctype, const std::string& body) {
     char hdr[256];
@@ -143,7 +164,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         }
         GpuForward fw;
         std::string ferr;
-        int http_batch = 8192;
+        int http_batch = 8192;   // ceiling of the prefill batch; a request resizes to its own prompt size
         if (const char* hb = std::getenv("STRATA_NEMOTRON_HTTP_BATCH")) {
             const int v = std::atoi(hb);
             if (v > 0) http_batch = v;
@@ -176,7 +197,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         addr.sin_family = AF_INET;
         addr.sin_port = htons((unsigned short)port);
         addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        if (bind(ls, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(ls, 8) != 0) {
+        if (bind(ls, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(ls, 16) != 0) {
             std::fprintf(stderr, "strata nemotron_h_moe http: bind/listen on 127.0.0.1:%d failed\n", port);
             closesocket(ls);
             return 2;
@@ -185,9 +206,327 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         std::printf("READY %lld port %d\n", (long long)max_ctx, port);
         std::fflush(stdout);
 
+        // One GPU forward state: every chat request runs under this mutex, start to finish.
+        std::mutex gpu_mu;
+        // One chat request; runs with gpu_mu held (prefill, decode, stats and the reply all belong to one request).
+        auto handle_chat = [&](SOCKET cs, const Request& rq) {
+            std::lock_guard<std::mutex> lk(gpu_mu);
+            JP jp(rq.body);
+            const JV req = jp.value();
+            const JV* msgs = req.get("messages");
+            if (!msgs || msgs->type != JV::ARR || msgs->arr.empty()) {
+                respond(cs, 400, "application/json", "{\"error\":{\"message\":\"messages is required\"}}");
+                return;
+            }
+            const bool stream = req.flag("stream", false);
+            int max_tokens = (int)req.n("max_tokens", 512.0);
+            if (max_tokens <= 0) max_tokens = 512;
+            std::string opterr;
+            const ThinkOpts topts = parse_think_opts(req, &opterr);
+            if (!opterr.empty()) {
+                respond(cs, 400, "application/json", "{\"error\":{\"message\":\"" + jesc(opterr) + "\"}}");
+                return;
+            }
+            // reasoning_budget_tokens caps the chain of thought even with enable_thinking=false: the ThinkingCap
+            // template closed <think></think> itself, yet the model still reasons in content; the wrap-up cuts it.
+            const int budget = topts.budget > 0 ? topts.budget : (topts.enable_thinking ? thinking_budget_default : 0);
+            const std::string prompt_text = render_chat(*msgs, true, topts.enable_thinking);
+            const std::vector<int32_t> prompt = tk.encode(prompt_text);
+            const int64_t room = max_ctx - (int64_t)prompt.size();
+            if (room < 1) {
+                respond(cs, 400, "application/json", "{\"error\":{\"message\":\"prompt exceeds max_ctx\"}}");
+                return;
+            }
+            if ((int64_t)max_tokens > room) max_tokens = (int)room;   // fit like the qwen4 serve does
+            const long long created = (long long)std::time(nullptr);
+            const auto t_pre0 = std::chrono::steady_clock::now();
+            const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
+            const bool reuse_v2 = reuse_on && reuse_v2_on();
+            // the batch buffers keep the size chosen at init (<= STRATA_NEMOTRON_HTTP_BATCH): a resize_batch on
+            // every request re-allocates the whole batch and moves expert slots (seconds per request) — a
+            // prompt larger than the batch simply prefill in chunks (step_many -> prefill)
+            int64_t bound = 0, reused = 0;
+            if (reuse_v2) {
+                // NEMO-REUSE: a slot holds the device conv/ssm state at the render's user-turn boundary plus
+                // that boundary's id row; resume at the longest row that is an exact prefix of this prompt and
+                // save this request's boundary before the generation suffix is read. -1 = no slot matched:
+                // reset and reload the whole prompt. A full-request row cannot be the junction: the chat
+                // template rewrites history assistant content (truncate_history_thinking), so the next prompt
+                // never extends the previous request's tokens past its last user turn
+                const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
+                while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
+                       prompt_pre[(size_t)bound] == prompt[(size_t)bound])
+                    ++bound;
+                reused = fw.try_resume_chat(prompt);
+                if (reused < 0) {
+                    fw.reset();
+                    reused = 0;
+                }
+                if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
+                fw.save_chat_slot(prompt.data(), bound);
+                if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
+            } else if (reuse_on) {
+                // the reuse boundary is the prompt without the generation suffix (the last user turn): the mamba
+                // state there is snapshotted and the next turn, whose prompt extends that prefix, resumes from it
+                const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
+                while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
+                       prompt_pre[(size_t)bound] == prompt[(size_t)bound])
+                    ++bound;
+                reused = fw.try_resume_prefix(prompt.data(), bound);
+                if (reused == 0) {
+                    fw.reset();
+                    if (bound == 0) {
+                        if (prompt.size() == 1) fw.step(prompt[0]);
+                        else fw.step_many(prompt.data(), (int)prompt.size());
+                    }
+                }
+                if (bound > 0) {
+                    if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
+                    fw.save_prefix_snapshot(prompt.data(), bound);
+                    if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
+                }
+            } else {
+                fw.reset();
+                if (prompt.size() == 1) fw.step(prompt[0]);
+                else fw.step_many(prompt.data(), (int)prompt.size());
+            }
+
+            std::string out;
+            const int n_prompt = (int)prompt.size();
+            int n_gen = 0;
+            std::string finish = "length";
+            const auto t_gen0 = std::chrono::steady_clock::now();
+            // the engine line the ctx_bench parser reads: prompt N tokens = X reused + Y read in T ms (pp), G generated
+            auto emit_stats = [&](const char* kind) {
+                const double pre_s = std::chrono::duration<double>(t_gen0 - t_pre0).count();
+                const double gen_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_gen0).count();
+                const long long rd = (long long)n_prompt - reused;
+                std::printf("prompt %d tokens = %lld reused + %lld read in %lld ms (%.1f tok/s), %d generated in %lld ms (%.1f tok/s) [%s]\n",
+                            n_prompt, (long long)reused, rd, (long long)(pre_s * 1000.0),
+                            (double)rd / (pre_s > 1e-9 ? pre_s : 1e-9), n_gen, (long long)(gen_s * 1000.0),
+                            (double)n_gen / (gen_s > 1e-9 ? gen_s : 1e-9), kind);
+                std::fflush(stdout);
+            };
+            if (stream) {
+                std::string hdr =
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
+                send_str(cs, hdr);
+                // delta.reasoning_content up to </think>, delta.content after it (the split the non-stream reply
+                // makes); a tail that may still grow into </think> is held back until the next pieces settle it
+                bool in_think = topts.enable_thinking || budget > 0;
+                std::string outbuf;
+                bool wrap_done = budget <= 0;
+                const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
+                auto send_delta = [&](const char* field, const std::string& piece) -> bool {
+                    if (piece.empty()) return true;
+                    char head[256];
+                    std::snprintf(head, sizeof head,
+                                  "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
+                                  "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{\"%s\":\"",
+                                  created, field);
+                    std::string ev = head;
+                    ev += jesc(piece);
+                    ev += "\"},\"finish_reason\":null}]}\n\n";
+                    return send_str(cs, ev);
+                };
+                auto flush_delta = [&]() -> bool {
+                    while (!outbuf.empty()) {
+                        if (in_think) {
+                            const size_t te = outbuf.find("</think>");
+                            if (te != std::string::npos) {
+                                const std::string piece = outbuf.substr(0, te);
+                                outbuf.erase(0, te + 8);
+                                in_think = false;
+                                const std::string whole = piece.substr(0, utf8_complete(piece));
+                                if (!send_delta("reasoning_content", whole)) return false;
+                                continue;
+                            }
+                            const size_t hold = partial_close_tail(outbuf);
+                            const size_t avail = outbuf.size() - hold;
+                            const size_t take = avail ? utf8_complete(outbuf.substr(0, avail)) : 0;
+                            if (take == 0) return true;
+                            const std::string piece = outbuf.substr(0, take);
+                            outbuf.erase(0, take);
+                            if (!send_delta("reasoning_content", piece)) return false;
+                            continue;
+                        }
+                        const size_t take = utf8_complete(outbuf);
+                        if (take == 0) return true;
+                        const std::string piece = outbuf.substr(0, take);
+                        outbuf.erase(0, take);
+                        if (!send_delta("content", piece)) return false;
+                    }
+                    return true;
+                };
+                bool alive = true;
+                for (int i = 0; i < max_tokens && alive; ++i) {
+                    const std::vector<float>& lg = fw.logits();
+                    const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
+                    if (best == eos || best == im_end) {
+                        finish = "stop";
+                        break;
+                    }
+                    ++n_gen;
+                    outbuf += tk.piece_bytes(best);
+                    if (i + 1 < max_tokens) fw.step(best);
+                    alive = flush_delta();
+                    if (!alive) break;
+                    if (!wrap_done && n_gen >= budget && i + 1 < max_tokens) {
+                        wrap_done = true;
+                        const size_t cut = partial_close_tail(outbuf);
+                        if (cut) outbuf.resize(outbuf.size() - cut);
+                        const int room = max_tokens - (i + 1);
+                        const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
+                        for (int k = 0; k < feed; ++k) {
+                            fw.step(wrap_ids[k]);
+                            outbuf += tk.piece_bytes(wrap_ids[k]);
+                        }
+                        n_gen += feed;
+                        i += feed;
+                        alive = flush_delta();
+                    }
+                }
+                if (!outbuf.empty()) {
+                    const std::string rest = utf8_clean(outbuf);
+                    send_delta(in_think ? "reasoning_content" : "content", rest);
+                }
+                char tail[512];
+                std::snprintf(tail, sizeof tail,
+                              "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
+                              "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"%s\"}]}\n\n"
+                              "data: [DONE]\n\n",
+                              created, finish.c_str());
+                send_str(cs, tail);
+                closesocket(cs);
+                emit_stats("stream");
+                std::printf("chat stream: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
+                std::fflush(stdout);
+                if (reuse_v2) {
+                    // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
+                    fw.invalidate_reuse(prompt, reused);
+                }
+                return;
+            }
+            const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
+            bool wrap_done = budget <= 0;
+            bool saw_close = false;
+            size_t scan_from = 0;
+            std::string acc;
+            for (int i = 0; i < max_tokens; ++i) {
+                const std::vector<float>& lg = fw.logits();
+                const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
+                if (best == eos || best == im_end) {
+                    finish = "stop";
+                    break;
+                }
+                acc += tk.piece_bytes(best);
+                ++n_gen;
+                if (!saw_close) {
+                    if (acc.find("</think>", scan_from > 7 ? scan_from - 7 : 0) != std::string::npos) saw_close = true;
+                    scan_from = acc.size();
+                }
+                if (i + 1 < max_tokens) fw.step(best);
+                if (!wrap_done && n_gen >= budget && !saw_close && i + 1 < max_tokens) {
+                    // the budget is spent while the model is still inside <think>: close the block the way the
+                    // server does (the model reads the wrap-up as its own tokens and answers after </think>)
+                    wrap_done = true;
+                    const size_t cut = partial_close_tail(acc);
+                    if (cut) acc.resize(acc.size() - cut);
+                    const int room = max_tokens - (i + 1);
+                    const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
+                    for (int k = 0; k < feed; ++k) {
+                        fw.step(wrap_ids[k]);
+                        acc += tk.piece_bytes(wrap_ids[k]);
+                    }
+                    n_gen += feed;
+                    i += feed;
+                }
+            }
+            out = acc;
+            // the token budget may stop inside a multi-byte UTF-8 sequence: keep the complete prefix
+            // (the JSON body must be valid UTF-8)
+            out.resize(utf8_complete(out));
+            // the model reasons inside <think>...</think>: content is the answer after the last </think>,
+            // reasoning_content is the thought before it (when the budget ran out inside the think block the
+            // content stays empty and the reasoning is all there is)
+            std::string thinking, answer;
+            if (!topts.enable_thinking && budget <= 0) {
+                // the generation prompt closed <think></think> itself: the whole reply is the answer
+                answer = out;
+            } else {
+                const size_t te = out.rfind("</think>");
+                if (te != std::string::npos) {
+                    thinking = out.substr(0, te);
+                    answer = out.substr(te + 8);
+                    size_t s = 0;
+                    while (s < answer.size() && (answer[s] == '\n' || answer[s] == '\r' || answer[s] == ' ' || answer[s] == '\t')) ++s;
+                    answer = answer.substr(s);
+                } else {
+                    thinking = out;
+                }
+                const size_t tb = thinking.find("<think>");
+                if (tb != std::string::npos) thinking = thinking.substr(tb + 7);
+            }
+            char head[512];
+            std::snprintf(head, sizeof head,
+                          "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion\",\"created\":%lld,"
+                          "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"",
+                          created);
+            std::string body = head;
+            body += jesc(utf8_clean(answer));
+            body += "\",\"reasoning_content\":\"";
+            body += jesc(utf8_clean(thinking));
+            char tail[512];
+            std::snprintf(tail, sizeof tail,
+                          "\"},\"finish_reason\":\"%s\"}],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,"
+                          "\"total_tokens\":%d}}",
+                          finish.c_str(), n_prompt, n_gen, n_prompt + n_gen);
+            body += tail;
+            respond(cs, 200, "application/json", body);
+            emit_stats("chat");
+            std::printf("chat: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
+            std::fflush(stdout);
+            if (reuse_v2) {
+                // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
+                fw.invalidate_reuse(prompt, reused);
+            }
+        };
+
+        // Workers: chat requests wait in a FIFO queue and run sequentially on the GPU (handle_chat takes gpu_mu).
+        std::mutex q_mu;
+        std::condition_variable q_cv;
+        std::deque<std::pair<SOCKET, Request>> q_work;
+        int n_workers = 4;
+        if (const char* nw = std::getenv("STRATA_NEMOTRON_HTTP_WORKERS")) {
+            const int v = std::atoi(nw);
+            if (v > 0) n_workers = v;
+        }
+        std::vector<std::thread> workers;
+        for (int i = 0; i < n_workers; ++i) {
+            workers.emplace_back([&]() {
+                for (;;) {
+                    std::pair<SOCKET, Request> job;
+                    {
+                        std::unique_lock<std::mutex> lk(q_mu);
+                        q_cv.wait(lk, [&]() { return !q_work.empty(); });
+                        job = std::move(q_work.front());
+                        q_work.pop_front();
+                    }
+                    try {
+                        handle_chat(job.first, job.second);
+                    } catch (const std::exception& e) {
+                        std::fprintf(stderr, "strata nemotron_h_moe http: request failed: %s\n", e.what());
+                        respond(job.first, 400, "application/json",
+                                std::string("{\"error\":{\"message\":\"") + jesc(e.what()) + "\"}}");
+                    }
+                }
+            });
+        }
+
         for (;;) {
             const SOCKET cs = accept(ls, nullptr, nullptr);
             if (cs == INVALID_SOCKET) continue;
+            set_socket_timeout(cs, 30000);
             Request rq;
             if (!read_request(cs, rq)) {
                 closesocket(cs);
@@ -204,282 +543,11 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 continue;
             }
             if (rq.method == "POST" && rq.path == "/v1/chat/completions") {
-                JP jp(rq.body);
-                const JV req = jp.value();
-                const JV* msgs = req.get("messages");
-                if (!msgs || msgs->type != JV::ARR || msgs->arr.empty()) {
-                    respond(cs, 400, "application/json", "{\"error\":{\"message\":\"messages is required\"}}");
-                    continue;
+                {
+                    std::lock_guard<std::mutex> lk(q_mu);
+                    q_work.emplace_back(cs, std::move(rq));
                 }
-                const bool stream = req.flag("stream", false);
-                int max_tokens = (int)req.n("max_tokens", 512.0);
-                if (max_tokens <= 0) max_tokens = 512;
-                std::string opterr;
-                const ThinkOpts topts = parse_think_opts(req, &opterr);
-                if (!opterr.empty()) {
-                    respond(cs, 400, "application/json", "{\"error\":{\"message\":\"" + jesc(opterr) + "\"}}");
-                    continue;
-                }
-                const int budget = topts.enable_thinking ? (topts.budget > 0 ? topts.budget : thinking_budget_default) : 0;
-                const std::string prompt_text = render_chat(*msgs, true, topts.enable_thinking);
-                const std::vector<int32_t> prompt = tk.encode(prompt_text);
-                if ((int64_t)prompt.size() + max_tokens > max_ctx) {
-                    respond(cs, 400, "application/json", "{\"error\":{\"message\":\"prompt + max_tokens exceeds max_ctx\"}}");
-                    continue;
-                }
-                const long long created = (long long)std::time(nullptr);
-                const auto t_pre0 = std::chrono::steady_clock::now();
-                const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
-                const bool reuse_v2 = reuse_on && reuse_v2_on();
-                int64_t bound = 0, reused = 0;
-                if (reuse_v2) {
-                    // NEMO-REUSE: a slot holds the device conv/ssm state at the render's user-turn boundary plus
-                    // that boundary's id row; resume at the longest row that is an exact prefix of this prompt and
-                    // save this request's boundary before the generation suffix is read. -1 = no slot matched:
-                    // reset and reload the whole prompt. A full-request row cannot be the junction: the chat
-                    // template rewrites history assistant content (truncate_history_thinking), so the next prompt
-                    // never extends the previous request's tokens past its last user turn
-                    const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
-                    while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
-                           prompt_pre[(size_t)bound] == prompt[(size_t)bound])
-                        ++bound;
-                    fw.resize_batch(http_batch);
-                    reused = fw.try_resume_chat(prompt);
-                    if (reused < 0) {
-                        fw.reset();
-                        reused = 0;
-                    }
-                    if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
-                    fw.save_chat_slot(prompt.data(), bound);
-                    if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
-                } else if (reuse_on) {
-                    // the reuse boundary is the prompt without the generation suffix (the last user turn): the mamba
-                    // state there is snapshotted and the next turn, whose prompt extends that prefix, resumes from it
-                    const std::vector<int32_t> prompt_pre = tk.encode(render_chat(*msgs, false));
-                    while (bound < (int64_t)prompt_pre.size() && bound < (int64_t)prompt.size() &&
-                           prompt_pre[(size_t)bound] == prompt[(size_t)bound])
-                        ++bound;
-                    fw.resize_batch(http_batch);
-                    reused = fw.try_resume_prefix(prompt.data(), bound);
-                    if (reused == 0) {
-                        fw.reset();
-                        if (bound == 0) {
-                            if (prompt.size() == 1) fw.step(prompt[0]);
-                            else fw.step_many(prompt.data(), (int)prompt.size());
-                        }
-                    }
-                    if (bound > 0) {
-                        if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
-                        fw.save_prefix_snapshot(prompt.data(), bound);
-                        if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
-                    }
-                } else {
-                    fw.resize_batch(http_batch);
-                    fw.reset();
-                    if (prompt.size() == 1) fw.step(prompt[0]);
-                    else fw.step_many(prompt.data(), (int)prompt.size());
-                }
-                fw.resize_batch(64);   // decode: the batch buffers are free again, the slots grow
-
-                std::string out;
-                const int n_prompt = (int)prompt.size();
-                int n_gen = 0;
-                std::string finish = "length";
-                const auto t_gen0 = std::chrono::steady_clock::now();
-                // the engine line the ctx_bench parser reads: prompt N tokens = X reused + Y read in T ms (pp), G generated
-                auto emit_stats = [&](const char* kind) {
-                    const double pre_s = std::chrono::duration<double>(t_gen0 - t_pre0).count();
-                    const double gen_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_gen0).count();
-                    const long long rd = (long long)n_prompt - reused;
-                    std::printf("prompt %d tokens = %lld reused + %lld read in %lld ms (%.1f tok/s), %d generated in %lld ms (%.1f tok/s) [%s]\n",
-                                n_prompt, (long long)reused, rd, (long long)(pre_s * 1000.0),
-                                (double)rd / (pre_s > 1e-9 ? pre_s : 1e-9), n_gen, (long long)(gen_s * 1000.0),
-                                (double)n_gen / (gen_s > 1e-9 ? gen_s : 1e-9), kind);
-                    std::fflush(stdout);
-                };
-                if (stream) {
-                    std::string hdr =
-                        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n";
-                    send_str(cs, hdr);
-                    // delta.reasoning_content up to </think>, delta.content after it (the split the non-stream reply
-                    // makes); a tail that may still grow into </think> is held back until the next pieces settle it
-                    bool in_think = topts.enable_thinking;
-                    std::string outbuf;
-                    bool wrap_done = budget <= 0;
-                    const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
-                    auto send_delta = [&](const char* field, const std::string& piece) -> bool {
-                        if (piece.empty()) return true;
-                        char head[256];
-                        std::snprintf(head, sizeof head,
-                                      "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
-                                      "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{\"%s\":\"",
-                                      created, field);
-                        std::string ev = head;
-                        ev += jesc(piece);
-                        ev += "\"},\"finish_reason\":null}]}\n\n";
-                        return send_str(cs, ev);
-                    };
-                    auto flush_delta = [&]() -> bool {
-                        while (!outbuf.empty()) {
-                            if (in_think) {
-                                const size_t te = outbuf.find("</think>");
-                                if (te != std::string::npos) {
-                                    const std::string piece = outbuf.substr(0, te);
-                                    outbuf.erase(0, te + 8);
-                                    in_think = false;
-                                    const std::string whole = piece.substr(0, utf8_complete(piece));
-                                    if (!send_delta("reasoning_content", whole)) return false;
-                                    continue;
-                                }
-                                const size_t hold = partial_close_tail(outbuf);
-                                const size_t avail = outbuf.size() - hold;
-                                const size_t take = avail ? utf8_complete(outbuf.substr(0, avail)) : 0;
-                                if (take == 0) return true;
-                                const std::string piece = outbuf.substr(0, take);
-                                outbuf.erase(0, take);
-                                if (!send_delta("reasoning_content", piece)) return false;
-                                continue;
-                            }
-                            const size_t take = utf8_complete(outbuf);
-                            if (take == 0) return true;
-                            const std::string piece = outbuf.substr(0, take);
-                            outbuf.erase(0, take);
-                            if (!send_delta("content", piece)) return false;
-                        }
-                        return true;
-                    };
-                    bool alive = true;
-                    for (int i = 0; i < max_tokens && alive; ++i) {
-                        const std::vector<float>& lg = fw.logits();
-                        const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
-                        if (best == eos || best == im_end) {
-                            finish = "stop";
-                            break;
-                        }
-                        ++n_gen;
-                        outbuf += tk.piece_bytes(best);
-                        if (i + 1 < max_tokens) fw.step(best);
-                        alive = flush_delta();
-                        if (!alive) break;
-                        if (!wrap_done && n_gen >= budget && in_think && i + 1 < max_tokens) {
-                            wrap_done = true;
-                            const size_t cut = partial_close_tail(outbuf);
-                            if (cut) outbuf.resize(outbuf.size() - cut);
-                            const int room = max_tokens - (i + 1);
-                            const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
-                            for (int k = 0; k < feed; ++k) {
-                                fw.step(wrap_ids[k]);
-                                outbuf += tk.piece_bytes(wrap_ids[k]);
-                            }
-                            n_gen += feed;
-                            i += feed;
-                            alive = flush_delta();
-                        }
-                    }
-                    if (!outbuf.empty()) {
-                        const std::string rest = utf8_clean(outbuf);
-                        send_delta(in_think ? "reasoning_content" : "content", rest);
-                    }
-                    char tail[512];
-                    std::snprintf(tail, sizeof tail,
-                                  "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":%lld,"
-                                  "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"%s\"}]}\n\n"
-                                  "data: [DONE]\n\n",
-                                  created, finish.c_str());
-                    send_str(cs, tail);
-                    closesocket(cs);
-                    emit_stats("stream");
-                    std::printf("chat stream: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
-                    std::fflush(stdout);
-                    if (reuse_v2) {
-                        // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
-                        fw.invalidate_reuse(prompt, reused);
-                    }
-                    continue;
-                }
-                const std::vector<int32_t> wrap_ids = tk.encode(kReasoningWrapUp);
-                bool wrap_done = budget <= 0;
-                bool saw_close = false;
-                size_t scan_from = 0;
-                std::string acc;
-                for (int i = 0; i < max_tokens; ++i) {
-                    const std::vector<float>& lg = fw.logits();
-                    const int32_t best = (int32_t)(std::max_element(lg.begin(), lg.end()) - lg.begin());
-                    if (best == eos || best == im_end) {
-                        finish = "stop";
-                        break;
-                    }
-                    acc += tk.piece_bytes(best);
-                    ++n_gen;
-                    if (!saw_close) {
-                        if (acc.find("</think>", scan_from > 7 ? scan_from - 7 : 0) != std::string::npos) saw_close = true;
-                        scan_from = acc.size();
-                    }
-                    if (i + 1 < max_tokens) fw.step(best);
-                    if (!wrap_done && n_gen >= budget && !saw_close && i + 1 < max_tokens) {
-                        // the budget is spent while the model is still inside <think>: close the block the way the
-                        // server does (the model reads the wrap-up as its own tokens and answers after </think>)
-                        wrap_done = true;
-                        const size_t cut = partial_close_tail(acc);
-                        if (cut) acc.resize(acc.size() - cut);
-                        const int room = max_tokens - (i + 1);
-                        const int feed = ((int)wrap_ids.size() < room) ? (int)wrap_ids.size() : room;
-                        for (int k = 0; k < feed; ++k) {
-                            fw.step(wrap_ids[k]);
-                            acc += tk.piece_bytes(wrap_ids[k]);
-                        }
-                        n_gen += feed;
-                        i += feed;
-                    }
-                }
-                out = acc;
-                // the token budget may stop inside a multi-byte UTF-8 sequence: keep the complete prefix
-                // (the JSON body must be valid UTF-8)
-                out.resize(utf8_complete(out));
-                // the model reasons inside <think>...</think>: content is the answer after the last </think>,
-                // reasoning_content is the thought before it (when the budget ran out inside the think block the
-                // content stays empty and the reasoning is all there is)
-                std::string thinking, answer;
-                if (!topts.enable_thinking) {
-                    // the generation prompt closed <think></think> itself: the whole reply is the answer
-                    answer = out;
-                } else {
-                    const size_t te = out.rfind("</think>");
-                    if (te != std::string::npos) {
-                        thinking = out.substr(0, te);
-                        answer = out.substr(te + 8);
-                        size_t s = 0;
-                        while (s < answer.size() && (answer[s] == '\n' || answer[s] == '\r' || answer[s] == ' ' || answer[s] == '\t')) ++s;
-                        answer = answer.substr(s);
-                    } else {
-                        thinking = out;
-                    }
-                    const size_t tb = thinking.find("<think>");
-                    if (tb != std::string::npos) thinking = thinking.substr(tb + 7);
-                }
-                char head[512];
-                std::snprintf(head, sizeof head,
-                              "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion\",\"created\":%lld,"
-                              "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"",
-                              created);
-                std::string body = head;
-                body += jesc(utf8_clean(answer));
-                body += "\",\"reasoning_content\":\"";
-                body += jesc(utf8_clean(thinking));
-                char tail[512];
-                std::snprintf(tail, sizeof tail,
-                              "\"},\"finish_reason\":\"%s\"}],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,"
-                              "\"total_tokens\":%d}}",
-                              finish.c_str(), n_prompt, n_gen, n_prompt + n_gen);
-                body += tail;
-                respond(cs, 200, "application/json", body);
-                emit_stats("chat");
-                std::printf("chat: prompt %d gen %d finish %s (reused %lld)\n", n_prompt, n_gen, finish.c_str(), (long long)reused);
-                std::fflush(stdout);
-                if (reuse_v2) {
-                    // the generation wrote KV rows [reused, fw.pos()): guard the other slots' boundary rows
-                    fw.invalidate_reuse(prompt, reused);
-                }
+                q_cv.notify_one();
                 continue;
             }
             respond(cs, 400, "application/json", "{\"error\":{\"message\":\"unknown endpoint\"}}");
@@ -491,4 +559,3 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
 }
 
 }  // namespace strata::nemotron
-
