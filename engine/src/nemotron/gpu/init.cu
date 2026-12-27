@@ -703,6 +703,28 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.slot_epochs.assign((size_t)I.n_slots, 0);
         I.gpolicy.init((int64_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * g.n_expert);
         I.heat.assign((size_t)(g.n_trunk + (w.has_nextn ? 1u : 0u)) * (size_t)g.n_expert, 0);
+        // STRATA_NEMOTRON_EXPERT_PROFILE=FILE: warm the LFU heat from an offline usage profile (lines "layer expert
+        // count", built from STRATA_NEMOTRON_ROUTE_LOG): the hot experts are resident from the first step (the
+        // qwen4 --expert-profile idea, no eviction of the warm set until real traffic overtakes it)
+        if (const char* pf = std::getenv("STRATA_NEMOTRON_EXPERT_PROFILE")) {
+            if (FILE* pfp = std::fopen(pf, "r")) {
+                unsigned layer = 0, ex = 0;
+                unsigned long long cnt = 0;
+                const size_t nkey = I.heat.size();
+                size_t loaded = 0;
+                while (std::fscanf(pfp, "%u %u %llu", &layer, &ex, &cnt) == 3) {
+                    const size_t key = (size_t)layer * (size_t)g.n_expert + ex;
+                    if (key < nkey) {
+                        I.heat[key] = (uint32_t)(cnt > 0xffffffffull ? 0xffffffffull : cnt);
+                        ++loaded;
+                    }
+                }
+                std::fclose(pfp);
+                std::fprintf(stderr, "nemotron gpu: expert profile '%s' loaded: %zu keys into heat\n", pf, loaded);
+            } else {
+                std::fprintf(stderr, "nemotron gpu: expert profile '%s' is not readable, heat stays zero\n", pf);
+            }
+        }
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
         slots_ = (uint64_t)I.n_slots;
 

@@ -685,7 +685,8 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 char mb[1024];
                 std::snprintf(mb, sizeof mb,
                               "{\"engine\":{\"model\":\"nemotron-h-moe\",\"max_context\":%lld,\"kv\":\"fp8\",\"kv_resident\":0,"
-                              "\"spec\":0,\"prefill_cap\":%d,\"slots\":%llu,\"batch_cap\":%d},"
+                              "\"spec\":0,\"prefill_cap\":%d,\"slots\":%llu,\"batch_cap\":%d,"
+                              "\"hits\":%llu,\"misses\":%llu},"
                               "\"live\":{\"state\":\"%s\",\"phase\":\"%s\",\"prompt_tokens\":%lld,\"generated\":%lld,"
                               "\"max_tokens\":%lld,\"elapsed_s\":%.1f,\"tok_s\":%.1f,\"reused\":0},"
                               "\"totals\":{\"requests\":%lld,\"prompt_tokens\":%lld,\"output_tokens\":%lld,\"reused_tokens\":%lld,"
@@ -693,6 +694,7 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                               "\"last_timings\":{\"prompt_n\":%lld,\"prompt_per_second\":%.1f,\"predicted_n\":%lld,\"predicted_per_second\":%.1f,"
                               "\"draft_n\":%lld,\"draft_n_accepted\":%lld,\"prefill_ms\":%.0f,\"gen_ms\":%.0f}}",
                               (long long)max_ctx, http_batch, (unsigned long long)fw.slot_count(), fw.batch_cap(),
+                              (unsigned long long)fw.hits(), (unsigned long long)fw.misses(),
                               busy ? "generating" : "idle", busy ? "answering" : "idle",
                               (long long)m_prompt.load(), (long long)gen, (long long)m_max_tokens.load(),
                               elapsed, elapsed > 1e-9 ? (double)gen / elapsed : 0.0,
