@@ -53,6 +53,34 @@ static bool stage_v2_on() {
     return v;
 }
 
+// STRATA_NEMO_DYNK=1 gives a "light" token (the first DYNK_KEEP ranks carry at least DYNK_THETA of the top-used
+// router mass) only DYNK_KEEP experts instead of n_expert_used; OFF by default - dropping experts changes bits.
+static bool dynk_on() {
+    static const bool v = [] {
+        const char* s = std::getenv("STRATA_NEMO_DYNK");
+        return s && std::atoi(s) != 0;
+    }();
+    return v;
+}
+
+static int dynk_keep() {
+    static const int v = [] {
+        const char* s = std::getenv("STRATA_NEMO_DYNK_KEEP");
+        const int x = s ? std::atoi(s) : 3;
+        return x < 1 || x > 16 ? 3 : x;
+    }();
+    return v;
+}
+
+static float dynk_theta() {
+    static const float v = [] {
+        const char* s = std::getenv("STRATA_NEMO_DYNK_THETA");
+        const float x = s ? (float)std::atof(s) : 0.66f;
+        return x <= 0.0f || x > 1.0f ? 0.66f : x;
+    }();
+    return v;
+}
+
 // STRATA_NEMO_REUSE_V2=1 (strict) keeps the chat reuse snapshots in device memory (a K-slot ring of conv/ssm D2D
 // copies plus each boundary's id row) and resumes a chat request at the longest user-turn boundary row that is an
 // exact prefix of the new prompt; the default OFF path stays byte-for-byte the host-snapshot memcmp one

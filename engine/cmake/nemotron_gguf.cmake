@@ -17,6 +17,7 @@ add_library(strata_nemotron STATIC
     src/nemotron/gpu/state.cu
     src/nemotron/gpu/stage.cu
     src/nemotron/gpu/decode.cu
+    src/nemotron/gpu/moe_decode.cu
     src/nemotron/gpu/batch_decode.cu
     src/nemotron/gpu/verify_rows.cu
     src/nemotron/gpu/cpu_lane.cu

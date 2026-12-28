@@ -70,6 +70,7 @@ GpuForward::~GpuForward() {
         if (I.d_router) cudaFree(I.d_router);
         if (I.d_idx) cudaFree(I.d_idx);
         if (I.d_w) cudaFree(I.d_w);
+        if (I.d_route) cudaFree(I.d_route);
         if (I.d_xb) cudaFree(I.d_xb);
         if (I.d_xnb) cudaFree(I.d_xnb);
         if (I.d_xqb) cudaFree(I.d_xqb);
@@ -495,6 +496,10 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         cu(cudaMalloc((void**)&I.d_router, (size_t)g.n_expert * sizeof(float)), "d_router");
         cu(cudaMalloc((void**)&I.d_idx, (size_t)g.n_expert_used * sizeof(int)), "d_idx");
         cu(cudaMalloc((void**)&I.d_w, (size_t)g.n_expert_used * sizeof(float)), "d_w");
+        if (dynk_on()) {   // the routing packet of the dynamic-k decode path: k_eff + ids + weights + the kept mass
+            cu(cudaMalloc((void**)&I.d_route, ((size_t)g.n_expert_used * 2 + 2) * sizeof(int)), "d_route");
+            I.route_host.assign((size_t)g.n_expert_used * 2 + 2, 0);
+        }
         I.d_outnorm = I.upload_f32(*w.output_norm);
         if (w.has_nextn) {
             // nextn draft scratch (see internal.hpp): the embedding row, the normalized inputs and their join,
