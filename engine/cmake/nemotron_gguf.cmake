@@ -19,6 +19,7 @@ add_library(strata_nemotron STATIC
     src/nemotron/gpu/decode.cu
     src/nemotron/gpu/batch_decode.cu
     src/nemotron/gpu/verify_rows.cu
+    src/nemotron/gpu/cpu_lane.cu
     src/nemotron/gpu/prefill_layers.cu
     src/nemotron/gpu/prefill_moe.cu
     src/nemotron/gpu/prefill.cu
@@ -28,7 +29,7 @@ target_include_directories(strata_nemotron PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src/nemotron)
 target_include_directories(strata_nemotron PRIVATE ${_strata_gpu_include_directories})
-target_link_libraries(strata_nemotron PUBLIC strata_engine PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+target_link_libraries(strata_nemotron PUBLIC strata_engine PRIVATE strata_kernels strata_kernels_cpu ${_strata_gpu_runtime_target})
 if(WIN32)
   target_link_libraries(strata_nemotron PRIVATE ws2_32)
 endif()

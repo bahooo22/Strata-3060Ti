@@ -1,6 +1,7 @@
 // gpu: decode path - layer mamba/attn/moe, reset, step, step_many
 
 #include "internal.hpp"
+#include "cpu_lane.hpp"
 #include "fa.cuh"
 #include "kernels_attn.cuh"
 #include "kernels_moe.cuh"
@@ -130,6 +131,8 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
     k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
                                   (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+    const bool clane = cpu_lane::enabled();
+    if (clane) cu(cudaMemcpyAsync(cpu_lane::host_x(), xn, (size_t)e * sizeof(float), cudaMemcpyDeviceToHost, st), "cpu lane x d2h");
     sync();
     if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
     // STRATA_NEMOTRON_ROUTE_LOG=path: one line "layer ex ex ex ex ex ex" per decode MoE layer (router analysis)
@@ -153,11 +156,24 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
         int hit_i[16], miss_i[16];
         int dslot[16];
         int64_t djob[16];
+        int cpu_i[16], cpu_ex[16];
+        int nc = 0;
         const bool pf = n_slots >= n_exp;
         int nh = 0, nm = 0;
         for (int64_t i = 0; i < used; ++i) {
             bool fresh = false;
             const int ex = idx_host[(size_t)i];
+            if (clane) {   // a miss the CPU lane takes reserves no VRAM slot: no copy workers, no H2D of the weights
+                const int key = (int)il * (int)n_exp + ex;
+                if (slot_map.find(key) == slot_map.end() && cpu_lane::take_miss((int)il, ex)) {
+                    ++heat[(size_t)key];
+                    ++misses;
+                    cpu_i[nc] = (int)i;
+                    cpu_ex[nc] = ex;
+                    ++nc;
+                    continue;
+                }
+            }
             dslot[i] = slot_reserve(il, ex, &fresh);
             if (!fresh) hit_i[nh++] = (int)i;
             else {
@@ -165,6 +181,7 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
                 miss_i[nm++] = (int)i;
             }
         }
+        if (nc) cpu_lane::submit(il, cpu_ex, nc);
         if (mprof) { mp_hit_n += nh; mp_miss_n += nm; }
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
@@ -185,6 +202,12 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
                                              (int)ff, (int)e, 1, st);
             }
             if (mprof) { sync(); (pass == 0 ? mp_hits : mp_miss) += mp_now() - mp_p; }
+        }
+        if (nc) {   // the CPU results join d_moe_out before the fixed-order accumulate
+            cpu_lane::wait();
+            for (int k = 0; k < nc; ++k)
+                cu(cudaMemcpyAsync(d_moe_out + (size_t)cpu_i[k] * (size_t)e, cpu_lane::out(k),
+                                   (size_t)e * sizeof(float), cudaMemcpyHostToDevice, st), "cpu lane out h2d");
         }
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp

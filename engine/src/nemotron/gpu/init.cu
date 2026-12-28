@@ -1,6 +1,7 @@
 // gpu: construction, init, batch buffers and resize
 
 #include "internal.hpp"
+#include "cpu_lane.hpp"
 #include "feature_map.cuh"
 namespace nf = strata::nemotron::nemo_features;
 
@@ -779,6 +780,8 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.top_idx_.assign((size_t)g.n_expert, 0);
         logits_.assign((size_t)g.n_vocab, 0.0f);
 
+        // W1 (STRATA_NEMO_CPU_LANE): the cpu miss-expert lane, off unless asked (gpu/cpu_lane.cu)
+        cpu_lane::init(&w, &g);
         // warm the kernels' lazy bits once
         mp("end");
         cu(cudaStreamSynchronize(I.st), "sync after init");
