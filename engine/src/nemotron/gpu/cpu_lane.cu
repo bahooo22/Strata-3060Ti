@@ -4,7 +4,7 @@
 // expert to the VRAM slot over PCIe (4 copy workers + H2D + wait); the CPU lane instead runs the two IQ4_NL
 // matvecs of the expert on a small CPU pool straight from the pack (mmap), using the shared AVX2 rows
 // (strata::kernels::cpu::iq4nl256_down_rows, Q8_0 activations), and only the e-float result goes to the GPU.
-// A layer usually misses only 1-4 experts, so one expert is split by rows across the pool (kParts): a single
+// A layer usually misses only 1-4 experts, so one expert is split by rows across the pool (s.parts): a single
 // thread is DRAM-bandwidth bound (~9 GB/s), the split reaches the dual-channel ceiling instead.
 // Off by default: the CPU rows round the activation and the sums differently from the GPU mmvq, so the bits
 // change.  STRATA_NEMO_CPU_FRAC decides the share of the (layer, expert) keys that take this lane.
@@ -31,7 +31,6 @@ namespace strata::nemotron::cpu_lane {
 namespace {
 
 constexpr int kJudge = 20;    // ggml's IQ4_NL (type 20)
-constexpr int kParts = 4;     // row split of one expert across the pool
 constexpr int kMaxBatch = 16;
 
 struct Job {
@@ -49,6 +48,7 @@ struct St {
     int e = 0;
     int ff = 0;
     int hbytes = 0;                 // Q8_0 bytes of one ff row
+    int parts = 8;                  // row split of one expert across the pool (STRATA_NEMO_CPU_PARTS)
     std::vector<float> xh;          // host activation of the layer in flight (e)
     std::vector<float> out;         // kMaxBatch * e results
     // batch in flight
@@ -104,14 +104,14 @@ void work_job(St& s, const Job& j) {
     if (j.phase == 0) {
         const size_t up_row = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
         const uint8_t* up = s.w->file->tensor_data(*lw.ffn_up_exps) + (size_t)s.b_ex[j.k] * (size_t)ff * up_row;
-        const int r0 = j.part * ff / kParts, r1 = (j.part + 1) * ff / kParts;
+        const int r0 = j.part * ff / s.parts, r1 = (j.part + 1) * ff / s.parts;
         const void* ah[1] = { s.a8.data() };
         float* fo[1] = { s.ffv.data() + (size_t)j.k * (size_t)ff };
         strata::kernels::cpu::iq4nl256_down_rows(up, up_row, e, ah, 1, fo, r0, r1);
     } else {
         const size_t dn_row = strata::quant::row_bytes((int)lw.ffn_down_exps->type, ff);
         const uint8_t* dn = s.w->file->tensor_data(*lw.ffn_down_exps) + (size_t)s.b_ex[j.k] * (size_t)e * dn_row;
-        const int r0 = j.part * e / kParts, r1 = (j.part + 1) * e / kParts;
+        const int r0 = j.part * e / s.parts, r1 = (j.part + 1) * e / s.parts;
         const void* hh[1] = { s.h8.data() + (size_t)j.k * (size_t)s.hbytes };
         float* oo[1] = { s.out.data() + (size_t)j.k * (size_t)e };
         strata::kernels::cpu::iq4nl256_down_rows(dn, dn_row, ff, hh, 1, oo, r0, r1);
@@ -131,9 +131,9 @@ void after_phase(St& s) {
             q8_0_quant(f, s.h8.data() + (size_t)k * (size_t)s.hbytes, s.ff);
         }
         s.phase = 1;
-        s.tasks_left = s.b_n * kParts;
+        s.tasks_left = s.b_n * s.parts;
         for (int k = 0; k < s.b_n; ++k)
-            for (int p = 0; p < kParts; ++p) s.q.push_back(Job{s.b_il, k, p, 1});
+            for (int p = 0; p < s.parts; ++p) s.q.push_back(Job{s.b_il, k, p, 1});
         s.cv_work.notify_all();
     } else {
         s.batch_pending = 0;
@@ -193,7 +193,11 @@ void init(const Weights* w, const Geometry* g) {
         std::fprintf(stderr, "nemotron cpu lane: off - STRATA_NEMO_CPU_FRAC=0\n");
         return;
     }
-    int nw = 4;
+    if (const char* pp = std::getenv("STRATA_NEMO_CPU_PARTS")) {
+        const int v = std::atoi(pp);
+        if (v >= 1 && v <= 16) s.parts = v;
+    }
+    int nw = 8;
     if (const char* ws = std::getenv("STRATA_NEMO_CPU_WORKERS")) {
         const int v = std::atoi(ws);
         if (v >= 1 && v <= 16) nw = v;
@@ -210,7 +214,7 @@ void init(const Weights* w, const Geometry* g) {
     }
     s.ready = true;
     std::fprintf(stderr, "nemotron cpu lane: on - %d workers, %d parts, frac %d%%, IQ4_NL rows %dx%d (STRATA_NEMO_CPU_LANE)\n",
-                 nw, kParts, frac, s.e, s.ff);
+                 nw, s.parts, frac, s.e, s.ff);
     std::fflush(stderr);
 }
 
@@ -239,10 +243,10 @@ void submit(uint64_t il, const int* ex_list, int n) {
     s.b_n = n;
     for (int k = 0; k < n; ++k) s.b_ex[k] = ex_list[k];
     s.phase = 0;
-    s.tasks_left = n * kParts;
+    s.tasks_left = n * s.parts;
     s.batch_pending = 1;
     for (int k = 0; k < n; ++k)
-        for (int p = 0; p < kParts; ++p) s.q.push_back(Job{(int)il, k, p, 0});
+        for (int p = 0; p < s.parts; ++p) s.q.push_back(Job{(int)il, k, p, 0});
     s.cv_work.notify_all();
 }
 

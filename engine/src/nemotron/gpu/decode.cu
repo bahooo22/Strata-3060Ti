@@ -152,12 +152,13 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
     const size_t up_rb = strata::quant::row_bytes((int)lw.ffn_up_exps->type, e);
     // hits first: their mmvq runs on the GPU while the host copies the missed experts and queues their DMA.  The
     // misses are published as a batch, so all four workers start on them before the first hit kernel is enqueued.
+    int cpu_i[16];
+    int nc = 0;
     {
         int hit_i[16], miss_i[16];
         int dslot[16];
         int64_t djob[16];
-        int cpu_i[16], cpu_ex[16];
-        int nc = 0;
+        int cpu_ex[16];
         const bool pf = n_slots >= n_exp;
         int nh = 0, nm = 0;
         for (int64_t i = 0; i < used; ++i) {
@@ -203,19 +204,20 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
             }
             if (mprof) { sync(); (pass == 0 ? mp_hits : mp_miss) += mp_now() - mp_p; }
         }
-        if (nc) {   // the CPU results join d_moe_out before the fixed-order accumulate
-            cpu_lane::wait();
-            for (int k = 0; k < nc; ++k)
-                cu(cudaMemcpyAsync(d_moe_out + (size_t)cpu_i[k] * (size_t)e, cpu_lane::out(k),
-                                   (size_t)e * sizeof(float), cudaMemcpyHostToDevice, st), "cpu lane out h2d");
-        }
     }
-    // shared expert: up_shexp -> relu^2 -> down_shexp
+    // shared expert: up_shexp -> relu^2 -> down_shexp; it runs before the CPU wait so the GPU computes the
+    // shared path while the CPU pool counts the misses of this layer
     if (mprof) mp_t = mp_now();
     strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, xq, d_ff, (int)e, (int)sff, 1, st);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)sff);
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
                                  (int)sff, (int)e, 1, st);
+    if (nc) {   // the CPU results join d_moe_out before the fixed-order accumulate
+        cpu_lane::wait();
+        for (int k = 0; k < nc; ++k)
+            cu(cudaMemcpyAsync(d_moe_out + (size_t)cpu_i[k] * (size_t)e, cpu_lane::out(k),
+                               (size_t)e * sizeof(float), cudaMemcpyHostToDevice, st), "cpu lane out h2d");
+    }
     k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, xrow, (int)used, (int)e);
     if (mprof) {
         sync();
