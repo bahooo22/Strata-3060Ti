@@ -19,12 +19,17 @@ bool enabled();
 bool take_miss(int il, int ex);
 /// Host buffer for the layer activation (n_embd floats).
 float* host_x();
-/// Starts the CPU batch on host_x(); ex_list[k] is the expert of the k-th result.
-void submit(uint64_t il, const int* ex_list, int n);
+/// Starts the CPU batch on host_x(); ex_list[k] is the expert of the k-th result and w_list[k] its router
+/// weight (may be null), mass/ku being the mean router weight of the row.  With STRATA_NEMO_LANE_TRUNC set, an
+/// expert whose weight is under STRATA_NEMO_LANE_WTRUNC of that mean is computed at the truncated FFN rank.
+void submit(uint64_t il, const int* ex_list, int n, const float* w_list, float mass, int ku);
 /// Waits for the submitted batch.
 void wait();
 /// k-th result of the batch (n_embd floats).
 const float* out(int k);
+/// Lane experts since init: full rank, truncated rank, and the mean / minimum of the share of the row mass a
+/// lane expert carries (the numbers behind the STRATA_NEMO_LANE_WTRUNC gate).
+void rank_counts(long& full, long& trunc, double& mass_mean, double& mass_min);
 
 }  // namespace cpu_lane
 }  // namespace strata::nemotron

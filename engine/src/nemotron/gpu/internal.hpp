@@ -106,6 +106,9 @@ struct GpuForward::Impl {
     int* d_idx = nullptr;
     float* d_w = nullptr;
     std::vector<int> idx_host;
+    // STRATA_NEMO_LANE_TRUNC: the router weights of the row on the host (the CPU lane mass gate reads them); the
+    // dynamic-k packet already carries them, so only the fixed-k path needs this copy.
+    std::vector<float> w_host;
     // STRATA_NEMO_DYNK: the decode routing packet [k_eff | n_expert_used expert ids | n_expert_used weights],
     // read back with a single D2H; allocated only when the switch is on, so the reference path keeps its memory.
     int* d_route = nullptr;

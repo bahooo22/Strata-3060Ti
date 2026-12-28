@@ -520,6 +520,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             cu(cudaMalloc((void**)&I.d_n_q8b, (size_t)strata::kernels::native_q8_1_bytes((int)q8_w, 1)), "d_n_q8b");
         }
         I.idx_host.assign((size_t)g.n_expert_used, 0);
+        I.w_host.assign((size_t)g.n_expert_used, 0.0f);
         if (std::getenv("STRATA_NEMOTRON_PROFILE") != nullptr) {
             I.prof = true;
             I.prof_left = 3;

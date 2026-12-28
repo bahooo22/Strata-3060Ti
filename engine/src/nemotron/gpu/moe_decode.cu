@@ -20,6 +20,7 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
     static double mp_gate = 0, mp_hits = 0, mp_miss = 0, mp_sh = 0;
     static long mp_n = 0, mp_since = 0, mp_hit_n = 0, mp_miss_n = 0;
     static uint64_t mp_hc_h = 0, mp_hc_m = 0;
+    static long mp_lf = 0, mp_lt = 0;   // lane rank counters of the last printed step
     auto mp_now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
     double mp_t = mprof ? mp_now() : 0.0;
 
@@ -35,6 +36,9 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
         k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
                                       (int)g->expert_weights_norm);
         cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
+        // the lane mass gate reads the weights on the host; with dynk they already ride in the route packet
+        if (cpu_lane::enabled())
+            cu(cudaMemcpyAsync(w_host.data(), d_w, (size_t)used * sizeof(float), cudaMemcpyDeviceToHost, st), "lane w d2h");
     }
     const bool clane = cpu_lane::enabled();
     if (clane) cu(cudaMemcpyAsync(cpu_lane::host_x(), xn, (size_t)e * sizeof(float), cudaMemcpyDeviceToHost, st), "cpu lane x d2h");
@@ -42,6 +46,10 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
     if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
     const int ku = dynk ? route_host[0] : (int)used;      // the experts this token actually gets
     const int* idxs = dynk ? route_host.data() + 1 : idx_host.data();
+    // the weight of the i-th expert of this row: the lane mass gate picks its truncated experts from it
+    const float* wvs = dynk ? reinterpret_cast<const float*>(route_host.data() + 1 + used) : w_host.data();
+    float mass = 0.0f;   // the total router weight of the row: the lane gate compares each expert with its mean
+    for (int i = 0; i < ku; ++i) mass += wvs[i];
     static long dk_light = 0, dk_all = 0;
     static int dk_hist[11] = {};   // deciles of the mass the first `keep` ranks carry
     if (dynk) {
@@ -74,6 +82,7 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
         int dslot[16];
         int64_t djob[16];
         int cpu_ex[16];
+        float cpu_w[16];
         const bool pf = n_slots >= n_exp;
         int nh = 0, nm = 0;
         for (int64_t i = 0; i < ku; ++i) {
@@ -86,6 +95,7 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
                     ++misses;
                     cpu_i[nc] = (int)i;
                     cpu_ex[nc] = ex;
+                    cpu_w[nc] = wvs[i];
                     ++nc;
                     continue;
                 }
@@ -97,7 +107,7 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
                 miss_i[nm++] = (int)i;
             }
         }
-        if (nc) cpu_lane::submit(il, cpu_ex, nc);
+        if (nc) cpu_lane::submit(il, cpu_ex, nc, cpu_w, mass, ku);
         if (mprof) { mp_hit_n += nh; mp_miss_n += nm; }
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
@@ -141,10 +151,15 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
         ++mp_n;
         if (++mp_since == 23) {   // 23 MoE layers per decode step
             mp_since = 0;
-            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f | slots hit %ld miss %ld; pinned cache hit %llu miss %llu; dynk light %ld/%ld\n",
+            long lane_f = 0, lane_t = 0;
+            double lane_mm = 0.0, lane_mn = 0.0;
+            cpu_lane::rank_counts(lane_f, lane_t, lane_mm, lane_mn);
+            std::printf("moe prof per step (ms): gate+route+sync %.2f hits %.2f misses %.2f shared %.2f | slots hit %ld miss %ld; pinned cache hit %llu miss %llu; dynk light %ld/%ld; lane rank full %ld trunc %ld; lane mass share mean %.3f min %.3f\n",
                         mp_gate, mp_hits, mp_miss, mp_sh, mp_hit_n, mp_miss_n,
                         (unsigned long long)(hc_hits - mp_hc_h), (unsigned long long)(hc_misses - mp_hc_m),
-                        dk_light, dk_all);
+                        dk_light, dk_all, lane_f - mp_lf, lane_t - mp_lt, lane_mm, lane_mn);
+            mp_lf = lane_f;
+            mp_lt = lane_t;
             std::fflush(stdout);
             if (dynk) {   // where the top-keep mass of the light-token test sits, per decile
                 std::printf("dynk keep %d mass deciles:", dynk_keep());
