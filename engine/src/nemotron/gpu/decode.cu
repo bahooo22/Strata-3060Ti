@@ -189,8 +189,22 @@ void GpuForward::reset() {
         if (L.ssm_st)
             cu(cudaMemsetAsync(L.ssm_st, 0, (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
     }
-    // the expert cache is request-independent state: VRAM slots, heat (LFU) and the pinned hcache survive a
-    // reset like the qwen4 adaptive tier does — only the sequence state (conv/ssm, pos) is wiped
+    // the expert cache is request-independent state: the pinned hcache (bit-neutral - the same pack bytes) and,
+    // with the CPU lane off, the VRAM slots and their LFU heat survive a reset like the qwen4 adaptive tier does
+    if (cpu_lane::enabled()) {
+        // With the lane on a slot hit goes through the GPU mmvq on Q8_1 activations and a lane miss through the
+        // AVX2 IQ4_NL rows on Q8_0 ones, so the resident set chooses the arithmetic: a layout carried over from
+        // the previous request answers the same prompt with different bits.  Put the slot cache back to its
+        // start-of-process state and let the prefill that follows rebuild it from this prompt alone.
+        I.slot_map.clear();
+        I.n_loaded = 0;
+        I.slot_key.assign((size_t)I.n_slots, -1);
+        I.slot_stamp.assign((size_t)I.n_slots, 0);
+        I.slot_epochs.assign((size_t)I.n_slots, 0);
+        I.tick = 0;
+        I.slot_epoch = 0;
+        I.heat = I.heat_init;
+    }
     I.snap_pos = -1;
     for (auto& S : I.reuse_slots) S.valid = false;
     hits_ = misses_ = 0;

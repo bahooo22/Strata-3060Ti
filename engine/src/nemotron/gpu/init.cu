@@ -746,6 +746,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                 std::fprintf(stderr, "nemotron gpu: expert profile '%s' is not readable, heat stays zero\n", pf);
             }
         }
+        I.heat_init = I.heat;   // the CPU lane restores this layout on every reset (see GpuForward::reset)
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
         slots_ = (uint64_t)I.n_slots;
 
