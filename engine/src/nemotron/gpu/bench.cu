@@ -62,6 +62,36 @@ void gpu_microbench(const Geometry& g, const Weights& w, int iters) {
     cu(cudaEventRecord(b, st), "ev");
     cu(cudaStreamSynchronize(st), "sync");
     report("mmvq8", 8.0 * (double)up_bytes);
+    {
+        // STRATA_NEMOTRON_BENCH_BITCMP=1: is native_mmvq with ncols columns bitwise the same as ncols single-column
+        // runs?  The verify window of a drafter is only parity-safe when the answer is yes.
+        if (std::getenv("STRATA_NEMOTRON_BENCH_BITCMP") != nullptr) {
+            std::vector<float> one((size_t)ff), many((size_t)8 * (size_t)ff);
+            strata::kernels::native_mmvq(up_type, d_up, d_xq, d_y, (int)e, (int)ff, 1, st);
+            cu(cudaStreamSynchronize(st), "bc sync");
+            cu(cudaMemcpy(one.data(), d_y, (size_t)ff * sizeof(float), cudaMemcpyDeviceToHost), "bc one");
+            for (const int m : {2, 4, 8}) {
+                strata::kernels::native_mmvq(up_type, d_up, d_xq8, d_y, (int)e, (int)ff, m, st);
+                cu(cudaStreamSynchronize(st), "bc sync m");
+                cu(cudaMemcpy(many.data(), d_y, (size_t)m * (size_t)ff * sizeof(float), cudaMemcpyDeviceToHost), "bc many");
+                int bad = 0, first = -1;
+                double maxabs = 0.0;
+                for (int c = 0; c < m; ++c)
+                    for (int i = 0; i < (int)ff; ++i) {
+                        const float a = one[(size_t)i], b = many[(size_t)c * (size_t)ff + (size_t)i];
+                        if (std::memcmp(&a, &b, sizeof(float)) != 0) {
+                            if (first < 0) first = i;
+                            ++bad;
+                            const double d = std::fabs((double)a - (double)b);
+                            if (d > maxabs) maxabs = d;
+                        }
+                    }
+                std::printf("bitcmp ncols=%d: differ %d of %d, first col %d row %d, maxabs %.3g\n", m, bad,
+                            (int)ff * m, first >= 0 ? 0 : -1, first, maxabs);
+                std::fflush(stdout);
+            }
+        }
+    }
     cu(cudaEventRecord(a, st), "ev");
     for (int i = 0; i < iters; ++i) strata::kernels::native_quantize_q8_1(d_x, d_xq, (int)e, 1, st);
     cu(cudaEventRecord(b, st), "ev");

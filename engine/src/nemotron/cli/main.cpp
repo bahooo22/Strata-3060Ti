@@ -103,6 +103,46 @@ int run_forward(Fwd& fw, const std::vector<int32_t>& prompt, int max_new, int eo
     }
     if constexpr (std::is_same_v<Fwd, GpuForward>) {
         if (!split_done) fw.prefill(prompt.data(), (int64_t)prompt.size(), timing);
+        // STRATA_NEMO_VERIFY_DIAG=1: compare the verify batch logits (step_many_verify of two tokens) with the
+        // two sequential step() logits from the same post-prompt state - the drafter parity probe
+        if (const char* vd = std::getenv("STRATA_NEMO_VERIFY_DIAG")) {
+            if (*vd) {
+                const int V = (int)fw.logits().size();
+                const std::vector<float> l0(fw.logits());
+                const int32_t b = (int32_t)(std::max_element(l0.begin(), l0.end()) - l0.begin());
+                fw.save_verify_state();
+                fw.step(b);
+                const std::vector<float> lb(fw.logits());
+                const int32_t d = (int32_t)(std::max_element(lb.begin(), lb.end()) - lb.begin());
+                fw.step(d);
+                const std::vector<float> lab(fw.logits());
+                fw.restore_verify_state();
+                fw.save_verify_state();
+                const int32_t pair[2] = {b, d};
+                fw.step_many_verify(pair, 2);
+                const std::vector<float>& vl = fw.verify_logits();
+                auto cmp = [&](const char* tag, const float* a, const float* c) {
+                    int nd = 0, ai = 0, ci = 0;
+                    double md = 0.0;
+                    for (int i = 0; i < V; ++i) {
+                        if (a[i] != c[i]) {
+                            ++nd;
+                            const double e = std::fabs((double)a[i] - (double)c[i]);
+                            if (e > md) md = e;
+                        }
+                        if (a[i] > a[ai]) ai = i;
+                        if (c[i] > c[ci]) ci = i;
+                    }
+                    std::printf("verify-diag %s: differ %d of %d, maxabs %.3g, argmax seq=%d verify=%d\n", tag, nd, V,
+                                md, ai, ci);
+                };
+                std::printf("verify-diag b=%d d=%d\n", b, d);
+                cmp("row0", lb.data(), vl.data());
+                cmp("row1", lab.data(), vl.data() + V);
+                std::fflush(stdout);
+                return 0;
+            }
+        }
     } else {
         for (size_t i = 0; !split_done && i < prompt.size();) {
             const size_t bn = std::min<size_t>(8192, prompt.size() - i);

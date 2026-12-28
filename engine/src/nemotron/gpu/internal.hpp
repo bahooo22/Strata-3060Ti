@@ -125,6 +125,12 @@ struct GpuForward::Impl {
     float *d_routerb = nullptr, *d_wb = nullptr;
     int* d_idxb = nullptr;
     float *d_ffb = nullptr, *d_moesb = nullptr;
+    // verify window scratch: the grouped expert outputs before the scatter back to the (token, top-k) pair order,
+    // the n rows of window logits, and the expert run offsets of one window
+    float* d_vgout = nullptr;
+    float* d_vy = nullptr;
+    std::vector<int> v_off;
+
     std::vector<int> idx_host_b;
     std::vector<int> list_tok, old_pos, inv_pair;
     // Pinned routing read-back: with pageable vectors the D2H of the expert ids and the H2D of the grouping block
@@ -439,6 +445,10 @@ struct GpuForward::Impl {
     void moe_row(uint64_t il, const float* xn, const uint8_t* xq, float* xrow);
     void set_seq(int s);
     void decode_rows(const int32_t* tokens, const int* slots, int n);
+    // the bitwise-exact verify window of the drafter (gpu/verify_rows.cu): rows [pos, pos+n) of one sequence
+    void verify_rows(const int32_t* tokens, int n);
+    void verify_moe(uint64_t il, int n);
+
     int32_t nextn_draft(int32_t token, float* logits_host);
     void mamba_batch(uint64_t il, int n);
     void attn_batch(uint64_t il, int n);

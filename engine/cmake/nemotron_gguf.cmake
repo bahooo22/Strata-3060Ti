@@ -18,6 +18,7 @@ add_library(strata_nemotron STATIC
     src/nemotron/gpu/stage.cu
     src/nemotron/gpu/decode.cu
     src/nemotron/gpu/batch_decode.cu
+    src/nemotron/gpu/verify_rows.cu
     src/nemotron/gpu/prefill_layers.cu
     src/nemotron/gpu/prefill_moe.cu
     src/nemotron/gpu/prefill.cu

@@ -483,8 +483,20 @@ void GpuForward::step_many_verify(const int32_t* tokens, int n) {
     if (!impl_) throw std::runtime_error("nemotron gpu: step_many_verify without init");
     Impl& I = *impl_;
     I.verify_on = true;
+    logits_.resize((size_t)I.g->n_vocab);
     try {
-        step_many(tokens, n);
+        // the window runs through the decode kernels of every row (gpu/verify_rows.cu), so its logits are bitwise
+        // the ones the same tokens produce one by one; STRATA_NEMO_MTP_TC=1 keeps the batched prefill route
+        if (n >= 1 && n <= 8 && n <= I.batch_cap && pos_ + n <= I.max_ctx &&
+            std::getenv("STRATA_NEMO_MTP_TC") == nullptr) {
+            I.pos = pos_;
+            I.verify_rows(tokens, n);
+            pos_ = I.pos;
+            std::memcpy(logits_.data(), I.verify_logits.data() + (size_t)(n - 1) * (size_t)I.g->n_vocab,
+                        (size_t)I.g->n_vocab * sizeof(float));
+        } else {
+            step_many(tokens, n);
+        }
     } catch (...) {
         I.verify_on = false;
         throw;
