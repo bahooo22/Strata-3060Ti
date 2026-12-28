@@ -6,6 +6,7 @@
 
 #include "http/json.hpp"
 #include "http/chat.hpp"
+#include "http/seq_batch.hpp"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -29,6 +30,7 @@
 #include <cstring>
 #include <ctime>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -216,9 +218,15 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
         std::atomic<int64_t> m_last_prompt_n(0), m_last_gen_n(0);
         std::atomic<double> m_t0(0.0), m_last_prefill_ms(0.0), m_last_gen_ms(0.0), m_last_pp(0.0), m_last_tg(0.0);
         std::atomic<int64_t> m_draft_off_total(0), m_draft_acc_total(0), m_last_draft_n(0), m_last_draft_acc_n(0);
-        // One chat request; runs with gpu_mu held (prefill, decode, stats and the reply all belong to one request).
+        // STRATA_NEMOTRON_SEQS>1: continuous batching over the decode slots — the SeqBatcher thread owns the GPU,
+        // each chat thread only submits its prompt and waits for the finished generation
+        std::unique_ptr<SeqBatcher> batcher;
+        if (fw.n_seqs() > 1) batcher = std::make_unique<SeqBatcher>(&fw, &tk, eos, im_end);
+        // One chat request; runs with gpu_mu held (prefill, decode, stats and the reply all belong to one request),
+        // unless the sequence batcher owns the GPU.
         auto handle_chat = [&](SOCKET cs, const Request& rq) {
-            std::lock_guard<std::mutex> lk(gpu_mu);
+            std::unique_lock<std::mutex> gpu_lk(gpu_mu, std::defer_lock);
+            if (!batcher) gpu_lk.lock();
             JP jp(rq.body);
             const JV req = jp.value();
             const JV* msgs = req.get("messages");
@@ -246,6 +254,40 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                 return;
             }
             if ((int64_t)max_tokens > room) max_tokens = (int)room;   // fit like the qwen4 serve does
+            if (batcher) {
+                // continuous batching (STRATA_NEMOTRON_SEQS>1): the dispatcher thread owns the GPU; this thread
+                // submits the rendered prompt and waits for the finished greedy generation (non-stream only)
+                if (stream) {
+                    respond(cs, 400, "application/json", "{\"error\":{\"message\":\"stream needs STRATA_NEMOTRON_SEQS=1\"}}");
+                    return;
+                }
+                BatchReply rep;
+                batcher->submit(prompt, max_tokens, &rep);
+                m_req_total.fetch_add(1);
+                m_tok_prompt_total.fetch_add((int64_t)prompt.size());
+                m_tok_out_total.fetch_add(rep.n_gen);
+                const long long created_b = (long long)std::time(nullptr);
+                const std::string finish_b = rep.stop_eos ? "stop" : "length";
+                char hb[512];
+                std::snprintf(hb, sizeof hb,
+                              "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion\",\"created\":%lld,"
+                              "\"model\":\"nemotron-h-moe\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"",
+                              created_b);
+                std::string body = hb;
+                body += jesc(utf8_clean(rep.content));
+                body += "\",\"reasoning_content\":\"\"";
+                char tb2[512];
+                std::snprintf(tb2, sizeof tb2,
+                              "},\"finish_reason\":\"%s\"}],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,"
+                              "\"total_tokens\":%d}}",
+                              finish_b.c_str(), (int)prompt.size(), rep.n_gen, (int)prompt.size() + rep.n_gen);
+                body += tb2;
+                respond(cs, 200, "application/json", body);
+                std::printf("chat: prompt %d gen %d finish %s (reused 0, seqs)\n", (int)prompt.size(), rep.n_gen,
+                            finish_b.c_str());
+                std::fflush(stdout);
+                return;
+            }
             {
                 m_busy.store(true);
                 m_prompt.store((int64_t)prompt.size());

@@ -8,7 +8,7 @@
 
 namespace strata::nemotron {
 
-void GpuForward::Impl::mamba(uint64_t il) {
+void GpuForward::Impl::mamba_row(uint64_t il, const uint8_t* xq, float* xrow) {
     const Layer& L = layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
     const int64_t d_inner = (int64_t)g->ssm_inner;
@@ -20,7 +20,7 @@ void GpuForward::Impl::mamba(uint64_t il) {
     const int64_t conv_dim = d_inner + 2 * n_group * d_state;
     const int64_t gs = d_inner / n_group;
 
-    mmvq_q1(L.ssm_in, d_proj);
+    strata::kernels::native_mmvq(L.ssm_in.type, L.ssm_in.w, xq, d_proj, (int)L.ssm_in.n_in, (int)L.ssm_in.n_out, 1, st);
     k_mamba_conv<<<(unsigned)((conv_dim + 255) / 256), 256, 0, st>>>(d_proj, L.cw, L.cb, L.conv_st, d_xbc, (int)d_inner,
                                                                     (int)conv_dim, (int)d_conv);
     k_mamba_scan<<<(unsigned)n_head, (unsigned)head_dim, 0, st>>>(d_proj, d_xbc, L.dt_b, L.A, L.D, L.ssm_st, d_yraw,
@@ -30,10 +30,12 @@ void GpuForward::Impl::mamba(uint64_t il) {
     k_mamba_norm<<<(unsigned)n_group, (unsigned)gs, 0, st>>>(d_proj, d_yraw, L.nw, d_ynorm, (int)gs, (float)g->eps);
     strata::kernels::native_quantize_q8_1(d_ynorm, d_xq, (int)d_inner, 1, st);
     strata::kernels::native_mmvq(L.ssm_out.type, L.ssm_out.w, d_xq, d_y, (int)d_inner, (int)e, 1, st);
-    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_x, d_y, (int)e);
+    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(xrow, d_y, (int)e);
 }
 
-void GpuForward::Impl::attn(uint64_t il) {
+void GpuForward::Impl::mamba(uint64_t il) { mamba_row(il, (const uint8_t*)d_xq, d_x); }
+
+void GpuForward::Impl::attn_row(uint64_t il, const uint8_t* xq, float* xrow) {
     const Layer& L = layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
     const int64_t n_head = (int64_t)g->n_head;
@@ -44,7 +46,7 @@ void GpuForward::Impl::attn(uint64_t il) {
     const int64_t n_pos = pos + 1;
     const int as = (int)L.attn_slot;
     const bool kv8 = kv8_slot[(size_t)as] != 0;
-    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
+    const int ksl = kv8 ? (cur_seq * kv8_n + kv8_ord[(size_t)as]) : (cur_seq * kv16_n + kv16_ord[(size_t)as]);
     __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
     __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
     __half* kc_pos = kv8 ? nullptr : kc + (size_t)pos * (size_t)kvd;
@@ -54,9 +56,9 @@ void GpuForward::Impl::attn(uint64_t il) {
     __half* ksc = kv8 ? d_ksc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
     __half* vsc = kv8 ? d_vsc + (size_t)ksl * (size_t)max_ctx * (size_t)kvh : nullptr;
 
-    mmvq_q1(L.aq, d_q);
-    mmvq_q1(L.ak, d_k);
-    mmvq_q1(L.av, d_v);
+    strata::kernels::native_mmvq(L.aq.type, L.aq.w, xq, d_q, (int)L.aq.n_in, (int)L.aq.n_out, 1, st);
+    strata::kernels::native_mmvq(L.ak.type, L.ak.w, xq, d_k, (int)L.ak.n_in, (int)L.ak.n_out, 1, st);
+    strata::kernels::native_mmvq(L.av.type, L.av.w, xq, d_v, (int)L.av.n_in, (int)L.av.n_out, 1, st);
     if (kv8) {
         k_kv_store8<<<(unsigned)kvh, 128, 0, st>>>(d_k, d_v, kc8 + (size_t)pos * (size_t)kvd, vc8 + (size_t)pos * (size_t)kvd,
                                                    ksc + (size_t)pos * (size_t)kvh, vsc + (size_t)pos * (size_t)kvh,
@@ -103,11 +105,12 @@ void GpuForward::Impl::attn(uint64_t il) {
     }
     strata::kernels::native_quantize_q8_1(d_attn, d_xq, (int)(n_head * vlen), 1, st);
     strata::kernels::native_mmvq(L.ao.type, L.ao.w, d_xq, d_y, (int)L.ao.n_in, (int)L.ao.n_out, 1, st);
-    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_x, d_y, (int)e);
+    k_add_dev<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(xrow, d_y, (int)e);
 }
 
-void GpuForward::Impl::moe(uint64_t il) {
-    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
+void GpuForward::Impl::attn(uint64_t il) { attn_row(il, (const uint8_t*)d_xq, d_x); }
+
+void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, float* xrow) {
     const Layer& L = layers[(size_t)il];
     const LayerWeights& lw = w->layers[(size_t)il];
     const int64_t e = (int64_t)g->n_embd;
@@ -123,7 +126,7 @@ void GpuForward::Impl::moe(uint64_t il) {
     auto mp_now = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
     double mp_t = mprof ? mp_now() : 0.0;
 
-    k_gate_f32<<<(unsigned)n_exp, 256, 0, st>>>(L.gate, d_xn, d_router, (int)e, (int)n_exp);
+    k_gate_f32<<<(unsigned)n_exp, 256, 0, st>>>(L.gate, xn, d_router, (int)e, (int)n_exp);
     k_moe_topk<<<1, 256, 0, st>>>(d_router, L.gbias, d_idx, d_w, (int)n_exp, (int)used, (float)g->expert_weights_scale,
                                   (int)g->expert_weights_norm);
     cu(cudaMemcpyAsync(idx_host.data(), d_idx, (size_t)used * sizeof(int), cudaMemcpyDeviceToHost, st), "idx d2h");
@@ -176,7 +179,7 @@ void GpuForward::Impl::moe(uint64_t il) {
                 }
                 const uint8_t* slot = d_slots + (size_t)s * (size_t)slot_bytes;
                 const uint8_t* dn_ptr = slot + (size_t)ff * up_rb;
-                strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, d_xq, d_ff, (int)e, (int)ff, 1, st);
+                strata::kernels::native_mmvq((int)lw.ffn_up_exps->type, slot, xq, d_ff, (int)e, (int)ff, 1, st);
                 k_relu_sqr_quantize_q8_1<<<(unsigned)((ff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)ff);
                 strata::kernels::native_mmvq((int)lw.ffn_down_exps->type, dn_ptr, d_xq2, d_moe_out + (size_t)i * (size_t)e,
                                              (int)ff, (int)e, 1, st);
@@ -186,11 +189,11 @@ void GpuForward::Impl::moe(uint64_t il) {
     }
     // shared expert: up_shexp -> relu^2 -> down_shexp
     if (mprof) mp_t = mp_now();
-    strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, d_xq, d_ff, (int)e, (int)sff, 1, st);
+    strata::kernels::native_mmvq(L.up_shexp.type, L.up_shexp.w, xq, d_ff, (int)e, (int)sff, 1, st);
     k_relu_sqr_quantize_q8_1<<<(unsigned)((sff + 255) / 256), 256, 0, st>>>(d_ff, reinterpret_cast<NemQ81*>(d_xq2), (int)sff);
     strata::kernels::native_mmvq(L.down_shexp.type, L.down_shexp.w, d_xq2, d_moe_out + (size_t)used * (size_t)e,
                                  (int)sff, (int)e, 1, st);
-    k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, d_x, (int)used, (int)e);
+    k_moe_accum<<<(unsigned)((e + 255) / 256), 256, 0, st>>>(d_moe_out, d_w, xrow, (int)used, (int)e);
     if (mprof) {
         sync();
         mp_sh += mp_now() - mp_t;
@@ -207,6 +210,11 @@ void GpuForward::Impl::moe(uint64_t il) {
             mp_hc_m = hc_misses;
         }
     }
+}
+
+void GpuForward::Impl::moe(uint64_t il) {
+    ++slot_epoch;   // the slots this layer reserves or hits stay protected from eviction until its kernels drained
+    moe_row(il, d_xn, (const uint8_t*)d_xq, d_x);
 }
 
 // MTP draft: one pass of the nextn block on (token, the trunk hidden state of the last forward row) and the

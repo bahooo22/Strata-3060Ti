@@ -10,12 +10,14 @@ add_library(strata_nemotron STATIC
     src/nemotron/http/server.cpp
     src/nemotron/http/json.cpp
     src/nemotron/http/chat.cpp
+    src/nemotron/http/seq_batch.cpp
     src/nemotron/serve/serve.cpp
     src/core/block_stats_log.cpp
     src/nemotron/gpu/init.cu
     src/nemotron/gpu/state.cu
     src/nemotron/gpu/stage.cu
     src/nemotron/gpu/decode.cu
+    src/nemotron/gpu/batch_decode.cu
     src/nemotron/gpu/prefill_layers.cu
     src/nemotron/gpu/prefill_moe.cu
     src/nemotron/gpu/prefill.cu

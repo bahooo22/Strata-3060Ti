@@ -90,7 +90,7 @@ void GpuForward::Impl::attn_batch(uint64_t il, int n) {
     const int64_t qdim = n_head * klen;
     const int as = (int)L.attn_slot;
     const bool kv8 = kv8_slot[(size_t)as] != 0;
-    const int ksl = kv8 ? kv8_ord[(size_t)as] : kv16_ord[(size_t)as];
+    const int ksl = kv8 ? (cur_seq * kv8_n + kv8_ord[(size_t)as]) : (cur_seq * kv16_n + kv16_ord[(size_t)as]);
     __half* kc = kv8 ? nullptr : d_kc + (size_t)ksl * (size_t)kv_stride;
     __half* vc = kv8 ? nullptr : d_vc + (size_t)ksl * (size_t)kv_stride;
     uint8_t* kc8 = kv8 ? d_kc8 + (size_t)ksl * (size_t)kv_stride : nullptr;

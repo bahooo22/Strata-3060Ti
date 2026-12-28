@@ -67,6 +67,10 @@ struct GpuForward::Impl {
     const GgufFile* f = nullptr;
     int64_t max_ctx = 0;
     int64_t pos = 0;
+    int64_t n_seqs = 1;              // sequence slots (STRATA_NEMOTRON_SEQS): state pools are sized x n_seqs
+    int cur_seq = 0;                 // slot whose mamba state pointers / KV rows are addressed now
+    std::vector<int64_t> seq_pos;    // per-slot position (step_batch / prefill_seq)
+    std::vector<float> batch_logits; // step_batch: n rows of vocab logits
     cudaStream_t st = nullptr;
 
     std::vector<Layer> layers;
@@ -430,6 +434,11 @@ struct GpuForward::Impl {
     void mamba(uint64_t il);
     void attn(uint64_t il);
     void moe(uint64_t il);
+    void mamba_row(uint64_t il, const uint8_t* xq, float* xrow);
+    void attn_row(uint64_t il, const uint8_t* xq, float* xrow);
+    void moe_row(uint64_t il, const float* xn, const uint8_t* xq, float* xrow);
+    void set_seq(int s);
+    void decode_rows(const int32_t* tokens, const int* slots, int n);
     int32_t nextn_draft(int32_t token, float* logits_host);
     void mamba_batch(uint64_t il, int n);
     void attn_batch(uint64_t il, int n);

@@ -51,6 +51,13 @@ public:
     /// Whole-prompt prefill: chunk-sequential, or (STRATA_NEMOTRON_BAND=<chunks>) band-major, which streams the
     /// expert weights once per band instead of once per chunk. Prints per-chunk/band measures when timing.
     void prefill(const int32_t* tokens, int64_t n, bool timing);
+    /// Multi-sequence slots (STRATA_NEMOTRON_SEQS): prefill a prompt into slot s from a clean sequence state.
+    void prefill_seq(int s, const int32_t* tokens, int64_t n);
+    /// One decode step for n slots (slots[i] is the slot of row i; the per-slot positions are kept); the logits
+    /// of row i are batch_logits()[i*n_vocab, (i+1)*n_vocab).
+    void step_batch(const int32_t* tokens, const int* slots, int n);
+    const std::vector<float>& batch_logits() const;
+    int n_seqs() const;
 
     const std::vector<float>& logits() const { return logits_; }
     const std::vector<float>& hidden() const;

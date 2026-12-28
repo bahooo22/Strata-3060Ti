@@ -301,6 +301,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         I.w = &w;
         I.f = w.file;
         I.max_ctx = max_ctx;
+        I.n_seqs = 1;
+        if (const char* ns = std::getenv("STRATA_NEMOTRON_SEQS")) {
+            const int v = std::atoi(ns);
+            if (v >= 1 && v <= 8) I.n_seqs = v;
+        }
+        I.seq_pos.assign((size_t)I.n_seqs, 0);
         cu(cudaStreamCreate(&I.st), "stream create");
 
         const int64_t e = (int64_t)g.n_embd;
@@ -615,15 +621,16 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             if (I.kv8_slot[(size_t)s2]) I.kv8_ord[(size_t)s2] = I.kv8_n++;
             else I.kv16_ord[(size_t)s2] = I.kv16_n++;
         }
-        I.kv_bytes = (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half) * 2 + (size_t)I.kv8_n * (size_t)I.kv_stride * 2;
+        I.kv_bytes = ((size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half) * 2 + (size_t)I.kv8_n * (size_t)I.kv_stride * 2) *
+                     (size_t)I.n_seqs;
         if (I.kv16_n > 0) {
-            cu(cudaMalloc((void**)&I.d_kc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_kc");
-            cu(cudaMalloc((void**)&I.d_vc, (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_vc");
+            cu(cudaMalloc((void**)&I.d_kc, (size_t)I.n_seqs * (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_kc");
+            cu(cudaMalloc((void**)&I.d_vc, (size_t)I.n_seqs * (size_t)I.kv16_n * (size_t)I.kv_stride * sizeof(__half)), "d_vc");
         }
         if (I.kv8_n > 0) {
-            cu(cudaMalloc((void**)&I.d_kc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_kc8");
-            cu(cudaMalloc((void**)&I.d_vc8, (size_t)I.kv8_n * (size_t)I.kv_stride), "d_vc8");
-            const size_t sc_bytes = (size_t)I.kv8_n * (size_t)max_ctx * (size_t)kvh0 * sizeof(__half);
+            cu(cudaMalloc((void**)&I.d_kc8, (size_t)I.n_seqs * (size_t)I.kv8_n * (size_t)I.kv_stride), "d_kc8");
+            cu(cudaMalloc((void**)&I.d_vc8, (size_t)I.n_seqs * (size_t)I.kv8_n * (size_t)I.kv_stride), "d_vc8");
+            const size_t sc_bytes = (size_t)I.n_seqs * (size_t)I.kv8_n * (size_t)max_ctx * (size_t)kvh0 * sizeof(__half);
             cu(cudaMalloc((void**)&I.d_ksc, sc_bytes), "d_ksc");
             cu(cudaMalloc((void**)&I.d_vsc, sc_bytes), "d_vsc");
             std::fprintf(stderr, "nemotron gpu: KV mix: %d fp8 + %d fp16 attention layers (kv %.1f MiB)\n",
@@ -665,6 +672,12 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
                 (size_t)Impl::kReuseSlots * (size_t)mamba_slot * ((size_t)I.conv_state_per + (size_t)I.ssm_state_per) *
                 sizeof(float);
             budget = budget > reuse_b ? budget - reuse_b : 0;
+        }
+        if (I.n_seqs > 1) {
+            // STRATA_NEMOTRON_SEQS: the mamba state pools grow x n_seqs; carve the extra out of the slot budget
+            const size_t extra = (size_t)(I.n_seqs - 1) * (size_t)mamba_slot *
+                                 ((size_t)I.conv_state_per + (size_t)I.ssm_state_per) * sizeof(float);
+            budget = budget > extra ? budget - extra : 0;
         }
         I.n_slots = slot_bytes ? (int64_t)(budget / slot_bytes) : 0;
         cu(cudaStreamCreate(&I.st_copy), "copy stream");
@@ -732,10 +745,11 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]
         {
             if (mamba_slot > 0) {
-                cu(cudaMalloc((void**)&I.d_conv_st, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float)), "d_conv_st");
-                cu(cudaMalloc((void**)&I.d_ssm_st, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float)), "d_ssm_st");
-                cu(cudaMemsetAsync(I.d_conv_st, 0, (size_t)mamba_slot * (size_t)I.conv_state_per * sizeof(float), I.st), "zero conv_st");
-                cu(cudaMemsetAsync(I.d_ssm_st, 0, (size_t)mamba_slot * (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
+                const size_t nstate = (size_t)I.n_seqs * (size_t)mamba_slot;
+                cu(cudaMalloc((void**)&I.d_conv_st, nstate * (size_t)I.conv_state_per * sizeof(float)), "d_conv_st");
+                cu(cudaMalloc((void**)&I.d_ssm_st, nstate * (size_t)I.ssm_state_per * sizeof(float)), "d_ssm_st");
+                cu(cudaMemsetAsync(I.d_conv_st, 0, nstate * (size_t)I.conv_state_per * sizeof(float), I.st), "zero conv_st");
+                cu(cudaMemsetAsync(I.d_ssm_st, 0, nstate * (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
                 for (uint64_t il = 0; il < g.n_trunk; ++il) {
                     const int ms = I.layers[(size_t)il].mamba_slot;
                     if (ms >= 0) {
