@@ -278,6 +278,9 @@ void GpuForward::reset() {
     pos_ = 0;
     if (!impl_) return;
     Impl& I = *impl_;
+    // the qwen4 session_zero: no kernel or staging DMA of the previous request may outlive the state wipe
+    cu(cudaStreamSynchronize(I.st), "reset sync");
+    if (I.st_copy) cu(cudaStreamSynchronize(I.st_copy), "reset copy sync");
     for (const auto& L : I.layers) {
         if (L.conv_st)
             cu(cudaMemsetAsync(L.conv_st, 0, (size_t)I.conv_state_per * sizeof(float), I.st), "zero conv_st");
@@ -288,9 +291,23 @@ void GpuForward::reset() {
     I.n_loaded = 0;
     std::fill(I.slot_key.begin(), I.slot_key.end(), -1);
     std::fill(I.slot_stamp.begin(), I.slot_stamp.end(), 0);
+    std::fill(I.slot_epochs.begin(), I.slot_epochs.end(), 0);
+    I.slot_epoch = 0;
     I.tick = 0;
     I.hits = 0;
     I.misses = 0;
+    if (I.heat0.size() == I.heat.size()) I.heat = I.heat0;   // the profile-warm (or zero) LFU start per request
+    else std::fill(I.heat.begin(), I.heat.end(), 0u);
+    I.hc_map.clear();
+    std::fill(I.hc_key.begin(), I.hc_key.end(), -1);
+    std::fill(I.hc_stamp.begin(), I.hc_stamp.end(), 0);
+    std::fill(I.hc_used.begin(), I.hc_used.end(), (uint8_t)0);
+    std::fill(I.hc_busy.begin(), I.hc_busy.end(), (uint8_t)0);
+    I.hc_pending.clear();
+    I.hc_tick = 0;
+    I.hc_hits = I.hc_misses = 0;
+    I.snap_pos = -1;
+    for (auto& S : I.reuse_slots) S.valid = false;
     hits_ = misses_ = 0;
     ++I.seq;   // NEMO-REUSE: the state changed, every saved slot goes stale
 }
@@ -315,6 +332,10 @@ void GpuForward::step(int32_t token) {
         if (lw.is_mamba) I.mamba(il);
         else if (lw.is_attn) I.attn(il);
         else I.moe(il);
+        // the layer's kernels are enqueued on st: mark the slot rewrite point (slot_finish waits for it on
+        // st_copy), the same guard step_many/prefill record — without it a decode slot can be overwritten
+        // while the previous layer still reads it (nondeterministic ULP/argmax drift)
+        cu(cudaEventRecord(I.slots_free_ev, I.st), "slots free");
         if (sprof) {
             I.sync();
             const double dt = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ts0).count();

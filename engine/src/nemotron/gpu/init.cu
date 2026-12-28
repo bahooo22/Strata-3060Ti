@@ -454,6 +454,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             I.hc_key.assign((size_t)hc_n, -1);
             I.hc_stamp.assign((size_t)hc_n, 0);
             I.hc_used.assign((size_t)hc_n, 0);
+            I.hc_busy.assign((size_t)hc_n, 0);
             I.hc_ev.resize((size_t)hc_n);
             for (int64_t k = 0; k < hc_n; ++k) cu(cudaEventCreateWithFlags(&I.hc_ev[(size_t)k], cudaEventDisableTiming), "hc_ev");
             std::fprintf(stderr, "nemotron gpu: pinned expert cache: %lld slots x %.2f MiB = %.2f GiB (STRATA_NEMO_HCACHE_MB=%lld)\n",
@@ -726,6 +727,7 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             }
         }
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
+        I.heat0 = I.heat;
         slots_ = (uint64_t)I.n_slots;
 
         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]

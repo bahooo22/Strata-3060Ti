@@ -91,6 +91,7 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
     if (it != hc_map.end()) {
         const int c = it->second;
         hc_stamp[(size_t)c] = ++hc_tick;
+        hc_busy[(size_t)c] = 1;
         *hit = true;
         ++hc_hits;
         return c;
@@ -114,7 +115,7 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
         uint32_t bh = UINT32_MAX;
         uint64_t bt = UINT64_MAX;
         for (int64_t i = 0; i < hc_n; ++i) {
-            if (hc_used[(size_t)i]) continue;   // upload in flight
+            if (hc_used[(size_t)i] || hc_busy[(size_t)i]) continue;   // upload in flight, or handed out and not issued yet
             const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
             if (h < bh || (h == bh && hc_stamp[(size_t)i] < bt)) {
                 bh = h;
@@ -126,6 +127,7 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
             uint32_t oh = UINT32_MAX;
             uint64_t ot = UINT64_MAX;
             for (int64_t i = 0; i < hc_n; ++i) {
+                if (hc_busy[(size_t)i]) continue;   // issued to a job, its DMA is not recorded yet: cannot be waited for
                 const uint32_t h = heat[(size_t)hc_key[(size_t)i]];
                 if (h < oh || (h == oh && hc_stamp[(size_t)i] < ot)) {
                     oh = h;
@@ -133,6 +135,7 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
                     c = (int)i;
                 }
             }
+            if (c < 0) throw std::runtime_error("nemotron gpu: expert cache has no evictable buffer");
             cu(cudaEventSynchronize(hc_ev[(size_t)c]), "hc ev sync");
             hc_used[(size_t)c] = 0;
         }
@@ -141,6 +144,7 @@ int GpuForward::Impl::hc_acquire(int key, bool* hit) {
     hc_key[(size_t)c] = key;
     hc_stamp[(size_t)c] = ++hc_tick;
     hc_map[key] = c;
+    hc_busy[(size_t)c] = 1;
     return c;
 }
 
@@ -214,6 +218,7 @@ void GpuForward::Impl::slot_finish(int s, int64_t job) {
        "slot h2d");
     cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");   // the buffer is free for reuse once this DMA is done
     hc_used[(size_t)hcs] = 1;
+    hc_busy[(size_t)hcs] = 0;
     hc_pending.push_back(hcs);
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     if (sp) { dma_enq_ms += tm.stop(); staged_bytes += (long long)slot_bytes; }
@@ -241,6 +246,7 @@ bool GpuForward::Impl::slot_arm(int s, int64_t job) {
        "slot h2d");
     cu(cudaEventRecord(hc_ev[(size_t)hcs], st_copy), "hc ev");
     hc_used[(size_t)hcs] = 1;
+    hc_busy[(size_t)hcs] = 0;
     hc_pending.push_back(hcs);
     cu(cudaEventRecord(slot_ev[(size_t)s], st_copy), "slot ev");
     job_armed[j] = 1;

@@ -255,7 +255,11 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
             }
             const long long created = (long long)std::time(nullptr);
             const auto t_pre0 = std::chrono::steady_clock::now();
-            const bool reuse_on = std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
+            // the host-snapshot reuse is opt-in (STRATA_NEMOTRON_REUSE=1): its boundary split prefills the prompt
+            // in two pieces ([0,bound) then the assistant tail) and the different batch shape flips the
+            // TC-vs-mmvq expert group path — the answer then differs from a one-piece prefill (CLI, fresh)
+            const bool reuse_on = std::getenv("STRATA_NEMOTRON_REUSE") != nullptr &&
+                                  std::getenv("STRATA_NEMOTRON_NO_REUSE") == nullptr;
             const bool reuse_v2 = reuse_on && reuse_v2_on();
             // the batch buffers keep the size chosen at init (<= STRATA_NEMOTRON_HTTP_BATCH): a resize_batch on
             // every request re-allocates the whole batch and moves expert slots (seconds per request) — a
@@ -277,9 +281,9 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     fw.reset();
                     reused = 0;
                 }
-                if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
+                if (reused < bound) fw.prefill(prompt.data() + reused, (int64_t)(bound - reused), false);
                 fw.save_chat_slot(prompt.data(), bound);
-                if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
+                if (bound < (int64_t)prompt.size()) fw.prefill(prompt.data() + bound, (int64_t)prompt.size() - bound, false);
             } else if (reuse_on) {
                 // the reuse boundary is the prompt without the generation suffix (the last user turn): the mamba
                 // state there is snapshotted and the next turn, whose prompt extends that prefix, resumes from it
@@ -292,18 +296,18 @@ int run_http(const std::string& model_path, int port, int64_t max_ctx, double vr
                     fw.reset();
                     if (bound == 0) {
                         if (prompt.size() == 1) fw.step(prompt[0]);
-                        else fw.step_many(prompt.data(), (int)prompt.size());
+                        else fw.prefill(prompt.data(), (int64_t)prompt.size(), false);
                     }
                 }
                 if (bound > 0) {
-                    if (reused < bound) fw.step_many(prompt.data() + reused, (int)(bound - reused));
+                    if (reused < bound) fw.prefill(prompt.data() + reused, (int64_t)(bound - reused), false);
                     fw.save_prefix_snapshot(prompt.data(), bound);
-                    if (bound < (int64_t)prompt.size()) fw.step_many(prompt.data() + bound, (int)((int64_t)prompt.size() - bound));
+                    if (bound < (int64_t)prompt.size()) fw.prefill(prompt.data() + bound, (int64_t)prompt.size() - bound, false);
                 }
             } else {
                 fw.reset();
                 if (prompt.size() == 1) fw.step(prompt[0]);
-                else fw.step_many(prompt.data(), (int)prompt.size());
+                else fw.prefill(prompt.data(), (int64_t)prompt.size(), false);
             }
 
             std::string out;

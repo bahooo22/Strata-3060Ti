@@ -166,6 +166,7 @@ struct GpuForward::Impl {
     std::vector<int> hc_key;            // (layer*n_expert+expert) per buffer, -1 when free
     std::vector<uint64_t> hc_stamp;     // LRU stamp
     std::vector<uint8_t> hc_used;       // the buffer had an upload recorded (hc_ev carries a record)
+    std::vector<uint8_t> hc_busy;       // handed out by hc_acquire until its upload is issued: not a victim, not waitable
     std::unordered_map<int, int> hc_map;
     uint64_t hc_tick = 0;
     std::vector<cudaEvent_t> hc_ev;     // per buffer: the H2D out of it finished, the buffer may be overwritten
@@ -242,6 +243,7 @@ struct GpuForward::Impl {
     // the slots reserved or hit in the current layer: those are in use by the queued kernels and are never
     // evicted (a pure LFU would drop a just-used slot whose count is still below the pool's average).
     std::vector<uint32_t> heat;
+    std::vector<uint32_t> heat0;   // the heat a fresh request starts from: zeros, or STRATA_NEMOTRON_EXPERT_PROFILE
     uint64_t slot_epoch = 0;
     std::vector<uint64_t> slot_epochs;
     // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
