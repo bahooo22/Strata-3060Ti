@@ -727,7 +727,6 @@ bool GpuForward::init(const Geometry& g, const Weights& w, int64_t max_ctx, doub
             }
         }
         if (const char* lv = std::getenv("STRATA_NEMO_LIVE")) I.live_on = std::atoi(lv) != 0;
-        I.heat0 = I.heat;
         slots_ = (uint64_t)I.n_slots;
 
         // mamba-2 state in VRAM: conv state [d_conv-1][conv_dim], ssm state [n_head][head_dim][d_state]

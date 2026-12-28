@@ -287,25 +287,8 @@ void GpuForward::reset() {
         if (L.ssm_st)
             cu(cudaMemsetAsync(L.ssm_st, 0, (size_t)I.ssm_state_per * sizeof(float), I.st), "zero ssm_st");
     }
-    I.slot_map.clear();
-    I.n_loaded = 0;
-    std::fill(I.slot_key.begin(), I.slot_key.end(), -1);
-    std::fill(I.slot_stamp.begin(), I.slot_stamp.end(), 0);
-    std::fill(I.slot_epochs.begin(), I.slot_epochs.end(), 0);
-    I.slot_epoch = 0;
-    I.tick = 0;
-    I.hits = 0;
-    I.misses = 0;
-    if (I.heat0.size() == I.heat.size()) I.heat = I.heat0;   // the profile-warm (or zero) LFU start per request
-    else std::fill(I.heat.begin(), I.heat.end(), 0u);
-    I.hc_map.clear();
-    std::fill(I.hc_key.begin(), I.hc_key.end(), -1);
-    std::fill(I.hc_stamp.begin(), I.hc_stamp.end(), 0);
-    std::fill(I.hc_used.begin(), I.hc_used.end(), (uint8_t)0);
-    std::fill(I.hc_busy.begin(), I.hc_busy.end(), (uint8_t)0);
-    I.hc_pending.clear();
-    I.hc_tick = 0;
-    I.hc_hits = I.hc_misses = 0;
+    // the expert cache is request-independent state: VRAM slots, heat (LFU) and the pinned hcache survive a
+    // reset like the qwen4 adaptive tier does — only the sequence state (conv/ssm, pos) is wiped
     I.snap_pos = -1;
     for (auto& S : I.reuse_slots) S.valid = false;
     hits_ = misses_ = 0;

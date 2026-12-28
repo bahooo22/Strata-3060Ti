@@ -243,7 +243,6 @@ struct GpuForward::Impl {
     // the slots reserved or hit in the current layer: those are in use by the queued kernels and are never
     // evicted (a pure LFU would drop a just-used slot whose count is still below the pool's average).
     std::vector<uint32_t> heat;
-    std::vector<uint32_t> heat0;   // the heat a fresh request starts from: zeros, or STRATA_NEMOTRON_EXPERT_PROFILE
     uint64_t slot_epoch = 0;
     std::vector<uint64_t> slot_epochs;
     // live-cache policy (S2 step 3, plan async-live-cache-1220 A.3): the global-key adapter ranks the evict over
