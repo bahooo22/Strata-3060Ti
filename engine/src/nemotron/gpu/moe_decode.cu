@@ -4,6 +4,7 @@
 #include "cpu_lane.hpp"
 #include "kernels_moe.cuh"
 #include "kernels_dynk.cuh"
+#include "lapred.cuh"
 
 namespace strata::nemotron {
 
@@ -42,6 +43,15 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
     }
     const bool clane = cpu_lane::enabled();
     if (clane) cu(cudaMemcpyAsync(cpu_lane::host_x(), xn, (size_t)e * sizeof(float), cudaMemcpyDeviceToHost, st), "cpu lane x d2h");
+    // W9.1 probe: the next MoE layer's route predicted from this layer's activation, read back in this sync
+    if (lap_on()) {
+        const int lapx = lap_next(w->layers, g->n_trunk, (int)il);
+        if (lapx >= 0) {
+            const Layer& N = layers[(size_t)lapx];
+            lap_predict(lapx, N.gate, N.gbias, xn, e, n_exp, used, (float)g->expert_weights_scale,
+                        (int)g->expert_weights_norm, st);
+        }
+    }
     sync();
     if (mprof) { mp_gate += mp_now() - mp_t; mp_t = mp_now(); }
     const int ku = dynk ? route_host[0] : (int)used;      // the experts this token actually gets
@@ -108,6 +118,11 @@ void GpuForward::Impl::moe_row(uint64_t il, const float* xn, const uint8_t* xq, 
             }
         }
         if (nc) cpu_lane::submit(il, cpu_ex, nc, cpu_w, mass, ku);
+        if (lap_on()) {   // the predicted ids this layer really routed to, split by the lane they took
+            int lap_slot[16];
+            for (int q = 0; q < nm; ++q) lap_slot[q] = idxs[miss_i[q]];
+            lap_note((int)il, idxs, ku, cpu_ex, nc, lap_slot, nm);
+        }
         if (mprof) { mp_hit_n += nh; mp_miss_n += nm; }
         for (int pass = 0; pass < 2; ++pass) {
             const int cnt = pass == 0 ? nh : nm;
