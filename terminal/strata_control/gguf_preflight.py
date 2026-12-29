@@ -133,6 +133,40 @@ def general_name(path: Path) -> str | None:
     return None
 
 
+def guillotine_marks(path: Path) -> dict | None:
+    """The markers a pruned MoE build carries (`guillotine.orig_expert_count`, `guillotine.tag`, the surviving
+    `{arch}.expert_count`, `general.size_label`); None when the file has none of them or the header cannot be read.
+    Read within the same bounds as inspect_metadata; never raises."""
+    marks: dict[str, object] = {}
+    try:
+        target = real_model_file(Path(path))
+        with open(target, "rb") as stream:
+            reader = _Reader(stream, os.fstat(stream.fileno()).st_size)
+            if reader.take(4) != b"GGUF":
+                return None
+            version, _tensors, keys = reader.u32(), reader.u64(), reader.u64()
+            if version != 3 or keys > MAX_METADATA_KEYS:
+                return None
+            for _ in range(keys):
+                key = reader.string(capture=True)
+                kind = reader.u32()
+                if key is None:
+                    reader.value(kind)
+                    continue
+                if key == "guillotine.orig_expert_count" or key == "general.size_label" \
+                        or key == "guillotine.tag" or key.endswith(".expert_count"):
+                    value = reader.value(kind, capture=True)
+                    if key.endswith(".expert_count"):
+                        marks["expert_count"] = value if type(value) is int else None
+                    elif isinstance(value, (str, int)):
+                        marks[key.split(".")[-1]] = value
+                else:
+                    reader.value(kind)
+    except (ProfileError, OSError, struct.error):
+        return None
+    return marks if "orig_expert_count" in marks else None
+
+
 def tensor_types(path: Path) -> dict[str, int]:
     """name -> GGML type of every tensor in one GGUF v3 shard's directory (a link to one is followed), read within the same bounds as
     inspect_metadata; the metadata values are skipped. For the Qwen3.6 loader check (strata_control/q36_types.py)."""

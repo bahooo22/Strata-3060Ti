@@ -29,7 +29,7 @@ import sakura  # noqa: E402
 
 EXE = ROOT.parent / "engine-image" / "strata-image.exe"
 COND_CACHE = ""
-CUDA = r"F:/CUDA/cuda-13.3/bin"
+CUDA = r"C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/bin/x64"
 
 
 def parse_size(text: str) -> tuple[int, int]:

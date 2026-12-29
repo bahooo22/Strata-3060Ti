@@ -739,6 +739,7 @@ ISSUE_WORDS = {
     "multiple_model_groups": "the folder holds more than one model",
     "incomplete_or_invalid_shard_set": "some parts of the model are missing",
     "unrecognized_or_unsupported_model_variant": "this is not a model size Strata knows",
+    "pruned_moe_build_untested": "experts were cut out of this model, so Strata has not tested it (a Guillotine build)",
     "unsupported_or_missing_architecture": "this model type is not supported by the Strata engine (add it as a Custom model API with llama-server instead)",
     "unsupported_or_incomplete_tokenizer_metadata": "the file has no usable tokenizer",
     "missing_or_unexpected_expert_quantization": "its quantization is not one Strata knows",
@@ -1370,16 +1371,24 @@ def plan_import(raw_path: str) -> dict:
                                 f"{candidate['model']}, so Strata uses them as that model. Check a few answers before you rely on them.")
     if "multiple_model_groups" in issues:
         candidate = None                                  # nothing is chosen for the person
+    pruned = gguf_preflight.guillotine_marks(shards[0]) if shards else None
     if candidate is None and not {"multiple_model_groups", "incomplete_or_invalid_shard_set", "hy4_flash_gguf_needs_nvidia", "nemochonk_gguf_unsupported"} & set(issues):
-        issues.append("unrecognized_or_unsupported_model_variant")
+        issues.append("pruned_moe_build_untested" if pruned else "unrecognized_or_unsupported_model_variant")
     elif candidate is not None and metadata is not None and candidate.get("basis") not in ("inkling2_gguf", "nemochonk_gguf"):
         expected = set(candidate["expected_expert_types"] or ())
         if not observed_experts or observed_experts - expected:
             issues.append("missing_or_unexpected_expert_quantization")
+    if pruned:
+        runs_as = f"{candidate['family']} {candidate['model']}" if candidate else "an unnamed custom model"
+        messages.append(f"This is a pruned MoE build: {pruned.get('expert_count')} experts per layer survive of "
+                        f"{pruned['orig_expert_count']} (tag {pruned.get('tag') or 'untagged'}). Strata runs it as "
+                        f"{runs_as}; check a few answers before you rely on it.")
     if candidate is not None:
         basis = candidate.get("basis")
         official = basis in ("known_shard_names_only", "header_size_and_tensors", "published_file_name") or \
             (basis == "inkling2_gguf" and len(shards) == 1 and _official_inkling_gguf(shards[0].name, total_bytes))
+        if pruned:
+            candidate["pruned"] = pruned
         stem = SHARD.sub(lambda m: m.group(1) + ".gguf", shards[0].name)
         _custom_candidate_info(candidate, official=official, kind="gguf",
                                suggestion=gguf_preflight.general_name(shards[0]) or re.sub(r"(?i)\.gguf\Z", "", stem))

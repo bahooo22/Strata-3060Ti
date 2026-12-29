@@ -30,7 +30,7 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-CUDA = r"F:/CUDA/cuda-13.3/bin"
+CUDA = r"C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/bin/x64"
 IMAGE_EXE = HERE.parent / "engine-image" / "strata-image.exe"
 sys.path.insert(0, str(HERE / "tools" / "image"))
 import sakura  # noqa: E402  (the fork's image profile: Sakura Qwen-Image-2.1-Turbo Uncensored)
@@ -229,8 +229,11 @@ def serve_cfg(model: str, ctx: int, port: int, ssd: bool = False, images: bool =
                 "--native-dense-gguf", m["trunk"],
                 "--ple-gguf", m["ple"],
                 "--expert-profile", QWEN4_PROFILE, "--expert-cache", "auto", "--mmap-experts", "--resident-cpu-experts", "--prefill", "4096",
-                "--ple-io", "direct", "--max-context", str(ctx),
-                "--kv", "fp16" if ctx <= 32768 else "q4_0"]
+                "--ple-io", "direct", "--max-context", str(ctx)]
+        # above 32k the engine default (fp8 per-layer mix + kv-resident, 1ad0a16b6) is both faster and the arm the
+        # accuracy policy allows; --kv q4_0 there left 0 expert-cache slots once the image models share the card
+        if ctx <= 32768:
+            args += ["--kv", "fp16"]
         if ctx > 32768:
             args += ["--vram-reserve-mib", "512"]
         if ssd:

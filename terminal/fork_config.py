@@ -211,15 +211,23 @@ def confirm_engine(cfg: dict, engines: list[dict]) -> dict:
     return cfg
 
 
+def clean_path(value: str) -> str:
+    """Explorer's "Copy path" pastes the value wrapped in double quotes; pathlib then reads it as a missing file."""
+    s = value.strip()
+    while len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        s = s[1:-1].strip()
+    return s
+
+
 def confirm_model_paths(cfg: dict) -> dict:
     mp = cfg.setdefault("model_paths", {})
     for f in REQUIRED_FIELDS.get(cfg.get("kind", ""), []):
         cur = mp.get(f, "")
         state = cur if cur else "(не задано — введи путь)"
-        mp[f] = ask(f"{FIELD_LABELS.get(f, f)} (Enter — оставить) [{state}]: ", cur)
+        mp[f] = clean_path(ask(f"{FIELD_LABELS.get(f, f)} (Enter — оставить) [{state}]: ", cur))
     for f, label in OPTIONAL_FIELDS.get(cfg.get("kind", ""), []):
         cur = mp.get(f, "")
-        mp[f] = ask(f"{label} (Enter — оставить/пусто) [{cur}]: ", cur)
+        mp[f] = clean_path(ask(f"{label} (Enter — оставить/пусто) [{cur}]: ", cur))
     return cfg
 
 
@@ -227,7 +235,8 @@ def confirm_params(cfg: dict) -> dict:
     p = cfg.setdefault("params", {})
     p["context"] = ask_int("context (0 = авто под машину)", int(p.get("context", 0) or 0))
     p["port"] = ask_int("port", int(p.get("port", 8080) or 8080))
-    p["kv"] = ask_choice("kv (qwen4; auto = fp16 до 32k, выше q4_0)", ["auto", "fp16", "q4_0"],
+    p["kv"] = ask_choice("kv (qwen4; auto = дефолт движка: fp8-микс по слоям + kv-resident)",
+                         ["auto", "fp16", "fp8", "k8v4", "q4_0"],
                          p.get("kv", "auto"))
     p["ssd"] = ask_yes("experts stream с SSD (--ssd-experts)?", bool(p.get("ssd", False)))
     p["draft"] = ask_choice("draft (qwen4 drafter)", ["auto", "mtp", "dflash2"], p.get("draft", "auto"))
@@ -364,9 +373,23 @@ def serve_cfg(cfg: dict, ctx: int, port: int, ssd: bool = False, draft: str = "a
             args += ["--expert-profile", mp["expert_profile"]]
         args += ["--expert-cache", "auto", "--mmap-experts", "--resident-cpu-experts",
                  "--prefill", "4096", "--ple-io", "direct", "--max-context", str(ctx)]
-        args += ["--kv", kv if kv in ("fp16", "q4_0") else ("fp16" if ctx <= 32768 else "q4_0")]
-        if ctx > 32768:
-            args += ["--vram-reserve-mib", "512"]
+        # --resident-cpu-experts alone is all-or-nothing: it needs the whole complement to fit in available RAM
+        # minus a fixed 8 GiB, so a 200K context (the KV leaves ~21 GiB of a 32 GB PC) refuses to start.  A budget
+        # caps the same copy at its 4 GiB headroom and clamps with a warning instead, keeping the hottest experts
+        # resident.  24 GiB is above the 14.08 GiB complement, so the engine clamps it to what the RAM allows.
+        resident_gib = cfg.get("params", {}).get("resident_gib")
+        if resident_gib is None:
+            resident_gib = 24 if ctx > 32768 else 0
+        if int(resident_gib) > 0:
+            args += ["--resident-budget-gib", str(int(resident_gib))]
+        # an explicit kv wins; auto leaves --kv to the engine, whose default since 1ad0a16b6 is the fp8 per-layer
+        # mix + kv-resident - faster than --kv q4_0 and the arm the accuracy policy allows (q4 KV is banned)
+        if kv in ("fp16", "fp8", "k8v4", "q4_0"):
+            args += ["--kv", kv]
+            if ctx > 32768:
+                args += ["--vram-reserve-mib", "512"]
+        elif ctx <= 32768:
+            args += ["--kv", "fp16"]
         if ssd:
             args += ["--ssd-experts"]        # colibri-style cold tier, already in generate.cpp
         draft_on = draft == "dflash2" and bool(mp.get("draft_pack"))

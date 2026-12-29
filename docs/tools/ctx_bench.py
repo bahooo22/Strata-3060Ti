@@ -35,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-CUDA = pathlib.Path(r"F:/CUDA/cuda-13.3/bin")
+CUDA = pathlib.Path(r"C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/bin")
 ROOT = pathlib.Path(r"C:/Projects/Strata-3060Ti/engine")
 TERMINAL = ROOT / "terminal"
 
