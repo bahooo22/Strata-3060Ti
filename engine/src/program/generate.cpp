@@ -72,6 +72,7 @@ namespace q4fm = strata::program::q4_features;
 #include "strata/core/device.hpp"
 #include "strata/core/remote_expert_opt.hpp"
 #include "strata/core/expert_cache.hpp"
+#include "../core/qwen4_det.hpp"
 #include "strata/core/expert_nibble.hpp"
 #include "strata/core/conversation_snapshot.hpp"
 #include "strata/core/lookup_default.hpp"
@@ -31031,6 +31032,20 @@ int main(int argc, char** argv) {
                         strata::core::shared_kv_release_from(*mb, 0, nullptr);
                     }
                     checks.clear();
+                    // QWEN4-DET: a fresh request starts from the first request's expert-cache state (empty
+                    // admission table, host residency copy and device mirrors back to kNotResident): the hit/miss
+                    // split - the GPU grouped kernels against the CPU pool - is the same for every request.
+                    {
+                        bool q4det = false;
+                        for (size_t i = 0; i < stages.size(); ++i)
+                            q4det |= strata::core::qwen4_det_reset(stages[i]->cache, host_res);
+                        q4det |= strata::core::qwen4_det_reset(xcache, host_res);
+                        if (q4det) {
+                            if (d_res != nullptr) (void) res_put(d_res);
+                            for (size_t i = 0; i < stages.size(); ++i)
+                                if (stages[i]->d_res != nullptr) (void) res_put(stages[i]->d_res);
+                        }
+                    }
                 }
             } else if (!from_live) {
                 ConvCheckpoint* c = nullptr;
