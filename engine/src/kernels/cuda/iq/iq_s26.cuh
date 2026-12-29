@@ -128,6 +128,7 @@ __global__ void __launch_bounds__(256) s26_gu_l_kernel(const unsigned long long*
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
     const int row0 = blockIdx.x * GU_ROWS * RPW + warp;
     const bool live = row0 + GU_ROWS * (RPW - 1) < 2 * L.n_ff;
+    const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     if (blob == nullptr) {
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 < e1) {
@@ -136,7 +137,6 @@ __global__ void __launch_bounds__(256) s26_gu_l_kernel(const unsigned long long*
         }
         return;
     }
-    const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const uint8_t* wr[RPW];
     int rr[RPW];
     bool upq[RPW];
@@ -228,6 +228,7 @@ __global__ void __launch_bounds__(256) s26_down_l_kernel(const unsigned long lon
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
     const int r0 = blockIdx.x * 8 * RPW + warp;
     const bool live = r0 + 8 * (RPW - 1) < L.n_embd;
+    const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     if (blob == nullptr) {
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 < e1) {
@@ -236,7 +237,6 @@ __global__ void __launch_bounds__(256) s26_down_l_kernel(const unsigned long lon
         }
         return;
     }
-    const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const uint8_t* wr[RPW];
 #pragma unroll
     for (int q = 0; q < RPW; ++q) wr[q] = blob + L.down_off + (size_t) (r0 + 8 * q) * L.d_row;

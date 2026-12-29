@@ -914,6 +914,11 @@ __global__ void __launch_bounds__(128, (TG == kW64TcQ6K) ? 4 : 3) moe_tc_kq_gu_k
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_hq_tile(hq, (int) (L.n_ff / 32), m_tile, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 32;
@@ -1109,6 +1114,11 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_down_kernel(
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, m_tile * 64, 64, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 64;
@@ -1563,6 +1573,11 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_gu_exact_g8_kernel(
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_hq_tile(hq, (int) (L.n_ff / 32), m_tile, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 32;
@@ -1770,6 +1785,11 @@ __global__ void __launch_bounds__(128, 4) moe_tc_kq_down_exact_g8_kernel(
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, m_tile * 64, 64, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 64;
@@ -2121,6 +2141,11 @@ __global__ void __launch_bounds__(128, 3) moe_tc_kq_gu_exact_kernel(
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_hq_tile(hq, (int) (L.n_ff / 32), m_tile, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 32;
@@ -2371,6 +2396,11 @@ __global__ void __launch_bounds__(128, (TD == kW64TcQ6K) ? 3 : 4) moe_tc_kq_down
         __syncthreads();
 
         const uint8_t* const blob = reinterpret_cast<const uint8_t*>((uintptr_t) grp_ptr[grp]);
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, m_tile * 64, 64, r_start, r_start + r_cnt, tid, blockDim.x);
+            continue;
+        }
         const uintptr_t blob_lo = reinterpret_cast<uintptr_t>(blob);
         const uintptr_t blob_hi = blob_lo + L.bytes;
         const int m0 = m_tile * 64;
