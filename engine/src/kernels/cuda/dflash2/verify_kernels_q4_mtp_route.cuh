@@ -416,6 +416,12 @@ bool router_gemv_and_plan_256x8(const float* x, int64_t ldx, const uint16_t* w, 
         dynk_keep = dk.on ? dk.keep : 0;
         dynk_theta = dk.theta;
     }
+    // qwen4vbudget: the verify-window expert budget (off unless STRATA_QWEN4_VBUDGET=1: budget = 0).
+    int vb_budget = 0;
+    if (do_plan) {
+        const qwen4vbudget::Cfg vb = qwen4vbudget::cfg();
+        vb_budget = vb.on ? vb.budget : 0;
+    }
 
     cudaStream_t st = (cudaStream_t) stream;
     const dim3 grid(w_aux != nullptr ? 65u : 64u);
@@ -428,19 +434,19 @@ bool router_gemv_and_plan_256x8(const float* x, int64_t ldx, const uint16_t* w, 
         switch (n_tok) {
             case 1: launch_pdl(router_gemv_and_plan_256x8_kernel<1, 4, P, FM>, grid, block, 0, st,
                                x, ldx, w, logits, ldy, w_aux, y_aux, ldy_aux, ids, weights,
-                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta); break;
+                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta, vb_budget); break;
             case 5: launch_pdl(router_gemv_and_plan_256x8_kernel<5, 4, P, FM>, grid, block, 0, st,
                                x, ldx, w, logits, ldy, w_aux, y_aux, ldy_aux, ids, weights,
-                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta); break;
+                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta, vb_budget); break;
             case 6: launch_pdl(router_gemv_and_plan_256x8_kernel<6, 4, P, FM>, grid, block, 0, st,
                                x, ldx, w, logits, ldy, w_aux, y_aux, ldy_aux, ids, weights,
-                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta); break;
+                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta, vb_budget); break;
             case 7: launch_pdl(router_gemv_and_plan_256x8_kernel<7, 4, P, FM>, grid, block, 0, st,
                                x, ldx, w, logits, ldy, w_aux, y_aux, ldy_aux, ids, weights,
-                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta); break;
+                               res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta, vb_budget); break;
             default: launch_pdl(router_gemv_and_plan_256x8_kernel<8, 4, P, FM>, grid, block, 0, st,
                                 x, ldx, w, logits, ldy, w_aux, y_aux, ldy_aux, ids, weights,
-                                res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta); break;
+                                res_layer, cache_base, slot_off, blob, plan, capx, (volatile uint32_t*) plan_err, ctr, dynk_keep, dynk_theta, vb_budget); break;
         }
     };
     if (do_plan) {

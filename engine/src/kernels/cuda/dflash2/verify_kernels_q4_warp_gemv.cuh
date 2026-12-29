@@ -4,6 +4,7 @@
 #pragma once
 
 #include "verify_kernels_qwen4_dynk.cuh"
+#include "verify_kernels_qwen4_vbudget.cuh"
 
 #if !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)   // wave32 HIP as m4/m8
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
@@ -180,7 +181,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
     const int32_t* res_, const uint8_t* cache_base,
     const unsigned long long* slot_off, long long blob,
     int32_t* pl_, long long capx, volatile uint32_t* plan_err,
-    uint32_t* ctr_, int dynk_keep, float dynk_theta) {
+    uint32_t* ctr_, int dynk_keep, float dynk_theta, int vb_budget) {
 #if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 700)
     static_assert(NT == 1 || (NT >= 5 && NT <= 8), "router_gemv_and_plan_256x8_kernel: NT in {1, 5..8}");
     static_assert(R == 4, "router_gemv_and_plan_256x8_kernel: R=4 (65 CTAs)");
@@ -200,6 +201,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
         int32_t s_err;
         int32_t s_keff[8];   // qwen4dynk: the token's k_eff (8 = all eight experts)
         int32_t s_keep[64];  // qwen4dynk: 1 when the record t (rank < k_eff) goes into the plan
+        float s_agg[256];    // qwen4vbudget: the window's routed mass per expert
     };
     union SharedBuf {
         float partials[R][NT][8];
@@ -369,6 +371,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
                 smem.plan.s_mask[t][1] = 0u;
                 smem.plan.s_keep[t] = 1;
             }
+            smem.plan.s_agg[t] = 0.0f;
             if (t == 0) smem.plan.s_err = 0;
 
             if (warp < NT) {
@@ -381,12 +384,19 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             }
             __syncthreads();
 
+            // qwen4vbudget: aggregate the window's routed mass per expert, then keep the top-B by it
+            if (vb_budget > 0) {
+                if (t < NT * 8) atomicAdd(&smem.plan.s_agg[smem.plan.s_ids[t]], weights[t]);
+                __syncthreads();
+            }
+
             constexpr int n = NT * 8;
             int32_t eid = -1;
             int32_t slot = -1;
             if (t < n) {
                 eid = smem.plan.s_ids[t];
-                const bool keep_t = (t & 7) < smem.plan.s_keff[t >> 3];   // qwen4dynk: k_eff == 8 when off
+                const bool keep_t = ((t & 7) < smem.plan.s_keff[t >> 3]) &&   // qwen4dynk: k_eff == 8 when off
+                                    (vb_budget <= 0 || qwen4vbudget::window_top_b(smem.plan.s_agg, eid, vb_budget));
                 smem.plan.s_keep[t] = keep_t ? 1 : 0;
                 if (keep_t) {
                     slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
