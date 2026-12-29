@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "verify_kernels_qwen4_dynk.cuh"
+
 #if !defined(__HIPCC__) || !defined(STRATA_HIP_GFX906)   // wave32 HIP as m4/m8
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 700   // __match_any_sync
 __global__ void __launch_bounds__(32) resident_plan_warp_kernel(const int32_t* __restrict__ ids, int n, int k,
@@ -178,7 +180,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
     const int32_t* res_, const uint8_t* cache_base,
     const unsigned long long* slot_off, long long blob,
     int32_t* pl_, long long capx, volatile uint32_t* plan_err,
-    uint32_t* ctr_) {
+    uint32_t* ctr_, int dynk_keep, float dynk_theta) {
 #if !defined(__CUDA_ARCH__) || (__CUDA_ARCH__ >= 700)
     static_assert(NT == 1 || (NT >= 5 && NT <= 8), "router_gemv_and_plan_256x8_kernel: NT in {1, 5..8}");
     static_assert(R == 4, "router_gemv_and_plan_256x8_kernel: R=4 (65 CTAs)");
@@ -196,6 +198,8 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
         int32_t s_grp_start[64];
         int32_t s_w0_tot;
         int32_t s_err;
+        int32_t s_keff[8];   // qwen4dynk: the token's k_eff (8 = all eight experts)
+        int32_t s_keep[64];  // qwen4dynk: 1 when the record t (rank < k_eff) goes into the plan
     };
     union SharedBuf {
         float partials[R][NT][8];
@@ -334,25 +338,26 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
         if constexpr (NT == 1) {
             if (warp != 0) return;
             const int32_t eid = topk_256x8_warp_cg<FAST_MATH>(y, ids, weights, lane);
-            const int32_t slot = (lane < 8 && eid >= 0 && eid < 256) ? res[eid] : -1;
-            if (__any_sync(0xffffffffu, lane < 8 && slot < 0)) {
+            const int keff = (dynk_keep > 0) ? qwen4dynk::warp_k_eff(weights, lane, dynk_keep, dynk_theta) : 8;   // qwen4dynk
+            const int32_t slot = (lane < keff && eid >= 0 && eid < 256) ? res[eid] : -1;
+            if (__any_sync(0xffffffffu, lane < keff && slot < 0)) {
                 if (lane == 0) {
                     pl[0] = 0; pl[1] = 0; pl[2] = 0;
                     if (plan_err != nullptr) { *plan_err = 1; __threadfence_system(); }
                 }
                 return;
             }
-            if (lane < 8) {
+            if (lane < keff) {
                 ptr[lane] = (unsigned long long) (cache_base + (slot_off ? (size_t) slot_off[slot] : (size_t) slot * (size_t) blob));
                 start[lane] = lane;
                 dst[lane] = lane;
                 tok[lane] = 0;
             }
             if (lane == 0) {
-                start[8] = 8;
-                start2[0] = 8;
-                counts[0] = 8;
-                counts[1] = 8;
+                start[keff] = keff;
+                start2[0] = keff;
+                counts[0] = keff;
+                counts[1] = keff;
                 counts[2] = 0;
             }
             return;
@@ -362,6 +367,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             if (t < 64) {
                 smem.plan.s_mask[t][0] = 0u;
                 smem.plan.s_mask[t][1] = 0u;
+                smem.plan.s_keep[t] = 1;
             }
             if (t == 0) smem.plan.s_err = 0;
 
@@ -369,6 +375,9 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
                 const int32_t sel_eid = topk_256x8_warp_cg<FAST_MATH>(y + (size_t) warp * ldy, ids + (size_t) warp * 8,
                                                                        weights + (size_t) warp * 8, lane);
                 if (lane < 8) smem.plan.s_ids[warp * 8 + lane] = sel_eid;
+                int keff_w = 8;
+                if (dynk_keep > 0) keff_w = qwen4dynk::warp_k_eff(weights + (size_t) warp * 8, lane, dynk_keep, dynk_theta);
+                if (lane == 0) smem.plan.s_keff[warp] = keff_w;
             }
             __syncthreads();
 
@@ -377,9 +386,13 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             int32_t slot = -1;
             if (t < n) {
                 eid = smem.plan.s_ids[t];
-                slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
-                if (slot < 0) atomicExch(&smem.plan.s_err, 1);
-                else atomicMin(&smem.plan.s_first[eid], t);
+                const bool keep_t = (t & 7) < smem.plan.s_keff[t >> 3];   // qwen4dynk: k_eff == 8 when off
+                smem.plan.s_keep[t] = keep_t ? 1 : 0;
+                if (keep_t) {
+                    slot = (eid >= 0 && eid < 256) ? res[eid] : -1;
+                    if (slot < 0) atomicExch(&smem.plan.s_err, 1);
+                    else atomicMin(&smem.plan.s_first[eid], t);
+                }
             }
             __syncthreads();
             if (smem.plan.s_err != 0) {
@@ -391,7 +404,7 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
             }
 
             int32_t f = -1;
-            if (t < n) {
+            if (t < n && smem.plan.s_keep[t]) {
                 f = smem.plan.s_first[eid];
                 atomicOr(&smem.plan.s_mask[f][t >> 5], 1u << (t & 31));
             }
@@ -425,16 +438,17 @@ __global__ void __launch_bounds__(256) router_gemv_and_plan_256x8_kernel(
                 }
                 if (t == 63) {
                     const int n_grp = pref & 0xffff;
-                    start[n_grp] = n;
-                    start2[0] = n;
+                    const int n_eff = pref >> 16;   // qwen4dynk: == n when off (every record kept)
+                    start[n_grp] = n_eff;
+                    start2[0] = n_eff;
                     counts[0] = n_grp;
-                    counts[1] = n;
+                    counts[1] = n_eff;
                     counts[2] = 0;
                 }
             }
             __syncthreads();
 
-            if (t < n) {
+            if (t < n && smem.plan.s_keep[t]) {
                 const uint32_t m0 = smem.plan.s_mask[f][0];
                 const uint32_t m1 = smem.plan.s_mask[f][1];
                 const int rank_in_grp = (t < 32) ? __popc(m0 & ((1u << lane) - 1u))
