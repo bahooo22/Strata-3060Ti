@@ -6436,6 +6436,18 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
 #if defined(STRATA_HAVE_Q4S)
                 nj.q4s = q4s_b != nullptr ? q4s_h : nullptr;
 #endif
+                // qwen4xtrunc: a weak expert (a usage share under W of its layer's mean) runs at a reduced FFN rank
+                nj.xrank = 0;
+                if (strata::kernels::cpu::qwen4xtrunc::cfg().on && !d.usage.empty() && d.n_expert > 0 &&
+                    (size_t) d.layers < lay.fmt.size()) {
+                    const int xr = strata::kernels::cpu::qwen4xtrunc::rank_of(lay.fmt[(size_t) d.layers].n_ff);
+                    if (xr > 0) {
+                        const float* u = d.usage.data() + (size_t) d.layers * (size_t) d.n_expert;
+                        double tot = 0.0;
+                        for (int64_t q = 0; q < d.n_expert; ++q) tot += (double) u[q];
+                        if (strata::kernels::cpu::qwen4xtrunc::weak((double) u[e], tot, (int) d.n_expert)) nj.xrank = xr;
+                    }
+                }
                 if (zc) {   // 149-cold mode 3: the gate rows are the blob; up and down at their distance in the mapping
                     if (d.zc_fmt.size() < d.jobs_multi.size()) d.zc_fmt.resize(d.jobs_multi.size());
                     strata::kernels::cpu::NativeFmt& f = d.zc_fmt[(size_t) jo];
@@ -6455,6 +6467,7 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
                 ExpertJobMulti& nj = d.jobs_multi[(size_t) jo];
                 nj.blob = d.jobs_multi[(size_t) prev].blob;
                 nj.fmt = d.jobs_multi[(size_t) prev].fmt;
+                nj.xrank = d.jobs_multi[(size_t) prev].xrank;   // qwen4xtrunc: the same expert, the same rank
 #if defined(STRATA_HAVE_Q4S)
                 nj.q4s = d.jobs_multi[(size_t) prev].q4s;
 #endif

@@ -1557,10 +1557,14 @@ void ExpertPool::native_rows(int e, int r0, int r1) {
     } else if (mode_ == 5) {
         float* ff[MAXT];
         for (int t = 0; t < mjobs_[e].nt; ++t) ff[t] = sb.ff[t];
-        if (narithmetic_ == NativeArithmetic::WindowInvariant)
-            native_gu_rows_invariant(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);
-        else
-            native_gu_rows(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1);
+        // qwen4xtrunc: a weak expert's gate/up writes only the first xrank rows (the rest are never read)
+        const int r1x = (mjobs_[e].xrank > 0 && r1 > mjobs_[e].xrank) ? mjobs_[e].xrank : r1;
+        if (r0 < r1x) {
+            if (narithmetic_ == NativeArithmetic::WindowInvariant)
+                native_gu_rows_invariant(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1x);
+            else
+                native_gu_rows(*nfmt, mjobs_[e].blob, mjobs_[e].nact, mjobs_[e].nt, ff, r0, r1x);
+        }
     } else if (q2_native_kernels(nfmt->d_type)) {
         // Q2_0 down (most IQ layers): the AVX-512 kernel, ggml-cpu has only a scalar one on x86
         const ActQ* a2[MAXT];
@@ -1570,10 +1574,20 @@ void ExpertPool::native_rows(int e, int r0, int r1) {
     } else {
         const void* hq[MAXT];
         for (int t = 0; t < mjobs_[e].nt; ++t) hq[t] = sb.hq[t];
+        // qwen4xtrunc: a weak expert's down reads the first xrank FFN columns, its result scaled by the rescale
+        const NativeFmt* fd = nfmt;
+        NativeFmt fx;
+        if (mjobs_[e].xrank > 0) { fx = *nfmt; fx.n_ff = mjobs_[e].xrank; fd = &fx; }
         if (narithmetic_ == NativeArithmetic::WindowInvariant)
-            native_down_rows_invariant(*nfmt, mjobs_[e].blob, hq, mjobs_[e].nt, mjobs_[e].out, r0, r1);
+            native_down_rows_invariant(*fd, mjobs_[e].blob, hq, mjobs_[e].nt, mjobs_[e].out, r0, r1);
         else
-            native_down_rows(*nfmt, mjobs_[e].blob, hq, mjobs_[e].nt, mjobs_[e].out, r0, r1);
+            native_down_rows(*fd, mjobs_[e].blob, hq, mjobs_[e].nt, mjobs_[e].out, r0, r1);
+        if (mjobs_[e].xrank > 0) {
+            const float xf = qwen4xtrunc::rescale_factor(mjobs_[e].xrank, (int) nfmt->n_ff, qwen4xtrunc::cfg().rescale);
+            if (xf != 1.0f)
+                for (int t = 0; t < mjobs_[e].nt; ++t)
+                    for (int r = r0; r < r1; ++r) mjobs_[e].out[t][r] *= xf;
+        }
     }
 }
 
