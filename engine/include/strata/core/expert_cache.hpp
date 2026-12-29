@@ -160,6 +160,10 @@ public:
     /// full - **it never evicts**, because eviction policy is a measured question (`R4.1`'s LFU-decay vs LRU
     /// sweep) and a placeholder policy would set the hit rate that everything downstream is then sized against.
     int32_t admit(int64_t layer, int64_t expert);
+    /// QWEN4-DET: the admission table back to the start state (no expert resident, the admission counters at zero,
+    /// the per-layer counters at their range start); the slot bytes are untouched.  A request that starts from it
+    /// sees the same hit/miss split (the GPU grouped kernels against the CPU pool) as the first one.
+    void reset_admission();
 
     /// Publish a same-layer replacement after its slot copy has completed.
     void replace(int64_t layer, int32_t old_expert, int32_t new_expert) {

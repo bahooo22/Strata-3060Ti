@@ -823,6 +823,19 @@ int32_t ExpertCache::admit(int64_t layer, int64_t expert) {
     return (int32_t) next_free_++;
 }
 
+void ExpertCache::reset_admission() {
+    if (sealed_) return;
+    std::fill(residency_.begin(), residency_.end(), kNotResident);
+    next_free_ = 0;
+    admitted_ = 0;
+    fills_ = 0;
+    for (size_t l = 0; l < layer_next_.size(); ++l) {
+        int64_t lo = 0, hi = 0;
+        layer_slot_range((int64_t) l, lo, hi);
+        layer_next_[l] = (int32_t) lo;
+    }
+}
+
 uint8_t* ExpertCache::device_slot(int32_t slot) {
     if (slot < 0 || slot >= slots_) return nullptr;
     if (!off_.empty()) return base_ + off_[(size_t) slot];
