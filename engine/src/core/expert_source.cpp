@@ -5921,6 +5921,11 @@ namespace {
 // STRATA_ROUTE_TAIL_SKIP: the rank from which a missed expert that every token of the window routes that low is skipped.  An
 // environment value is read once.  Not set: off on every backend (strata/core/tail_skip_default.hpp; rank 7 on CUDA and gfx1200/gfx1201 until 0.1.62).
 std::atomic<int> g_tail_skip_rank{-1};   // -1: not resolved yet
+// STRATA_ROUTE_TAIL_SKIP_RES: apply the same rank rule to the experts the GPU cache already holds.  The misses are
+// ~1 % of the routing on a card that keeps most of the layer resident, so the rank rule only pays for itself once it
+// can drop a resident tail entry too - that is the only case where an expert leaves the device plan and stops being
+// computed.  Read once; unset or 0 keeps the old behavior exactly.
+std::atomic<int> g_tail_skip_res{-1};
 }  // namespace
 int tail_skip_rank() {
     int r = g_tail_skip_rank.load(std::memory_order_relaxed);
@@ -5929,6 +5934,15 @@ int tail_skip_rank() {
         g_tail_skip_rank.store(r, std::memory_order_relaxed);
     }
     return r;
+}
+bool tail_skip_resident() {
+    int v = g_tail_skip_res.load(std::memory_order_relaxed);
+    if (v < 0) {
+        const char* e = std::getenv("STRATA_ROUTE_TAIL_SKIP_RES");
+        v = (e != nullptr && e[0] != '\0' && e[0] != '0') ? 1 : 0;
+        g_tail_skip_res.store(v, std::memory_order_relaxed);
+    }
+    return v != 0;
 }
 void set_tail_skip_rank(int r) { g_tail_skip_rank.store(r > 0 && r < 10 ? r : 0, std::memory_order_relaxed); }
 
@@ -6036,8 +6050,9 @@ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32
             for (int q = 0; q < nd; ++q) {
                 const int32_t e = ids[distinct[q]];
                 if (e < 0 || e >= d.n_expert || minr[q] < tail_rank) continue;
-                if (d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0 ||
-                    (d.peer != nullptr && d.peer->has(d.layers, e))) continue;   // resident
+                if (!tail_skip_resident() && d.host_res[(size_t) d.layers * (size_t) d.n_expert + (size_t) e] >= 0)
+                    continue;   // resident in the GPU cache: skipped only under STRATA_ROUTE_TAIL_SKIP_RES
+                if (d.peer != nullptr && d.peer->has(d.layers, e)) continue;   // a peer's expert is never skipped
                 skip_d[q] = true;
                 --nmiss;
                 ++d.tail_experts;
