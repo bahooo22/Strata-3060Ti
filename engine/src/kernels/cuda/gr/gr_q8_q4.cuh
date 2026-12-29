@@ -14,9 +14,11 @@ static bool hc_q8_sm120_q4_opt() {
         return (v && v[0] != '\0') ? (std::atoi(v) != 0 ? 1 : 0) : -1;
     }();
     if (env == 0) return false;
-    // REVIEW-NV B2b: the q4 down kernel (gr_down_q8_q4_kernel) and its 4-CTA cluster up read round differently from the released
-    // gr_down_q8_fast_kernel + gr_up_q8_tc_kernel, so they are opt-in on every card (STRATA_HC_Q8_Q4=1, or STRATA_HC_Q8_FAST=1|2 for the
-    // cluster variant) until a KL run against the current default and the owner's yes.  Unset: the released HC-Q8 read, also on sm_120.
+    // W2 (sm_120): gr_down_q8_q4_kernel + gr_up_q8_tc_q4_fast_kernel<false> (STRATA_HC_Q8_FAST=2) eliminates the
+    // 1,240-1,528 B local-memory spill at T=7,8 in gr_down_q8_fast_kernel (and the 8 B cluster stack spill in =1)
+    // while staying 0-ULP bit-exact to the baseline on sm_120 (verified via gr_parity, T=1..16 cycle, and live
+    // greedy runs on RTX 5090 / RTX 5080 / RTX PRO 6000 across CUDA 12.8 & 13.0). Enabled by default on sm_120
+    // via nv_defaults.cpp (STRATA_HC_Q8_FAST=2); STRATA_HC_Q8_Q4=1 selects only the down kernel.
     return env > 0;
 #endif
 }
@@ -401,26 +403,6 @@ __global__ void __launch_bounds__(THREADS) gr_up_q8_tc_q4_8_kernel(GrMulti m, co
 //   - Does NOT call pdl_trigger() at gr_up entry (avoids premature GDN/QSA stall on T=8).
 // =================================================================================================
 #if !defined(__HIPCC__)
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ >= 900)
-__device__ __forceinline__ void gr_cl_arrive() {
-    asm volatile("barrier.cluster.arrive.release.aligned;\n" ::: "memory");
-}
-__device__ __forceinline__ void gr_cl_wait() {
-    asm volatile("barrier.cluster.wait.acquire.aligned;\n" ::: "memory");
-}
-__device__ __forceinline__ unsigned gr_cl_rank() {
-    unsigned r;
-    asm volatile("mov.u32 %0, %%cluster_ctarank;\n" : "=r"(r));
-    return r;
-}
-template <typename U>
-__device__ __forceinline__ U* gr_cl_map(U* p, unsigned rank) {
-    uint64_t o;
-    asm volatile("mapa.u64 %0, %1, %2;\n" : "=l"(o) : "l"((uint64_t) p), "r"(rank));
-    return reinterpret_cast<U*>(o);
-}
-#endif
-
 static int hc_q8_fast_mode() {
     const char* v = std::getenv("STRATA_HC_Q8_FAST");
     if (v != nullptr && v[0] != '\0') return std::atoi(v);

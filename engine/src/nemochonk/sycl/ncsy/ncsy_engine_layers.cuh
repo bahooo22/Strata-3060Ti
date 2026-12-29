@@ -7,13 +7,56 @@ void Engine::gdp_layer(int lid, int Tn) {
         GEMV_T(pf + "w_gdp_in.weight", xa, proj, Tn);
     } else {
         // Split GGUF GDP input projections: wq(3072), wk(9216), wv(4608), wgate(1536), wdecay(24), wbeta(72) = 18528
-        // Quantize xa ONCE and share across all IQ/R4/SOA projections (eliminates 3x redundant quant launches x 32 layers!)
+        // Quantize xa ONCE and share across all IQ/R4/SOA/Xe2 projections; when gemm2_jobs is enabled, run same-format groups in 1 launch!
         static const char* const kParts[6] = {"wq.weight", "wk.weight", "wv.weight", "wgate.weight", "wdecay.weight", "wbeta.weight"};
         static const int kOffs[6] = {0, 3072, 12288, 16896, 18432, 18456};
         bool quantized = false;
+        bool xe2_q8k = false;
+        bool xe2_q80 = false;
+        const Tensor* pt[6];
+        float* pdst[6];
+        bool done[6] = {false, false, false, false, false, false};
+        for (int p = 0; p < 6; ++p) {
+            pt[p] = &T(pf + kParts[p]);
+            pdst[p] = (Tn == 1) ? (proj + kOffs[p]) : (y1 + static_cast<size_t>(Tn) * static_cast<size_t>(kOffs[p]));
+        }
+        if (xe2.gemm2_jobs_on) {
+            for (int i = 0; i < 6; ++i) {
+                if (done[i] || pt[i]->fwht || !is_xe2_jobs_code(pt[i]->code)) continue;
+                const int code = pt[i]->code;
+                const int K = pt[i]->cols;
+                Xe2State::JobSpec specs[6];
+                int idx_map[6];
+                int nj = 0;
+                for (int j = i; j < 6; ++j) {
+                    if (!done[j] && !pt[j]->fwht && pt[j]->code == code && pt[j]->cols == K) {
+                        specs[nj] = Xe2State::JobSpec{pt[j]->dev, pdst[j], pt[j]->rows};
+                        idx_map[nj] = j;
+                        ++nj;
+                    }
+                }
+                if (nj >= 2) {
+                    if (xe2_uses_q8_0(code)) {
+                        if (!xe2_q80) { xe2.quantize_q80(q, xa, Tn, K); xe2_q80 = true; }
+                    } else {
+                        if (!xe2_q8k) { xe2.quantize_q8k(q, xa, Tn, K); xe2_q8k = true; }
+                    }
+                    if (xe2.gemm2_jobs_prequant(q, qc, code, specs, nj, Tn, K)) {
+                        for (int k = 0; k < nj; ++k) done[idx_map[k]] = true;
+                    }
+                }
+            }
+        }
         auto run_part = [&](int p, float* dst) {
-            const Tensor& t = T(pf + kParts[p]);
-            if (is_r4_soa(t.code) || is_native_soa(t.code)) {
+            const Tensor& t = *pt[p];
+            if (is_xe2_iq(t.code)) {
+                if (xe2_uses_q8_0(t.code)) {
+                    if (!xe2_q80) { xe2.quantize_q80(q, xa, Tn, t.cols); xe2_q80 = true; }
+                } else {
+                    if (!xe2_q8k) { xe2.quantize_q8k(q, xa, Tn, t.cols); xe2_q8k = true; }
+                }
+                xe2.iq_gemm_prequant(q, t.code, t.dev, dst, Tn, t.rows, t.cols);
+            } else if (is_r4_soa(t.code) || is_native_soa(t.code)) {
                 if (Tn == 1) {
                     if (!quantized) {
                         iq_quant_x(q, xa, 1, t.cols, iq_qraw, nullptr, nullptr);
@@ -31,12 +74,10 @@ void Engine::gdp_layer(int lid, int Tn) {
                 mm(t.code, t.dev, t.rows, t.cols, xa, dst, Tn);
             }
         };
-        if (Tn == 1) {
-            for (int p = 0; p < 6; ++p) run_part(p, proj + kOffs[p]);
-        } else {
-            for (int p = 0; p < 6; ++p) run_part(p, y1 + static_cast<size_t>(Tn) * static_cast<size_t>(kOffs[p]));
-            pack_gdp6_f32(q, y1, proj, Tn);
+        for (int p = 0; p < 6; ++p) {
+            if (!done[p]) run_part(p, pdst[p]);
         }
+        if (Tn > 1) pack_gdp6_f32(q, y1, proj, Tn);
     }
     tick("gdp_in", tt); tt = now_s();
     static const int abl = std::getenv("NCSY_ABL") ? std::atoi(std::getenv("NCSY_ABL")) : 0;  // timing experiments only (wrong output)
@@ -68,8 +109,17 @@ void Engine::dsa_layer(int lid, int Tn) {
     double tt = now_s();
     // xa holds the raw normalized input; wq only needs a rotated copy if fwht is set
     bool xa_quantized = false;
+    bool xa_xe2_q8k = false;
+    bool xa_xe2_q80 = false;
     auto run_xa_proj = [&](const Tensor& t, float* dst) {
-        if (!t.fwht && (is_r4_soa(t.code) || is_native_soa(t.code))) {
+        if (!t.fwht && is_xe2_iq(t.code)) {
+            if (xe2_uses_q8_0(t.code)) {
+                if (!xa_xe2_q80) { xe2.quantize_q80(q, xa, Tn, t.cols); xa_xe2_q80 = true; }
+            } else {
+                if (!xa_xe2_q8k) { xe2.quantize_q8k(q, xa, Tn, t.cols); xa_xe2_q8k = true; }
+            }
+            xe2.iq_gemm_prequant(q, t.code, t.dev, dst, Tn, t.rows, t.cols);
+        } else if (!t.fwht && (is_r4_soa(t.code) || is_native_soa(t.code))) {
             if (Tn == 1) {
                 if (!xa_quantized) {
                     iq_quant_x(q, xa, 1, t.cols, iq_qraw, nullptr, nullptr);
@@ -91,20 +141,105 @@ void Engine::dsa_layer(int lid, int Tn) {
             mm(t.code, t.dev, t.rows, t.cols, xa, dst, Tn);
         }
     };
-    run_xa_proj(T(pf + "wq.weight"), qd);
-    uint16_t* Kp = kc[di] + static_cast<size_t>(past) * 256;
-    uint16_t* Vp = vc[di] + static_cast<size_t>(past) * 256;
-    uint16_t* IKp = ikc[di] + static_cast<size_t>(past) * 128;
-    run_xa_proj(T(pf + "wk.weight"), kd_tmp);
-    run_xa_proj(T(pf + "wv.weight"), vd_tmp);
-    run_xa_proj(T(pf + "indexer.wk.weight"), ikr);
+    {
+        const Tensor& t_wq = T(pf + "wq.weight");
+        const Tensor& t_wk = T(pf + "wk.weight");
+        const Tensor& t_wv = T(pf + "wv.weight");
+        const Tensor& t_ik = T(pf + "indexer.wk.weight");
+        const Tensor* dsa_t[4] = {&t_wq, &t_wk, &t_wv, &t_ik};
+        float* dsa_y[4] = {qd, kd_tmp, vd_tmp, ikr};
+        bool dsa_done[4] = {false, false, false, false};
+        if (xe2.gemm2_jobs_on) {
+            for (int i = 0; i < 4; ++i) {
+                if (dsa_done[i] || dsa_t[i]->fwht || !is_xe2_jobs_code(dsa_t[i]->code)) continue;
+                const int code = dsa_t[i]->code;
+                const int K = dsa_t[i]->cols;
+                Xe2State::JobSpec specs[4];
+                int idx_map[4];
+                int nj = 0;
+                for (int j = i; j < 4; ++j) {
+                    if (!dsa_done[j] && !dsa_t[j]->fwht && dsa_t[j]->code == code && dsa_t[j]->cols == K) {
+                        specs[nj] = Xe2State::JobSpec{dsa_t[j]->dev, dsa_y[j], dsa_t[j]->rows};
+                        idx_map[nj] = j;
+                        ++nj;
+                    }
+                }
+                if (nj >= 2) {
+                    if (xe2_uses_q8_0(code)) {
+                        if (!xa_xe2_q80) { xe2.quantize_q80(q, xa, Tn, K); xa_xe2_q80 = true; }
+                    } else {
+                        if (!xa_xe2_q8k) { xe2.quantize_q8k(q, xa, Tn, K); xa_xe2_q8k = true; }
+                    }
+                    if (xe2.gemm2_jobs_prequant(q, qc, code, specs, nj, Tn, K)) {
+                        for (int k = 0; k < nj; ++k) dsa_done[idx_map[k]] = true;
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < 4; ++i) {
+            if (!dsa_done[i]) run_xa_proj(*dsa_t[i], dsa_y[i]);
+        }
+    }
     layernorm_rows(q, ikr, reinterpret_cast<const float*>(T(pf + "indexer.k_norm.weight").dev), reinterpret_cast<const float*>(T(pf + "indexer.k_norm.bias").dev),
                    ik_tmp, Tn, 128, 1e-6f);
-    f32_to_bf16(q, kd_tmp, Kp, static_cast<size_t>(Tn) * 256);
-    f32_to_bf16(q, vd_tmp, Vp, static_cast<size_t>(Tn) * 256);
-    f32_to_bf16(q, ik_tmp, IKp, static_cast<size_t>(Tn) * 128);
+    if (!kv_stream_on) {
+        uint16_t* Kp = kc[di] + static_cast<size_t>(past) * 256;
+        uint16_t* Vp = vc[di] + static_cast<size_t>(past) * 256;
+        uint16_t* IKp = ikc[di] + static_cast<size_t>(past) * 128;
+        f32_to_bf16(q, kd_tmp, Kp, static_cast<size_t>(Tn) * 256);
+        f32_to_bf16(q, vd_tmp, Vp, static_cast<size_t>(Tn) * 256);
+        f32_to_bf16(q, ik_tmp, IKp, static_cast<size_t>(Tn) * 128);
+    } else {
+        const KvStreamLayer& ks = kv_stream[static_cast<size_t>(di)];
+        if (ks.host_cap == 0) {
+            // Lazy mode, context fits 100% inside VRAM hot window (identity-mapped, 0 host RAM, 0 PCIe traffic)
+            f32_to_bf16(q, kd_tmp, ks.d_res_kc + static_cast<size_t>(past) * 256, static_cast<size_t>(Tn) * 256);
+            f32_to_bf16(q, vd_tmp, ks.d_res_vc + static_cast<size_t>(past) * 256, static_cast<size_t>(Tn) * 256);
+            f32_to_bf16(q, ik_tmp, ks.d_res_ikc + static_cast<size_t>(past) * 128, static_cast<size_t>(Tn) * 128);
+        } else if (Tn == 1) {
+            // Decode single token: write BF16 into VRAM hot slot + stream-ordered copy to authoritative pinned host USM
+            const int slot = (past < ks.sink_cells) ? past : (ks.sink_cells + ((past - ks.sink_cells) & ks.recent_mask));
+            uint16_t* dk = ks.d_res_kc + static_cast<size_t>(slot) * 256;
+            uint16_t* dv = ks.d_res_vc + static_cast<size_t>(slot) * 256;
+            uint16_t* di_p = ks.d_res_ikc + static_cast<size_t>(slot) * 128;
+            f32_to_bf16(q, kd_tmp, dk, 256);
+            f32_to_bf16(q, vd_tmp, dv, 256);
+            f32_to_bf16(q, ik_tmp, di_p, 128);
+            q.memcpy(ks.h_kc + static_cast<size_t>(past) * 256, dk, kKvKRowBytes);
+            q.memcpy(ks.h_vc + static_cast<size_t>(past) * 256, dv, kKvVRowBytes);
+            q.memcpy(ks.h_ikc + static_cast<size_t>(past) * 128, di_p, kKvIkRowBytes);
+        } else if (kv_host_dma && kv_stage.valid()) {
+            // Bulk prompt append: convert in VRAM stage + stream-ordered bulk D2H unstage_to_host + D2D hot-window mirror
+            for (int off = 0; off < Tn; off += kv_stage.cap_rows) {
+                const int cnt = std::min(kv_stage.cap_rows, Tn - off);
+                f32_to_bf16(q, kd_tmp + static_cast<size_t>(off) * 256, kv_stage.d_kc, static_cast<size_t>(cnt) * 256);
+                f32_to_bf16(q, vd_tmp + static_cast<size_t>(off) * 256, kv_stage.d_vc, static_cast<size_t>(cnt) * 256);
+                f32_to_bf16(q, ik_tmp + static_cast<size_t>(off) * 128, kv_stage.d_ikc, static_cast<size_t>(cnt) * 128);
+                kv_stage.unstage_to_host(q, ks, past + off, cnt);
+            }
+        } else {
+            f32_to_bf16(q, kd_tmp, ks.h_kc + static_cast<size_t>(past) * 256, static_cast<size_t>(Tn) * 256);
+            f32_to_bf16(q, vd_tmp, ks.h_vc + static_cast<size_t>(past) * 256, static_cast<size_t>(Tn) * 256);
+            f32_to_bf16(q, ik_tmp, ks.h_ikc + static_cast<size_t>(past) * 128, static_cast<size_t>(Tn) * 128);
+            ks.mirror_from_stage(q, ks.h_kc + static_cast<size_t>(past) * 256,
+                                 ks.h_vc + static_cast<size_t>(past) * 256,
+                                 ks.h_ikc + static_cast<size_t>(past) * 128, past, Tn);
+        }
+    }
     tick("dsa_qkv", tt); tt = now_s();
     const int kvlen = past + Tn;
+    const bool use_stream_view = kv_stream_on && (kvlen > kv_stream[static_cast<size_t>(di)].res_cells);
+    const uint16_t* flat_k = kv_stream_on ? kv_stream[static_cast<size_t>(di)].d_res_kc : kc[di];
+    const uint16_t* flat_v = kv_stream_on ? kv_stream[static_cast<size_t>(di)].d_res_vc : vc[di];
+    const uint16_t* flat_ik = kv_stream_on ? kv_stream[static_cast<size_t>(di)].d_res_ikc : ikc[di];
+    KvStreamView k_sv{}, v_sv{}, ik_sv{};
+    if (use_stream_view) {
+        const KvStreamLayer& ks = kv_stream[static_cast<size_t>(di)];
+        const int recent_lo = std::max(ks.sink_cells, kvlen - ks.recent_cells);
+        k_sv = KvStreamView{ks.h_kc, ks.d_res_kc, ks.sink_cells, ks.recent_mask, recent_lo};
+        v_sv = KvStreamView{ks.h_vc, ks.d_res_vc, ks.sink_cells, ks.recent_mask, recent_lo};
+        ik_sv = KvStreamView{ks.h_ikc, ks.d_res_ikc, ks.sink_cells, ks.recent_mask, recent_lo};
+    }
     const int32_t* sel = nullptr;
     if (kvlen > 2048) {
         layernorm_rows(q, xa, reinterpret_cast<const float*>(T(pf + "indexer.q_input_norm.weight").dev), reinterpret_cast<const float*>(T(pf + "indexer.q_input_norm.bias").dev), qin, Tn, D, 1e-6f);
@@ -113,7 +248,11 @@ void Engine::dsa_layer(int lid, int Tn) {
         scale_inplace(q, wi, static_cast<size_t>(Tn) * 4, 0.04419417382415922f);  // 512^-0.5
         for (int t0 = 0; t0 < Tn; t0 += scores_rows) {
             const int tn = std::min(scores_rows, Tn - t0);
-            dsa_scores(q, qi + static_cast<size_t>(t0) * 512, wi + static_cast<size_t>(t0) * 4, ikc[di], scores, static_cast<size_t>(o.max_ctx), tn, past + t0);
+            if (use_stream_view) {
+                dsa_scores_streamed(q, qi + static_cast<size_t>(t0) * 512, wi + static_cast<size_t>(t0) * 4, ik_sv, scores, static_cast<size_t>(o.max_ctx), tn, past + t0);
+            } else {
+                dsa_scores(q, qi + static_cast<size_t>(t0) * 512, wi + static_cast<size_t>(t0) * 4, flat_ik, scores, static_cast<size_t>(o.max_ctx), tn, past + t0);
+            }
             dsa_topk(q, scores, static_cast<size_t>(o.max_ctx), sel_d + static_cast<size_t>(t0) * 2048, tn, past + t0, 2048, &topk_sc);
         }
         sel = sel_d;
@@ -122,13 +261,19 @@ void Engine::dsa_layer(int lid, int Tn) {
     static const int abl2 = std::getenv("NCSY_ABL") ? std::atoi(std::getenv("NCSY_ABL")) : 0;
     static const bool old_dsa = std::getenv("NCSY_OLD_DSA") != nullptr;
     if (Tn == 1 && (abl2 & 64)) {}
-    else if (Tn == 1 && !old_dsa) dsa_attn_decode2(q, qd, kc[di], vc[di], sel, 2048, ato, past, dsc, dpart);
+    else if (use_stream_view) {
+        if (Tn == 1 && !old_dsa) dsa_attn_decode2_streamed(q, qd, k_sv, v_sv, sel, 2048, ato, past, dsc, dpart);
+        else if (Tn >= 2 && Tn <= 8 && !old_dsa) dsa_attn_verify2_streamed(q, qd, k_sv, v_sv, sel, 2048, ato, past, Tn, dsc, dpart);
+        else if (Tn == 1) dsa_attn_decode_streamed(q, qd, k_sv, v_sv, sel, 2048, ato, past, dpart);
+        else dsa_attn_streamed(q, qd, k_sv, v_sv, sel, 2048, ato, Tn, past);
+    }
+    else if (Tn == 1 && !old_dsa) dsa_attn_decode2(q, qd, flat_k, flat_v, sel, 2048, ato, past, dsc, dpart);
     else if (Tn >= 2 && Tn <= 8 && !old_dsa) {
         // Single-launch multi-row bit-exact verify attention (matches T=1 dsa_attn_decode2 bit-for-bit!)
-        dsa_attn_verify2(q, qd, kc[di], vc[di], sel, 2048, ato, past, Tn, dsc, dpart);
+        dsa_attn_verify2(q, qd, flat_k, flat_v, sel, 2048, ato, past, Tn, dsc, dpart);
     }
-    else if (Tn == 1) dsa_attn_decode(q, qd, kc[di], vc[di], sel, 2048, ato, past, dpart);
-    else dsa_attn(q, qd, kc[di], vc[di], sel, 2048, ato, Tn, past);
+    else if (Tn == 1) dsa_attn_decode(q, qd, flat_k, flat_v, sel, 2048, ato, past, dpart);
+    else dsa_attn(q, qd, flat_k, flat_v, sel, 2048, ato, Tn, past);
     tick("dsa_attn", tt); tt = now_s();
     GEMV_T(pf + "wo.weight", ato, um, Tn);
     tick("dsa_wo", tt);
@@ -147,8 +292,7 @@ void Engine::moe_layer_simple(int lid, int Tn) {
     int slot = 0;
     for (size_t i = 0; i < moe_lids.size(); ++i) if (moe_lids[i] == lid) slot = static_cast<int>(i);
     double t0 = now_s();
-    { const Tensor& t = T(pf + "gate.weight"); mm(t.code, t.dev, t.rows, t.cols, xa, glog, Tn); }
-    moe_route(q, glog, reinterpret_cast<const float*>(T(pf + "router_biases").dev), idx_d, wts, Tn, 3.16f);
+    route_moe(pf, xa, Tn);
     { const Tensor& t = T(pf + "routed_expert_down_proj.weight"); mm(t.code, t.dev, t.rows, t.cols, xa, zin, Tn); }
     std::vector<int32_t> idx(static_cast<size_t>(Tn) * 10);
     q.memcpy(idx.data(), idx_d, idx.size() * 4).wait();
@@ -270,7 +414,7 @@ void Engine::launch_pending_promos() {
         for (size_t k = 0; k < nscan; ++k) {
             const size_t si = tail_beg + ((clk + k) % tail_len);
             const VramSlot& s = vec[si];
-            if (s.owner < 0) continue;  // already in-flight
+            if (!s.ptr || s.owner < 0) continue;  // trimmed or already in-flight
             if (s.last_use + 8 >= cache_tick) continue;  // used recently
             if (s.hits > 1) continue;  // actively hit in this session
             const double age = static_cast<double>(cache_tick - s.last_use);
@@ -369,8 +513,7 @@ void Engine::run_block(int bi, int Tn, int) {
         float sa[3];
         for (int s = 0; s < 3; ++s) sa[s] = hc_read(pf + "shortcut_moe_reader.read_logit", s);
         wide_read_rms(q, pre, sa[0], sa[1], sa[2], reinterpret_cast<const float*>(T(pf + "shortcut_moe_pre_norm.weight").dev), xa, Tn, D, 1e-5f);
-        { const Tensor& t = T(pf + "gate.weight"); mm(t.code, t.dev, t.rows, t.cols, xa, glog, Tn); }
-        moe_route(q, glog, reinterpret_cast<const float*>(T(pf + "router_biases").dev), idx_d, wts, Tn, 3.16f);
+        route_moe(pf, xa, Tn);
         { const Tensor& t = T(pf + "routed_expert_down_proj.weight"); mm(t.code, t.dev, t.rows, t.cols, xa, zin, Tn); }
         ev_pf_route = q.memcpy(idx_h, idx_d, static_cast<size_t>(Tn) * 10 * sizeof(int32_t));
         pf_early_active = true;
@@ -553,6 +696,7 @@ bool Engine::prefill_chunk_graphed(const int32_t* ids, int n) {
             sl.end_stm = st_m;
             sl.captured = true;
             past += n;
+            if (kv_stream_on && past > kv_stream_high) kv_stream_high = past;
             return true;
         } catch (const std::exception& ex) {
             std::fprintf(stderr, "[ncsy] trunk graph capture unavailable (%s); falling back to eager\n", ex.what());
@@ -572,11 +716,16 @@ bool Engine::prefill_chunk_graphed(const int32_t* ids, int n) {
     alt = sl.end_alt;
     st_m = sl.end_stm;
     past += n;
+    if (kv_stream_on && past > kv_stream_high) kv_stream_high = past;
     return true;
 }
 
 void Engine::prefill_chunk(const int32_t* ids, int n, bool want_logits, int nlog) {
     complete_active_promos();
+    if (kv_stream_on && past < kv_stream_high) kv_stream_rewind(past);
+    if (!kv_ensure_capacity(past + n)) {
+        throw std::runtime_error("KV capacity growth failed (need " + std::to_string(past + n) + " cells, ctx=" + std::to_string(o.max_ctx) + ")");
+    }
     ++cache_tick;
     cur = st_a;
     alt = st_b;
@@ -596,6 +745,7 @@ void Engine::prefill_chunk(const int32_t* ids, int n, bool want_logits, int nlog
         if (trace) trace_state(*this, lids[bi], n, "block");
     }
     past += n;
+    if (kv_stream_on && past > kv_stream_high) kv_stream_high = past;
     if (n <= 8) launch_pending_promos();  // async PCIe promotions overlap completely with lm_head!
     if (all_cb) {
         // logits of every position of this chunk, 32 rows at a time (golden / KL runs)

@@ -302,6 +302,10 @@ inline void launch_pre75_pipe_batch(int kv_mode, bool fp8, bool pipe_kv, int ski
         launch_pdl(attn_chunk_kernel_pre75_pipe<2, kPre75PipeNc, kPre75PipeDpp, false, false>, grid, dim3(THREADS), 0,
                    st, q, pools, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap,
                    stride, skip_dead);
+    } else if (kv_mode == kKvModeBf16) {
+        launch_pdl(attn_chunk_kernel_pre75_pipe<kKvModeBf16, kPre75PipeNc, kPre75PipeDpp, false, false>, grid, dim3(THREADS), 0,
+                   st, q, pools, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap,
+                   stride, skip_dead);
     } else {
         launch_pdl(attn_chunk_kernel_pre75_pipe<0, kPre75PipeNc, kPre75PipeDpp, false, false>, grid, dim3(THREADS), 0,
                    st, q, pools, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l, n_chunks, cap,
@@ -332,6 +336,10 @@ inline void launch_pre75_pipe_slots(int kv_mode, bool use64, bool fp8, bool pipe
                        part_l, n_chunks, cap, stride, skip_dead);
         } else if (kv_mode == 2) {
             launch_pdl(attn_chunk_slots64_pre75_pipe_kernel<2, kPre75PipeNc, kPre75PipeDpp, false>, grid,
+                       dim3(THREADS), 0, st, q, compact, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m,
+                       part_l, n_chunks, cap, stride, skip_dead);
+        } else if (kv_mode == kKvModeBf16) {
+            launch_pdl(attn_chunk_slots64_pre75_pipe_kernel<kKvModeBf16, kPre75PipeNc, kPre75PipeDpp, false>, grid,
                        dim3(THREADS), 0, st, q, compact, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m,
                        part_l, n_chunks, cap, stride, skip_dead);
         } else {
@@ -366,6 +374,10 @@ inline void launch_pre75_pipe_slots(int kv_mode, bool use64, bool fp8, bool pipe
                    n_chunks, cap, stride, skip_dead);
     } else if (kv_mode == 2) {
         launch_pdl(attn_chunk_slots_pre75_pipe_kernel<2, kPre75PipeNc, kPre75PipeDpp, false, false>, grid,
+                   dim3(THREADS), 0, st, q, legacy, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
+                   n_chunks, cap, stride, skip_dead);
+    } else if (kv_mode == kKvModeBf16) {
+        launch_pdl(attn_chunk_slots_pre75_pipe_kernel<kKvModeBf16, kPre75PipeNc, kPre75PipeDpp, false, false>, grid,
                    dim3(THREADS), 0, st, q, legacy, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
                    n_chunks, cap, stride, skip_dead);
     } else {
@@ -406,6 +418,10 @@ inline void launch_pre75_pipe_rows(int kv_mode, bool fp8, bool pipe_kv, int skip
                    n_chunks, cap, stride, skip_dead);
     } else if (kv_mode == 2) {
         launch_pdl(attn_chunk_rows_pre75_pipe_kernel<2, kPre75PipeNc, kPre75PipeDpp, false, false>, grid,
+                   dim3(THREADS), 0, st, q, rows, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
+                   n_chunks, cap, stride, skip_dead);
+    } else if (kv_mode == kKvModeBf16) {
+        launch_pdl(attn_chunk_rows_pre75_pipe_kernel<kKvModeBf16, kPre75PipeNc, kPre75PipeDpp, false, false>, grid,
                    dim3(THREADS), 0, st, q, rows, ids, steps, n_kv_heads, page_size, scale, part_acc, part_m, part_l,
                    n_chunks, cap, stride, skip_dead);
     } else {
@@ -590,6 +606,7 @@ int attn_kv_mode(const QsaAttnPools& p) {
 // sit in k8v4 pools; were they ever to, the K side would be misread, so that stops instead.
 int attn_kernel_mode(const QsaAttnPools& p) {
     const int m = attn_kv_mode(p);
+    if (m == 0 && p.storage == memory::KvFormat::Bf16) return kKvModeBf16;
 #if defined(STRATA_KV_FP8)
     if (qsa_pools_fp8(p)) {
         if (m == 1) return kKvModeFp8;
@@ -911,7 +928,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     // S25: STRATA_ATTN_LANECELL=1 - the score phase one cell per thread (bit-identical scores, no shuffle reductions)
     // (not for fp8 pools: attn_chunk_kernel<kKvModeFp8, true> spills on gfx1100 - 256 VGPRs, 2.7 KB scratch per lane - where
     // the warp-scored kernel takes 39 VGPRs; the lane-cell scores are the warp kernel's bit for bit, so the output is the same)
-    const bool lane_cell = kernel < 0 && lane_cell_attn() && kv_mode != kKvModeFp8;
+    const bool lane_cell = kernel < 0 && lane_cell_attn() && kv_mode != kKvModeFp8 && kv_mode != kKvModeBf16;
 #if defined(STRATA_HIP_GFX906)
     static const bool query_swizzle = [] {
         const char* v = std::getenv("STRATA_GFX906_ATTN_QUERY_SWIZZLE"); return v && v[0] == '1';
@@ -973,7 +990,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     } else
 #endif
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
-    if (kernel < 0 && !lane_cell && kv_mode != kKvModeFp8 && strata::core::r9700_q4_attn_wmma()) {
+    if (kernel < 0 && !lane_cell && kv_mode != kKvModeFp8 && kv_mode != kKvModeBf16 && strata::core::r9700_q4_attn_wmma()) {
         if (kv_mode == 3)
             launch_pdl(attn_chunk_wmma_r97_kernel<3>, grid, dim3(128), 0, st, q, pools, ids, steps, (int) s.n_head_kv,
                        (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
@@ -998,7 +1015,7 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     else
 #endif
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && defined(STRATA_ATTN_PRE75_BUILT)
-    if (kernel < 0 && pre && n_q >= 2 && kv_mode != kKvModeFp8 && strata::core::r9700_q4_active()) {
+    if (kernel < 0 && pre && n_q >= 2 && kv_mode != kKvModeFp8 && kv_mode != kKvModeBf16 && strata::core::r9700_q4_active()) {
         const dim3 grid_sw((unsigned) n_q, (unsigned) s.n_head_kv, (unsigned) n_chunks);
         if (kv_mode == 3)
             launch_pdl(attn_chunk_kernel_pre75<3, 8, true, true>, grid_sw, dim3(THREADS), 0, st, q, pools, ids, steps,
@@ -1044,6 +1061,9 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
         launch_pdl(STRATA_ATTN_CHUNK_SEL(kKvModeFp8, pre), grid, dim3(THREADS), 0, st, q, pools, ids, steps,
                    (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
 #endif
+    else if (kv_mode == kKvModeBf16)
+        launch_pdl(STRATA_ATTN_CHUNK_SEL(kKvModeBf16, pre), grid, dim3(THREADS), 0, st, q, pools, ids, steps,
+                   (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
     else
         launch_pdl(STRATA_ATTN_CHUNK_SEL(0, pre), grid, dim3(THREADS), 0, st, q, pools, ids, steps, (int) s.n_head_kv,
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);

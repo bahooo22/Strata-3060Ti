@@ -84,6 +84,7 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
 #if defined(STRATA_KV_FP8)
         else if (kv_mode == kKvModeFp8) STRATA_ATTN_ROWS_PRE75(kKvModeFp8);
 #endif
+        else if (kv_mode == kKvModeBf16) STRATA_ATTN_ROWS_PRE75(kKvModeBf16);
         else STRATA_ATTN_ROWS_PRE75(0);
 #undef STRATA_ATTN_ROWS_PRE75
         }
@@ -98,6 +99,7 @@ void qsa_decode_attn_batch_rows(const float* q, const QsaAttnPoolsRows& rows, co
 #if defined(STRATA_KV_FP8)
         else if (kv_mode == kKvModeFp8) STRATA_ATTN_ROWS(kKvModeFp8);
 #endif
+        else if (kv_mode == kKvModeBf16) STRATA_ATTN_ROWS(kKvModeBf16);
         else STRATA_ATTN_ROWS(0);
 #undef STRATA_ATTN_ROWS
     }
@@ -182,6 +184,9 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
         launch_pdl(STRATA_ATTN_CHUNK(kKvModeFp8), grid, dim3(THREADS), 0, st, q, pools, ids, step, (int) s.n_head_kv,
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0);
 #endif
+    else if (kmode == kKvModeBf16)
+        launch_pdl(STRATA_ATTN_CHUNK(kKvModeBf16), grid, dim3(THREADS), 0, st, q, pools, ids, step, (int) s.n_head_kv,
+                   (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0);
     else
         launch_pdl(STRATA_ATTN_CHUNK(0), grid, dim3(THREADS), 0, st, q, pools, ids, step, (int) s.n_head_kv,
                    (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, 0, 0);

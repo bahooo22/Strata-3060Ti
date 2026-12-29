@@ -79,6 +79,10 @@ bool qsa_decode_attn_verify_shared(const float* q, const QsaAttnPools& pools, co
                    d_shared_n, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks,
                    (int) n_q, stride);
 #endif
+    else if (kmode == kKvModeBf16)
+        launch_pdl(attn_verify_shared_chunk_kernel<kKvModeBf16>, grid, dim3(THREADS), 0, st, q, pools, shared_ids,
+                   d_shared_n, steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks,
+                   (int) n_q, stride);
     else
         launch_pdl(attn_verify_shared_chunk_kernel<0>, grid, dim3(THREADS), 0, st, q, pools, shared_ids, d_shared_n,
                    steps, (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) n_q,

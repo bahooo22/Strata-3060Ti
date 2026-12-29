@@ -156,7 +156,9 @@ bool fast_ok(const MlaLatentArgs& a, int64_t lat_stride, int64_t pe_stride) {
     const size_t es = a.type == MlaCacheType::kF32 ? 4 : a.type == MlaCacheType::kF16 ? 2 : 1;
     if (!aligned16(a.lat) || (static_cast<size_t>(lat_stride) * es) & 15) return false;
     if (a.pe && (!aligned16(a.pe) || (static_cast<size_t>(pe_stride) * (a.type == MlaCacheType::kF32 ? 4 : 2)) & 15)) return false;
-    if (a.type == MlaCacheType::kQ8_0 && (!a.pe || !a.lat_scales)) return false;
+    const bool is_quant = a.type == MlaCacheType::kQ8_0 || a.type == MlaCacheType::kQ5_0 ||
+                          a.type == MlaCacheType::kQ4_0 || a.type == MlaCacheType::kNvfp4;
+    if (is_quant && (!a.pe || !a.lat_scales)) return false;
     // the fused row of an interleaved cache has P values right after R: 16 B alignment of that row start is covered by lat_stride % 16 B
     return true;
 }
@@ -174,7 +176,9 @@ Resolved resolve_strides(const MlaLatentArgs& a) {
 cudaError_t validate(const MlaLatentArgs& a) {
     if (a.n_head <= 0 || a.n_tok <= 0 || a.R <= 0 || a.P < 0 || a.R % 4 || a.R > 1024) return cudaErrorInvalidValue;
     if (!a.q_abs || !a.q_rope || !a.lat) return cudaErrorInvalidValue;
-    if (a.type == MlaCacheType::kQ8_0 && (!a.pe || !a.lat_scales || a.R % 32)) return cudaErrorInvalidValue;
+    const bool is_quant = a.type == MlaCacheType::kQ8_0 || a.type == MlaCacheType::kQ5_0 ||
+                          a.type == MlaCacheType::kQ4_0 || a.type == MlaCacheType::kNvfp4;
+    if (is_quant && (!a.pe || !a.lat_scales || a.R % 32)) return cudaErrorInvalidValue;
     if (a.type == MlaCacheType::kF16x2) {   // the WMMA kernel: AMD only, R = 512, P = 64, interleaved k_pe, dense visibility, 16 B aligned rows
 #if !defined(STRATA_USE_HIP)
         return cudaErrorInvalidValue;
@@ -299,15 +303,18 @@ template <int RM, int SR>
 cudaError_t launch_fast(const DevArgs& d, MlaCacheType type, dim3 grid, cudaStream_t st, bool pdl) {
     const size_t sm = fast_smem_bytes(RM);
     switch (type) {
-        case MlaCacheType::kF32: set_smem(mla_fast_kernel<RM, SR, 0>, sm); return launch_k(mla_fast_kernel<RM, SR, 0>, grid, dim3(kThreads), sm, st, pdl, d);
-        case MlaCacheType::kF16: set_smem(mla_fast_kernel<RM, SR, 1>, sm); return launch_k(mla_fast_kernel<RM, SR, 1>, grid, dim3(kThreads), sm, st, pdl, d);
-        default: set_smem(mla_fast_kernel<RM, SR, 2>, sm); return launch_k(mla_fast_kernel<RM, SR, 2>, grid, dim3(kThreads), sm, st, pdl, d);
+        case MlaCacheType::kF32:   set_smem(mla_fast_kernel<RM, SR, 0>, sm); return launch_k(mla_fast_kernel<RM, SR, 0>, grid, dim3(kThreads), sm, st, pdl, d);
+        case MlaCacheType::kF16:   set_smem(mla_fast_kernel<RM, SR, 1>, sm); return launch_k(mla_fast_kernel<RM, SR, 1>, grid, dim3(kThreads), sm, st, pdl, d);
+        case MlaCacheType::kQ5_0:  set_smem(mla_fast_kernel<RM, SR, 4>, sm); return launch_k(mla_fast_kernel<RM, SR, 4>, grid, dim3(kThreads), sm, st, pdl, d);
+        case MlaCacheType::kQ4_0:  set_smem(mla_fast_kernel<RM, SR, 5>, sm); return launch_k(mla_fast_kernel<RM, SR, 5>, grid, dim3(kThreads), sm, st, pdl, d);
+        case MlaCacheType::kNvfp4: set_smem(mla_fast_kernel<RM, SR, 6>, sm); return launch_k(mla_fast_kernel<RM, SR, 6>, grid, dim3(kThreads), sm, st, pdl, d);
+        default:                   set_smem(mla_fast_kernel<RM, SR, 2>, sm); return launch_k(mla_fast_kernel<RM, SR, 2>, grid, dim3(kThreads), sm, st, pdl, d);
     }
 }
 
 template <int CT, bool SPLIT, int MT>
 cudaError_t launch_tc_t(const DevArgs& d, dim3 grid, cudaStream_t st, bool pdl) {
-    const size_t sm = tc_smem_bytes(CT == 1 || (CT == 2 && !SPLIT), MT, SPLIT);
+    const size_t sm = tc_smem_bytes(CT == 1 || ((CT == 2 || CT == 4 || CT == 5 || CT == 6) && !SPLIT), MT, SPLIT);
     set_smem(mla_tc_kernel<CT, SPLIT, MT>, sm);
     return launch_k(mla_tc_kernel<CT, SPLIT, MT>, grid, dim3(kThreads), sm, st, pdl, d);
 }
@@ -315,9 +322,12 @@ cudaError_t launch_tc_t(const DevArgs& d, dim3 grid, cudaStream_t st, bool pdl) 
 // mt32: 32 heads a block (single-plane mode only)
 cudaError_t launch_tc(const DevArgs& d, MlaCacheType type, bool split, bool mt32, dim3 grid, cudaStream_t st, bool pdl) {
     switch (type) {
-        case MlaCacheType::kF32: return split ? (mt32 ? launch_tc_t<0, true, 2>(d, grid, st, pdl) : launch_tc_t<0, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<0, false, 2>(d, grid, st, pdl) : launch_tc_t<0, false, 1>(d, grid, st, pdl);
-        case MlaCacheType::kF16: return split ? (mt32 ? launch_tc_t<1, true, 2>(d, grid, st, pdl) : launch_tc_t<1, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<1, false, 2>(d, grid, st, pdl) : launch_tc_t<1, false, 1>(d, grid, st, pdl);
-        default: return split ? (mt32 ? launch_tc_t<2, true, 2>(d, grid, st, pdl) : launch_tc_t<2, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<2, false, 2>(d, grid, st, pdl) : launch_tc_t<2, false, 1>(d, grid, st, pdl);
+        case MlaCacheType::kF32:   return split ? (mt32 ? launch_tc_t<0, true, 2>(d, grid, st, pdl) : launch_tc_t<0, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<0, false, 2>(d, grid, st, pdl) : launch_tc_t<0, false, 1>(d, grid, st, pdl);
+        case MlaCacheType::kF16:   return split ? (mt32 ? launch_tc_t<1, true, 2>(d, grid, st, pdl) : launch_tc_t<1, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<1, false, 2>(d, grid, st, pdl) : launch_tc_t<1, false, 1>(d, grid, st, pdl);
+        case MlaCacheType::kQ5_0:  return split ? (mt32 ? launch_tc_t<4, true, 2>(d, grid, st, pdl) : launch_tc_t<4, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<4, false, 2>(d, grid, st, pdl) : launch_tc_t<4, false, 1>(d, grid, st, pdl);
+        case MlaCacheType::kQ4_0:  return split ? (mt32 ? launch_tc_t<5, true, 2>(d, grid, st, pdl) : launch_tc_t<5, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<5, false, 2>(d, grid, st, pdl) : launch_tc_t<5, false, 1>(d, grid, st, pdl);
+        case MlaCacheType::kNvfp4: return split ? (mt32 ? launch_tc_t<6, true, 2>(d, grid, st, pdl) : launch_tc_t<6, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<6, false, 2>(d, grid, st, pdl) : launch_tc_t<6, false, 1>(d, grid, st, pdl);
+        default:                   return split ? (mt32 ? launch_tc_t<2, true, 2>(d, grid, st, pdl) : launch_tc_t<2, true, 1>(d, grid, st, pdl)) : mt32 ? launch_tc_t<2, false, 2>(d, grid, st, pdl) : launch_tc_t<2, false, 1>(d, grid, st, pdl);
     }
 }
 
@@ -384,22 +394,40 @@ cudaError_t launch_merge(const MlaLatentArgs& a, const Chosen& c, float* part, f
 
 // Sets the dynamic shared-memory attributes of the kernels a call will use, so that a launch inside a captured graph configures nothing.
 template <int CT, bool SPLIT, int MT>
-void prep_tc() { set_smem(mla_tc_kernel<CT, SPLIT, MT>, tc_smem_bytes(CT == 1 || (CT == 2 && !SPLIT), MT, SPLIT)); }
+void prep_tc() { set_smem(mla_tc_kernel<CT, SPLIT, MT>, tc_smem_bytes(CT == 1 || ((CT == 2 || CT == 4 || CT == 5 || CT == 6) && !SPLIT), MT, SPLIT)); }
 
 void prepare_kernels(const Chosen& c, const MlaLatentArgs& a) {
     const int ct = static_cast<int>(a.type);
     if (c.variant == kVarTcSplit) {
-        if (c.rm == 32) { if (ct == 0) prep_tc<0, true, 2>(); else if (ct == 1) prep_tc<1, true, 2>(); else prep_tc<2, true, 2>(); }
-        else { if (ct == 0) prep_tc<0, true, 1>(); else if (ct == 1) prep_tc<1, true, 1>(); else prep_tc<2, true, 1>(); }
+        if (c.rm == 32) {
+            if (ct == 0) prep_tc<0, true, 2>(); else if (ct == 1) prep_tc<1, true, 2>();
+            else if (ct == 4) prep_tc<4, true, 2>(); else if (ct == 5) prep_tc<5, true, 2>(); else if (ct == 6) prep_tc<6, true, 2>();
+            else prep_tc<2, true, 2>();
+        } else {
+            if (ct == 0) prep_tc<0, true, 1>(); else if (ct == 1) prep_tc<1, true, 1>();
+            else if (ct == 4) prep_tc<4, true, 1>(); else if (ct == 5) prep_tc<5, true, 1>(); else if (ct == 6) prep_tc<6, true, 1>();
+            else prep_tc<2, true, 1>();
+        }
     }
     if (c.variant == kVarTcFast) {
-        if (c.rm == 32) { if (ct == 0) prep_tc<0, false, 2>(); else if (ct == 1) prep_tc<1, false, 2>(); else prep_tc<2, false, 2>(); }
-        else { if (ct == 0) prep_tc<0, false, 1>(); else if (ct == 1) prep_tc<1, false, 1>(); else prep_tc<2, false, 1>(); }
+        if (c.rm == 32) {
+            if (ct == 0) prep_tc<0, false, 2>(); else if (ct == 1) prep_tc<1, false, 2>();
+            else if (ct == 4) prep_tc<4, false, 2>(); else if (ct == 5) prep_tc<5, false, 2>(); else if (ct == 6) prep_tc<6, false, 2>();
+            else prep_tc<2, false, 2>();
+        } else {
+            if (ct == 0) prep_tc<0, false, 1>(); else if (ct == 1) prep_tc<1, false, 1>();
+            else if (ct == 4) prep_tc<4, false, 1>(); else if (ct == 5) prep_tc<5, false, 1>(); else if (ct == 6) prep_tc<6, false, 1>();
+            else prep_tc<2, false, 1>();
+        }
     }
     if (c.variant == kVarFast16) {
-        if (ct == 0) set_smem(mla_fast_kernel<16, 8, 0>, fast_smem_bytes(16)); else if (ct == 1) set_smem(mla_fast_kernel<16, 8, 1>, fast_smem_bytes(16)); else set_smem(mla_fast_kernel<16, 8, 2>, fast_smem_bytes(16));
+        if (ct == 0) set_smem(mla_fast_kernel<16, 8, 0>, fast_smem_bytes(16)); else if (ct == 1) set_smem(mla_fast_kernel<16, 8, 1>, fast_smem_bytes(16));
+        else if (ct == 4) set_smem(mla_fast_kernel<16, 8, 4>, fast_smem_bytes(16)); else if (ct == 5) set_smem(mla_fast_kernel<16, 8, 5>, fast_smem_bytes(16)); else if (ct == 6) set_smem(mla_fast_kernel<16, 8, 6>, fast_smem_bytes(16));
+        else set_smem(mla_fast_kernel<16, 8, 2>, fast_smem_bytes(16));
     } else if (c.variant == kVarFast8) {
-        if (ct == 0) set_smem(mla_fast_kernel<8, 4, 0>, fast_smem_bytes(8)); else if (ct == 1) set_smem(mla_fast_kernel<8, 4, 1>, fast_smem_bytes(8)); else set_smem(mla_fast_kernel<8, 4, 2>, fast_smem_bytes(8));
+        if (ct == 0) set_smem(mla_fast_kernel<8, 4, 0>, fast_smem_bytes(8)); else if (ct == 1) set_smem(mla_fast_kernel<8, 4, 1>, fast_smem_bytes(8));
+        else if (ct == 4) set_smem(mla_fast_kernel<8, 4, 4>, fast_smem_bytes(8)); else if (ct == 5) set_smem(mla_fast_kernel<8, 4, 5>, fast_smem_bytes(8)); else if (ct == 6) set_smem(mla_fast_kernel<8, 4, 6>, fast_smem_bytes(8));
+        else set_smem(mla_fast_kernel<8, 4, 2>, fast_smem_bytes(8));
     }
 }
 

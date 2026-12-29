@@ -414,15 +414,35 @@ void set_gguf_iq_experts(bool on) { g_gguf_iq_experts = on ? 1 : 0; }
 #if defined(STRATA_USE_HIP)
 #include "ncx_hip_iq_repack.cuh"
 #include "ncx_hip_iq.cuh"
+void launch_decode_iq_h(int code, const uint8_t* src, int rows, int cols, __half* out, cudaStream_t st) {
+    const int n_sb = (int)(((size_t)rows * (size_t)cols) >> 8);
+    if (hipiq::launch_decode_iq_h_hip(code, src, n_sb, out, st)) return;
+    k_decode_iq_mat<__half><<<(n_sb + 7) / 8, 256, 0, st>>>(code, src, n_sb, out);
+}
+void launch_decode_iq_to_q8_64(int code, const uint8_t* src, int rows, int cols, int8_t* wq, float* wsc, cudaStream_t st) {
+    const int n_sb = (int)(((size_t)rows * (size_t)cols) >> 8);
+    if (hipiq::launch_decode_iq_to_q8_64_hip(code, src, n_sb, wq, wsc, st)) return;
+    k_decode_iq_to_q8_64<<<(n_sb + 7) / 8, 256, 0, st>>>(code, src, n_sb, wq, wsc);
+}
 void set_iq_dedup(bool) {}
-void set_gguf_iq_layer_codes(int c1, int c2) { hipiq::set_layer_codes(c1, c2); }
+void prealloc_verify_scratch() { (void)hipdedup::ensure_scratch(); }
+void set_gguf_iq_layer_codes(int c1, int c2, const uint8_t* const* colw2_ptrs) { hipiq::set_layer_codes(c1, c2, colw2_ptrs); }
 int hip_r4_code_for_iq(int code) { return hipiq::r4_code_for_iq(code); }
 int launch_repack_iq_to_r4_hip(int src_code, const uint8_t* src, uint8_t* dst, int64_t total_blocks, cudaStream_t st) {
     return hipiq::launch_repack_iq_to_r4(src_code, src, dst, total_blocks, st);
 }
+size_t hip_colw2_expert_bytes(int code) { return hipiq::colw2::expert_bytes(code); }
+bool launch_repack_iq_to_colw2_hip(int code, const uint8_t* src, uint8_t* dst, cudaStream_t st) {
+    return hipiq::colw2::launch_repack(code, src, dst, st);
+}
+bool launch_colw2_hip(int code, const ExpDesc* tab, const uint8_t* const* colw2_ptrs,
+                      const int* d_ids, const int* d_pairs, int np, const float* hbuf, float* y, cudaStream_t st) {
+    return hipiq::colw2::launch_w2(code, tab, colw2_ptrs, d_ids, d_pairs, np, hbuf, y, st);
+}
 #else
 #include "ncx_iq_experts.cuh"
 void set_iq_dedup(bool on) { iqexp::g_iq_dedup_default = on ? 1 : 0; }
+void prealloc_verify_scratch() { (void)iqexp::ensure_vbuf(); }
 #endif
 
 // Dedicated cleanroom GSQ-RCO IQ* / Q4_K / Q8_0 FP32 fallback (used only when sc.aq == nullptr or NCX_IQ_FP32=1)

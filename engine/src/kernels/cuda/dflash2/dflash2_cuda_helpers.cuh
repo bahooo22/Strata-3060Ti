@@ -85,6 +85,8 @@ bool df2_kv_fuse_opt_on() {
     static const bool on = [] {
         const char* e = std::getenv("STRATA_DF2_KV_FUSE");
         if (e != nullptr && e[0] != '\0') return e[0] == '1';
+        const char* wc = std::getenv("STRATA_DF2_WIDE_COMMIT_GRAPH");
+        if (wc != nullptr && wc[0] == '1' && wc[1] == '\0') return true;
         return strata::core::kqp_cuda_active();
     }();
     return on;

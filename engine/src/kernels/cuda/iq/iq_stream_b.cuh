@@ -25,6 +25,14 @@ __global__ void __launch_bounds__(256) s27_gu_kernel(const unsigned long long* _
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
     const int row0 = blockIdx.x * GU_ROWS * RPW + warp;
     const bool live = row0 + GU_ROWS * (RPW - 1) < 2 * L.n_ff;
+    if (blob == nullptr) {
+        const int e0 = grp_start[g], e1 = grp_start[g + 1];
+        if (e0 < e1) {
+            iq_record_null_expert();
+            iq_zero_gu_rows(gate, up, (int) L.n_ff, (int) blockIdx.x * GU_ROWS * RPW, GU_ROWS * RPW, e0, e1, threadIdx.x, 256);
+        }
+        return;
+    }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const uint8_t* wr[RPW];
     int rr[RPW];
@@ -116,6 +124,14 @@ __global__ void __launch_bounds__(256) s27_down_kernel(const unsigned long long*
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
     const int r0 = blockIdx.x * 8 * RPW + warp;
     const bool live = r0 + 8 * (RPW - 1) < L.n_embd;
+    if (blob == nullptr) {
+        const int e0 = grp_start[g], e1 = grp_start[g + 1];
+        if (e0 < e1) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, (int) blockIdx.x * 8 * RPW, 8 * RPW, e0, e1, threadIdx.x, 256);
+        }
+        return;
+    }
     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
     const uint8_t* wr[RPW];
 #pragma unroll

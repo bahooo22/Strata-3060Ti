@@ -216,6 +216,12 @@ __global__ void __launch_bounds__(256, 4) native_down_ws_kernel(const unsigned l
             e0 = grp_start[g];
             e1 = grp_start[g + 1];
         }
+        if (e0 >= e1) continue;
+        if (gpu == 0ull) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, r0, nrow, e0, e1, tid, 256);
+            continue;
+        }
         const uint8_t* gp = (const uint8_t*) gpu + L.down_off + (size_t) r0 * DROW;
         const float sd = L.tail_off ? ((const float*) (gpu + L.tail_off))[2] : 1.0f;
         int dst[NCMAX];

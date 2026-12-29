@@ -649,7 +649,7 @@ static bool test_iq1s_codec_parity() {
     ok &= ncx::is_gguf_iq_code(ncx::DC_IQ1_S);
     ok &= (ncx::iq_sb_bytes(ncx::DC_IQ1_S) == 50);
     ok &= (ncx::iq_sb_bytes(ncx::DC_R4_IQ1_32) == 144);
-#if !defined(__CUDACC__) && !defined(STRATA_USE_HIP)
+#if !defined(__CUDACC__) && !defined(__HIP__)
     std::mt19937 rng(0x191919u);
     std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
     double max_err = 0.0;
@@ -755,6 +755,7 @@ int main(int argc,char** argv) {
     ok &= test_random_default_seed();
     ok &= test_ncx_tmax_clamp_11238();
     ok &= test_iq1s_codec_parity();
+    ok &= test_gdp_recurrence_block_11642();
     std::printf("ALL UNIT TESTS: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

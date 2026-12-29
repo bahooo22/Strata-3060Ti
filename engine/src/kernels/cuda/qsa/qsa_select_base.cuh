@@ -9,6 +9,58 @@ static_assert(IDX_DIM == strata::core::kCompiledGeometry.idx_key_dim && IDX_HEAD
 constexpr int SCORE_WARPS = 8;
 constexpr int TOPK_T = 256;
 
+// Cached opt-in 0-ULP bit-exact switches (default 0; -1 override = use cached env var).
+std::atomic<int> g_tp_f16_mode_override{-1};
+std::atomic<int> g_tp_fp32_norm_override{-1};
+std::atomic<int> g_tp_tie_fast_override{-1};
+std::atomic<int> g_tp_f16_fast_override{-1};
+std::atomic<int> g_tp_f16_singlepass_override{-1};
+
+inline bool tp_f16_singlepass_raw() {
+    const int ov = g_tp_f16_singlepass_override.load(std::memory_order_relaxed);
+    if (ov >= 0) return ov != 0;
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SELECT_F16_SINGLEPASS");
+        return v != nullptr && v[0] == '1' && v[1] == '\0';
+    }();
+    return on;
+}
+
+inline uint64_t sp_packed_bytes(int64_t max_blocks) {
+    const uint64_t tiles32 = max_blocks > 0 ? (uint64_t) ((max_blocks + 31) / 32) : 0u;
+    return tiles32 > 0 ? tiles32 * 8192u : 256u;
+}
+
+inline bool tp_tie_fast_on() {
+    const int ov = g_tp_tie_fast_override.load(std::memory_order_relaxed);
+    if (ov >= 0) return ov != 0;
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SELECT_TIE_FAST");
+        return v != nullptr && v[0] == '1' && v[1] == '\0';
+    }();
+    return on;
+}
+
+inline bool tp_f16_fp32_norm_on() {
+    const int ov = g_tp_fp32_norm_override.load(std::memory_order_relaxed);
+    if (ov >= 0) return ov != 0;
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SELECT_F16_FP32_NORM");
+        return v != nullptr && v[0] == '1' && v[1] == '\0';
+    }();
+    return on;
+}
+
+inline bool tp_f16_fast_on() {
+    const int ov = g_tp_f16_fast_override.load(std::memory_order_relaxed);
+    if (ov >= 0) return ov != 0;
+    static const bool on = [] {
+        const char* v = std::getenv("STRATA_SELECT_F16_FAST");
+        return v != nullptr && v[0] == '1' && v[1] == '\0';
+    }();
+    return on;
+}
+
 __device__ __forceinline__ uint32_t order_key(float s) {
     const float v = s + 0.0f;
     if (!(v == v)) return 0u;

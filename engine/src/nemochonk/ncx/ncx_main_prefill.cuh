@@ -13,6 +13,12 @@
                  100.0 * (double)(hot_end - start) / (double)std::max<size_t>(1, hot_span), n_stg, 1e3 * (now_s() - t0));
     std::fprintf(stderr, "[pp-pool] + %d staging slots (%.2f GiB), scratch region now %d slots (%d/half)\n",
                  std::max(0, stage_n), (double)extra / 1073741824.0, tier.nscratch, pf_half);
+    if (pp_kv_mirror_cells > 0 || pp_kv_ik_cells > 0) {
+        std::fprintf(stderr, "[pp-pool] + 1-layer streamed-KV VRAM mirror (%s, %d cells, %.1f MiB)\n",
+                     pp_kv_mirror_cells > 0 ? "K+V+idx" : "idx-only",
+                     pp_kv_mirror_cells > 0 ? pp_kv_mirror_cells : pp_kv_ik_cells,
+                     kv_mir_need / 1048576.0);
+    }
     return T;
 }
 
@@ -29,6 +35,17 @@ void Engine::pp_end() {
     d_arena = nullptr;
     d_pp_res_tab = nullptr;
     d_pp_stg_tabs = nullptr;
+    d_pp_r4_stg = nullptr;
+    d_pp_r4_tabs = nullptr;
+    pp_r4_cap_slots = 0;
+    d_pp_kv_k = nullptr;
+    d_pp_kv_v = nullptr;
+    d_pp_kv_ik = nullptr;
+    pp_kv_mirror_cells = 0;
+    pp_kv_ik_cells = 0;
+    dsa_mir_kc = nullptr;
+    dsa_mir_vc = nullptr;
+    dsa_mir_ikc = nullptr;
     d_lm_streams = nullptr;
     d_lm_latent = nullptr;
     d_lm_zacc = nullptr;
@@ -84,6 +101,7 @@ void Engine::pp_end() {
                  pf_gib, pf_s, pf_s > 0 ? pf_gib / pf_s : 0.0, pf_s > 0 ? pf_gib * 1.073741824 / pf_s : 0.0, (long)tier.misses - pp_miss0);
     pp_ev.clear();
     vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
+    if (sm120_overlap_on) sm120_overlap_dirty = true;
 }
 
 bool Engine::ensure_stage() {
@@ -239,6 +257,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
     if (kv_elastic) {
         if (!ensure_kv_for(pos + M_tot)) { std::fprintf(stderr, "elastic KV: out of memory growing to %d tokens\n", pos + M_tot); std::exit(5); }
     }
+    if (kv_stream_on) ensure_kv_host_for(pos + M_tot);
     kv_ensure(pos + M_tot);
 
     // Map chunk index -> ckpt_blobs index for borders that request GDP checkpoint capture inside the layer loop.
@@ -298,6 +317,45 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
         CK(cudaMemcpyAsync(b + (size_t)(DQ + DK) * 6, l.gdp.v_conv, (size_t)DV * 6, cudaMemcpyDeviceToHost, st));
         CK(cudaMemcpyAsync(b + (size_t)(DQ + DK + DV) * 6, l.gdp.ssm, (size_t)GDP_HEADS * GDP_V * GDP_QK * 4, cudaMemcpyDeviceToHost, st));
     };
+    auto begin_dsa_mirror = [&](Layer& ly) -> bool {
+        dsa_mir_kc = nullptr;
+        dsa_mir_vc = nullptr;
+        dsa_mir_ikc = nullptr;
+        if (ly.mixer != 2 || !kv_stream_on || !ly.dsa.kv_stream.h_kc) return false;
+        const int end_cells = pos + M_tot;
+        if (!ly.dsa.kv_stream.hot_cache_engaged && end_cells <= ly.dsa.kv_stream.res_cells) return false;
+        const bool use_kv = (d_pp_kv_k != nullptr && d_pp_kv_v != nullptr && end_cells <= pp_kv_mirror_cells);
+        const bool use_ik = (d_pp_kv_ik != nullptr && end_cells <= pp_kv_ik_cells);
+        if (!use_kv && !use_ik) return false;
+        if (pos > 0) {
+            ly.dsa.kv_stream.copy_host_to_dev(0, pos, use_kv ? d_pp_kv_k : nullptr, use_kv ? d_pp_kv_v : nullptr,
+                                              use_ik ? d_pp_kv_ik : nullptr, st);
+        }
+        dsa_mir_kc = use_kv ? d_pp_kv_k : nullptr;
+        dsa_mir_vc = use_kv ? d_pp_kv_v : nullptr;
+        dsa_mir_ikc = use_ik ? d_pp_kv_ik : nullptr;
+        return true;
+    };
+    auto end_dsa_mirror = [&](Layer& ly) {
+        if (!dsa_mir_kc && !dsa_mir_ikc) return;
+        const size_t kv_rb = ly.dsa.kv_stream.kv_rb;
+        const uint8_t* src_k = dsa_mir_kc ? (static_cast<const uint8_t*>(dsa_mir_kc) + (size_t)pos * kv_rb) : nullptr;
+        const uint8_t* src_v = dsa_mir_vc ? (static_cast<const uint8_t*>(dsa_mir_vc) + (size_t)pos * kv_rb) : nullptr;
+        const uint8_t* src_ik = dsa_mir_ikc ? (reinterpret_cast<const uint8_t*>(dsa_mir_ikc) + (size_t)pos * 256u) : nullptr;
+        ly.dsa.kv_stream.copy_dev_to_host(pos, M_tot, src_k, src_v, src_ik, st);
+        if (!ly.dsa.kv_stream.hot_cache_engaged && pos < ly.dsa.kv_stream.res_cells) {
+            const int rT = std::min(M_tot, ly.dsa.kv_stream.res_cells - pos);
+            const size_t off_k = (size_t)pos * kv_rb;
+            const size_t off_ik = (size_t)pos * 256u;
+            if (src_k) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_kc) + off_k, src_k, (size_t)rT * kv_rb, cudaMemcpyDeviceToDevice, st));
+            if (src_v) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_vc) + off_k, src_v, (size_t)rT * kv_rb, cudaMemcpyDeviceToDevice, st));
+            if (src_ik) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_ikc) + off_ik, src_ik, (size_t)rT * 256u, cudaMemcpyDeviceToDevice, st));
+            ly.dsa.kv_stream.prefix_written = std::min(ly.dsa.kv_stream.res_cells, std::max(ly.dsa.kv_stream.prefix_written, pos + M_tot));
+        }
+        dsa_mir_kc = nullptr;
+        dsa_mir_vc = nullptr;
+        dsa_mir_ikc = nullptr;
+    };
     for (int li = 0; li < nl; ++li) {
         if (layer_cb && li >= 2) {
             CK(cudaEventSynchronize(ev_super_ly[(li - 2) & 1]));
@@ -305,12 +363,15 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
                 CK(cudaStreamSynchronize(st));
                 CK(cudaStreamSynchronize(stc));
                 d_streams = saved_streams;
+                dsa_mir_kc = dsa_mir_vc = nullptr;
+                dsa_mir_ikc = nullptr;
                 if (n_stg > 0) pp_super_had_prev = true;
                 return false;
             }
         }
         Layer& l = L[(size_t)li];
         if (l.ffn != 2) {
+            const bool did_mir = begin_dsa_mirror(l);
             for (int c = 0; c < S; ++c) {
                 const int off = chunks[(size_t)c].off;
                 const int Tc = chunks[(size_t)c].len;
@@ -332,11 +393,13 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
                     qlin_write(l.d_w2, d_dense_inter, Tc, false, l.f_write, l.f_ret, d_ffn_out, nullptr);
                 }
             }
+            if (did_mir) end_dsa_mirror(l);
             if (l.mixer == 1) ++gdp_idx;
             if (layer_cb) CK(cudaEventRecord(ev_super_ly[li & 1], st));
             continue;
         }
         // MoE layer: B1 = router + down + mixer for all S chunks in exact sequential order
+        const bool did_mir = begin_dsa_mirror(l);
         for (int c = 0; c < S; ++c) {
             const int off = chunks[(size_t)c].off;
             const int Tc = chunks[(size_t)c].len;
@@ -356,6 +419,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
                 qlin_write(l.mixer == 1 ? l.gdp.wo : l.dsa.wo, (bf16*)(l.mixer == 1 ? d_gdp_onorm : d_dsa_o), Tc, false, l.a_write, l.a_ret, d_mixer, nullptr);
             }
         }
+        if (did_mir) end_dsa_mirror(l);
         if (l.mixer == 1) ++gdp_idx;
         pmark("super_mix");
         // B2 = routed experts: resident first, then each off-card staging group ONCE across all S chunks!
@@ -383,11 +447,32 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
         const int gn = pp_layer_gn[(size_t)l.moe_slot];
         size_t off_cnt = 0;
         for (int gi = g0; gi < g0 + gn; ++gi) {
-            off_cnt += pp_stg_groups[(size_t)gi].gs.size();
+            const PPStgGroup& grp = pp_stg_groups[(size_t)gi];
+            off_cnt += grp.gs.size();
             while (next_stg <= gi) issue_stg();
-            const int h = pp_stg_groups[(size_t)gi].half;
+            const int h = grp.half;
             CK(cudaStreamWaitEvent(st, ev_cp[h], 0));
             const ncx::ExpDesc* d_tab_g = d_pp_stg_tabs + (size_t)gi * NEXP;
+#if !defined(STRATA_USE_HIP)
+            if (d_pp_r4_stg && d_pp_r4_tabs && S >= 2 && grp.gs.size() <= pp_r4_cap_slots) {
+                constexpr size_t R4_MAT_B = (size_t)(IDIM * LAT / 256) * 144u;
+                constexpr size_t R4_SLAB_B = 2u * R4_MAT_B;
+                for (size_t j = 0; j < grp.gs.size(); ++j) {
+                    const int g = grp.gs[j];
+                    const ncx::ExpDesc& dm = h_tab_meta[(size_t)g];
+                    const uint8_t rc1 = ncx::r4_code_for(dm.c1);
+                    const uint8_t rc2 = ncx::r4_code_for(dm.c2);
+                    if (!rc1 && !rc2) continue;
+                    const uint8_t* src = tier.d_pool + tier.slot_off[(size_t)grp.slots[j]];
+                    uint8_t* dst = d_pp_r4_stg + j * R4_SLAB_B;
+                    if (rc1) ncx::launch_repack_iq_to_r4(dm.c1, src, dst, (int64_t)(IDIM * LAT / 256), st);
+                    else CK(cudaMemcpyAsync(dst, src, dm.w2off, cudaMemcpyDeviceToDevice, st));
+                    if (rc2) ncx::launch_repack_iq_to_r4(dm.c2, src + dm.w2off, dst + R4_MAT_B, (int64_t)(IDIM * LAT / 256), st);
+                    else CK(cudaMemcpyAsync(dst + R4_MAT_B, src + dm.w2off, pack.experts[(size_t)g].bytes - dm.w2off, cudaMemcpyDeviceToDevice, st));
+                }
+                d_tab_g = d_pp_r4_tabs + (size_t)gi * NEXP;
+            }
+#endif
             for (int c = 0; c < S; ++c) {
                 const int off = chunks[(size_t)c].off;
                 const int Tc = chunks[(size_t)c].len;
@@ -441,6 +526,7 @@ void Engine::prefill_super(const int* ids, int M_tot, bool want_last_logits) {
 
 void Engine::prefill_prompt(const int* ids, int n_tokens, int tmax, bool want_last_logits) {
     tmax = ncx::clamp_prefill_tmax(tmax, Tmax);
+    if (kv_stream_on) ensure_kv_host_for(pos + n_tokens);
     const int ppc = pp_begin(n_tokens, tmax, /*allow_super=*/true);
     if (pp_on && pp_lm_on) {
         const int step_cap = std::max(pp_T, pp_super_T);
@@ -784,7 +870,7 @@ void Engine::pool_group(const std::vector<int>& experts, const std::vector<std::
 #if defined(STRATA_USE_HIP)
     if (pack.is_gguf) {
         const auto& dm = h_tab_meta[(size_t)base_g];
-        ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2);
+        ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2, hip_colw2_layer_ptrs(base_g / NEXP));
     }
 #endif
     ncx::set_expert_rows(T);

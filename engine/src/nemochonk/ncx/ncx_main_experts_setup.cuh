@@ -23,15 +23,61 @@
                 d.kn_b = up_bf16(p + "attention.indexer.k_norm.bias", 1, IDX_HD);
                 d.idx_wp = up_bf16(p + "attention.indexer.weights_proj.weight", IDX_HEADS, H);
                 const size_t kv_rb = nc_kv_row_bytes(ATT_HD, kv_type);
-                if (kv_elastic) {
-                    d.kc = kv_arena.add(kv_rb);
-                    d.vc = kv_arena.add(kv_rb);
+                const bool use_planar = sm120_kv_planar && (kv_type == NcKvType::Q8_0 || kv_type == NcKvType::FP8);
+                const size_t planar_code_bpt = ATT_HD;  // 256 bytes/tok (int8 or fp8)
+                const size_t planar_scale_bpt = (kv_type == NcKvType::FP8) ? sizeof(float) : (size_t)(ATT_HD / 32) * 2u;  // 4 or 16 B/tok
+                if (kv_stream_on) {
+                    if (!d.kv_stream.init(max_ctx, kv_resident_cells, kv_rb, &bytes_state, &kv_stream_host_bytes)) {
+                        // Graceful non-fatal fallback if host pinning fails mid-load
+                        std::fprintf(stderr, "[ncx] streamed DSA KV: host pin allocation failed; falling back to VRAM KV\n");
+                        for (auto& prev_l : L) if (prev_l.mixer == 2) prev_l.dsa.kv_stream.release();
+                        kv_stream_on = false;
+                        kv_resident_cells = 0;
+                        kv_stream_host_bytes = 0;
+                        kv_stage.release();
+                        for (auto& prev_l : L) {
+                            if (prev_l.mixer == 2) {
+                                prev_l.dsa.kc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                                prev_l.dsa.vc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                                prev_l.dsa.ikc = kv_alloc((size_t)max_ctx * IDX_HD, IDX_HD, &bytes_state);
+                            }
+                        }
+                        d.kc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                        d.vc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                        d.ikc = kv_alloc((size_t)max_ctx * IDX_HD, IDX_HD, &bytes_state);
+                    } else {
+                        d.kc = d.kv_stream.d_kc_host;
+                        d.vc = d.kv_stream.d_vc_host;
+                        d.ikc = (bf16*)d.kv_stream.d_ikc_host;
+                    }
+                } else if (kv_elastic) {
+                    if (use_planar) {
+                        d.kc = kv_arena.add(planar_code_bpt);
+                        d.vc = kv_arena.add(planar_code_bpt);
+                        d.ks = kv_arena.add(planar_scale_bpt);
+                        d.vs = kv_arena.add(planar_scale_bpt);
+                    } else {
+                        d.kc = kv_arena.add(kv_rb);
+                        d.vc = kv_arena.add(kv_rb);
+                    }
                     d.ikc = (bf16*)kv_arena.add((size_t)IDX_HD * 2);
-                    if (!d.kc || !d.vc || !d.ikc) { std::fprintf(stderr, "elastic KV: address reservation failed\n"); return false; }
+                    if (sm120_idx_on) d.ikc_f16 = kv_arena.add((size_t)IDX_HD * 2);
+                    if (!d.kc || !d.vc || !d.ikc || (use_planar && (!d.ks || !d.vs)) || (sm120_idx_on && !d.ikc_f16)) {
+                        std::fprintf(stderr, "elastic KV: address reservation failed\n");
+                        return false;
+                    }
                 } else {
-                    d.kc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
-                    d.vc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                    if (use_planar) {
+                        d.kc = kv_alloc_bytes((size_t)max_ctx * planar_code_bpt, planar_code_bpt, &bytes_state);
+                        d.vc = kv_alloc_bytes((size_t)max_ctx * planar_code_bpt, planar_code_bpt, &bytes_state);
+                        d.ks = kv_alloc_bytes((size_t)max_ctx * planar_scale_bpt, planar_scale_bpt, &bytes_state);
+                        d.vs = kv_alloc_bytes((size_t)max_ctx * planar_scale_bpt, planar_scale_bpt, &bytes_state);
+                    } else {
+                        d.kc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                        d.vc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
+                    }
                     d.ikc = kv_alloc((size_t)max_ctx * IDX_HD, IDX_HD, &bytes_state);
+                    if (sm120_idx_on) d.ikc_f16 = kv_alloc_bytes((size_t)max_ctx * IDX_HD * 2, (size_t)IDX_HD * 2, &bytes_state);
                 }
             }
         }
@@ -122,6 +168,14 @@
         std::fprintf(stderr, "ncx: gdp halo alloc failed\n");
         std::abort();
     }
+    if (kv_stream_on && kv_host_dma) {
+        const int stg_rows = std::max(Tmax, pp_max > 0 ? pp_max : Tmax);
+        if (!kv_stage.init(stg_rows, nc_kv_row_bytes(ATT_HD, kv_type), &bytes_state)) {
+            std::fprintf(stderr, "[ncx] streamed DSA KV: VRAM staging pool alloc failed; falling back to direct mapped stores\n");
+            kv_host_dma = false;
+        }
+    }
+    ncx::prealloc_verify_scratch();
     idx_scores_elems = (size_t)std::min(Tmax, idx_tile()) * (size_t)max_ctx;
     d_idx_scores = dalloc<float>(idx_scores_elems);
     idx_topk_scratch_words = std::max<size_t>((size_t)2052 + (size_t)max_ctx, (size_t)8 * (2048 + 8 + 2 * 256));
@@ -145,11 +199,26 @@
     {
         const char* ppe = std::getenv("NCX_PP_TRUNK");
         const char* ppx = std::getenv("NCX_PP_X16");
-        if (!pack.is_gguf && !use_pp_dp4a && Tmax >= 16 && !(ppe && std::atoi(ppe) == 0)) use_pp = ncx::pp_trunk_init(Tmax, 12288, ppx ? std::atoi(ppx) : acfg.pp_x16);
+        const char* iqppe = std::getenv("NCX_IQ_PP_INT8");
+        if (pack.is_gguf) {
+            iq_pp_int8 = iqppe ? (std::atoi(iqppe) != 0) : (arch.sm >= 80);
+            if (iq_pp_int8 && !use_pp_dp4a && Tmax >= 16 && !(ppe && std::atoi(ppe) == 0))
+                use_pp = ncx::pp_trunk_init(Tmax, 12288, ppx ? std::atoi(ppx) : acfg.pp_x16);
+        } else if (!use_pp_dp4a && Tmax >= 16 && !(ppe && std::atoi(ppe) == 0)) {
+            use_pp = ncx::pp_trunk_init(Tmax, 12288, ppx ? std::atoi(ppx) : acfg.pp_x16);
+        }
     }
     // On sm_75+ with use_pp && pp_tile active, every S8_K prefill GEMM (M >= 9) runs directly from int8 weights without dequant scratch (saves ~109 MiB VRAM).
-    if (Tmax > 8 && (use_pp_dp4a || bf16_f32_stream != nullptr || !use_pp || !pp_tile || f16tc)) d_wscratch = dalloc<bf16>(wscratch_elems);
+    if (Tmax > 8 && (use_pp_dp4a || bf16_f32_stream != nullptr || !use_pp || !pp_tile || f16tc || pack.is_gguf)) d_wscratch = dalloc<bf16>(wscratch_elems);
 #else
+    {
+        const char* iqppe = std::getenv("NCX_IQ_PP_INT8");
+        if (pack.is_gguf) {
+            // Live RX 7900 XT (gfx1100) A/B: native rocBLAS/WMMA BF16 prefill beats Q8_0 WMMA by +0.8% and avoids 108 MiB d_wscratch;
+            // keep P18 INT8 prompt GEMM default ON on CUDA (sm >= 80, +3.2% measured on Blackwell) and opt-in via NCX_IQ_PP_INT8=1 on HIP.
+            iq_pp_int8 = iqppe ? (std::atoi(iqppe) != 0) : false;
+        }
+    }
     // On HIP with native WMMA/fdot2 trunk GEMM active, prefill GEMMs never use d_wscratch (saves ~108 MiB VRAM; lazy fallback in qlin() remains).
     if (Tmax > 8 && !acfg.wmma_gemm) d_wscratch = dalloc<bf16>(wscratch_elems);
     ncx::hip_iq_init_act_buf();
@@ -393,21 +462,9 @@ void Engine::setup_experts() {
     const double vision_res = vision_loaded_gpu ? 0.0 : vision_gib_plan;
     const size_t post_alloc_reserve = (size_t)((vision_res + mtp_gib_plan) * 1073741824.0) + history_reserve;
     size_t reserve = (size_t)(base_reserve_gib * 1073741824.0) + post_alloc_reserve;
-    size_t ekv_hold = 0;
-#if defined(STRATA_USE_HIP)
-    // When HIP elastic KV is active, reserve room for KV growth so the expert pool never steals 100% of VRAM and OOMs kv_ensure().
-    if (elastic_kv && !ekv.empty()) {
-        size_t ekv_res = 0;
-        for (const auto& b : ekv) ekv_res += b.reserved_bytes();
-        const size_t free_est = std::min(budget_total > used_now ? budget_total - used_now : 0, fb);
-        const size_t max_ekv_hold = free_est > reserve + (512ull << 20) ? (free_est - reserve - (512ull << 20)) : 0;
-        ekv_hold = std::min(ekv_res, max_ekv_hold);
-        reserve += ekv_hold;
-    }
-#endif
-    // Issues #10420, #10435, #10660: when --vram-gib was explicitly supplied, budget_total already reflects the user's
-    // --vram-reserve-mib (do not subtract base_reserve_gib a second time from budget_total); live fb still enforces reserve.
-    const size_t budget_reserve = (vram_cap_gib > 0) ? (post_alloc_reserve + ekv_hold) : reserve;
+    // Issues #10420, #10435, #10660, #11641: when --vram-gib was explicitly supplied, budget_total already reflects the user's
+    // --vram-reserve-mib; unified VMM PoolArena <-> KvArena handles KV growth dynamically without static ekv_hold subtraction.
+    const size_t budget_reserve = (vram_cap_gib > 0) ? post_alloc_reserve : reserve;
     const size_t avail_budget = budget_total > used_now + budget_reserve ? budget_total - used_now - budget_reserve : 0;
     const size_t avail_free = fb > reserve ? fb - reserve : 0;
     const size_t avail = std::min(avail_budget, avail_free);

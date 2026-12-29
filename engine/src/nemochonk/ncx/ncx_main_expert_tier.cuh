@@ -95,6 +95,65 @@
             } else {
                 d_sec4 = dalloc<uint8_t>((size_t)total_alloc, &bytes_experts);
             }
+            // P24 (HIP): Surplus-VRAM per-layer split column-ordered W2 zero-skip (RDNA4 / RDNA3.5 / RDNA3).
+            // Never allocates a monolithic slab (>1 GiB) and never evicts a single expert; respects WDDM / AMDGPU ttm.pages_limit.
+            const char* col_env_s = std::getenv("NCX_W2_COLSKIP");
+            const bool col_default_arch = (arch.cls == ncx::ArchClass::RDNA4 ||
+                                           arch.cls == ncx::ArchClass::RDNA35 ||
+                                           arch.cls == ncx::ArchClass::RDNA3);
+            const bool want_colw2 = col_env_s ? (std::atoi(col_env_s) != 0) : col_default_arch;
+            int col_layers_ok = 0;
+            std::vector<size_t> col_exp_bytes((size_t)n_moe, 0);
+            hip_colw2_layer_on.assign((size_t)n_moe, 0);
+            d_hip_colw2_layers.assign((size_t)n_moe, nullptr);
+            if (want_colw2 && r4_sides_cnt == 0) {
+                size_t fb_now = 0, tb_now = 0;
+                ncx_mem_info(&fb_now, &tb_now);
+                const size_t col_guard = arch.integrated ? (3ull << 30) : (1536ull << 20);
+                const size_t avail_left = (avail > total_alloc + col_guard) ? (avail - total_alloc - col_guard) : 0;
+                const size_t fb_left = (fb_now > col_guard + post_alloc_reserve) ? (fb_now - col_guard - post_alloc_reserve) : 0;
+                size_t col_budget = std::min(avail_left, fb_left);
+                int max_col_layers = n_moe;
+                if (const char* lim = std::getenv("NCX_W2_COLSKIP_LAYERS")) {
+                    const int v = std::atoi(lim);
+                    if (v >= 0) max_col_layers = std::min(max_col_layers, v);
+                }
+                std::vector<int> layer_ord((size_t)n_moe);
+                std::iota(layer_ord.begin(), layer_ord.end(), 0);
+                std::stable_sort(layer_ord.begin(), layer_ord.end(), [&](int a, int b) {
+                    const float wa = layer_slot_weight(a), wb = layer_slot_weight(b);
+                    return (wa != wb) ? (wa > wb) : (a < b);
+                });
+                size_t col_used = 0;
+                for (int ms : layer_ord) {
+                    if (col_layers_ok >= max_col_layers) break;
+                    const int c2 = pack.experts[(size_t)ms * NEXP].c2;
+                    const size_t eb = ncx::hip_colw2_expert_bytes(c2);
+                    if (eb == 0) continue;
+                    bool same = true;
+                    for (int e = 1; e < NEXP; ++e) {
+                        if (pack.experts[(size_t)ms * NEXP + (size_t)e].c2 != c2) { same = false; break; }
+                    }
+                    if (!same) continue;
+                    const size_t lb = eb * (size_t)NEXP;
+                    if (col_used + lb > col_budget) continue;
+                    uint8_t* pl = nullptr;
+                    if (cudaMalloc(&pl, lb) != cudaSuccess) {
+                        (void)cudaGetLastError();
+                        break;
+                    }
+                    d_hip_colw2_layers[(size_t)ms] = pl;
+                    hip_colw2_layer_on[(size_t)ms] = 1;
+                    col_exp_bytes[(size_t)ms] = eb;
+                    col_used += lb;
+                    ++col_layers_ok;
+                }
+                if (col_layers_ok > 0) {
+                    hip_colw2_bytes = col_used;
+                    bytes_experts += col_used;
+                    planned_bytes += col_used;
+                }
+            }
             const int NT = 4;
             std::vector<std::thread> th;
             std::atomic<size_t> next{0};
@@ -111,6 +170,7 @@
                         const size_t i = next.fetch_add(1);
                         if (i >= total_experts) break;
                         const int ms = (int)(i / NEXP);
+                        const int ex = (int)(i % NEXP);
                         const auto& x = pack.experts[i];
                         if (!pack.pread_expert(x, hb)) { std::fprintf(stderr, "gguf expert read failed\n"); std::exit(8); }
                         uint8_t* dst = d_sec4 + dst_off[i];
@@ -125,6 +185,11 @@
                             ncx::launch_repack_iq_to_r4_hip(x.c2, d_tmp + x.w2off, dst + tab[i].w2off, (768LL * 4096LL) >> 8, s2);
                         } else {
                             CK(cudaMemcpyAsync(dst + tab[i].w2off, hb + x.w2off, x.w2_raw_bytes, cudaMemcpyHostToDevice, s2));
+                            if (hip_colw2_layer_on[(size_t)ms] && d_hip_colw2_layers[(size_t)ms]) {
+                                ncx::launch_repack_iq_to_colw2_hip(
+                                    x.c2, dst + tab[i].w2off,
+                                    d_hip_colw2_layers[(size_t)ms] + (size_t)ex * col_exp_bytes[(size_t)ms], s2);
+                            }
                         }
                         CK(cudaStreamSynchronize(s2));
                     }
@@ -136,6 +201,20 @@
             for (size_t i = 0; i < total_experts; ++i) tab[i].base = d_sec4 + dst_off[i];
             d_exp = dalloc<ncx::ExpDesc>(tab.size());
             CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
+            if (col_layers_ok > 0) {
+                std::vector<const uint8_t*> h_col_ptrs(total_experts, nullptr);
+                for (int ms = 0; ms < n_moe; ++ms) {
+                    if (!hip_colw2_layer_on[(size_t)ms]) continue;
+                    for (int ex = 0; ex < NEXP; ++ex)
+                        h_col_ptrs[(size_t)ms * NEXP + (size_t)ex] =
+                            d_hip_colw2_layers[(size_t)ms] + (size_t)ex * col_exp_bytes[(size_t)ms];
+                }
+                d_hip_colw2_ptrs = dalloc<const uint8_t*>(total_experts);
+                CK(cudaMemcpy(d_hip_colw2_ptrs, h_col_ptrs.data(), total_experts * sizeof(const uint8_t*), cudaMemcpyHostToDevice));
+                hip_colw2_on = true;
+                std::fprintf(stderr, "[ncx] hip-colw2: %d/%d MoE layers (split per-layer, +%.2f GiB VRAM) enabled (P24 zero-skip)\n",
+                             col_layers_ok, n_moe, hip_colw2_bytes / 1073741824.0);
+            }
             if (r4_sides_cnt > 0)
                 std::fprintf(stderr, "[ncx] experts: FULL + HIP lossless R4 repack (%d/%d MoE sides, +%.2f GiB) = %.2f GiB in VRAM, %.1fs\n",
                              r4_sides_cnt, n_moe * 2, r4_extra_bytes / 1073741824.0, bytes_experts / 1073741824.0, now_s() - t0);
@@ -146,6 +225,42 @@
 #else
         if (pack.is_gguf) {
             static const bool r4_exp_env = !std::getenv("NCX_R4_EXPERTS") || std::atoi(std::getenv("NCX_R4_EXPERTS")) != 0;
+            // Blackwell sm_120a Wave-2 IQ routed experts + Task 19 (P24) surplus-VRAM column-ordered W2 zero-skip.
+            // Live RTX PRO 6000 Blackwell A/B proved sm120a + Task 19 W2 zero-skip beats 100% R4 (+3.0%),
+            // whereas sm120a WITHOUT zero-skip loses to BF16-native nc_kernels (-5.8% IQ3_S, -11.8% IQ2_XXS);
+            // therefore OOTB engages sm120a strictly when surplus VRAM fits Task 19 W2 zero-skip (override: NCX_SM120_IQ=1|0).
+            const char* sm120_env_s = std::getenv("NCX_SM120_IQ");
+            const bool sm120_forced = sm120_env_s && std::atoi(sm120_env_s) != 0;
+            const bool sm120_disabled = sm120_env_s && std::atoi(sm120_env_s) == 0;
+            static const int zs_env = std::getenv("NCX_W2_COLSKIP") ? std::atoi(std::getenv("NCX_W2_COLSKIP")) : 1;
+            const size_t n_moe_l_chk = pack.moe_ids.size();
+            std::vector<uint8_t> sm120_l_ok(n_moe_l_chk, 0);
+            int sm120_n_ok = 0;
+            uint64_t zs_est_bytes = 0;
+            int zs_est_layers = 0;
+            bool sm120_ready = false;
+            if (!sm120_disabled && arch.sm >= 120 && n_moe_l_chk > 0 && ncx::sm120::init(0)) {
+                for (size_t ms = 0; ms < n_moe_l_chk; ++ms) {
+                    const int c1 = pack.experts[ms * NEXP].c1;
+                    const int c2 = pack.experts[ms * NEXP].c2;
+                    if (!ncx::sm120::supports_iq_code(c1) || !ncx::sm120::supports_iq_code(c2)) continue;
+                    bool same = true;
+                    for (int e = 1; e < NEXP; ++e) {
+                        if (pack.experts[ms * NEXP + (size_t)e].c1 != c1 ||
+                            pack.experts[ms * NEXP + (size_t)e].c2 != c2) { same = false; break; }
+                    }
+                    if (same) {
+                        sm120_l_ok[ms] = 1;
+                        ++sm120_n_ok;
+                        if (zs_env != 0) {
+                            const size_t sb = ncx::sm120::zeroskip_w2_bytes(c2);
+                            if (sb > 0) { zs_est_bytes += (uint64_t)sb * (uint64_t)NEXP; ++zs_est_layers; }
+                        }
+                    }
+                }
+                const bool zs_fits = (zs_env != 0 && zs_est_layers > 0 && n4 + zs_est_bytes + (4ull << 30) <= avail);
+                sm120_ready = (sm120_n_ok > 0) && (sm120_forced || zs_fits);
+            }
             constexpr uint64_t R4_MAT_BYTES = (uint64_t)(IDIM * LAT / 256) * 144ull;  // 12288 * 144 = 1,769,472 B
             uint64_t r4_total = 0;
             bool any_r4 = false;
@@ -161,7 +276,9 @@
                 r4_w2off[i] = b1;
                 r4_total += (uint64_t)b1 + (uint64_t)b2;
             }
-            const bool full_r4 = r4_exp_env && any_r4 && (r4_total + (2ull << 30) <= avail);
+            // Prefer sm120a Wave-2 + Task 19 zero-skip when all layers are sm120-capable (or when 100% R4 doesn't fit, e.g. 32 GB RTX 5090).
+            const bool sm120_all_layers = sm120_ready && ((size_t)sm120_n_ok == n_moe_l_chk);
+            const bool full_r4 = !sm120_all_layers && r4_exp_env && any_r4 && (r4_total + (2ull << 30) <= avail);
             if (full_r4) {
                 planned_bytes = used_now + r4_total;
                 d_sec4 = dalloc<uint8_t>((size_t)r4_total, &bytes_experts);
@@ -211,22 +328,68 @@
             }
             planned_bytes = used_now + n4;
             d_sec4 = dalloc<uint8_t>((size_t)n4, &bytes_experts);
-            // Pack all GGUF experts sequentially into d_sec4 using 4 parallel threads + pinned staging
+            // Pack all GGUF experts sequentially into d_sec4 using parallel threads + pinned staging.
+            // If Blackwell sm_120a + surplus VRAM fits P24/Task 19 column-ordered W2 zero-skip, allocate per-MoE-layer
+            // split buffers (< 1 GiB each, safe under Windows WDDM 36 GB cap) and repack W2 in parallel during load!
             std::vector<uint64_t> dst_off(total_experts, 0);
             uint64_t cur = 0;
             for (size_t i = 0; i < total_experts; ++i) {
                 dst_off[i] = cur;
                 cur += pack.experts[i].bytes;
             }
-            const int NT = 4;
+            bool use_zs = false;
+            const size_t n_moe_l = pack.moe_ids.size();
+            std::vector<size_t> zs_stride(n_moe_l, 0);
+            std::vector<uint8_t> zs_l_ok(n_moe_l, 0);
+            uint64_t zs_total_bytes = 0;
+            int zs_layers_cnt = 0;
+            if (sm120_ready && zs_env != 0 && n_moe_l > 0) {
+                for (size_t ms = 0; ms < n_moe_l; ++ms) {
+                    if (!sm120_l_ok[ms]) continue;
+                    const int c2 = pack.experts[ms * NEXP].c2;
+                    const size_t sb = ncx::sm120::zeroskip_w2_bytes(c2);
+                    if (sb == 0) continue;
+                    zs_stride[ms] = sb;
+                    zs_l_ok[ms] = 1;
+                    zs_total_bytes += (uint64_t)sb * (uint64_t)NEXP;
+                    ++zs_layers_cnt;
+                }
+                if (zs_layers_cnt > 0 && n4 + zs_total_bytes + (4ull << 30) <= avail) {
+                    d_sm120_zs_layers.assign(n_moe_l, nullptr);
+                    bool alloc_ok = true;
+                    for (size_t ms = 0; ms < n_moe_l; ++ms) {
+                        if (!zs_l_ok[ms]) continue;
+                        if (cudaMalloc(&d_sm120_zs_layers[ms], zs_stride[ms] * (size_t)NEXP) != cudaSuccess) {
+                            (void)cudaGetLastError();
+                            alloc_ok = false;
+                            break;
+                        }
+                    }
+                    if (alloc_ok) {
+                        use_zs = true;
+                        bytes_experts += (size_t)zs_total_bytes;
+                    } else {
+                        for (auto*& p : d_sm120_zs_layers) { if (p) { cudaFree(p); p = nullptr; } }
+                        d_sm120_zs_layers.clear();
+                        std::fill(zs_l_ok.begin(), zs_l_ok.end(), 0);
+                    }
+                } else {
+                    std::fill(zs_l_ok.begin(), zs_l_ok.end(), 0);
+                }
+            }
+            const int NT = use_zs ? 8 : 4;
+            size_t max_zs_sb = 0;
+            for (size_t sb : zs_stride) if (sb > max_zs_sb) max_zs_sb = sb;
             std::vector<std::thread> th;
             std::atomic<size_t> next{0};
             for (int t = 0; t < NT; ++t)
                 th.emplace_back([&]() {
                     CK(cudaSetDevice(0));
                     uint8_t* hb = nullptr;
+                    uint8_t* zs_hb = nullptr;
                     cudaStream_t s2;
                     CK(cudaMallocHost(&hb, (size_t)max_slab));
+                    if (use_zs && max_zs_sb > 0) CK(cudaMallocHost(&zs_hb, max_zs_sb));
                     CK(cudaStreamCreateWithFlags(&s2, cudaStreamNonBlocking));
                     while (true) {
                         const size_t i = next.fetch_add(1);
@@ -234,14 +397,51 @@
                         const auto& x = pack.experts[i];
                         if (!pack.pread_expert(x, hb)) { std::fprintf(stderr, "gguf expert read failed\n"); std::exit(8); }
                         CK(cudaMemcpyAsync(d_sec4 + dst_off[i], hb, x.bytes, cudaMemcpyHostToDevice, s2));
+                        if (use_zs) {
+                            const size_t ms = i / (size_t)NEXP;
+                            const size_t e  = i % (size_t)NEXP;
+                            if (zs_l_ok[ms]) {
+                                if (!ncx::sm120::zeroskip_repack_w2(x.c2, hb + x.w2off, zs_hb)) {
+                                    std::fprintf(stderr, "zeroskip_repack_w2 failed\n");
+                                    std::exit(8);
+                                }
+                                CK(cudaMemcpyAsync(d_sm120_zs_layers[ms] + e * zs_stride[ms], zs_hb, zs_stride[ms], cudaMemcpyHostToDevice, s2));
+                            }
+                        }
                         CK(cudaStreamSynchronize(s2));
                     }
                     CK(cudaStreamDestroy(s2));
+                    if (zs_hb) CK(cudaFreeHost(zs_hb));
                     CK(cudaFreeHost(hb));
                 });
             for (auto& x : th) x.join();
             for (size_t i = 0; i < total_experts; ++i) tab[i].base = d_sec4 + dst_off[i];
             h_tab_raw = tab;
+            if (sm120_ready) {
+                std::vector<const uint8_t*> h_w1(total_experts), h_w2(total_experts);
+                for (size_t i = 0; i < total_experts; ++i) {
+                    const size_t ms = i / (size_t)NEXP;
+                    const size_t e  = i % (size_t)NEXP;
+                    h_w1[i] = d_sec4 + dst_off[i];
+                    h_w2[i] = (use_zs && zs_l_ok[ms]) ? (d_sm120_zs_layers[ms] + e * zs_stride[ms]) : (d_sec4 + dst_off[i] + pack.experts[i].w2off);
+                }
+                d_sm120_w1_ptrs = dalloc<const uint8_t*>(total_experts);
+                d_sm120_w2_ptrs = dalloc<const uint8_t*>(total_experts);
+                CK(cudaMemcpy(d_sm120_w1_ptrs, h_w1.data(), total_experts * sizeof(const uint8_t*), cudaMemcpyHostToDevice));
+                CK(cudaMemcpy(d_sm120_w2_ptrs, h_w2.data(), total_experts * sizeof(const uint8_t*), cudaMemcpyHostToDevice));
+                sm120_iq_on = true;
+                sm120_zs_on = use_zs;
+                sm120_layer_ok = std::move(sm120_l_ok);
+                sm120_zs_layer = std::move(zs_l_ok);
+                d_exp = dalloc<ncx::ExpDesc>(tab.size());
+                CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
+                ncx::set_iq_dedup(false);
+                std::fprintf(stderr, "[ncx] experts: FULL + sm120a Wave-2 PDL (%d/%zu layers)%s, %.2f GiB in VRAM, %.1fs\n",
+                             sm120_n_ok, n_moe_l,
+                             use_zs ? " + Task19 W2 zero-skip (split allocs)" : "",
+                             bytes_experts / 1073741824.0, now_s() - t0);
+                return;
+            }
             // Surplus-VRAM partial evictable R4 cache (e.g. 48 GB cards): repack hottest IQ1-IQ3 experts
             size_t r4_repacked_n = 0;
             if (r4_exp_env && any_r4 && avail > n4 + (2ull << 30)) {
@@ -330,6 +530,50 @@
     // Exact-size packing: the hot slots are as large as the slab of the expert seeded into them (the pack mixes slab sizes from
     // 1680 to 3264 KiB), the scratch slots used by prefill batches stay uniform at the largest size.
     size_t pool_bytes = avail & ~(size_t)16383;
+#if defined(STRATA_USE_HIP)
+    // Explicit override (NCX_W2_COLSKIP=1) in POOL mode: strictly OPT-IN (OOTB never evicts hot experts!).
+    // Allocates per-layer split col-W2 buffers for A/B & parity verification on cards where the model runs in POOL mode.
+    std::vector<size_t> pool_col_exp_bytes;
+    int pool_col_layers_ok = 0;
+    if (pack.is_gguf && !peer) {
+        const char* col_env_s = std::getenv("NCX_W2_COLSKIP");
+        if (col_env_s && std::atoi(col_env_s) > 0) {
+            const int n_moe = (int)pack.moe_ids.size();
+            const int req_layers = std::getenv("NCX_W2_COLSKIP_LAYERS")
+                ? std::max(0, std::atoi(std::getenv("NCX_W2_COLSKIP_LAYERS")))
+                : 4;
+            const size_t max_col_budget = pool_bytes / 2;  // keep >= 50% of VRAM for the hot expert pool
+            hip_colw2_layer_on.assign((size_t)n_moe, 0);
+            d_hip_colw2_layers.assign((size_t)n_moe, nullptr);
+            pool_col_exp_bytes.assign((size_t)n_moe, 0);
+            size_t col_used = 0;
+            for (int ms = 0; ms < n_moe && pool_col_layers_ok < req_layers; ++ms) {
+                const int c2 = pack.experts[(size_t)ms * NEXP].c2;
+                const size_t eb = ncx::hip_colw2_expert_bytes(c2);
+                if (eb == 0) continue;
+                bool same = true;
+                for (int e = 1; e < NEXP; ++e) {
+                    if (pack.experts[(size_t)ms * NEXP + (size_t)e].c2 != c2) { same = false; break; }
+                }
+                if (!same) continue;
+                const size_t lb = eb * (size_t)NEXP;
+                if (col_used + lb > max_col_budget) break;
+                uint8_t* pl = nullptr;
+                if (cudaMalloc(&pl, lb) != cudaSuccess) { (void)cudaGetLastError(); break; }
+                d_hip_colw2_layers[(size_t)ms] = pl;
+                hip_colw2_layer_on[(size_t)ms] = 1;
+                pool_col_exp_bytes[(size_t)ms] = eb;
+                col_used += lb;
+                ++pool_col_layers_ok;
+            }
+            if (pool_col_layers_ok > 0) {
+                hip_colw2_bytes = col_used;
+                bytes_experts += col_used;
+                pool_bytes = (pool_bytes > col_used ? (pool_bytes - col_used) : 0) & ~(size_t)16383;
+            }
+        }
+    }
+#endif
     std::vector<int> order(total_experts);
     std::iota(order.begin(), order.end(), 0);
     // Traffic-density + layer-priority sorting (p_hit * layer_slot_weight / slab_bytes): packs more expected hits per byte of VRAM, pinned RAM, and pageable RAM.
@@ -369,21 +613,45 @@
     // One filtered order drives slot sizing, RAM pinning, calibration and seeding in --peer-pool mode.
     if (peer) order.erase(std::remove_if(order.begin(), order.end(), [&](int g) { return peer_own1[(size_t)g] != 0; }), order.end());
     // Graceful OOM backoff (Issue #10435): if desktop compositor / driver fragmentation rejects the full pool allocation, step down cleanly instead of exiting.
-    // When elastic KV is active, back the pool with CUDA VMM (PoolArena) so tail hot slots can be unmapped dynamically to feed 128K-512K-1M KV growth without OOM.
+    // When elastic KV is active, back the pool with VMM (PoolArena) with a fine 2 MiB upper tail so tail hot slots can transfer
+    // physical handles directly into KvArena via take_chunk() / give_chunk() (--kv-grow) with zero driver churn.
+#if defined(STRATA_USE_HIP)
+    const size_t pool_chunk_hint = 64ull << 20;
+#else
+    const size_t pool_chunk_hint = 16ull << 20;
+#endif
+    const size_t kv_fine_tail = kv_elastic ? std::min<size_t>(pool_bytes, kv_arena.reserved_bytes() + ((size_t)128 << 20)) : 0;
     for (int attempt = 0; attempt < 8; ++attempt) {
         const int neq = (int)std::min<size_t>(total_experts, pool_bytes / tier.slot_bytes);
         if (neq < MIN_POOL_SLOTS) { std::fprintf(stderr, "[ncx] VRAM budget too small for the expert pool (%d slots; minimum %d)\n", neq, MIN_POOL_SLOTS); std::exit(6); }
-        if (kv_elastic && pool_arena.init(0, pool_bytes)) {
+        if (kv_elastic && pool_arena.init(0, pool_bytes, pool_chunk_hint, std::min(pool_bytes, kv_fine_tail))) {
             pool_elastic = true;
             tier.d_pool = pool_arena.base();
             pool_bytes = pool_arena.mapped_bytes();
             bytes_experts += pool_bytes;
             break;
         }
+        // If PoolArena VMM failed while kv_elastic is ON, the static cudaMalloc/hipMalloc fallback cannot shrink or
+        // lend chunks at runtime — hold the full elastic KV growth budget + headroom so ensure_kv_for() never OOMs!
+        size_t static_bytes = pool_bytes;
+        if (kv_elastic) {
+            const size_t kv_hold = kv_arena.reserved_bytes() + (256ull << 20);
+            const size_t min_bytes = (size_t)MIN_POOL_SLOTS * tier.slot_bytes;
+            if (static_bytes > kv_hold + min_bytes) {
+                static_bytes = (static_bytes - kv_hold) & ~(size_t)16383;
+            } else if (static_bytes > min_bytes) {
+                static_bytes = min_bytes & ~(size_t)16383;
+            }
+        }
         uint8_t* p = nullptr;
-        if (cudaMalloc(&p, pool_bytes) == cudaSuccess) {
+        if (cudaMalloc(&p, static_bytes) == cudaSuccess) {
             tier.d_pool = p;
+            pool_bytes = static_bytes;
             bytes_experts += pool_bytes;
+            if (kv_elastic) {
+                std::fprintf(stderr, "[ncx] elastic pool VMM unavailable; using static pool %.2f GiB (reserved %.2f GiB headroom for elastic KV)\n",
+                             pool_bytes / 1073741824.0, (kv_arena.reserved_bytes() + (256ull << 20)) / 1073741824.0);
+            }
             break;
         }
         (void)cudaGetLastError();

@@ -30,6 +30,14 @@ __global__ void __launch_bounds__(256) native_gu_kernel(const unsigned long long
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 >= e1) continue;
         const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            if (lane == 0) {
+                float* dst = is_up ? up : gate;
+                for (int e = e0; e < e1; ++e) dst[(size_t) e * L.n_ff + r] = 0.0f;
+            }
+            continue;
+        }
         const uint8_t* wr = blob + off;
         // NVFP4: the expert's global scales from the blob's tail; s_down goes on the down output (native_down_kernel):
         // folded into up it left the hidden near 1e-5, whose q8_1 block scale is an FP16 subnormal
@@ -76,6 +84,11 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
                 const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    if (t == 0) for (int e = e0; e < e1; ++e) dst[(size_t) e * L.n_ff + r] = 0.0f;
+                    continue;
+                }
                 const uint8_t* wr = blob + w_off;
                 const float sc = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, is_up ? 1 : 0) : 1.0f;
                 for (int e = e0; e < e1; e += GRP_NC) {
@@ -118,6 +131,11 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
                 const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    if (t == 0) for (int e = e0; e < e1; ++e) dst[(size_t) e * L.n_ff + r] = 0.0f;
+                    continue;
+                }
                 const uint8_t* wr = blob + w_off;
                 // NVFP4: the expert's s_gate / s_up on the FP32 output, as native_gu_kernel (1 otherwise: exact)
                 const float sc = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, is_up ? 1 : 0) : 1.0f;
@@ -162,6 +180,11 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
                     const int e0 = grp_start[g], e1 = grp_start[g + 1];
                     if (e0 >= e1) continue;
                     const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+                    if (blob == nullptr) {
+                        iq_record_null_expert();
+                        if (t == 0) for (int e = e0; e < e1; ++e) dst[(size_t) e * L.n_ff + r] = 0.0f;
+                        continue;
+                    }
                     const uint8_t* wr = blob + w_off;
                     for (int e = e0; e < e1; e += GRP_NC) {
                         const int n = min(GRP_NC, e1 - e);
@@ -210,7 +233,13 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
             for (int g = blockIdx.y; g < ng; g += gridDim.y) {
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
-                const uint8_t* wr = (const uint8_t*) grp_ptr[g] + w_off;
+                const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    iq_zero_gu_rows(gate, up, (int) L.n_ff, (int) blockIdx.x * GU_ROWS, GU_ROWS, e0, e1, threadIdx.x, 256);
+                    continue;
+                }
+                const uint8_t* wr = blob + w_off;
                 for (int e = e0; e < e1; e += NC4) {
                     const int n = min(NC4, e1 - e);
                     if (g > (int) blockIdx.y || e > e0) iq_sync_lds();
@@ -264,6 +293,14 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
             for (int g = blockIdx.y; g < ng; g += gridDim.y) {
                 const uint8_t* gp = (const uint8_t*) grp_ptr[g];
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
+                if (e0 >= e1) continue;
+                if (gp == nullptr) {
+                    iq_record_null_expert();
+                    for (int rc = blockIdx.x; rc * GU_ROWS < 2 * L.n_ff; rc += gridDim.x) {
+                        iq_zero_gu_rows(gate, up, (int) L.n_ff, rc * GU_ROWS, GU_ROWS, e0, e1, threadIdx.x, 256);
+                    }
+                    continue;
+                }
                 for (int e = e0; e < e1; e += GRP_NC) {
                     const int n = min(GRP_NC, e1 - e);
                     __syncthreads();
@@ -319,6 +356,11 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 >= e1) continue;
         const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            if (lane == 0) for (int e = e0; e < e1; ++e) dst[(size_t) e * L.n_ff + r] = 0.0f;
+            continue;
+        }
         const uint8_t* wr = blob + w_off;
         // NVFP4: the expert's s_gate / s_up on the FP32 output, as native_gu_kernel (1 otherwise: exact)
         const float sc = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, is_up ? 1 : 0) : 1.0f;
@@ -404,6 +446,11 @@ __global__ void __launch_bounds__(256) native_down_kernel(const unsigned long lo
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 >= e1) continue;
         const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            if (lane == 0) for (int e = e0; e < e1; ++e) out[(size_t) ent_dst[e] * L.n_embd + r] = 0.0f;
+            continue;
+        }
         const uint8_t* wr = blob + off;
         const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;   // NVFP4: s_down
         for (int e = e0; e < e1; ++e) {
@@ -417,7 +464,7 @@ __global__ void __launch_bounds__(256) native_down_kernel(const unsigned long lo
 template<int TD, int NC, bool EXACT_N = false, bool STAGE_GRID = false>
 __device__ __forceinline__ void row_dot_sub8(const uint8_t* row, const block_q8_1* x, const int (&off)[NC], int n, int t,
                                              float (&s)[NC], const uint32_t* __restrict__ s_grid = nullptr) {
-    if constexpr (TD == 40) row_dot_20_sub8<TD, NC, EXACT_N>(row, x, off, n, t, s);
+    if constexpr (TD == 40) row_dot_20_sub8<TD, NC, EXACT_N, 20, STAGE_GRID>(row, x, off, n, t, s);
     else row_dot_40_sub8<TD, NC, EXACT_N, STAGE_GRID>(row, x, off, n, t, s, s_grid);
 }
 
@@ -452,6 +499,11 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
                 const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    iq_zero_down_rows(out, ent_dst, (int) L.n_embd, (int) blockIdx.x * 32, 32, e0, e1, threadIdx.x, 256);
+                    continue;
+                }
                 const uint8_t* wr = blob + w_off;
                 for (int e = e0; e < e1; e += GRP_NC) {
                     const int n = min(GRP_NC, e1 - e);
@@ -505,6 +557,13 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
                 const uint8_t* gp = (const uint8_t*) grp_ptr[g];
+                if (gp == nullptr) {
+                    iq_record_null_expert();
+                    for (int rc = blockIdx.x; rc * 32 < L.n_embd; rc += gridDim.x) {
+                        iq_zero_down_rows(out, ent_dst, (int) L.n_embd, rc * 32, 32, e0, e1, threadIdx.x, 256);
+                    }
+                    continue;
+                }
                 const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(gp, L.tail_off, 2) : 1.0f;
                 for (int e = e0; e < e1; e += GRP_NC) {
                     const int n = min(GRP_NC, e1 - e);
@@ -554,9 +613,11 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
             for (int g = blockIdx.y; g < ng; g += gridDim.y) {
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
-                const uint8_t* blob = (const uint8_t*) grp_ptr[g];
-                const uint8_t* wr = blob + w_off;
-                const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;   // NVFP4: s_down
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    iq_zero_down_rows(out, ent_dst, (int) L.n_embd, (int) blockIdx.x * 32, 32, e0, e1, threadIdx.x, 256);
+                    continue;
+                }
                 for (int e = e0; e < e1; e += GRP_NC) {
                     const int n = min(GRP_NC, e1 - e);
                     const uint32_t* src = reinterpret_cast<const uint32_t*>(hq + (size_t) e * 20);
@@ -601,9 +662,11 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
             for (int g = blockIdx.y; g < ng; g += gridDim.y) {
                 const int e0 = grp_start[g], e1 = grp_start[g + 1];
                 if (e0 >= e1) continue;
-                const uint8_t* blob = (const uint8_t*) grp_ptr[g];
-                const uint8_t* wr = blob + w_off;
-                const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;   // NVFP4: s_down
+                if (blob == nullptr) {
+                    iq_record_null_expert();
+                    iq_zero_down_rows(out, ent_dst, (int) L.n_embd, (int) blockIdx.x * 16, 16, e0, e1, threadIdx.x, 256);
+                    continue;
+                }
                 for (int e = e0; e < e1; e += GRP_NC) {
                     const int n = min(GRP_NC, e1 - e);
                     const uint32_t* src = reinterpret_cast<const uint32_t*>(hq + (size_t) e * 20);
@@ -647,6 +710,11 @@ __global__ void __launch_bounds__(256) native_down_multi_kernel(const unsigned l
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 >= e1) continue;
         const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_down_rows(out, ent_dst, (int) L.n_embd, (int) blockIdx.x * 8, 8, e0, e1, threadIdx.x, 256);
+            continue;
+        }
         const uint8_t* wr = blob + w_off;
         const float sd = (TD == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 2) : 1.0f;   // NVFP4: s_down
         if (hb == 20) {

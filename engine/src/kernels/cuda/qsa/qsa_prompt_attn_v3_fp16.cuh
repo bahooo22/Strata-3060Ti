@@ -42,15 +42,6 @@
     asm volatile("cp.async.wait_group 0;\n" ::: "memory");
 #endif
 }
-[[maybe_unused]] __device__ __forceinline__ void ldmatrix_x4_v3(uint32_t* a, uint32_t smem_addr) {
-#if !STRATA_PA_SM80
-    (void) a; (void) smem_addr;
-    __trap();
-#else
-    asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];\n"
-                 : "=r"(a[0]), "=r"(a[1]), "=r"(a[2]), "=r"(a[3]) : "r"(smem_addr) : "memory");
-#endif
-}
 [[maybe_unused]] __device__ __forceinline__ void ldmatrix_x4_trans_v3(uint32_t* a, uint32_t smem_addr) {
 #if !STRATA_PA_SM80
     (void) a; (void) smem_addr;

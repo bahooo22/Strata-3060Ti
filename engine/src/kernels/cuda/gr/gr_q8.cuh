@@ -45,11 +45,10 @@ __device__ __forceinline__ float gr_ssp4_locked(float4 r, bool x_first = false) 
 #endif
 }
 
-// gr_down_q8_fast_kernel (the sm_80+ default decode down kernel) takes the locked order only where it fixes something: NVVM of CUDA 13.2 / 13.3 flips
-// its <T=1, RPW=1, PFS> instantiation by 1 ULP against the T=2..8 ones (#9141 8f9a4a31). On CUDA 13.0 (the release cuda13 packages) and 12.9 (cuda12) the
-// lock changes the default greedy output instead (z440 sm_86, CUDA 13.0: main route MTP K=2 decode ids differ from v0.2.31, MTP acceptance 0.947 -> 0.932),
-// so those toolkits and HIP keep the released order, unchanged.
-#if defined(__CUDACC_VER_MAJOR__) && !defined(__HIPCC__) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 2))
+// gr_down_q8_fast_kernel (the sm_80+ default decode down kernel) takes the locked order on CUDA 13.2+ (all models) and on
+// Qwen4 (STRATA_Q4_OPT) across all CUDA toolkits (A6 / #11591) so T=1 and T=2..16 agree bit-for-bit across all drafters
+// (MTP / DFlash2 / suffix lookup) on sm_86 / sm_89 / sm_120. Non-Qwen4 models on CUDA <= 13.1 and HIP keep the released order.
+#if !defined(__HIPCC__) && (defined(STRATA_Q4_OPT) || (defined(__CUDACC_VER_MAJOR__) && (__CUDACC_VER_MAJOR__ > 13 || (__CUDACC_VER_MAJOR__ == 13 && __CUDACC_VER_MINOR__ >= 2))))
 #define STRATA_GR_FAST_SSP_LOCKED 1
 #else
 #define STRATA_GR_FAST_SSP_LOCKED 0
@@ -110,7 +109,11 @@ __global__ void __launch_bounds__(THREADS) gr_down_q8_kernel(GrMulti m, float* _
                 r.z = fmaf(b.z, gw, r.z); r.w = fmaf(b.w, gw, r.w);
             }
             const float4 g = *reinterpret_cast<const float4*>(a.w_norm + col);
-            ssp[k] += r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w;
+#if STRATA_GR_FAST_SSP_LOCKED
+            ssp[k] += gr_ssp4_locked(r);
+#else
+            ssp[k] += gr_ssp4_released(r);
+#endif
             *reinterpret_cast<float4*>(&xs[k][4 * i]) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
         }
     }

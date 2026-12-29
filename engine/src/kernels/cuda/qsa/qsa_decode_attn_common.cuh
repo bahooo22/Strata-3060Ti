@@ -30,27 +30,32 @@ __device__ __forceinline__ float warp_max(float v) {
 // arithmetic is the same expressions in the same order - and the host launches mode kKvModeFp8 for fp8 pools (with warp
 // scoring: the lane-cell form of mode kKvModeFp8 spills by itself).
 constexpr int kKvModeFp8 = 5;
+constexpr int kKvModeBf16 = 6;
 
 // 8 consecutive values of one cell's key or value row for KV head `kvh`, dimensions [d0, d0+8).
 // Per-format bodies; `load8` below is the KV_MODE dispatcher. value=false is the K side, true the V side.
+// BF16 is a compile-time template argument (kKvModeBf16), NOT a runtime branch inside load8_f16 (#11566):
+// a runtime branch on p.storage in the lane-cell kernel (attn_chunk_kernel<0, true>) spills VGPRs on gfx1151.
+template <bool BF16 = false>
 __device__ __forceinline__ void load8_f16(const QsaAttnPools& p, bool value, long long row, int d0, float* out) {
     const uint16_t* base = (value ? p.v_pool : p.k_pool) + row * HD + d0;
     const uint4 raw = *reinterpret_cast<const uint4*>(base);
-    if(p.storage==memory::KvFormat::Bf16){
-        const uint32_t words[4]={raw.x,raw.y,raw.z,raw.w};
+    if constexpr (BF16) {
+        const uint32_t words[4] = {raw.x, raw.y, raw.z, raw.w};
 #pragma unroll
-        for(int j=0;j<4;++j){
-            out[2*j]=kv16::read_bf16(uint16_t(words[j]));
-            out[2*j+1]=kv16::read_bf16(uint16_t(words[j]>>16));
+        for (int j = 0; j < 4; ++j) {
+            out[2 * j] = kv16::read_bf16(uint16_t(words[j]));
+            out[2 * j + 1] = kv16::read_bf16(uint16_t(words[j] >> 16));
         }
         return;
-    }
-    const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
+    } else {
+        const __half2* h2 = reinterpret_cast<const __half2*>(&raw);
 #pragma unroll
-    for (int j = 0; j < 4; ++j) {
-        const float2 f = __half22float2(h2[j]);
-        out[2 * j] = f.x;
-        out[2 * j + 1] = f.y;
+        for (int j = 0; j < 4; ++j) {
+            const float2 f = __half22float2(h2[j]);
+            out[2 * j] = f.x;
+            out[2 * j + 1] = f.y;
+        }
     }
 }
 // FP8: the bytes are E4M3 (KV_MODE kKvModeFp8), else INT8 codes
@@ -102,7 +107,8 @@ __device__ __forceinline__ void load8_q4(const QsaAttnPools& p, bool value, long
 }
 template <int KV_MODE>
 __device__ __forceinline__ void load8(const QsaAttnPools& p, bool value, long long row, int d0, float* out) {
-    if constexpr (KV_MODE == 0) load8_f16(p, value, row, d0, out);
+    if constexpr (KV_MODE == 0) load8_f16<false>(p, value, row, d0, out);
+    else if constexpr (KV_MODE == kKvModeBf16) load8_f16<true>(p, value, row, d0, out);
     else if constexpr (KV_MODE == 1) load8_q8<false>(p, value, row, d0, out);
     else if constexpr (KV_MODE == kKvModeFp8) load8_q8<true>(p, value, row, d0, out);
     else if constexpr (KV_MODE == 3) {

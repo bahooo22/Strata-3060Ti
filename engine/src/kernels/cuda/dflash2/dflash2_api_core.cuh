@@ -81,11 +81,11 @@ void df2_record_kv_all(const Df2KvLayerDesc* layers, int n_layers, int heads, co
     int dev = 0;
     if (!df2_current_dev(dev) || !df2_dev_is_sm80_plus(dev))
         throw std::runtime_error("df2_record_kv_all: requires CUDA sm_80+ binary");
-    if (n_layers < 1 || heads < 1 || n_in % 512 != 0 || ncols < 1 || ncols > kDf2Rows)
+    if (n_layers < 1 || heads < 1 || n_in % 512 != 0 || ncols < 1 || ncols > 32)
         throw std::invalid_argument("df2_record_kv_all: unsupported shape");
     const int n_out = heads * HD;
     const int tiles_per_layer = (n_out / 16) * 2;
-    const dim3 gemm_grid((unsigned) (n_layers * tiles_per_layer));
+    const dim3 gemm_grid((unsigned) (n_layers * tiles_per_layer), (unsigned) ((ncols + 7) / 8));
     const dim3 ring_grid((unsigned) ncols, (unsigned) heads, (unsigned) n_layers);
     cudaStream_t st = (cudaStream_t) stream;
     const int8_t* xqp = static_cast<const int8_t*>(xq);

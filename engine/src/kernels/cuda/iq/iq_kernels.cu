@@ -74,6 +74,55 @@ void check(const char* what) {
     if (e != cudaSuccess) { std::fprintf(stderr, "%s: %s\n", what, cudaGetErrorString(e)); std::exit(1); }
 }
 
+// #8706 (A24.1): decode null-expert pointer guard.
+// Every CUDA grouped-expert decode kernel validates grp_ptr[g] before dereferencing;
+// if null, it records the hit and zeros this CTA's slice of the output buffer so
+// downstream SwiGLU / routed-combine sees exact 0.0f without an illegal address fault.
+__device__ unsigned int g_decode_null_expert_hits = 0u;
+
+__device__ __forceinline__ void iq_record_null_expert() {
+    if (blockIdx.x == 0u && threadIdx.x == 0u) {
+        atomicAdd(&g_decode_null_expert_hits, 1u);
+    }
+}
+
+__device__ __forceinline__ void iq_zero_hq_tile(block_q8_1* hq, int hb, int b_col, int e0, int e1,
+                                                int tid, int nthreads) {
+    const int warp = tid >> 5;
+    const int lane = tid & 31;
+    const int nwarps = nthreads >> 5;
+    for (int e = e0 + warp; e < e1; e += nwarps) {
+        block_q8_1* y = hq + (size_t) e * (size_t) hb + (size_t) b_col;
+        y->qs[lane] = 0;
+        if (lane == 0) y->ds = __halves2half2(__float2half(0.0f), __float2half(0.0f));
+    }
+}
+
+__device__ __forceinline__ void iq_zero_down_rows(float* out, const int32_t* ent_dst, int n_embd,
+                                                  int row0, int nrow, int e0, int e1, int tid, int nthreads) {
+    const int count = (e1 - e0) * nrow;
+    for (int i = tid; i < count; i += nthreads) {
+        const int e = e0 + i / nrow;
+        const int r = row0 + i % nrow;
+        if (r < n_embd) out[(size_t) ent_dst[e] * (size_t) n_embd + (size_t) r] = 0.0f;
+    }
+}
+
+__device__ __forceinline__ void iq_zero_gu_rows(float* gate, float* up, int n_ff,
+                                                int row0, int nrow, int e0, int e1, int tid, int nthreads) {
+    const int total_rows = 2 * n_ff;
+    const int count = (e1 - e0) * nrow;
+    for (int i = tid; i < count; i += nthreads) {
+        const int e = e0 + i / nrow;
+        const int row = row0 + i % nrow;
+        if (row < total_rows) {
+            const bool is_up = row >= n_ff;
+            const int r = is_up ? row - n_ff : row;
+            (is_up ? up : gate)[(size_t) e * (size_t) n_ff + (size_t) r] = 0.0f;
+        }
+    }
+}
+
 #include "iq_vecdot.cuh"
 #include "iq_ud.cuh"
 #include "iq_tq.cuh"
@@ -265,17 +314,35 @@ void iq_dequant_f16(int t, const void* src, int64_t n, uint16_t* dst, void* stre
 namespace {
 __global__ void embed_rows_kernel(int ty, const uint8_t* __restrict__ table, size_t row_bytes,
                                   const int32_t* __restrict__ tokens, int64_t n_embd, float* __restrict__ y) {
-    const int t = blockIdx.y;
-    const int64_t b = blockIdx.x;
-    const uint8_t* row = table + (size_t) tokens[t] * row_bytes;
-    dq_dispatch<float>(ty, row, b, y + (size_t) t * n_embd + b * QK_K, threadIdx.x);
+    const int64_t t = (int64_t) blockIdx.y;
+    const int64_t b = (int64_t) blockIdx.x;
+    const int64_t tok = (int64_t) tokens[t];
+    if (tok < 0) return;
+    const uint8_t* row = table + (size_t) tok * row_bytes;
+    dq_dispatch<float>(ty, row, b, y + (size_t) t * (size_t) n_embd + (size_t) b * (size_t) QK_K, threadIdx.x);
 }
 }  // namespace
+
+#if defined(__HIPCC__)
+void iq_embed_prewarm_hip() {
+    static std::atomic<bool> done{false};
+    if (done.load(std::memory_order_acquire)) return;
+    hipFuncAttributes attr{};
+    (void) hipFuncGetAttributes(&attr, (const void*) embed_rows_kernel);
+    (void) hipGetLastError();
+    done.store(true, std::memory_order_release);
+}
+#endif
 
 void iq_embed_rows(int t, const void* table, size_t row_bytes, const int32_t* tokens, int64_t n_tok, int64_t n_embd,
                    float* out, void* stream) {
     if (n_tok <= 0) return;
-    if (n_embd % 256 != 0 || !embed_type_supported(t)) { std::fprintf(stderr, "iq_embed_rows: bad arguments\n"); std::exit(1); }
+    if (table == nullptr || tokens == nullptr || out == nullptr || row_bytes == 0 ||
+        n_embd <= 0 || n_embd % 256 != 0 || !embed_type_supported(t)) {
+        std::fprintf(stderr, "iq_embed_rows: bad arguments (type=%d n_tok=%lld n_embd=%lld row_bytes=%zu)\n",
+                     t, (long long) n_tok, (long long) n_embd, row_bytes);
+        std::exit(1);
+    }
     // grid.y is at most 65535: one row per token failed the launch ("invalid configuration argument") for a longer token
     // list.  The prompt path keeps its chunks under that (generate.cpp, #2743), so this guards other callers: the list is
     // launched in pieces of at most 65535 rows.  n_tok <= 65535 is the one launch as before.
@@ -284,8 +351,8 @@ void iq_embed_rows(int t, const void* table, size_t row_bytes, const int32_t* to
         const int64_t nt = std::min<int64_t>(kMaxGridY, n_tok - t0);
         embed_rows_kernel<<<dim3((unsigned) (n_embd / 256), (unsigned) nt), 32, 0, (cudaStream_t) stream>>>(
             t, (const uint8_t*) table, row_bytes, tokens + t0, n_embd, out + (size_t) t0 * (size_t) n_embd);
+        check("iq_embed_rows");
     }
-    check("iq_embed_rows");
 }
 
 void iq_dequant_f32(int t, const void* src, int64_t n, float* dst, void* stream) {
@@ -605,9 +672,13 @@ size_t native_expert_i8_scratch_bytes(int64_t cap_entries, int64_t cap_groups, i
 bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
 #ifdef STRATA_Q4_OPT   // qwen4-opt: Q4_K (type 12) as the down type, needs a whole number of 256-value super-blocks like Q5_K / Q6_K, and STRATA_Q4_OPT != 0
 #if defined(__HIPCC__)
-    static const char* const q4_opt_env = std::getenv("STRATA_Q4_OPT");   // q4_opt_lossy: q4_opt_enabled() but not under STRATA_HALO_Q4_EXACT=1 on the Strix Halo; gfx1030 / 1031 / 1032 need only no "0" and no EXACT switch (#9647)
-    const bool q4_d12_ok = (strata::core::q4_opt_lossy() && (!strata::core::rdna23_exact() || q4_opt_env != nullptr)) || (L.d_type == 12 && !(q4_opt_env != nullptr && q4_opt_env[0] == '0') &&
-                           !strata::core::rdna23_exact() && !strata::core::q4_arch_exact() && gfx_arch_is_gfx103x_i8(i8_device_gcn()));
+    // R4 + X5: Q4_K down (type 12) is unlocked on all AMD HIP targets (including gfx906 MI50/MI60, RDNA2, RDNA3, RDNA4)
+    // whenever STRATA_Q4_OPT != 0 and exact arch lock (q4_arch_exact / halo_q4_exact) is not set.
+    // X5 decouples STRATA_RDNA23_EXACT=1 (exact decode preset) from shutting off R4 int8 prompts.
+    static const char* const q4_opt_env = std::getenv("STRATA_Q4_OPT");
+    const bool q4_d12_ok = strata::core::q4_opt_lossy() ||
+                           (L.d_type == 12 && !(q4_opt_env != nullptr && q4_opt_env[0] == '0') &&
+                            !strata::core::q4_arch_exact() && !strata::core::halo_q4_exact());
 #else
     const bool q4_d12_ok = strata::core::q4_opt_lossy();
 #endif
@@ -616,14 +687,14 @@ bool native_expert_i8_supported(const NativeExpertLayout& L) noexcept {
     const bool need_q3k = L.gu_type == 11 || L.d_type == 11;
     if (need_q2k || need_q3k) {
         // Q2_K and Q3_K can run on generic HIP without opting into other Q4 optimizations.
-        // Respect an explicit rollback and every exact mode, even on a mixed pair.
+        // Respect an explicit rollback and exact prompt modes (X5 keeps STRATA_RDNA23_EXACT decoupled from R4 prompts).
         const char* kq = std::getenv("STRATA_EXPERT_I8_KQUANTS");
         const char* opt = std::getenv("STRATA_Q4_OPT");
         const bool kq_ok = (!need_q2k || i8_q2k_enabled(kq, L.n_embd, L.n_ff)) &&
                            (!need_q3k || i8_q3k_enabled(kq, L.n_embd, L.n_ff));
         if (!kq_ok || (opt && opt[0] == '0') || strata::core::q4_arch_exact()) return false;
 #if defined(__HIPCC__)
-        if (strata::core::rdna23_exact() || strata::core::r9700_q4_exact() || strata::core::halo_q4_exact()) return false;
+        if (strata::core::r9700_q4_exact() || strata::core::halo_q4_exact()) return false;
 #endif
     }
 #endif
@@ -1225,5 +1296,59 @@ bool gemm_iq_f16_grouped(int, const void*, size_t, int, int, const void*, int, c
 
 #if defined(STRATA_MOE_PROVIDER) && STRATA_MOE_PROVIDER
 #include "../../../backends/cuda/prepared_moe.hpp"
+#define launch_routed launch_routed_stock_impl
 #include "../../../backends/cuda/routed_launch.cuh"
+#undef launch_routed
+
+namespace strata::cuda_provider {
+bool launch_routed(const PreparedRoutedOp& op, const kernels::NativeExpertLayout& L,
+                   const unsigned long long* ptr, const int32_t* start, const int32_t* count,
+                   const int32_t* dst, const int32_t* tok, int64_t cap, int64_t entries,
+                   const void* x, void* scratch, float* out, void* stream, int64_t grid) {
+#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__) && STRATA_EXP_LAYOUTS
+    if (op.path == RoutedPath::nvfp4_subwarp_m8 &&
+        op.gu_type == 40 && op.down_type == 40 &&
+        L.gu_type == 40 && L.d_type == 40 && L.n_ff == 512 && L.n_embd == 2048 &&
+        L.tail_off != 0 && !L.had_block && !L.gu_nib &&
+        op.threads == 256 && grid == op.grid && grid >= 0 && (!grid || grid >= cap) && !op.streaming &&
+        cap == op.capacity && entries == cap && cap > 0 &&
+        ptr && start && count && dst && tok && x && scratch && out && stream) {
+        using namespace strata::kernels;
+        const auto s = static_cast<cudaStream_t>(stream);
+        const auto* X = static_cast<const block_q8_1*>(x);
+        const size_t stride = (size_t(entries) * L.n_ff * sizeof(float) + 255) & ~size_t(255);
+        auto* hq = reinterpret_cast<block_q8_1*>(static_cast<uint8_t*>(scratch) + 3 * stride);
+#if !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL)
+        if (iq_nvfp4_wide_tc_try(L, ptr, start, count, dst, tok, cap, entries, cap, X, hq, out, s)) {
+            dispatch::kernel(dispatch::kExpert, 0, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            dispatch::kernel(dispatch::kExpert, 2, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            check("routed/nvfp4_wide_tc");
+            return true;
+        }
+#endif
+        if (iq_nvfp4_fused_gud_try(L, ptr, start, count, dst, tok, cap, entries, X, hq, out, s)) {
+            dispatch::kernel(dispatch::kExpert, 0, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            dispatch::kernel(dispatch::kExpert, 1, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            check("routed/nvfp4_fused_gud");
+            return true;
+        }
+        if (iq_nvfp4_fast_unpack_on()) {
+            dispatch::kernel(dispatch::kExpert, 0, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            const dim3 gg(16, unsigned(cap)), gd(32, unsigned(cap)), nt(256);
+            const size_t sg = LDS_NT * 64 * sizeof(block_q8_1), sd = LDS_NT * 16 * sizeof(block_q8_1);
+            const int32_t* index = nullptr;
+            launch_pdl(native_gu_fused_kernel<40, 256, false, true, false, LDS_NT, 99999, true>,
+                       gg, nt, sg, s, ptr, start, count, tok, X, L, hq, index);
+            check("routed/nvfp4_gu");
+            dispatch::kernel(dispatch::kExpert, 1, L.gu_type, (int) L.n_embd, (int) L.n_ff, L.d_type);
+            launch_pdl(native_down_lds_kernel<40, 256, false, true, false, LDS_NT, false, 99999, false, true>,
+                       gd, nt, sd, s, ptr, start, count, dst, hq, L, out, index);
+            check("routed/down");
+            return true;
+        }
+    }
+#endif
+    return launch_routed_stock_impl(op, L, ptr, start, count, dst, tok, cap, entries, x, scratch, out, stream, grid);
+}
+}  // namespace strata::cuda_provider
 #endif

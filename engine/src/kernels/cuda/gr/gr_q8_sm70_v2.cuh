@@ -67,7 +67,11 @@ __global__ void __launch_bounds__(THREADS, (T <= 4) ? 4 : 3) gr_down_q8_sm70_v2_
                 r.x = fmaf(b.x, gw, r.x); r.y = fmaf(b.y, gw, r.y);
                 r.z = fmaf(b.z, gw, r.z); r.w = fmaf(b.w, gw, r.w);
             }
-            ssp[k] += r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w;
+#if STRATA_GR_FAST_SSP_LOCKED
+            ssp[k] += gr_ssp4_locked(r);
+#else
+            ssp[k] += gr_ssp4_released(r);
+#endif
             *reinterpret_cast<float4*>(&xs[k][4 * t]) = make_float4(r.x * g.x, r.y * g.y, r.z * g.z, r.w * g.w);
         }
     }

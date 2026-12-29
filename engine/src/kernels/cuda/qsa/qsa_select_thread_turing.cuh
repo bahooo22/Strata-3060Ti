@@ -23,7 +23,7 @@ __global__ void __launch_bounds__(256, 1) block_scores_thread_kernel(const float
                                                                     const float* __restrict__ q_idx,
                                                                     const int32_t* __restrict__ steps, int64_t nq,
                                                                     int64_t max_blocks, int64_t reach,
-                                                                    float* __restrict__ out) {
+                                                                    float* __restrict__ out, int br) {
     __shared__ __align__(16) float4 ks[TS_KB][IDX_DIM / 4];
     __shared__ float so[TS_Q][TS_KB + 1];
     __shared__ int64_t s_nbid[TS_Q];
@@ -47,8 +47,8 @@ __global__ void __launch_bounds__(256, 1) block_scores_thread_kernel(const float
     __syncthreads();
     int64_t top = -1;   // the largest n_bid of the CTA's queries: blocks at or past it are never written here
     for (int i = 0; i < TS_Q; ++i) top = s_nbid[i] > top ? s_nbid[i] : top;
-    const int64_t b_lo = (int64_t) blockIdx.x * TS_BR;
-    int64_t b_hi = b_lo + TS_BR;
+    const int64_t b_lo = (int64_t) blockIdx.x * br;   // br key blocks a CTA (scores_thread_br, #9295): bitwise identical
+    int64_t b_hi = b_lo + br;
     if (b_hi > reach) b_hi = reach;
     if (b_hi > top) b_hi = top;
     if (b_hi > max_blocks) b_hi = max_blocks;

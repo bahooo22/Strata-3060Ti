@@ -822,6 +822,71 @@ template<> struct Split<14> {   // Q6_K: exact same operations & order as vec_do
         return r.d * sumf;
     }
 };
+// Opt-in NVFP4 fast micro-ops (STRATA_IQ_NVFP4_FAST_UNPACK=1, default 0, 0-ULP bit-exact, STACK:0 LOCAL:0):
+// 2-PRMT+LOP3 E2M1 unpack, branchless UE4M3 bit-assembly (preserving 0x00/0x7F/0x80/0xFF -> +0.0f),
+// and ld.global.cs weight streaming (ported from Glimmer).
+__device__ __forceinline__ uint32_t nvfp4_ld_cs_u32(const void* ptr) {
+#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+    uint32_t v;
+    asm("ld.global.cs.u32 %0, [%1];" : "=r"(v) : "l"(ptr));
+    return v;
+#else
+    return *reinterpret_cast<const uint32_t*>(ptr);
+#endif
+}
+
+__device__ __forceinline__ uint16_t nvfp4_ld_cs_u16(const void* ptr) {
+#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+    uint16_t v;
+    asm("ld.global.cs.u16 %0, [%1];" : "=h"(v) : "l"(ptr));
+    return v;
+#else
+    return *reinterpret_cast<const uint16_t*>(ptr);
+#endif
+}
+
+__device__ __forceinline__ uint8_t nvfp4_ld_cs_u8(const void* ptr) {
+#if !defined(__HIPCC__) && defined(__CUDA_ARCH__)
+    uint16_t v;
+    asm("ld.global.cs.u8 %0, [%1];" : "=h"(v) : "l"(ptr));
+    return static_cast<uint8_t>(v);
+#else
+    return *reinterpret_cast<const uint8_t*>(ptr);
+#endif
+}
+
+__device__ __forceinline__ uint32_t nvfp4_ld_cs_i32_b2_or_b4(const void* p, int i) {
+    if (((uintptr_t) p & 3u) == 0u) {
+        return nvfp4_ld_cs_u32(reinterpret_cast<const uint32_t*>(p) + i);
+    }
+    const uint16_t* p16 = reinterpret_cast<const uint16_t*>(p);
+    return static_cast<uint32_t>(nvfp4_ld_cs_u16(p16 + 2 * i)) |
+           (static_cast<uint32_t>(nvfp4_ld_cs_u16(p16 + 2 * i + 1)) << 16);
+}
+
+// Branchless 2-PRMT + LOP3 unpack of 4 E2M1 nibbles -> doubled signed int8 {0,+-1,+-2,+-3,+-4,+-6,+-8,+-12}.
+// Bit-exact match to get_int_from_table_16(raw, kvalues_fp4).{x,y} for all 2^32 raw inputs.
+__device__ __forceinline__ uint32_t nvfp4_unpack_e2m1x2_4(uint32_t raw, bool hi) {
+    const uint32_t u = (hi ? (raw >> 4) : raw) & 0x0F0F0F0Fu;
+    const uint32_t m = u & 0x07070707u;
+    const uint32_t t = (m | (m >> 4)) & 0x00770077u;
+    const uint32_t sel = t | (t >> 8);
+    const uint32_t pos = __byte_perm(0x03020100u, 0x0C080604u, sel);
+    const uint32_t neg = __byte_perm(0xFDFEFF00u, 0xF4F8FAFCu, sel);
+    const uint32_t mask = ((u & 0x08080808u) >> 3) * 0xFFu;
+    return (pos & ~mask) | (neg & mask);
+}
+
+// Branchless UE4M3 -> FP32 * 0.5f bit-assembly (zero I2F, zero branches):
+// preserves 0x00, 0x7F, 0x80, 0xFF -> +0.0f and matches ue4m3_to_f32_half() bit-for-bit on all 256 inputs.
+__device__ __forceinline__ float ue4m3_to_f32_half_fast(uint8_t x) {
+    const uint32_t u = static_cast<uint32_t>(x) & 0x7Fu;
+    const float norm = __uint_as_float(0x3B800000u + (u << 20));
+    const float sub = fmaf(norm, 2.0f, -0x1p-7f);
+    const float val = (u < 8u) ? sub : norm;
+    return (u == 0x7Fu) ? 0.0f : val;
+}
+
 template<> inline constexpr bool kSplit<40> = true;
 template<> struct Split<40> {   // NVFP4: vec_dot_nvfp4_q8_1's two 16-value sub-blocks, weights decoded once per call
     struct W { int2 v0[2], v1[2]; float sc[2]; };
@@ -829,6 +894,34 @@ template<> struct Split<40> {   // NVFP4: vec_dot_nvfp4_q8_1's two 16-value sub-
     __device__ static W load(const void* __restrict__ vbq, int kbx, int iqs, const uint32_t* __restrict__ = nullptr) {
         const block_nvfp4* bq4 = (const block_nvfp4*) vbq + kbx;
         W r;
+#if !defined(__HIPCC__) && !defined(__HIP_PLATFORM_AMD__)
+        if constexpr (STAGE_GRID) {
+            const int is0 = iqs >> 1;
+            const uint8_t* dp = bq4->d + is0;
+            uint8_t d0, d1;
+            if (((uintptr_t) dp & 1u) == 0u) {
+                const uint16_t d01 = nvfp4_ld_cs_u16(dp);
+                d0 = static_cast<uint8_t>(d01 & 0xFFu);
+                d1 = static_cast<uint8_t>(d01 >> 8);
+            } else {
+                d0 = nvfp4_ld_cs_u8(dp);
+                d1 = nvfp4_ld_cs_u8(dp + 1);
+            }
+            r.sc[0] = ue4m3_to_f32_half_fast(d0);
+            r.sc[1] = ue4m3_to_f32_half_fast(d1);
+#pragma unroll
+            for (int i = 0; i < 2; i++) {
+                const int iqs0 = iqs + 2 * i, iqs1 = iqs0 + 1;
+                const uint32_t q0 = nvfp4_ld_cs_i32_b2_or_b4(bq4->qs, iqs0);
+                const uint32_t q1 = nvfp4_ld_cs_i32_b2_or_b4(bq4->qs, iqs1);
+                r.v0[i] = make_int2(static_cast<int>(nvfp4_unpack_e2m1x2_4(q0, false)),
+                                    static_cast<int>(nvfp4_unpack_e2m1x2_4(q0, true)));
+                r.v1[i] = make_int2(static_cast<int>(nvfp4_unpack_e2m1x2_4(q1, false)),
+                                    static_cast<int>(nvfp4_unpack_e2m1x2_4(q1, true)));
+            }
+            return r;
+        }
+#endif
 #pragma unroll
         for (int i = 0; i < 2; i++) {
             const int iqs0 = iqs + 2 * i, iqs1 = iqs0 + 1, is = iqs0 >> 1;
@@ -1269,6 +1362,17 @@ __device__ __forceinline__ void stage_iq2_split(uint32_t* s_buf, const uint64_t*
         const uint2 v = src2[i];
         s_buf[i] = v.x;
         s_buf[N + i] = v.y;
+    }
+}
+
+// stage_iq2_split with 16-byte loads (#10584): two codebook entries a load, two words a store (plain copy when unaligned)
+template<int N>
+__device__ __forceinline__ void stage_iq2_split16(uint32_t* s_buf, const uint64_t* src, int tid, int nthreads) {
+    if (((uintptr_t) src & 15u) != 0 || ((uintptr_t) s_buf & 7u) != 0) { stage_iq2_split<N>(s_buf, src, tid, nthreads); return; }
+    for (int i = tid; i < N / 2; i += nthreads) {
+        const int4 v = ((const int4*) src)[i];
+        ((int2*) s_buf)[i] = make_int2(v.x, v.z);
+        ((int2*) (s_buf + N))[i] = make_int2(v.y, v.w);
     }
 }
 

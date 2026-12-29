@@ -129,14 +129,14 @@ bool fused_gr_selftest(bool ok_variant[4], std::string why[4], int* v70 = nullpt
                 for (int k = 0; k < T; ++k) m.a[k] = a[v][k];
                 m.xn = set[v].xn;
                 m.T = T;
-                launch_multi(m, v + 1, st, nullptr, 0, false);   // the default read, never the STRATA_GR_V70 one
+                launch_multi(m, v + 1, st, nullptr, 0, false, false);   // the default read, never the STRATA_GR_V70 one
             }
             for (int v = 4; v < nv; ++v) {                      // STRATA_GR_V70 under plain / split / staged
                 GrMulti m;
                 for (int k = 0; k < T; ++k) m.a[k] = a[v][k];
                 m.xn = set[v].xn;
                 m.T = T;
-                launch_multi(m, v - 3, st, nullptr, 0, true);
+                launch_multi(m, v - 3, st, nullptr, 0, true, false);
             }
             if (T == 1) fused_gr_read(a[3][0], st);
             if (cudaGetLastError() != cudaSuccess || cudaStreamSynchronize(st) != cudaSuccess) {

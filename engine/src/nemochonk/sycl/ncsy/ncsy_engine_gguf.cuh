@@ -7,6 +7,7 @@
 #include <numeric>
 #include <optional>
 #include <type_traits>
+#include <unordered_set>
 
 #include "../../ncx/ncx_pack.hpp"
 
@@ -39,7 +40,13 @@ Engine::Engine()
     trunk_graph_on = std::getenv("NCSY_NO_TRUNK_GRAPH") == nullptr;
 }
 
-Engine::~Engine() = default;
+Engine::~Engine() {
+    try { q.wait(); qc.wait(); } catch (...) {}
+    kv_stage.release(q);
+    for (auto& ks : kv_stream) ks.release(q);
+    kv_stream.clear();
+    xe2.free_all(q);
+}
 
 static double sigm(double x) { return 1.0 / (1.0 + std::exp(-x)); }
 
@@ -245,12 +252,44 @@ void Engine::load(const Opts& op) {
     }
     // upload the trunk (everything except what the host reads itself) into one device arena
     const double t0 = now_s();
-    // S8_K and S4_K trunk matrices are repacked into C_S8R / C_S4R; GGUF IQ*/Q4_K/Q8_0 trunk matrices into SOA-16 / lossless R4_SOA16
+    xe2.init(q, CH, is_gguf);
+    // S8_K and S4_K trunk matrices are repacked into C_S8R / C_S4R; GGUF IQ*/Q4_K/Q8_0 trunk matrices into Wave-3 Xe2 tiles or SOA-16 / lossless R4_SOA16
     const bool allow_s8r = !std::getenv("NCSY_NO_S8R");
     const bool allow_s4r = !std::getenv("NCSY_NO_S4R");
     const bool allow_r4_trunk = is_gguf && !std::getenv("NCSY_NO_R4") && !(o.vram_gib > 0.0 && o.vram_gib <= 14.0);
+    // Identify shared-input narrow projection groups (GDP split projections & DSA Q/K/V/indexer.wk) eligible for 1-launch gemm2_jobs
+    std::unordered_set<std::string> jobs_tensors;
+    if (is_gguf && xe2.gemm2_jobs_on) {
+        auto collect_group = [&](const std::string& pf, const char* const* names, int cnt) {
+            std::unordered_map<int, std::vector<std::string>> by_code;
+            for (int i = 0; i < cnt; ++i) {
+                const std::string full = pf + names[i];
+                auto it = tens.find(full);
+                if (it == tens.end()) continue;
+                const Tensor& t = it->second;
+                if (t.fwht || t.rows <= 0 || (t.cols % 256) != 0 || !is_gguf_iq(t.code)) continue;
+                const int jc = xe2_jobs_code_for(t.code);
+                if (jc >= 0) by_code[jc].push_back(full);
+            }
+            for (const auto& kvg : by_code) {
+                if (kvg.second.size() >= 2) {
+                    for (const auto& nm : kvg.second) jobs_tensors.insert(nm);
+                }
+            }
+        };
+        static const char* const kGdpParts[6] = {"wq.weight", "wk.weight", "wv.weight", "wgate.weight", "wdecay.weight", "wbeta.weight"};
+        static const char* const kDsaParts[4] = {"wq.weight", "wk.weight", "wv.weight", "indexer.wk.weight"};
+        for (int lid : lids) {
+            const std::string pf = "layers." + std::to_string(lid) + ".attention.";
+            if (is_gdp_layer(lid) && !has(pf + "w_gdp_in.weight")) {
+                collect_group(pf, kGdpParts, 6);
+            } else if (!is_gdp_layer(lid) && has(pf + "wq.weight")) {
+                collect_group(pf, kDsaParts, 4);
+            }
+        }
+    }
     std::unordered_map<std::string, int> wire_codes;
-    int n_s4r = 0, n_r4_trunk = 0, n_soa_trunk = 0;
+    int n_s4r = 0, n_r4_trunk = 0, n_soa_trunk = 0, n_xe2_trunk = 0, n_xe2_jobs = 0;
     for (auto& kv : tens) {
         Tensor& t = kv.second;
         if (kv.first == "tok_embeddings.weight" || t.rows <= 0 || (t.cols % 256) != 0) continue;
@@ -266,9 +305,19 @@ void Engine::load(const Opts& op) {
         } else if (is_gguf && is_gguf_iq(t.code)) {
             const int wc = t.code;
             wire_codes[kv.first] = wc;
+            const int j2c = jobs_tensors.count(kv.first) ? xe2_jobs_code_for(wc) : -1;
+            const int x2c = (j2c < 0 && xe2.iqx_on) ? xe2_iq_code_for(wc) : -1;
             const int r4c = allow_r4_trunk ? r4_code_for(wc) : -1;
             t.repack = true;
-            if (r4c >= 0) {
+            if (j2c >= 0) {
+                t.code = j2c;
+                t.bytes = Xe2State::iq_packed_bytes(j2c, t.rows, t.cols);
+                ++n_xe2_jobs;
+            } else if (x2c >= 0) {
+                t.code = x2c;
+                t.bytes = Xe2State::iq_packed_bytes(x2c, t.rows, t.cols);
+                ++n_xe2_trunk;
+            } else if (r4c >= 0) {
                 t.code = r4c;
                 t.bytes = iq_mat_bytes(r4c, static_cast<size_t>(t.rows), static_cast<size_t>(t.cols));
                 ++n_r4_trunk;
@@ -304,6 +353,7 @@ void Engine::load(const Opts& op) {
             tmp.resize(t.bytes);
             if (t.code == C_S8R) repack_s8k(t.host, t.rows, t.cols, tmp.data());
             else if (t.code == C_S4R) repack_s4k(t.host, t.rows, t.cols, tmp.data());
+            else if (is_xe2_iq(t.code)) xe2.iq_pack_weights(t.code, t.host, tmp.data(), t.rows, t.cols, nth_repack);
             else if (is_r4_soa(t.code)) iq_repack_mat_r4_soa16(wire_codes.at(kv.first), t.host, t.rows, t.cols, tmp.data(), nth_repack);
             else if (is_native_soa(t.code)) iq_transpose_mat_soa16(wire_codes.at(kv.first), t.host, t.rows, t.cols, tmp.data(), nth_repack);
             srcp = tmp.data();
@@ -323,8 +373,8 @@ void Engine::load(const Opts& op) {
     }
     if (is_gguf) {
         iq_tbl = iq_alloc_tables(q);
-        std::fprintf(stderr, "[ncsy] GGUF trunk %.2f GiB uploaded in %.1fs (%zu tensors: %d R4_SOA16, %d SOA-16)\n",
-                     total / 1073741824.0, now_s() - t0, tens.size(), n_r4_trunk, n_soa_trunk);
+        std::fprintf(stderr, "[ncsy] GGUF trunk %.2f GiB uploaded in %.1fs (%zu tensors: %d Xe2-Jobs, %d Xe2-IQ, %d R4_SOA16, %d SOA-16)\n",
+                     total / 1073741824.0, now_s() - t0, tens.size(), n_xe2_jobs, n_xe2_trunk, n_r4_trunk, n_soa_trunk);
     } else {
         std::fprintf(stderr, "[ncsy] trunk %.2f GiB uploaded in %.1fs (%zu tensors, %d native S4_K)\n",
                      total / 1073741824.0, now_s() - t0, tens.size(), n_s4r);
@@ -333,18 +383,72 @@ void Engine::load(const Opts& op) {
     no_xmx = std::getenv("NCSY_NO_XMX") != nullptr;
     i8pf = std::getenv("NCSY_NO_I8PF") == nullptr;
 
+    // Plan DSA KV residency (--kv-resident <cells> & --kv-grow / --no-kv-grow) BEFORE chunk auto-sizing & alloc_state()
+    int n_dsa = 0;
+    for (int lid : lids) if (has("layers." + std::to_string(lid) + ".attention.wq.weight") && !is_gdp_layer(lid)) ++n_dsa;
+    {
+        int cli_kv_res = o.kv_resident;
+        if (cli_kv_res < 0) {
+            if (const char* ev = std::getenv("NCSY_KV_RESIDENT"); ev && ev[0]) cli_kv_res = std::atoi(ev);
+        }
+        int cli_kv_grow = o.kv_grow;
+        if (cli_kv_grow < 0) {
+            if (const char* ev = std::getenv("NCSY_KV_GROW"); ev && ev[0]) cli_kv_grow = std::atoi(ev);
+        }
+        kv_host_dma = kv_env_flag(std::getenv("NCSY_KV_HOST_DMA"), true);
+        kv_host_lazy = kv_env_flag(std::getenv("NCSY_KV_HOST_LAZY"), true);
+        bool is_uma = false;
+        try { is_uma = q.get_device().get_info<sycl::info::device::host_unified_memory>(); } catch (...) {}
+        try {
+            const std::string dname = q.get_device().get_info<sycl::info::device::name>();
+            if (dname.find("Arc(TM) Pro") != std::string::npos || dname.find("B580") != std::string::npos ||
+                dname.find("B570") != std::string::npos || dname.find("B70") != std::string::npos ||
+                dname.find("B60") != std::string::npos || dname.find("A770") != std::string::npos ||
+                dname.find("A750") != std::string::npos || dname.find("A580") != std::string::npos) {
+                is_uma = false;
+            }
+        } catch (...) {}
+        const double total_vram_gib = (o.vram_gib > 0.0)
+            ? o.vram_gib
+            : (static_cast<double>(q.get_device().get_info<sycl::info::device::global_mem_size>()) / 1073741824.0);
+        kv_host_pin_cap = kv_host_pin_ceiling_bytes();
+        const KvStreamDecision ksd = kv_stream_plan(total_vram_gib, o.max_ctx, n_dsa, is_uma, kv_host_pin_cap,
+                                                    cli_kv_res, cli_kv_grow, kv_host_lazy);
+        kv_stream_on = ksd.enabled;
+        kv_resident_cells = ksd.resident_cells;
+        const KvGrowDecision kgd = kv_grow_plan(total_vram_gib, o.max_ctx, n_dsa, kv_stream_on, cli_kv_grow);
+        kv_grow_on = kgd.enabled;
+        kv_grow_init_cells = kgd.enabled ? kgd.init_cells : o.max_ctx;
+        if (kv_stream_on) {
+            std::fprintf(stderr, "[ncsy] [kv-resident] ON (%s): ctx=%d -> VRAM window %d cells (%.1f MiB), "
+                                 "full host KV %.2f GiB (pin_cap=%.2f GiB, dma=%d, lazy=%d)\n",
+                         ksd.reason, o.max_ctx, kv_resident_cells,
+                         static_cast<double>(ksd.vram_res_bytes) / 1048576.0,
+                         static_cast<double>(ksd.full_host_bytes) / 1073741824.0,
+                         static_cast<double>(kv_host_pin_cap) / 1073741824.0,
+                         kv_host_dma ? 1 : 0, kv_host_lazy ? 1 : 0);
+        } else if (kv_grow_on) {
+            std::fprintf(stderr, "[ncsy] [kv-grow] ON (%s): init=%d cells (%.1f MiB) -> max_ctx=%d (%.2f GiB max, chunked USM)\n",
+                         kgd.reason, kv_grow_init_cells,
+                         static_cast<double>(static_cast<uint64_t>(n_dsa) * static_cast<uint64_t>(kv_grow_init_cells) * kKvLayerRowBytes) / 1048576.0,
+                         o.max_ctx,
+                         static_cast<double>(static_cast<uint64_t>(n_dsa) * static_cast<uint64_t>(o.max_ctx) * kKvLayerRowBytes) / 1073741824.0);
+        } else if (cli_kv_res > 0 || cli_kv_grow > 0) {
+            std::fprintf(stderr, "[ncsy] [kv] flat VRAM KV (%s / %s, ctx=%d)\n", ksd.reason, kgd.reason, o.max_ctx);
+        }
+    }
+
     // Honest VRAM-aware chunk auto-sizing before state+scratch allocation so 512K fits 12 GB B580 and 1M fits 32 GB B70!
     {
-        int n_dsa = 0;
-        for (int lid : lids) if (has("layers." + std::to_string(lid) + ".attention.wq.weight") && !is_gdp_layer(lid)) ++n_dsa;
-        const double kv_gib = static_cast<double>(n_dsa) * static_cast<double>(o.max_ctx) * (256 + 256 + 128) * 2.0 / 1073741824.0;
+        const int kv_init_cells = kv_stream_on ? kv_resident_cells : (kv_grow_on ? kv_grow_init_cells : o.max_ctx);
+        const double kv_gib = static_cast<double>(n_dsa) * static_cast<double>(kv_init_cells) * (256 + 256 + 128) * 2.0 / 1073741824.0;
         const double fg0 = (o.vram_gib > 0) ? std::min(free_gib(), o.vram_gib - tracked_bytes / 1073741824.0) : free_gib();
         const double avail_after_kv = fg0 - kv_gib - o.reserve_gib;
         while (CH > 128 && (0.38 + 0.62 * (CH / 1024.0)) > std::max(0.55, avail_after_kv - 0.25)) {
             CH /= 2;
         }
         if (CH != o.chunk) {
-            std::fprintf(stderr, "[ncsy] auto-sized chunk %d -> %d for ctx=%d (KV %.2f GiB, free after KV %.2f GiB)\n",
+            std::fprintf(stderr, "[ncsy] auto-sized chunk %d -> %d for ctx=%d (init KV %.2f GiB, free after KV %.2f GiB)\n",
                          o.chunk, CH, o.max_ctx, kv_gib, avail_after_kv);
         }
     }
@@ -481,7 +585,15 @@ void Engine::load(const Opts& op) {
     double budget = fg > 0 ? fg - o.reserve_gib : 20.0;
     if (o.pool_gib >= 0) budget = std::min(budget, o.pool_gib);
     if (o.vram_gib > 0) budget = std::min(budget, o.vram_gib - tracked_bytes / 1073741824.0);
-    std::fprintf(stderr, "[ncsy] VRAM free %.2f GiB after trunk+state+buffers (tracked %.2f GiB); expert pool budget %.2f GiB\n", fg, tracked_bytes / 1073741824.0, budget);
+    {
+        // Enforce safe physical VRAM cap during kv_grow_ensure() / restore_trimmed_expert_chunks() even when
+        // o.vram_gib == 0 OOTB (on Windows WDDM, aligned_alloc_device silently spills into shared RAM instead of throwing!).
+        const double phys_cap_gib = std::max(0.0, tracked_bytes / 1073741824.0 + std::max(0.0, fg - o.reserve_gib));
+        const double eff_cap_gib = (o.vram_gib > 0.0) ? std::min(o.vram_gib, phys_cap_gib) : phys_cap_gib;
+        vram_cap_bytes = static_cast<size_t>(eff_cap_gib * 1073741824.0);
+    }
+    std::fprintf(stderr, "[ncsy] VRAM free %.2f GiB after trunk+state+buffers (tracked %.2f GiB, cap %.2f GiB); expert pool budget %.2f GiB\n",
+                 fg, tracked_bytes / 1073741824.0, vram_cap_bytes / 1073741824.0, budget);
 
     // Lossless R4 VRAM-headroom upgrade for whole GGUF MoE layers when 100% of experts fit in VRAM with spare headroom!
     if (is_gguf && !ents.empty() && budget > 0.1 && !std::getenv("NCSY_NO_R4") && !(o.vram_gib > 0.0 && o.vram_gib <= 14.0)) {
@@ -614,6 +726,7 @@ void Engine::load(const Opts& op) {
                             req = std::max(abb, req / 2);
                         }
                     }
+                    if (cur_chunk) exp_pool_chunks.push_back(ExpPoolChunk{cur_chunk, cap, false, {}});
                     if (!cur_chunk) in_pp_tail = true;
                 }
                 if (cur_chunk && used + abb <= cap) {

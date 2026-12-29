@@ -994,11 +994,34 @@ bool try_launch_wide_exact(const void* weights, const void* x_q8_1, float* y, in
 }
 #endif
 
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+template<int NCOLS>
+static void launch_q8_0_k512_rdna2(const Q80Block* w, const Q81Block* x, float* y, int n_in, int n_out, cudaStream_t s) {
+    const unsigned grid = unsigned((n_out + 7) / 8);
+    native_mmvq_q8_0_k512_r97_kernel<NCOLS><<<dim3(grid), dim3(256), 0, s>>>(w, x, y, n_in, n_out);
+}
+#endif
 template<typename F>
 void launch_multi(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols,
                   void* stream) {
     const auto s = static_cast<cudaStream_t>(stream);
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    if constexpr (std::is_same_v<F, SmallTraits<Q80Block, 8>>) {
+        if (g_multi_exact && n_in == 512 && ncols >= 2 && ncols <= 8 && strata::core::rdna23_active()) {
+            const auto* w = static_cast<const Q80Block*>(weights);
+            const auto* x = static_cast<const Q81Block*>(x_q8_1);
+            switch (ncols) {
+                case 2: launch_q8_0_k512_rdna2<2>(w, x, y, n_in, n_out, s); return;
+                case 3: launch_q8_0_k512_rdna2<3>(w, x, y, n_in, n_out, s); return;
+                case 4: launch_q8_0_k512_rdna2<4>(w, x, y, n_in, n_out, s); return;
+                case 5: launch_q8_0_k512_rdna2<5>(w, x, y, n_in, n_out, s); return;
+                case 6: launch_q8_0_k512_rdna2<6>(w, x, y, n_in, n_out, s); return;
+                case 7: launch_q8_0_k512_rdna2<7>(w, x, y, n_in, n_out, s); return;
+                case 8: launch_q8_0_k512_rdna2<8>(w, x, y, n_in, n_out, s); return;
+                default: break;
+            }
+        }
+    }
     if constexpr (kR97WideDenseFmt<F>) {
         const bool r97_wide = strata::core::r9700_q4_mmvq_wide() || strata::core::kqp_amd_dec();
         const bool r97_grp  = strata::core::r9700_q4_mmvq_grp()  || strata::core::kqp_amd_dec();
@@ -1415,12 +1438,23 @@ struct IlQ6K {
             x.u(kby + r.bq8_offset + 2 * i, iqs % 8, u[i]);
             x.scales(kby + r.bq8_offset + 2 * i, d8[i]);
         }
+#if defined(__HIPCC__)
+        const int vi0 = sub32_bytes((r.vl & 0x0f0f0f0f) | ((r.vh << 4) & 0x30303030));
+        const int vi1 = sub32_bytes(((r.vl >> 4) & 0x0f0f0f0f) | (r.vh & 0x30303030));
+#pragma unroll
+        for (int c = 0; c < NC; ++c) {
+            float sumf = d8[0][c] * float(__mul24(STRATA_DP4A(vi0, u[0][c], 0), r.sc0));
+            sumf += d8[1][c] * float(__mul24(STRATA_DP4A(vi1, u[1][c], 0), r.sc1));
+            out[c] = r.d * sumf;
+        }
+#else
 #pragma unroll
         for (int c = 0; c < NC; ++c) {
             const int uc[2] = {u[0][c], u[1][c]};
             const float dc[2] = {d8[0][c], d8[1][c]};
             out[c] = q6_q8_dot_sc(r.vl, r.vh, uc, r.sc0, r.sc1, r.d, dc);
         }
+#endif
     }
     // P1: the two scale bytes loaded with the rest (F::W keeps a pointer into the block, which would put their loads
     // in the compute phase); q6_q8_dot_sc is q6_q8_dot_impl's expression
@@ -2131,8 +2165,22 @@ bool q8_packed_shape(int n_in, int n_out) {   // the shapes native_q8_0_packed_k
            n_out >= 2048;
 }
 
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION)
+[[maybe_unused]] static int q8_soa_sm120_mode();
+[[maybe_unused]] static bool q8_soa_sm120_launch_single(
+    const void* weights, const void* x_q8_1, float* y,
+    int n_in, int n_out, int ncols, void* stream);
+#endif
+
 bool q8_packed_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     auto& registry = q8_packed_registry();
+#if !defined(__HIPCC__) && !defined(STRATA_USE_HIP) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && !defined(SYCL_LANGUAGE_VERSION)
+    if (q8_soa_sm120_mode() > 0 && !registry.empty()) {
+        if (q8_soa_sm120_launch_single(weights, x_q8_1, y, n_in, n_out, ncols, stream)) {
+            return true;
+        }
+    }
+#endif
 #if !defined(__HIPCC__)
     if ((q8_sm60_on() || q8_inplace_on()) && !registry.empty()) {
         const auto found = registry.find(weights);

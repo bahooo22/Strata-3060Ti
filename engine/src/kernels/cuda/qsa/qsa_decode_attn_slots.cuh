@@ -32,7 +32,7 @@ __device__ __forceinline__ QsaAttnPools unpack_attn_slot(const QsaAttnSlotPtrs& 
 #endif
     };
     p.storage=storage;
-    if constexpr (MODE == 0) { p.k_pool = (const uint16_t*) x.k; p.v_pool = (const uint16_t*) x.v; }
+    if constexpr (MODE == 0 || MODE == kKvModeBf16) { p.k_pool = (const uint16_t*) x.k; p.v_pool = (const uint16_t*) x.v; }
     else if constexpr (MODE == 1 || MODE == kKvModeFp8) { p.k_q = (const int8_t*) x.k; p.v_q = (const int8_t*) x.v; p.k_scale = x.ks; p.v_scale = x.vs; }
     else if constexpr (MODE == 2) { p.k_q4 = (const uint8_t*) x.k; p.v_q4 = (const uint8_t*) x.v; }
     else { p.k_q = (const int8_t*) x.k; p.v_q4 = (const uint8_t*) x.v; p.k_scale = x.ks; }

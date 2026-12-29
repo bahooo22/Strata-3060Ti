@@ -299,10 +299,16 @@ __global__ void __launch_bounds__(256) nib_gu_kernel(const unsigned long long* _
     float* dst = is_up ? up : gate;
     for (int g = blockIdx.y; g < ng; g += gridDim.y) {
         const uint8_t* slot = (const uint8_t*) grp_ptr[g];
+        const int e0 = grp_start[g], e1 = grp_start[g + 1];
+        if (e0 >= e1) continue;
+        if (slot == nullptr) {
+            iq_record_null_expert();
+            iq_zero_gu_rows(gate, up, (int) nibk::kNFf, (int) blockIdx.x * 16, 16, e0, e1, threadIdx.x, 256);
+            continue;
+        }
         const uint4* crow = (const uint4*) (slot + nibk::kCodesOff) + (size_t) row * nibk::kItems;
         const uint8_t* srow = slot + nibk::kScOff + (size_t) row * nibk::kItems;
         const __half* drow = (const __half*) (slot + nibk::kDOff) + (size_t) row * nibk::kSuper;
-        const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if constexpr (SKEL == nibk::kSkelP) {
             nib_group_p<TG>((NibXQ*) s_buf, (float*) (s_buf + kNibXqWords), (int*) (s_buf + kNibXqWords + GRP_NC * 80),
                             crow, srow, drow, ent_tok, xq, e0, e1, t, dst, r);

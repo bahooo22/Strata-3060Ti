@@ -238,15 +238,21 @@
         if (want_hist) state += (double)gdp_history_bytes((size_t)ngdp);  // zero-history compact ver_fused for single-launch gdp_commit_kernel
         state += ngdp * ((double)(DQ + DK + DV) * 3 * 2 + (double)GDP_HEADS * GDP_V * GDP_QK * 4);
         const size_t kv_rb = nc_kv_row_bytes(ATT_HD, kv_type);
-        const double kv_full_bytes = ndsa * (double)max_ctx * (double)(2 * kv_rb + (size_t)IDX_HD * 2);
-#if defined(STRATA_USE_HIP)
-        const bool elastic_plan = elastic_kv;
-#else
-        const bool elastic_plan = kv_elastic || want_elastic_kv_budget(budget, max_ctx);
-#endif
+        const size_t kv_scale_extra = (kv_type == NcKvType::FP8) ? (2u * sizeof(float)) : 0u;
+        const size_t idx_f16_extra = sm120_idx_on ? ((size_t)IDX_HD * 2u) : 0u;
+        const double kv_full_bytes = ndsa * (double)max_ctx * (double)(2 * kv_rb + kv_scale_extra + (size_t)IDX_HD * 2 + idx_f16_extra);
+        const bool elastic_plan = kv_elastic || (kv_grow_arg > 0) ||
+                                  (kv_grow_arg != 0 && !kv_stream_on && want_elastic_kv_budget(budget, max_ctx, arch_ready && arch.integrated));
         p.elastic_kv = elastic_plan;
         p.kv_max = kv_full_bytes / GIB;
-        if (!elastic_plan) state += kv_full_bytes;  // elastic KV is mapped as the context grows (and trades tail hot pool slots if needed)
+        if (kv_stream_on) {
+            // Only the compact VRAM resident cells + tiny one-layer staging pool (if kv_host_dma) live in VRAM!
+            const double res_kv_bytes = (double)ndsa * (double)kv_resident_cells * (2.0 * (double)kv_rb + (double)IDX_HD * 2.0);
+            const double stg_bytes = kv_host_dma ? ((double)std::max(Tmax, pp_max) * (2.0 * (double)kv_rb + (double)IDX_HD * 2.0)) : 0.0;
+            state += res_kv_bytes + stg_bytes;
+        } else if (!elastic_plan) {
+            state += kv_full_bytes;  // elastic KV is mapped as the context grows (and trades tail hot pool slots if needed)
+        }
         const double T = Tmax;
         double sc = 0;
         sc += T * R * H * 4 + T * 4;
@@ -308,6 +314,7 @@
         if (!cpool || (cpu_max_pinned <= 0 && cpu_max_pageable <= 0)) return false;
         const char* cpu_env = std::getenv("NCX_CPU_EXPERTS");
         if (cpu_threads > 0 || (cpu_env && std::atoi(cpu_env) > 0)) return true;
+        if (cpu_max_pinned > 0 && cpu_max_pageable > 0 && tier.pageable_bytes > 0) return true;
         const double link_cut = acfg.cpu_off_link_gbs > 0.f ? (double)acfg.cpu_off_link_gbs : 18.0;
         return link_gbs > 0.0 && link_gbs < link_cut;
     }
@@ -404,25 +411,67 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     std::string err;
     CK(cudaSetDevice(0));
 #if !defined(STRATA_USE_HIP)
+    sm120_ready = ncx::sm120::init(0);
+#endif
     {
         size_t fb_init = 0, tb_init = 0;
         ncx_mem_info(&fb_init, &tb_init);
         const double eff_budget_gib = vram_cap_gib > 0 ? std::min(vram_cap_gib, tb_init / 1073741824.0) : tb_init / 1073741824.0;
-        if (want_elastic_kv_budget(eff_budget_gib, ctx)) {
+        int is_uma = 0;
+        (void)cudaDeviceGetAttribute(&is_uma, cudaDevAttrIntegrated, 0);
+        if (kv_resident_arg < 0) {
+            if (const char* kr = std::getenv("NCX_KV_RESIDENT")) kv_resident_arg = std::atoi(kr);
+        }
+        if (kv_grow_arg < 0) {
+            if (const char* kg = std::getenv("NCX_KV_GROW")) kv_grow_arg = std::atoi(kg) != 0 ? 1 : 0;
+        }
+        if (kv_type == NcKvType::FP8 && !sm120_ready) {
+            std::fprintf(stderr, "[ncx] --kv fp8 requires Blackwell sm_120a; falling back to Q8_0 KV\n");
+            kv_type = NcKvType::Q8_0;
+        }
+        const uint64_t host_pin_cap = ncx::kv_host_pin_ceiling_bytes();
+        const size_t kv_rb_init = nc_kv_row_bytes(ATT_HD, kv_type);
+        const ncx::KvStreamDecision ksd = ncx::kv_stream_plan(eff_budget_gib, ctx, kv_rb_init, 8, is_uma != 0, host_pin_cap,
+                                                              kv_resident_arg, kv_grow_arg);
+        if (ksd.enabled) {
+            if (kv_type == NcKvType::FP8) {
+                std::fprintf(stderr, "[ncx] --kv fp8 is not combined with --kv-resident host streaming; falling back to Q8_0 KV\n");
+                kv_type = NcKvType::Q8_0;
+            }
+            kv_stream_on = true;
+            kv_resident_cells = ksd.resident_cells;
+#if defined(STRATA_USE_HIP)
+            kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/false);
+#else
+            kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/true);
+#endif
+            std::fprintf(stderr,
+                         "[ncx] streamed DSA KV ON (%s): full %d cells in pinned host RAM (%.2f GiB max, lazy=%s, pin cap %.2f GiB) + "
+                         "%d VRAM hot-page cells (%.1f MiB), bulk prompt DMA %s, kv=%s\n",
+                         ksd.reason, ctx, ksd.full_host_bytes / 1073741824.0,
+                         ncx::kv_host_lazy_on() ? "ON" : "off", host_pin_cap / 1073741824.0,
+                         kv_resident_cells, ksd.vram_res_bytes / 1048576.0, kv_host_dma ? "ON" : "off",
+                         nc_kv_type_name(kv_type));
+        } else if (kv_grow_arg > 0 || (kv_grow_arg != 0 && want_elastic_kv_budget(eff_budget_gib, ctx, is_uma != 0))) {
             kv_elastic = kv_arena.init(0, (size_t)ctx);
-            std::fprintf(stderr, "[ncx] elastic KV %s (granule %.1f MiB, ctx=%d, kv=%s%s%s)\n",
-                         kv_elastic ? "ON" : "unavailable: CUDA VMM not supported here, using a fixed allocation",
+            std::fprintf(stderr, "[ncx] elastic KV (--kv-grow) %s (granule %.1f MiB, ctx=%d, kv=%s%s%s)\n",
+                         kv_elastic ? "ON" : "unavailable: VMM not supported here, using a fixed allocation",
                          kv_arena.granule() / 1048576.0, ctx, nc_kv_type_name(kv_type),
                          kv_pinned ? " " : "", kv_pinned ? kv_source : "");
         } else if (kv_type != NcKvType::BF16 || kv_pinned) {
             std::fprintf(stderr, "[ncx] KV cache type: %s (%s)\n", nc_kv_type_name(kv_type), kv_source);
         }
+        if (sm120_ready) {
+            const char* kv120 = std::getenv("NCX_SM120_KV");
+            const char* idx120 = std::getenv("NCX_SM120_IDX");
+            const char* sg120 = std::getenv("NCX_SM120_IQ_SINGLE");
+            const char* pf120 = std::getenv("NCX_SM120_PREFILL");
+            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && (!kv120 || std::atoi(kv120) != 0)));
+            sm120_idx_on = !kv_stream_on && (idx120 && std::atoi(idx120) != 0);
+            sm120_iq_single_on = (sg120 && std::atoi(sg120) != 0);
+            sm120_prefill_on = (pf120 && std::atoi(pf120) != 0);
+        }
     }
-#else
-    if (kv_type != NcKvType::BF16 || kv_pinned) {
-        std::fprintf(stderr, "[ncx] KV cache type: %s (%s)\n", nc_kv_type_name(kv_type), kv_source);
-    }
-#endif
     if (!pack.open(path, err)) {
         std::fprintf(stderr, "open %s: %s\n", path.c_str(), err.c_str());
         return false;
@@ -462,18 +511,8 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
             overlap_in_graphs = std::getenv("NCX_OVERLAP_GRAPH") ? std::atoi(std::getenv("NCX_OVERLAP_GRAPH")) != 0 : acfg.shortcut_overlap;
             ncpdl::g_on = (arch.sm >= 90 && !(std::getenv("NCX_PDL") && std::atoi(std::getenv("NCX_PDL")) == 0)) ? 1 : 0; }
 #if defined(STRATA_USE_HIP)
-        {
-            const char* ek = std::getenv("NCX_ELASTIC_KV");
-            const int ek_val = ek ? std::atoi(ek) : 0;
-            // Never probe HIP VMM on integrated UMA (e.g., Strix Halo) or Windows WDDM unless explicitly forced with NCX_ELASTIC_KV=2.
-#if defined(_WIN32)
-            const bool allow_vmm_probe = (ek_val >= 2);
-#else
-            const bool allow_vmm_probe = (ek_val >= 2) || (ek_val == 1 && !arch.integrated);
-#endif
-            elastic_kv = allow_vmm_probe && ncx::ElasticBuf::supported(0);
-            std::fprintf(stderr, "[ncx] KV cache: %s\n", elastic_kv ? "elastic (hipMemAddressReserve + 2 MiB chunks mapped as the context grows)" : "plain allocation");
-        }
+        // Unified HIP VMM now routes through kv_arena / pool_arena (--kv-grow); legacy ekv stays off.
+        elastic_kv = false;
 #endif
         const double plan_base_gib = std::min((double)tb0, (double)fb0 + 0.78 * 1073741824.0) / 1073741824.0;
         Plan p = plan(plan_base_gib, vram_cap_gib);
@@ -515,6 +554,24 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
                 std::fprintf(stderr, "[ncx] context %dK: clamping prefill chunk Tmax %d -> 256 to preserve expert pool headroom\n", max_ctx / 1024, Tmax);
                 Tmax = 256;
                 p = plan(plan_base_gib, vram_cap_gib);
+            }
+        }
+        if (sm120_ready) {
+            // Recompute sm120_kv_planar AFTER tight-VRAM auto-stepdown may have switched kv_type (BF16 -> Q8_0 -> Q4_0),
+            // BEFORE KV allocation, so Blackwell planar Q8_0 KV activates automatically with 0 env vars (P0-2 fix).
+            const char* kv120 = std::getenv("NCX_SM120_KV");
+            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && (!kv120 || std::atoi(kv120) != 0)));
+            std::fprintf(stderr, "[ncx-sm120] ACTIVE_FEATURES arch=sm_120 planar_kv=%s(%s) idx_fp16=%s iq_single=%s prefill=%s\n",
+                         sm120_kv_planar ? "ON" : "off", nc_kv_type_name(kv_type),
+                         sm120_idx_on ? "ON" : "off",
+                         sm120_iq_single_on ? "ON" : "off",
+                         sm120_prefill_on ? "ON" : "off");
+            if (sm120_kv_planar || sm120_idx_on || sm120_iq_single_on || sm120_prefill_on) {
+                std::fprintf(stderr, "[ncx-sm120] Wave-2 ops: planar_kv=%s(%s) idx_fp16=%s iq_single=%s prefill=%s\n",
+                             sm120_kv_planar ? "ON" : "off", nc_kv_type_name(kv_type),
+                             sm120_idx_on ? "ON" : "off",
+                             sm120_iq_single_on ? "ON" : "off",
+                             sm120_prefill_on ? "ON" : "off");
             }
         }
         plan_total_gib = p.total;

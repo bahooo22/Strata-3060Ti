@@ -273,35 +273,34 @@ __global__ void __launch_bounds__(256, 2) block_scores_wmma_f16_r9700_kernel(
             }
         }
         const int64_t b = b0 + l16;
-        if (b < max_blocks && b < hi_nbid) {
+        const bool bv = b < max_blocks && b < hi_nbid;
+#pragma unroll
+        for (int i = 0; i < 8; ++i) {
+            const int nb0 = __shfl_sync(0xffffffffu, nb_ql, 8 * g + i);
+            const int64_t qi0 = q0 + 8 * g + i;
+            if (bv && qi0 < nq && b < nb0) {
+                float score = 0.0f;
+#pragma unroll
+                for (int h = 0; h < IDX_HEADS; ++h) {
+                    const float d = acc0[h][i];
+                    score += d > 0.0f ? d : 0.0f;
+                }
+                out[qi0 * max_blocks + b] = score;
+            }
+        }
+        if (has_q1) {
 #pragma unroll
             for (int i = 0; i < 8; ++i) {
-                const int nb0 = __shfl_sync(0xffffffffu, nb_ql, 8 * g + i);
-                const int64_t qi0 = q0 + 8 * g + i;
-                if (qi0 < nq && b < nb0) {
+                const int nb1 = __shfl_sync(0xffffffffu, nb_ql, 16 + 8 * g + i);
+                const int64_t qi1 = q0 + 16 + 8 * g + i;
+                if (bv && qi1 < nq && b < nb1) {
                     float score = 0.0f;
 #pragma unroll
                     for (int h = 0; h < IDX_HEADS; ++h) {
-                        const float d = acc0[h][i];
+                        const float d = acc1[h][i];
                         score += d > 0.0f ? d : 0.0f;
                     }
-                    out[qi0 * max_blocks + b] = score;
-                }
-            }
-            if (has_q1) {
-#pragma unroll
-                for (int i = 0; i < 8; ++i) {
-                    const int nb1 = __shfl_sync(0xffffffffu, nb_ql, 16 + 8 * g + i);
-                    const int64_t qi1 = q0 + 16 + 8 * g + i;
-                    if (qi1 < nq && b < nb1) {
-                        float score = 0.0f;
-#pragma unroll
-                        for (int h = 0; h < IDX_HEADS; ++h) {
-                            const float d = acc1[h][i];
-                            score += d > 0.0f ? d : 0.0f;
-                        }
-                        out[qi1 * max_blocks + b] = score;
-                    }
+                    out[qi1 * max_blocks + b] = score;
                 }
             }
         }

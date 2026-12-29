@@ -114,7 +114,7 @@ int rdna_gr_check(int dev, std::string* why) {
             for (int k = 0; k < T; ++k) m.a[k] = a[0][k];
             m.xn = set[0].xn;
             m.T = T;
-            launch_multi(m, kHcPlain, st, nullptr, 0, false);
+            launch_multi(m, kHcPlain, st, nullptr, 0, false, false);
             rdna_gr_read_multi(a[1], T, set[1].xn, st, nullptr, 0);
             if (cudaGetLastError() != cudaSuccess || cudaStreamSynchronize(st) != cudaSuccess) {
                 if (verdict == 2) *why = "a kernel of the check failed";

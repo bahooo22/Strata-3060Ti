@@ -67,6 +67,35 @@ void df2_select(const float* hp, const float* unary, const int32_t* tok, const u
     check("select");
 }
 
+void df2_select_fork(const float* hp, const float* unary, const int32_t* tok, const uint16_t* pred_cb, const uint16_t* succ_cb, int rank, int rows,
+                     const int32_t* anchor_tok, int32_t* out_tok, float* out_prob, void* stream, bool cb_q4, float* pair_scratch, int32_t* fork_out) {
+    if (rank != 256) throw std::invalid_argument("df2_select_fork: the selector rank must be 256");
+    cudaStream_t st = (cudaStream_t) stream;
+    if (pair_scratch != nullptr && fork_out != nullptr && rows > 1) {
+        const int nblocks = 1 + (rows - 1) * kDf2TopK;
+        if (cb_q4) launch_pdl(select_pair_kernel<true>, dim3(nblocks), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, anchor_tok, pair_scratch);
+        else launch_pdl(select_pair_kernel<false>, dim3(nblocks), dim3(256), 0, st, hp, unary, tok, pred_cb, succ_cb, rank, anchor_tok, pair_scratch);
+        check("select_pair");
+        launch_pdl(select_walk_fork_kernel, dim3(1), dim3(32), 0, st, pair_scratch, tok, rows, out_tok, out_prob, fork_out);
+        check("select_walk_fork");
+        return;
+    }
+    df2_select(hp, unary, tok, pred_cb, succ_cb, rank, rows, anchor_tok, out_tok, out_prob, stream, cb_q4, pair_scratch);
+}
+
+void df2_clear_ring_tags_dev(int64_t* tag, int ring_slots, const int32_t* pos0_ptr, const int32_t* count_ptr, void* stream) {
+    if (tag == nullptr || pos0_ptr == nullptr || count_ptr == nullptr || ring_slots <= 0) return;
+    launch_pdl(clear_ring_tags_dev_kernel, dim3(1), dim3(32), 0, (cudaStream_t) stream, tag, ring_slots, pos0_ptr, count_ptr);
+    check("clear_ring_tags_dev");
+}
+
+void df2_bridge_b2_b3(int32_t* out_tok, const float* out_prob, int32_t* d_meta, const int32_t* m_meta, int ndraft, void* stream) {
+    if (out_tok == nullptr || out_prob == nullptr || d_meta == nullptr || m_meta == nullptr || ndraft < 2)
+        throw std::invalid_argument("df2_bridge_b2_b3: invalid arguments");
+    launch_pdl(bridge_b2_b3_kernel, dim3(1), dim3(32), 0, (cudaStream_t) stream, out_tok, out_prob, d_meta, m_meta, ndraft);
+    check("bridge_b2_b3");
+}
+
 void df2_tap_rows(const float* R, float* out, int64_t out_stride, int64_t n_embd, int hc, int rows, void* stream) {
     tap_rows_kernel<<<dim3((unsigned) ((n_embd + 255) / 256), rows), 256, 0, (cudaStream_t) stream>>>(R, out, out_stride, n_embd, hc);
     check("tap_rows");

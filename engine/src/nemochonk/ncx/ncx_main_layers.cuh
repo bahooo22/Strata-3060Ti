@@ -46,7 +46,7 @@
 #if defined(STRATA_USE_HIP)
             if (pack.is_gguf) {
                 const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
-                ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2);
+                ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2, hip_colw2_layer_ptrs(l.moe_slot));
             }
 #endif
             ncx::set_expert_rows(T);
@@ -63,6 +63,34 @@
     }
     const double ht_b = prof ? now_s() : 0;
     const int base_g = l.moe_slot * NEXP;
+    // P16 fast path: on phase 5 (spec_tail), if every routed expert is already resident in VRAM and pp.early already ran them,
+    // return immediately without scanning/rebuilding by_e or touching missing/cpu_list!
+    if (phase == 5 && pp.early && !peer) {
+        bool any_miss = false;
+        for (int p = 0; p < P; ++p) {
+            if (tier.res[(size_t)(base_g + h_ids[p])] < 0) { any_miss = true; break; }
+        }
+        if (!any_miss) {
+            if (decode_like && (pool_heat || async_promo)) {
+                if (l.moe_slot == 0) {
+                    heat_rows += T;
+                    if (heat_rows >= 64) { for (float& h : tier.heat) h *= 0.75f; heat_rows = 0; }
+                }
+                for (int p = 0; p < P; ++p) {
+                    const int g = base_g + h_ids[p];
+                    tier.heat[(size_t)g] += 1.0f;
+                    const int rs = tier.res[(size_t)g];
+                    tier.last[(size_t)rs] = tier.clock++;
+                    vlru.touch(rs, g);
+                    ++tier.hits;
+                }
+            } else {
+                tier.hits += (size_t)P;
+            }
+            pp.redo = false;
+            return;
+        }
+    }
     // pairs per expert
     std::vector<std::vector<int>>& by_e = pp.by_e;  // persistent: only the experts touched by the previous layer are cleared
     if (by_e.empty()) by_e.resize(NEXP);
@@ -228,6 +256,12 @@
         // while CPU-computed misses run in parallel and hot CPU misses promote asynchronously in the background on stc.
         std::vector<char> protect((size_t)tier.nslots, 0);
         for (int e : resident) protect[(size_t)tier.res[(size_t)(base_g + e)]] = 1;
+        if (sm120_overlap_on) {
+            for (int ps = 0; ps < tier.nhot_active; ++ps) {
+                const int pg = tier.slot_g[(size_t)ps];
+                if (pg >= 0 && ncx::sm120::overlap_supports_layer(pg / NEXP)) protect[(size_t)ps] = 1;
+            }
+        }
         pp.grp.clear();
         pp.tmp_scratch.clear();
         for (size_t mi = 0; mi < missing.size(); ) {
@@ -346,6 +380,12 @@
         // mixer) and the miss kernels wait for them by event. The slots of this layer's resident experts are protected (their kernels read them concurrently).
         const bool cc = hot && pp.early && miss_stc;
         if (cc) for (int e : resident) protect[(size_t)tier.res[(size_t)(base_g + e)]] = 1;
+        if (hot && sm120_overlap_on) {
+            for (int ps = 0; ps < tier.nhot_active; ++ps) {
+                const int pg = tier.slot_g[(size_t)ps];
+                if (pg >= 0 && ncx::sm120::overlap_supports_layer(pg / NEXP)) protect[(size_t)ps] = 1;
+            }
+        }
         const int cap = hot ? tier.nhot_active : tier.nscratch;
         while (i < missing.size() && (int)grp.size() < cap) {
             const int e = missing[i++];
@@ -460,20 +500,66 @@ void Engine::reset() {
             CK(cudaMemsetAsync(l.gdp.k_conv, 0, (size_t)DK * 3 * 2, st));
             CK(cudaMemsetAsync(l.gdp.v_conv, 0, (size_t)DV * 3 * 2, st));
             CK(cudaMemsetAsync(l.gdp.ssm, 0, (size_t)GDP_HEADS * GDP_V * GDP_QK * 4, st));
+        } else if (l.mixer == 2 && kv_stream_on && l.dsa.kv_stream.h_kc) {
+            l.dsa.kv_stream.reset_hot_cache(st);
         }
     }
     CK(cudaStreamSynchronize(st));
+    if (st2) CK(cudaStreamSynchronize(st2));
+    if (st3) CK(cudaStreamSynchronize(st3));
+    if (kv_stream_on) {
+        release_tmp_kv_mirror();
+        size_t freed_host = 0, pinned_now = 0;
+        for (auto& l : L) {
+            if (l.mixer != 2 || !l.dsa.kv_stream.h_kc) continue;
+            freed_host += l.dsa.kv_stream.reset_host_tail();
+            pinned_now += l.dsa.kv_stream.pinned_host_bytes();
+        }
+        kv_stream_host_bytes = pinned_now;
+        if (freed_host > 0) {
+            std::fprintf(stderr, "[kv] reset: unpinned %.2f MiB lazy host KV tail (pinned now %.2f MiB)\n",
+                         freed_host / 1048576.0, pinned_now / 1048576.0);
+        }
+    }
     kv_trim();
     if (kv_elastic) {  // the context is empty again: give the KV memory back and restore any trimmed hot-pool chunks
         const size_t before = kv_arena.mapped_bytes();
-        kv_arena.shrink(0);
+        const size_t ret_before = kv_arena.returned_chunks();
+        if (pool_elastic && tier.nhot_active < tier.nhot && pool_arena.chunk_size() == pool_arena.granule()) {
+            kv_arena.shrink_with(0, [&](auto h) { return pool_arena.give_chunk(h); });
+        } else {
+            kv_arena.shrink(0);
+        }
+#if defined(STRATA_USE_HIP)
+        if (before > 0 && kv_arena.rotate_vas()) {
+            const bool use_planar = sm120_kv_planar && (kv_type == NcKvType::Q8_0 || kv_type == NcKvType::FP8);
+            size_t ridx = 0;
+            for (auto& ly : L) {
+                if (ly.mixer != 2) continue;
+                Dsa& d = ly.dsa;
+                d.kc = kv_arena.region_va(ridx++);
+                d.vc = kv_arena.region_va(ridx++);
+                if (use_planar) {
+                    d.ks = kv_arena.region_va(ridx++);
+                    d.vs = kv_arena.region_va(ridx++);
+                }
+                d.ikc = (bf16*)kv_arena.region_va(ridx++);
+                if (sm120_idx_on) d.ikc_f16 = kv_arena.region_va(ridx++);
+            }
+            // Invalidate any captured hipGraphs that may have baked old KV pointers.
+            for (auto& g : seg_graphs) (void)cudaGraphExecDestroy(g.second);
+            seg_graphs.clear();
+        }
+#endif
+        const size_t ret_now = kv_arena.returned_chunks() - ret_before;
         kv_logged = 0;
         restore_hot_pool_after_kv();
+        if (sm120_overlap_on) refresh_sm120_overlap_tables();
         if (before > 0) {
             size_t fb = 0, tb = 0;
             ncx_mem_info(&fb, &tb);
-            std::fprintf(stderr, "[kv] reset: unmapped %.3f GiB (mapped now %.3f GiB); device used %.2f GiB\n", before / 1073741824.0,
-                         kv_arena.mapped_bytes() / 1073741824.0, (tb - fb) / 1073741824.0);
+            std::fprintf(stderr, "[kv] reset: unmapped %.3f GiB (mapped now %.3f GiB, returned %zu chunks to pool); device used %.2f GiB\n",
+                         before / 1073741824.0, kv_arena.mapped_bytes() / 1073741824.0, ret_now, (tb - fb) / 1073741824.0);
         }
     }
 }
@@ -483,8 +569,9 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
     pmark("g_pre");
     auto run_in = [&](bf16* dst) {
         if (g.split_in) {
-            static const bool gdp6_on = !std::getenv("NCX_HIP_GDP6") || std::atoi(std::getenv("NCX_HIP_GDP6")) != 0;
-            if (gdp6_on && T <= 8 && g.w_in_parts[0].is_iq() && g.w_in_parts[1].is_iq() && g.w_in_parts[2].is_iq() &&
+            static const bool gdp6_on = (!std::getenv("NCX_HIP_GDP6") || std::atoi(std::getenv("NCX_HIP_GDP6")) != 0) &&
+                                        (!std::getenv("NCX_HIP_IQ") || std::atoi(std::getenv("NCX_HIP_IQ")) != 0);
+            if (gdp6_on && !(sm120_iq_single_on && (T == 1 || T == 4 || T == 8)) && T <= 8 && g.w_in_parts[0].is_iq() && g.w_in_parts[1].is_iq() && g.w_in_parts[2].is_iq() &&
                 g.w_in_parts[3].is_iq() && g.w_in_parts[4].bf && g.w_in_parts[5].bf) {
                 const int codes[4] = {g.w_in_parts[0].code, g.w_in_parts[1].code, g.w_in_parts[2].code, g.w_in_parts[3].code};
                 const uint8_t* raws[4] = {g.w_in_parts[0].raw, g.w_in_parts[1].raw, g.w_in_parts[2].raw, g.w_in_parts[3].raw};

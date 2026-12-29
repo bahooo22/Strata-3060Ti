@@ -8,10 +8,6 @@
 //   - Transposed P.V (M=16 V dims x N=8 G heads, Free-Half u16 p_hi/p_lo in imma16832_us): 8 IMMAs/warp/chunk (0 extra IMMAs vs u8)
 //   - 0-bank-conflict XOR swizzle for cp.async, ldmatrix.x4, and V^T loads
 //   - Coalesced epilogue with fused qsa_gate_apply (GATE=true -> FP16 o16, skipping separate gate_attn + 5.1 GB FP32 attn round-trip).
-[[maybe_unused]] __device__ __forceinline__ uint32_t swz_p2t(int row, int c16) {
-    return (uint32_t) ((row << 6) | (((c16 ^ ((row >> 1) & 3) ^ ((row >> 3) & 1)) & 3) << 4));
-}
-
 template <bool GATE>
 __global__ void __launch_bounds__(THREADS, 4)
 prompt_attn_i8v3_p2t_kernel(const float* __restrict__ q, QsaAttnPools p, const int32_t* __restrict__ ids,

@@ -21,6 +21,7 @@
 //   - Stage 2 scans `tile_hi[t][tile] >= d_max_lo[t]` across all SMs (in L2, ~3 us) and evaluates the exact dot
 //     product ONLY on the surviving 16-row tiles, reducing the exact argmax via an order-preserving 64-bit atomicMax
 //     (lowest row index wins ties). Zero false negatives, 100.000% exact greedy argmax in EXACT=1 & FAST.
+#include "strata/execution/window_width_contract.hpp"
 #include "strata/kernels/vhead_bitplane.hpp"
 #include "strata/core/bw_q4.hpp"
 #include "strata/core/kqp_amd.hpp"
@@ -43,6 +44,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 namespace strata::kernels {
 
@@ -53,6 +55,8 @@ struct BitplaneHeadHandle {
     int n_tiles = 0;         // (n_out + 15) / 16
     int nb32 = 0;            // n_in / 32
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)
+    static constexpr int kMaxT = 64;
+#elif defined(STRATA_VERIFY_MAX_T) && STRATA_VERIFY_MAX_T > 16
     static constexpr int kMaxT = 64;
 #else
     static constexpr int kMaxT = 16;

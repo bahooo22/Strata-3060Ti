@@ -40,11 +40,56 @@ static std::string auto_find_dmtp5(const std::string& model_path) {
     return {};
 }
 
+static void print_help() {
+    std::printf(
+        "strata-nemochonk %s (ncsy SYCL runtime for NemoChonk-Nano-95B-A7B)\n"
+        "Usage:\n"
+        "  strata-nemochonk --serve --model PACK [options]\n"
+        "  strata-nemochonk --info PACK [--kv]\n"
+        "  strata-nemochonk --pack PACK [--prompts FILE] [--gen N] [options]\n"
+        "Options:\n"
+        "  --ctx N               Max context length (default: 32768)\n"
+        "  --chunk N / --tmax N  Prefill chunk size (default: 1024 / 2048 serve)\n"
+        "  --kv-resident N       Streamed host-pinned DSA KV with N VRAM-resident hot cells (floor 4096; 0=off; omit=auto)\n"
+        "  --kv-grow             Elastic chunked VRAM DSA KV (starts at 4096 cells, shrinks on reset)\n"
+        "  --no-kv-grow          Disable elastic VRAM DSA KV (allocate full --ctx eagerly)\n"
+        "  --dmtp5 PACK          Path to DMTP-5 drafter pack (auto-detected if beside model)\n"
+        "  --spec 0|1            Enable/disable speculative drafting (default: 1 when drafter found)\n"
+        "  --mtp-depth N         Chained MTP depth 1..3\n"
+        "  --dcut F              MTP chaining confidence threshold\n"
+        "  --vram-gib X          Total VRAM cap in GiB (0 = whole card)\n"
+        "  --pool-gib X          Expert VRAM pool cap in GiB (-1 = auto)\n"
+        "  --ram-gib X           Pinned host RAM tier cap in GiB (-1 = auto)\n"
+        "  --reserve-gib X       VRAM headroom reserved beside expert pool (default: 1.0)\n"
+        "  --prefix-cache 0|1    Enable/disable serve prefix cache\n"
+        "  --max-ckpts N         Max serve prefix checkpoints\n"
+        "  --prof                Enable per-phase timing breakdown\n"
+        "  --version / -v        Print version\n"
+        "  --help / -h           Show this help\n"
+        "Diagnostics:\n"
+        "  --spills              Audit .ze_info register spill bytes for every compiled kernel\n"
+        "  --selftest-iq         Test all GGUF SOA-16 / R4_SOA16 kernels vs CPU reference\n"
+        "  --selftest-gemm2-jobs Test Wave-3 fused gemm2_jobs across all 8 formats + M=1/4/8 parity\n"
+        "  --selftest-kv         Test --kv-resident & --kv-grow bit-exact parity + rewind\n"
+        "  --selftest-topk       Test Lightning indexer top-2048 kernel\n"
+        "Environment switches (A/B & tuning):\n"
+        "  NCSY_XE2_GEMM2_JOBS=1|0  Fused multi-matrix narrow GEMV job lists (default: 0)\n"
+        "  NCSY_XE2_IQX=1|0         Wave-3 compact Xe2 IQ trunk kernels (default: 0)\n"
+        "  NCSY_XE2_ROUTER=1|0      Wave-3 1-launch fused F32 MoE router (default: 1)\n"
+        "  NCSY_KV_RESIDENT=N       Override --kv-resident cells\n"
+        "  NCSY_KV_GROW=1|0         Override --kv-grow\n"
+        "  NCSY_KV_HOST_DMA=1|0     Bulk VRAM-staged D2H prompt unstage (default: 1)\n"
+        "  NCSY_KV_HOST_LAZY=1|0    Lazy host USM pinning until ctx > resident (default: 1)\n"
+        "  NCSY_KV_GROW_INIT=N      Initial cell count for --kv-grow (default: 4096)\n",
+        NCSY_VERSION);
+}
+
 // strata-nemochonk compatible entry points: --version, --info FILE [--kv], --serve (flags in any order)
 static int strata_entry(int argc, char** argv) {
     bool serve = false, info = false, kv = false, spec_set = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
+        if (a == "--help" || a == "-h") { print_help(); return 0; }
         if (a == "--serve") serve = true;
         else if (a == "--info") info = true;
         else if (a == "--kv") kv = true;
@@ -61,6 +106,9 @@ static int strata_entry(int argc, char** argv) {
         else if (a == "--serve" || a == "--kv") {}
         else if (a == "--ctx") o.max_ctx = std::atoi(nx().c_str());
         else if (a == "--chunk" || a == "--tmax") o.chunk = std::atoi(nx().c_str());
+        else if (a == "--kv-resident") o.kv_resident = std::atoi(nx().c_str());
+        else if (a == "--kv-grow") o.kv_grow = 1;
+        else if (a == "--no-kv-grow") o.kv_grow = 0;
         else if (a == "--ram-gib") o.ram_gib = std::atof(nx().c_str());
         else if (a == "--vram-gib") o.vram_gib = std::atof(nx().c_str());
         else if (a == "--reserve-gib") o.reserve_gib = std::atof(nx().c_str());
@@ -80,7 +128,7 @@ static int strata_entry(int argc, char** argv) {
         }
     }
     if (info && !serve) return cmd_info(model, kv);
-    if (!serve) { std::fprintf(stderr, "strata-nemochonk: no command (use --serve --model PACK, --info FILE [--kv], --version)\n"); return 1; }
+    if (!serve) { std::fprintf(stderr, "strata-nemochonk: no command (use --serve --model PACK, --info FILE [--kv], --version, --help)\n"); return 1; }
     if (model.empty()) { std::fprintf(stderr, "strata-nemochonk: --serve needs --model PACK\n"); return 1; }
     if (o.chunk < 64 || o.chunk > 8192) o.chunk = 2048;
     o.pack = model;
@@ -104,6 +152,7 @@ int main(int argc, char** argv) {
         std::printf("strata-nemochonk %s (ncsy runtime, NemoChonk .strata v3.1, SYCL)\n", NCSY_VERSION);
         return 0;
     }
+    for (int i = 1; i < argc; ++i) { const std::string a = argv[i]; if (a == "--help" || a == "-h") { print_help(); return 0; } }
     for (int i = 1; i < argc; ++i) { const std::string a = argv[i]; if (a == "--serve" || a == "--info" || a == "--model") return strata_entry(argc, argv); }
     for (int i = 1; i + 2 < argc; ++i) if (std::string(argv[i]) == "--decode-check") return decode_check(argv[i + 1], argv[i + 2]);
     for (int i = 1; i + 3 < argc; ++i) if (std::string(argv[i]) == "--bench-i8") return bench_i8(std::atoi(argv[i + 1]), std::atoi(argv[i + 2]), std::atoi(argv[i + 3]));
@@ -111,6 +160,8 @@ int main(int argc, char** argv) {
     for (int i = 1; i + 4 < argc; ++i) if (std::string(argv[i]) == "--bench-xmx") return bench_xmx(std::atoi(argv[i + 1]), std::atoi(argv[i + 2]), std::atoi(argv[i + 3]), std::atoi(argv[i + 4]));
     for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--selftest-topk") return selftest_topk() ? 1 : 0;
     for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--selftest-iq") return selftest_iq() ? 1 : 0;
+    for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--selftest-gemm2-jobs") return selftest_gemm2_jobs() ? 1 : 0;
+    for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--selftest-kv") return selftest_kv() ? 1 : 0;
     for (int i = 1; i + 4 < argc; ++i) if (std::string(argv[i]) == "--bench-gemv") return bench_gemv(std::atoi(argv[i + 1]), std::atoi(argv[i + 2]), std::atoi(argv[i + 3]), std::atoi(argv[i + 4]));
     for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--spills") return report_spills();
     for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--bench-launch") return bench_launch();
@@ -135,6 +186,9 @@ int main(int argc, char** argv) {
         else if (a == "--dump") dump = nx();
         else if (a == "--chunk") o.chunk = std::atoi(nx().c_str());
         else if (a == "--ctx") o.max_ctx = std::atoi(nx().c_str());
+        else if (a == "--kv-resident") o.kv_resident = std::atoi(nx().c_str());
+        else if (a == "--kv-grow") o.kv_grow = 1;
+        else if (a == "--no-kv-grow") o.kv_grow = 0;
         else if (a == "--pool-gib") o.pool_gib = std::atof(nx().c_str());
         else if (a == "--vram-gib") o.vram_gib = std::atof(nx().c_str());
         else if (a == "--reserve-gib") o.reserve_gib = std::atof(nx().c_str());

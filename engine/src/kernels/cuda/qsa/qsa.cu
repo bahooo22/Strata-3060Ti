@@ -60,6 +60,10 @@
 #include <cstdlib>
 #include <cstring>
 
+#if defined(STRATA_HIP_GFX906)
+#include "gfx906_qsa_pa.cuh"
+#endif
+
 namespace strata::kernels {
 namespace {
 

@@ -644,6 +644,15 @@ void launch_mmvq_multi_nc(dim3 grid, dim3 block, cudaStream_t s, const uint8_t* 
     }
 }
 
+bool iq_nvfp4_fast_unpack_on() {
+#if defined(__HIPCC__) || defined(__HIP_PLATFORM_AMD__)
+    return false;
+#else
+    const char* v = std::getenv("STRATA_IQ_NVFP4_FAST_UNPACK");
+    return v != nullptr && v[0] != '\0' && std::atoi(v) != 0;
+#endif
+}
+
 template<int TY>
 void launch_mmvq(const uint8_t* W, size_t rb, const block_q8_1* X, float* y, int n_in, int n_out, int ncols,
                  cudaStream_t s) {
@@ -656,6 +665,9 @@ void launch_mmvq(const uint8_t* W, size_t rb, const block_q8_1* X, float* y, int
             return;
         }
         launch_mmvq_multi_nc<TY, true>(grid, block, s, W, rb, X, y, n_in, n_out, ncols);
+    } else if constexpr (TY == 40) {
+        if (iq_nvfp4_fast_unpack_on()) launch_mmvq_multi_nc<40, true>(grid, block, s, W, rb, X, y, n_in, n_out, ncols);
+        else launch_mmvq_multi_nc<40, false>(grid, block, s, W, rb, X, y, n_in, n_out, ncols);
     } else {
         launch_mmvq_multi_nc<TY, false>(grid, block, s, W, rb, X, y, n_in, n_out, ncols);
     }

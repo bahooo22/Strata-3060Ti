@@ -322,7 +322,10 @@ struct Dsa {
     bf16 *wk = nullptr, *wv = nullptr, *idx_wk = nullptr, *idx_wq_b = nullptr, *idx_wp = nullptr;
     bf16 *qn_w = nullptr, *qn_b = nullptr, *kn_w = nullptr, *kn_b = nullptr;
     void *kc = nullptr, *vc = nullptr;
+    void *ks = nullptr, *vs = nullptr;     // Task 18/18c: planar Q8_0 (fp16) or FP8 (f32) scales
     bf16 *ikc = nullptr;
+    void *ikc_f16 = nullptr;               // Task 18: fp16 indexer key cache for sm120 exact FP16 top-k indexer
+    ncx::KvStreamLayer kv_stream;  // populated when --kv-resident streamed host-pinned DSA KV is active
 };
 struct Layer {
     int lid = 0, mixer = 0 /*0 none,1 gdp,2 dsa*/, ffn = 0 /*0 none,1 dense,2 moe*/, moe_slot = -1;
@@ -439,6 +442,7 @@ static bool parse_kv_type_str(const char* v, NcKvType& out) {
     if (std::strcmp(v, "bf16") == 0 || std::strcmp(v, "BF16") == 0) { out = NcKvType::BF16; return true; }
     if (std::strcmp(v, "q8") == 0 || std::strcmp(v, "q8_0") == 0 || std::strcmp(v, "Q8_0") == 0) { out = NcKvType::Q8_0; return true; }
     if (std::strcmp(v, "q4") == 0 || std::strcmp(v, "q4_0") == 0 || std::strcmp(v, "Q4_0") == 0) { out = NcKvType::Q4_0; return true; }
+    if (std::strcmp(v, "fp8") == 0 || std::strcmp(v, "FP8") == 0 || std::strcmp(v, "e4m3") == 0) { out = NcKvType::FP8; return true; }
     return false;
 }
 static NcKvType parse_kv_type() {
@@ -447,12 +451,18 @@ static NcKvType parse_kv_type() {
     if (parse_kv_type_str(v, out)) return out;
     return NcKvType::BF16;
 }
-static bool want_elastic_kv_budget(double budget_gib, int ctx) {
+static bool want_elastic_kv_budget(double budget_gib, int ctx, bool integrated = false) {
 #if defined(STRATA_USE_HIP)
-    (void)budget_gib; (void)ctx;
-    const char* ek = std::getenv("NCX_ELASTIC_KV");
-    return ek != nullptr && std::atoi(ek) != 0;
+    (void)budget_gib; (void)ctx; (void)integrated;
+    // On HIP (Windows TheRock aliases VMM BOs; Linux ROCm AMDKFD fails to reclaim VRAM on hipMemUnmap/hipMemRelease,
+    // leaks ~48 MiB per reset(), hits hipMemCreate OOM at 64K/128K even after trimming 3.69 GiB from PoolArena,
+    // and faults with hipErrorIllegalAddress on reset/remap in ident2), keep OOTB on plain upfront hipMalloc KV
+    // (+ auto --kv-resident streamed host KV at large contexts: 8 GB @ 128K+, 12 GB @ 256K+, 16-24 GB @ 512K+).
+    // Explicit opt-in remains available via --kv-grow or NCX_ELASTIC_KV=2.
+    if (const char* ek = std::getenv("NCX_ELASTIC_KV")) return std::atoi(ek) >= 2;
+    return false;
 #else
+    (void)integrated;
     if (const char* ek = std::getenv("NCX_ELASTIC_KV")) return std::atoi(ek) != 0;
     // Auto-enable CUDA VMM elastic KV on <=24.5 GiB cards (8-24 GB pool cards) OR whenever ctx > 131072
     // so startup never burns 2.5-10 GiB of VRAM for empty KV rows at 256K/512K/1M.
@@ -470,8 +480,36 @@ struct Engine {
         if (st2) (void)cudaStreamSynchronize(st2);
         if (st3) (void)cudaStreamSynchronize(st3);
         if (st) (void)cudaStreamSynchronize(st);
+        if (sm120_ready && (sm120_kv_planar || sm120_planar_kv_store_hits > 0 || sm120_planar_kv_attn_hits > 0)) {
+            std::fprintf(stderr, "[ncx-sm120] DISPATCH_SUMMARY planar_kv_store=%llu planar_kv_attn=%llu\n",
+                         (unsigned long long)sm120_planar_kv_store_hits,
+                         (unsigned long long)sm120_planar_kv_attn_hits);
+        }
+        if (sm120_overlap_on) {
+            ncx::sm120::overlap_destroy();
+            sm120_overlap_on = false;
+        }
+        if (kv_stream_on) {
+            release_tmp_kv_mirror();
+            uint64_t tot_h = 0, tot_m = 0;
+            for (const auto& l : L) {
+                if (l.mixer != 2 || !l.dsa.kv_stream.hot_cache_ready) continue;
+                uint64_t h = 0, m = 0;
+                l.dsa.kv_stream.read_hot_stats(h, m);
+                tot_h += h;
+                tot_m += m;
+            }
+            if (tot_h + tot_m > 0) {
+                std::fprintf(stderr, "[kv] hot-page VRAM cache stats: %llu hits, %llu misses (%.2f%% VRAM hit rate)\n",
+                             (unsigned long long)tot_h, (unsigned long long)tot_m,
+                             100.0 * (double)tot_h / (double)(tot_h + tot_m));
+            }
+        }
 #if defined(STRATA_USE_HIP)
         ncx::hip_iq_dump_w2_zstat();
+        for (uint8_t* p : d_hip_colw2_layers) { if (p) (void)cudaFree(p); }
+        d_hip_colw2_layers.clear();
+        if (d_hip_colw2_ptrs) { (void)cudaFree(d_hip_colw2_ptrs); d_hip_colw2_ptrs = nullptr; }
 #endif
         if (arch_ready) (void)cudaDeviceSynchronize();
     }
@@ -480,10 +518,17 @@ struct Engine {
     int max_ctx = 8192, Tmax = 512;
     bool tmax_explicit = false;
     size_t idx_topk_scratch_words = 0;
-    ncx::KvArena kv_arena;      // elastic KV (auto on <=24.5 GiB or ctx > 131072 or NCX_ELASTIC_KV=1): mapped as the context grows, unmapped by reset()
+    ncx::KvArena kv_arena;      // elastic KV (--kv-grow; auto on <=24.5 GiB or ctx > 131072 or NCX_ELASTIC_KV=1): mapped as the context grows, unmapped by reset()
     ncx::PoolArena pool_arena;  // VMM backing for tier.d_pool when kv_elastic is on: unmaps tail hot slots to feed long-ctx KV growth
     bool kv_elastic = false;
     bool pool_elastic = false;
+    int kv_resident_arg = -1;   // --kv-resident <cells>: -1=auto, 0=off, >0=VRAM resident cells
+    int kv_grow_arg = -1;       // --kv-grow / --no-kv-grow: -1=auto, 0=off, 1=force on
+    bool kv_stream_on = false;  // true when --kv-resident streamed host-pinned DSA KV is active
+    int kv_resident_cells = 0;  // compact VRAM resident cell count when kv_stream_on is true
+    bool kv_host_dma = false;   // bulk stream-ordered prompt DMA unstage (CUDA default ON, HIP opt-in via NCX_KV_HOST_DMA=1)
+    size_t kv_stream_host_bytes = 0;
+    ncx::KvStreamStage kv_stage;
     NcKvType kv_type = parse_kv_type();
     bool kv_pinned = (std::getenv("NCX_KV_TYPE") != nullptr && std::getenv("NCX_KV_TYPE")[0] != '\0');
     const char* kv_source = (std::getenv("NCX_KV_TYPE") != nullptr && std::getenv("NCX_KV_TYPE")[0] != '\0') ? "from NCX_KV_TYPE" : "default";
@@ -509,6 +554,102 @@ struct Engine {
     bool r4_extra_active = false;
     std::vector<ncx::ExpDesc> h_tab_raw;
     ncx::ExpDesc* d_exp = nullptr;  // [n_moe * 512]
+    bool sm120_ready = false;       // Blackwell sm_120a Wave-2 TU initialized
+    bool sm120_iq_on = false;       // Blackwell sm_120a Wave-2 IQ routed experts (NCX_SM120_IQ=0|1)
+    bool sm120_zs_on = false;       // P24 / Task 19 surplus-VRAM column-ordered lossless W2 zero-skip (NCX_W2_COLSKIP=0|1)
+    bool sm120_overlap_on = false;  // Task 15 (P16): OverlappedMoe async PCIe H2D overlap for Blackwell POOL+pinned-RAM
+    bool sm120_overlap_dirty = false;
+    bool sm120_kv_planar = false;   // Task 18/18c: Blackwell planar Q8_0 + opt-in FP8 sparse-idx DSA attention
+    bool sm120_idx_on = false;      // Task 18: Blackwell exact FP16 top-k indexer (indexer_sm120.cuh)
+    bool sm120_iq_single_on = false;// Task 13e: Blackwell single-matrix IQ trunk GEMV/GEMM (iq_single_sm120.cuh)
+    bool sm120_prefill_on = false;  // Task 14b: Blackwell INT8 tensor-core quantized prefill GEMM (prefill_sm120.cuh)
+    uint64_t sm120_planar_kv_store_hits = 0;
+    uint64_t sm120_planar_kv_attn_hits = 0;
+    std::vector<uint8_t> sm120_layer_ok;
+    std::vector<uint8_t> sm120_zs_layer;
+    const uint8_t** d_sm120_w1_ptrs = nullptr;
+    const uint8_t** d_sm120_w2_ptrs = nullptr;
+    std::vector<uint8_t*> d_sm120_zs_layers;
+    bool ensure_kv_host_for(int tokens, bool fatal = true) {
+        if (!kv_stream_on) return true;
+        const int need = std::min(max_ctx, tokens);
+        bool need_grow = false;
+        for (const auto& l : L) {
+            if (l.mixer == 2 && l.dsa.kv_stream.lazy_host && need > l.dsa.kv_stream.pinned_cells) {
+                need_grow = true;
+                break;
+            }
+        }
+        if (!need_grow) return true;
+        // Drain all GPU streams before calling mprotect() + cudaHostRegister() on the active KV VA range:
+        // registering new chunks while in-flight GPU kernels/DMA touch earlier chunks of the same VMA can
+        // deadlock inside the driver MMU/VA lock (futex_wait_queue_me at 0% GPU on Linux NVIDIA drivers).
+        if (st) CK(cudaStreamSynchronize(st));
+        if (st2) CK(cudaStreamSynchronize(st2));
+        if (st3) CK(cudaStreamSynchronize(st3));
+        if (stc) CK(cudaStreamSynchronize(stc));
+        bool grew = false;
+        size_t total_pinned = 0;
+        for (auto& l : L) {
+            if (l.mixer != 2 || !l.dsa.kv_stream.lazy_host) continue;
+            const int before = l.dsa.kv_stream.pinned_cells;
+            if (need > before) {
+                if (!l.dsa.kv_stream.ensure_host_pinned(need)) {
+                    std::fprintf(stderr, "[kv] lazy host KV pin failed at %d tokens\n", need);
+                    if (fatal) std::exit(5);
+                    return false;
+                }
+                if (l.dsa.kv_stream.pinned_cells > before) grew = true;
+            }
+            total_pinned += l.dsa.kv_stream.pinned_host_bytes();
+        }
+        if (grew) {
+            kv_stream_host_bytes = total_pinned;
+            std::fprintf(stderr, "[kv] lazy host KV grew to %d cells (pinned host RAM %.2f GiB)\n",
+                         need, total_pinned / 1073741824.0);
+        }
+        return true;
+    }
+    void refresh_sm120_overlap_tables() {
+        if (!sm120_overlap_on) return;
+        const size_t total_experts = pack.experts.size();
+        std::vector<const uint8_t*> res_ptrs(total_experts, nullptr);
+        std::vector<const uint8_t*> host_ptrs(total_experts, nullptr);
+        for (size_t g = 0; g < total_experts; ++g) {
+            const int r = tier.res[g];
+            if (r >= 0 && r < tier.nhot_active) res_ptrs[g] = tier.d_pool + tier.slot_off[(size_t)r];
+            if (!tier.pin_off.empty() && tier.pin_off[g] >= 0 && tier.h_pin) host_ptrs[g] = tier.h_pin + tier.pin_off[g];
+        }
+        (void)ncx::sm120::overlap_update_tables(res_ptrs.data(), host_ptrs.data(), st);
+        sm120_overlap_dirty = false;
+    }
+#if defined(STRATA_USE_HIP)
+    bool hip_colw2_on = false;      // P24 surplus-VRAM column-ordered lossless W2 zero-skip (NCX_W2_COLSKIP=0|1)
+    std::vector<uint8_t> hip_colw2_layer_on;
+    std::vector<uint8_t*> d_hip_colw2_layers;  // split per-layer hipMalloc (~804-828 MiB each, never >1 GiB)
+    const uint8_t** d_hip_colw2_ptrs = nullptr;
+    size_t hip_colw2_bytes = 0;
+    const uint8_t* const* hip_colw2_layer_ptrs(int ms) const {
+        if (!hip_colw2_on || !d_hip_colw2_ptrs || ms < 0 ||
+            (size_t)ms >= hip_colw2_layer_on.size() || !hip_colw2_layer_on[(size_t)ms])
+            return nullptr;
+        return d_hip_colw2_ptrs + (size_t)ms * NEXP;
+    }
+    void evict_hip_colw2() {
+        if (!hip_colw2_on) return;
+        CK(cudaStreamSynchronize(st));
+        if (st2) CK(cudaStreamSynchronize(st2));
+        for (uint8_t*& p : d_hip_colw2_layers) { if (p) { (void)cudaFree(p); p = nullptr; } }
+        d_hip_colw2_layers.clear();
+        if (d_hip_colw2_ptrs) { (void)cudaFree(d_hip_colw2_ptrs); d_hip_colw2_ptrs = nullptr; }
+        std::fill(hip_colw2_layer_on.begin(), hip_colw2_layer_on.end(), 0);
+        bytes_experts = (bytes_experts >= hip_colw2_bytes) ? (bytes_experts - hip_colw2_bytes) : 0;
+        const double freed_gib = hip_colw2_bytes / 1073741824.0;
+        hip_colw2_bytes = 0;
+        hip_colw2_on = false;
+        std::fprintf(stderr, "[kv] evicted HIP P24 col-W2 cache (freed %.2f GiB VRAM; fell back to row-major W2)\n", freed_gib);
+    }
+#endif
     void evict_r4_extra() {
         if (!r4_extra_active || !d_r4_extra) return;
         CK(cudaStreamSynchronize(st));
@@ -554,7 +695,8 @@ struct Engine {
     // sp-moe: per MoE layer table of the experts resident in the pool (base == nullptr: not resident). The decode kernels skip the pairs of absent experts, so the resident
     // experts of a layer are launched right after the router, BEFORE the host has the ids: the host round trip (D2H ids, classify, table / pair copies) is only on the path of the misses.
     ncx::ExpDesc* d_tab_all = nullptr;
-    bool spec_on = std::getenv("NCX_SPEC_TAIL") != nullptr && std::atoi(std::getenv("NCX_SPEC_TAIL")) != 0;  // opt-in: queued-ahead routed tail (md5-identical, no measurable gain on a 5090: best runs 233.9 with and without, the step is GPU-throughput bound once the mixer and the experts overlap)
+    bool spec_on = std::getenv("NCX_SPEC_TAIL") != nullptr && std::atoi(std::getenv("NCX_SPEC_TAIL")) != 0;  // P16: auto-engaged on near-resident pools (>=85%) unless NCX_SPEC_TAIL=0
+    bool spec_env_set = std::getenv("NCX_SPEC_TAIL") != nullptr;
     // sp-moe: NCX_TL=1 timeline of the mixer / routed chains of a decode layer (GPU events: fork, mixer end on the 2nd stream, routed end, layer end)
     bool tl_on = std::getenv("NCX_TL") != nullptr;
     std::vector<cudaEvent_t> tl_ev;

@@ -28,8 +28,10 @@ gemm_kv_all_kernel(const Df2KvLayerDesc* __restrict__ layers, int n_layers, int 
     const int tiles_per_mat = n_out >> 4;
     const int tiles_per_layer = tiles_per_mat << 1;
     const int bid = blockIdx.x;
+    const int c_base = (int) blockIdx.y * 8;
+    const int nc = (ncols - c_base < 8) ? (ncols - c_base) : 8;
     const int l = bid / tiles_per_layer;
-    if (l >= n_layers) { pdl_trigger(); return; }
+    if (l >= n_layers || nc <= 0) { pdl_trigger(); return; }
     const int rem = bid - l * tiles_per_layer;
     const bool is_v = rem >= tiles_per_mat;
     const int tile_in_mat = is_v ? (rem - tiles_per_mat) : rem;
@@ -52,16 +54,16 @@ gemm_kv_all_kernel(const Df2KvLayerDesc* __restrict__ layers, int n_layers, int 
 
     pdl_wait();
     for (int st = 0; st < steps; ++st) {
-        const int tot_i4 = ncols * 32;
+        const int tot_i4 = nc * 32;
         for (int i = tid; i < tot_i4; i += 128) {
             const int c = i >> 5;
             const int k4 = i & 31;
-            *reinterpret_cast<int4*>(&s_xq[c][k4 * 16]) = xq4[(size_t) c * n_in_i4 + st * 32 + k4];
+            *reinterpret_cast<int4*>(&s_xq[c][k4 * 16]) = xq4[(size_t) (c_base + c) * n_in_i4 + st * 32 + k4];
         }
-        if (tid < ncols * 16) {
+        if (tid < nc * 16) {
             const int c = tid >> 4;
             const int bi = tid & 15;
-            s_xd[c][bi] = xd[(size_t) c * nb + st * 16 + bi];
+            s_xd[c][bi] = xd[(size_t) (c_base + c) * nb + st * 16 + bi];
         }
         __syncthreads();
 
@@ -91,16 +93,16 @@ gemm_kv_all_kernel(const Df2KvLayerDesc* __restrict__ layers, int n_layers, int 
             }
             const float dw0 = __half2float(base_d0[(size_t) st * 128 + g * 16 + bi]);
             const float dw1 = __half2float(base_d1[(size_t) st * 128 + g * 16 + bi]);
-            const uint32_t b0 = (g < ncols) ? *reinterpret_cast<const uint32_t*>(&s_xq[g][bi * 32 + tig * 4]) : 0u;
-            const uint32_t b1 = (g < ncols) ? *reinterpret_cast<const uint32_t*>(&s_xq[g][bi * 32 + 16 + tig * 4]) : 0u;
+            const uint32_t b0 = (g < nc) ? *reinterpret_cast<const uint32_t*>(&s_xq[g][bi * 32 + tig * 4]) : 0u;
+            const uint32_t b1 = (g < nc) ? *reinterpret_cast<const uint32_t*>(&s_xq[g][bi * 32 + 16 + tig * 4]) : 0u;
             int32_t d[4] = {0, 0, 0, 0};
             df2_mma_s8_m16n8k32(d, a0, a1, a2, a3, b0, b1);
-            if (t0 < ncols) {
+            if (t0 < nc) {
                 const float dx0 = s_xd[t0][bi];
                 acc[0] = fmaf(dw0 * dx0, (float) d[0], acc[0]);
                 acc[2] = fmaf(dw1 * dx0, (float) d[2], acc[2]);
             }
-            if (t1 < ncols) {
+            if (t1 < nc) {
                 const float dx1 = s_xd[t1][bi];
                 acc[1] = fmaf(dw0 * dx1, (float) d[1], acc[1]);
                 acc[3] = fmaf(dw1 * dx1, (float) d[3], acc[3]);
@@ -118,10 +120,10 @@ gemm_kv_all_kernel(const Df2KvLayerDesc* __restrict__ layers, int n_layers, int 
     pdl_trigger();
     const int r = tid >> 3;
     const int c = tid & 7;
-    if (c < ncols) {
+    if (c < nc) {
         const float sum = (s_out[0][r][c] + s_out[1][r][c]) + (s_out[2][r][c] + s_out[3][r][c]);
         float* dst = is_v ? desc.vc_scratch : desc.kc_scratch;
-        dst[(size_t) c * n_out + row0 + r] = sum;
+        dst[(size_t) (c_base + c) * n_out + row0 + r] = sum;
     }
 #else
     (void) layers; (void) n_layers; (void) heads; (void) xq_; (void) xd_; (void) n_in; (void) ncols;

@@ -31,7 +31,9 @@ __device__ __forceinline__ void load8_q8_pipe(const QsaAttnPools& p, long long r
 template <int KV_MODE, bool KV_FP8>
 __device__ __forceinline__ void load8_k_pipe(const QsaAttnPools& p, long long row, int d0, float* out) {
     if constexpr (KV_MODE == 0) {
-        load8_f16(p, false, row, d0, out);
+        load8_f16<false>(p, false, row, d0, out);
+    } else if constexpr (KV_MODE == kKvModeBf16) {
+        load8_f16<true>(p, false, row, d0, out);
     } else if constexpr (KV_MODE == 1) {
         load8_q8_pipe<KV_FP8>(p, row, d0, out);
     } else if constexpr (KV_MODE == 3) {
@@ -44,7 +46,9 @@ __device__ __forceinline__ void load8_k_pipe(const QsaAttnPools& p, long long ro
 template <int KV_MODE, bool KV_FP8>
 __device__ __forceinline__ float load_v1_pipe(const QsaAttnPools& p, long long row, int d) {
     if constexpr (KV_MODE == 0) {
-        return kv16::read(p.v_pool[row * HD + d],p.storage);
+        return __half2float(__ushort_as_half(p.v_pool[row * HD + d]));
+    } else if constexpr (KV_MODE == kKvModeBf16) {
+        return kv16::read_bf16(p.v_pool[row * HD + d]);
     } else if constexpr (KV_MODE == 1) {
         const float sc = __half2float(__ushort_as_half(p.v_scale[row * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP]));
 #if defined(STRATA_KV_FP8)

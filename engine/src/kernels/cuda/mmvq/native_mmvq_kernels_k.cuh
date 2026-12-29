@@ -414,12 +414,13 @@ __device__ __forceinline__ float q6_q8_dot_impl(int vl, int vh, const int* __res
         const int sc = scales[4 * i];
         const int vil = (vl >> (4 * i)) & 0x0f0f0f0f;
         const int vih = ((vh >> (4 * i)) << 4) & 0x30303030;
-#if defined(STRATA_HIP_GFX906)
+#if defined(__HIPCC__)
         const int vi = sub32_bytes(vil | vih);
+        sumf += d8[i] * float(__mul24(STRATA_DP4A(vi, u[i], 0), sc));
 #else
         const int vi = __vsubss4(vil | vih, 0x20202020);
-#endif
         sumf += d8[i] * (STRATA_DP4A(vi, u[i], 0) * sc);
+#endif
     }
     return d * sumf;
 }
@@ -434,12 +435,13 @@ __device__ __forceinline__ float q6_q8_dot_sc(int vl, int vh, const int* __restr
         const int sc = scs[i];
         const int vil = (vl >> (4 * i)) & 0x0f0f0f0f;
         const int vih = ((vh >> (4 * i)) << 4) & 0x30303030;
-#if defined(STRATA_HIP_GFX906)
+#if defined(__HIPCC__) && !defined(__gfx1200__) && !defined(__gfx1201__)
         const int vi = sub32_bytes(vil | vih);
+        sumf += d8[i] * float(__mul24(STRATA_DP4A(vi, u[i], 0), sc));
 #else
         const int vi = __vsubss4(vil | vih, 0x20202020);
-#endif
         sumf += d8[i] * (STRATA_DP4A(vi, u[i], 0) * sc);
+#endif
     }
     return d * sumf;
 }

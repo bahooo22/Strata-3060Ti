@@ -69,15 +69,21 @@
         }
 #endif
         std::fprintf(stderr, "[ncsy] host RAM available %.2f GiB of %.2f GiB\n", avail_gib, total_ram_gib);
+        // Reserve headroom for lazy host-pinned DSA KV (--kv-resident) so expert pinning never starves long-ctx KV growth
+        const double lazy_kv_reserve_gib = (kv_stream_on && kv_host_lazy)
+            ? std::min(static_cast<double>(kv_stream.size()) * static_cast<double>(o.max_ctx) * static_cast<double>(kKvLayerRowBytes) / 1073741824.0,
+                       static_cast<double>(kv_host_pin_cap) / 1073741824.0 * 0.5)
+            : 0.0;
+        const double eff_avail_gib = std::max(0.0, avail_gib - lazy_kv_reserve_gib);
         const double os_headroom = (total_ram_gib <= 36.0) ? 4.2 : 6.0;
         double pinned_budget = o.ram_gib;
         double page_budget = 0.0;
         if (pinned_budget < 0) {
-            const double total_host_budget = std::max(0.0, avail_gib - os_headroom);
-            pinned_budget = std::max(0.0, std::min(total_host_budget, avail_gib - 5.5));
+            const double total_host_budget = std::max(0.0, eff_avail_gib - os_headroom);
+            pinned_budget = std::max(0.0, std::min(total_host_budget, eff_avail_gib - 5.5));
             page_budget = std::max(0.0, total_host_budget - pinned_budget);
         } else {
-            const double total_host_budget = std::max(0.0, avail_gib - os_headroom);
+            const double total_host_budget = std::max(0.0, eff_avail_gib - os_headroom);
             page_budget = std::max(0.0, total_host_budget - pinned_budget);
         }
         if (std::getenv("NCSY_NO_PAGEABLE")) page_budget = 0.0;
@@ -279,18 +285,27 @@
     const int default_stage_pinned = 1;
 #endif
     const char* env_stage_pinned = std::getenv("NCSY_STAGE_PINNED");
-    const int stage_pinned = env_stage_pinned ? std::atoi(env_stage_pinned) : default_stage_pinned;
+    const char* env_cpu_moe = std::getenv("NCSY_CPU_MOE");
     const bool all_in_vram = !ents.empty() && (n_resident == static_cast<int>(ents.size()));
+    // Issue #11668: on tight-VRAM Intel Arc cards (e.g., 12 GB Arc B580 where <45% of experts fit in VRAM and the rest
+    // sit in pinned host RAM), streaming misses directly over PCIe in no-sync GPU mode stalls decode (~7 tok/s);
+    // auto-enabling CPU MoE + pinned staging lifts B580 3x (~21 tok/s) while keeping 32 GB Arc Pro B70 untouched.
+    const bool low_vram_host_spill = !ents.empty() && !all_in_vram &&
+                                     (static_cast<size_t>(n_resident) * 100u < ents.size() * 45u) &&
+                                     !std::getenv("NCSY_FORCE_ASYNC");
+    const int stage_pinned = env_stage_pinned ? std::atoi(env_stage_pinned)
+                                              : (low_vram_host_spill && (!env_cpu_moe || std::atoi(env_cpu_moe) != 0) ? 1 : default_stage_pinned);
     // On Linux, safely enable async_ok + graph replay when 100% of experts fit in VRAM (zero pinned-host PCIe reads);
     // keep safe stage_pinned=1 default for mixed VRAM+pinned on Linux unless NCSY_FORCE_ASYNC is explicitly set.
     async_ok = uniform_flags && !ents.empty() && !std::getenv("NCSY_NO_ASYNC") &&
                (!stage_pinned || (all_in_vram && !env_stage_pinned) || std::getenv("NCSY_FORCE_ASYNC") != nullptr);
     for (size_t i = 0; async_ok && i < ents.size(); ++i) if (!exp_dev[i] && !exp_host[i]) async_ok = false;
-    if (const char* cm = std::getenv("NCSY_CPU_MOE")) {
-        cpu_moe_on = std::atoi(cm) != 0;
+    if (env_cpu_moe) {
+        cpu_moe_on = std::atoi(env_cpu_moe) != 0;
         if (cpu_moe_on) async_ok = false;
     } else {
-        cpu_moe_on = !async_ok;
+        cpu_moe_on = !async_ok || low_vram_host_spill;
+        if (cpu_moe_on) async_ok = false;
     }
     if (is_gguf && async_ok) {
         // Pre-transpose Tier-1 pinned slabs to their active GPU layout (SOA-16 or R4_SOA16) in-place!
@@ -350,10 +365,61 @@ void Engine::alloc_state() {
         gdp_S.push_back(dalloc<float>(24 * 64 * 128));
         gdp_prev.push_back(dalloc<float>(3 * 16896));
     }
-    for (int i = 0; i < di; ++i) {
-        kc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 256));
-        vc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 256));
-        ikc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 128));
+    kv_stream.clear();
+    kv_stream_host_bytes = 0;
+    kv_stream_vram_bytes = 0;
+    kv_vram_bytes = 0;
+    kv_cap_cells = 0;
+    kv_k_cap.clear();
+    kv_v_cap.clear();
+    kv_ik_cap.clear();
+    if (kv_stream_on && di > 0) {
+        kv_stream.resize(static_cast<size_t>(di));
+        bool ok = true;
+        for (int i = 0; i < di; ++i) {
+            if (!kv_stream[static_cast<size_t>(i)].init_vram(q, o.max_ctx, kv_resident_cells, &kv_stream_vram_bytes)) {
+                ok = false;
+                break;
+            }
+            if (!kv_host_lazy) {
+                if (!kv_stream[static_cast<size_t>(i)].ensure_host(q, o.max_ctx, 0, &kv_stream_host_bytes)) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if (ok) {
+            if (kv_host_dma) {
+                const int stg_rows = std::max(CH, 2048);
+                if (!kv_stage.init(q, stg_rows, &kv_stream_vram_bytes)) {
+                    std::fprintf(stderr, "[ncsy] [kv-resident] stage alloc failed (%d rows); falling back to direct host stores\n", stg_rows);
+                    kv_host_dma = false;
+                }
+            }
+            tracked_bytes += kv_stream_vram_bytes;
+            kv_cap_cells = o.max_ctx;
+        } else {
+            std::fprintf(stderr, "[ncsy] [kv-resident] host/VRAM init failed; gracefully falling back to VRAM KV\n");
+            kv_stage.release(q);
+            for (auto& ks : kv_stream) ks.release(q);
+            kv_stream.clear();
+            kv_stream_on = false;
+            kv_stream_host_bytes = 0;
+            kv_stream_vram_bytes = 0;
+        }
+    }
+    if (!kv_stream_on) {
+        const int init_c = kv_grow_on ? std::min(o.max_ctx, kv_grow_init_cells) : o.max_ctx;
+        kv_cap_cells = init_c;
+        kv_k_cap.assign(static_cast<size_t>(di), init_c);
+        kv_v_cap.assign(static_cast<size_t>(di), init_c);
+        kv_ik_cap.assign(static_cast<size_t>(di), init_c);
+        for (int i = 0; i < di; ++i) {
+            kc.push_back(dalloc<uint16_t>(static_cast<size_t>(init_c) * 256));
+            vc.push_back(dalloc<uint16_t>(static_cast<size_t>(init_c) * 256));
+            ikc.push_back(dalloc<uint16_t>(static_cast<size_t>(init_c) * 128));
+        }
+        kv_vram_bytes = static_cast<size_t>(di) * static_cast<size_t>(init_c) * kKvLayerRowBytes;
     }
     const size_t C = CH;
     st_a = dalloc<float>(C * 3 * D); st_b = dalloc<float>(C * 3 * D); st_m = dalloc<float>(C * 3 * D);
@@ -394,8 +460,18 @@ void Engine::alloc_state() {
     topk_sc.wg_eq_off = dalloc<int32_t>(static_cast<size_t>(TopkScratch::MAX_ROWS) * TopkScratch::MAX_G);
     topk_sc.gt_total = dalloc<int32_t>(static_cast<size_t>(TopkScratch::MAX_ROWS));
     cur = st_a; alt = st_b; st_m_base = st_m;
-    std::fprintf(stderr, "[ncsy] state buffers done, device bytes tracked %.2f GiB (ctx %d, chunk %d, BF16 KV, scores_rows %d)\n",
-                 tracked_bytes / 1073741824.0, o.max_ctx, CH, scores_rows);
+    if (kv_stream_on) {
+        std::fprintf(stderr, "[ncsy] state buffers done, device bytes tracked %.2f GiB (ctx %d, chunk %d, KV=resident %d VRAM/%.1f MiB + %.2f GiB host, scores_rows %d)\n",
+                     tracked_bytes / 1073741824.0, o.max_ctx, CH, kv_resident_cells,
+                     kv_stream_vram_bytes / 1048576.0, kv_stream_host_bytes / 1073741824.0, scores_rows);
+    } else if (kv_grow_on) {
+        std::fprintf(stderr, "[ncsy] state buffers done, device bytes tracked %.2f GiB (ctx %d, chunk %d, KV=grow %d/%d cells %.1f MiB, scores_rows %d)\n",
+                     tracked_bytes / 1073741824.0, o.max_ctx, CH, kv_cap_cells, o.max_ctx,
+                     kv_vram_bytes / 1048576.0, scores_rows);
+    } else {
+        std::fprintf(stderr, "[ncsy] state buffers done, device bytes tracked %.2f GiB (ctx %d, chunk %d, BF16 KV %.2f GiB, scores_rows %d)\n",
+                     tracked_bytes / 1073741824.0, o.max_ctx, CH, kv_vram_bytes / 1073741824.0, scores_rows);
+    }
     reset();
 }
 
@@ -403,15 +479,358 @@ void Engine::reset() {
     complete_active_promos();
     pending_promos.clear();
     past = 0;
+    kv_stream_high = 0;
     mtp.reset_ring(0);
     for (auto p : gdp_S) q.memset(p, 0, 24 * 64 * 128 * 4);
     for (auto p : gdp_prev) q.memset(p, 0, 3 * 16896 * 4);
     q.wait();
+    if (kv_stream_on && kv_host_lazy && kv_stream_host_bytes > 0) {
+        for (auto& ks : kv_stream) ks.free_host(q, &kv_stream_host_bytes);
+    }
+    if (kv_grow_on) kv_grow_shrink_reset();
     for (int r = 0; r < kVring; ++r) vring_used[r] = false;
     vbank_used[0] = vbank_used[1] = false;
     for (int r = 0; r < kPfring; ++r) pf_ring_used[r] = false;
     pf_bank_used[0] = pf_bank_used[1] = false;
     pf_early_active = false;
+}
+
+bool Engine::trim_one_expert_chunk() {
+    for (int ci = static_cast<int>(exp_pool_chunks.size()) - 1; ci >= 0; --ci) {
+        ExpPoolChunk& c = exp_pool_chunks[static_cast<size_t>(ci)];
+        if (c.trimmed || !c.ptr || c.bytes == 0) continue;
+        complete_active_promos();
+        pending_promos.clear();
+        q.wait();
+        qc.wait();
+        const uint8_t* lo = c.ptr;
+        const uint8_t* hi = c.ptr + c.bytes;
+        c.saved_slots.clear();
+        int n_evict = 0;
+        bool need_pause_async = false;
+        std::vector<int> evicted_ids;
+        for (auto& kv : vram_classes) {
+            const uint32_t cls_key = kv.first;
+            auto& vec = kv.second;
+            for (size_t si = 0; si < vec.size(); ++si) {
+                VramSlot& vs = vec[si];
+                if (vs.ptr >= lo && vs.ptr < hi) {
+                    const int owner = vs.owner;
+                    c.saved_slots.push_back(SavedVramSlot{cls_key, static_cast<int>(si), static_cast<size_t>(vs.ptr - lo), owner});
+                    if (owner >= 0) {
+                        exp_dev[static_cast<size_t>(owner)] = nullptr;
+                        exp_slot_idx[static_cast<size_t>(owner)] = -1;
+                        exp_miss_cnt[static_cast<size_t>(owner)] = 0;
+                        exp_in_promo[static_cast<size_t>(owner)] = 0;
+                        if (pool_bytes >= cls_key) pool_bytes -= cls_key;
+                        if (n_resident > 0) --n_resident;
+                        ++n_evict;
+                        evicted_ids.push_back(owner);
+                        if (async_ok && !exp_host[static_cast<size_t>(owner)]) need_pause_async = true;
+                    }
+                    vs.ptr = nullptr;
+                    vs.owner = -1;
+                }
+            }
+        }
+        if (need_pause_async) {
+            kv_grow_paused_async = true;
+            kv_grow_prev_cpu_moe = cpu_moe_on;
+            async_ok = false;
+            cpu_moe_on = true;
+        } else if (async_ok && ed_d && !evicted_ids.empty()) {
+            for (int id : evicted_ids) {
+                const ExpertEntry& e = ents[static_cast<size_t>(id)];
+                const size_t sl = static_cast<size_t>(id / 512);
+                ExpDev d{};
+                d.ptr = exp_host[static_cast<size_t>(id)];
+                d.w2_off = is_gguf ? layer_w2_off[sl] : e.w2_off;
+                d.w1_code = static_cast<uint8_t>(is_gguf ? layer_w1_code[sl] : e.w1_code);
+                d.w2_code = static_cast<uint8_t>(is_gguf ? layer_w2_code[sl] : e.w2_code);
+                d.rot1 = is_gguf ? 0 : (((e.flags & 1) && e.w1_code != C_MXFP4) ? 1 : 0);
+                d.rot2 = is_gguf ? 0 : (((e.flags & 2) && e.w2_code != C_MXFP4) ? 1 : 0);
+                d.vram = 0;
+                q.memcpy(ed_d + id, &d, sizeof(ExpDev));
+            }
+            q.wait();
+        }
+        sycl::free(c.ptr, q);
+        tracked_bytes = (tracked_bytes >= c.bytes) ? (tracked_bytes - c.bytes) : 0;
+        c.ptr = nullptr;
+        c.trimmed = true;
+        std::fprintf(stderr, "[ncsy] [kv-grow] trimmed cold expert chunk #%d (%.1f MiB, %d experts evicted, resident=%d)\n",
+                     ci, c.bytes / 1048576.0, n_evict, n_resident);
+        return true;
+    }
+    return false;
+}
+
+void Engine::restore_trimmed_expert_chunks() {
+    int n_chunks_restored = 0, n_exps_restored = 0;
+    size_t bytes_restored = 0;
+    bool any_still_trimmed = false;
+    for (size_t ci = 0; ci < exp_pool_chunks.size(); ++ci) {
+        ExpPoolChunk& c = exp_pool_chunks[ci];
+        if (!c.trimmed) continue;
+        if (vram_cap_bytes > 0 && (tracked_bytes + c.bytes) > vram_cap_bytes) {
+            any_still_trimmed = true;
+            continue;
+        }
+        uint8_t* p = nullptr;
+        try { p = static_cast<uint8_t*>(sycl::aligned_alloc_device(64, c.bytes, q)); } catch (...) { p = nullptr; }
+        if (!p) {
+            any_still_trimmed = true;
+            continue;
+        }
+        c.ptr = p;
+        c.trimmed = false;
+        tracked_bytes += c.bytes;
+        bytes_restored += c.bytes;
+        ++n_chunks_restored;
+        for (const SavedVramSlot& sv : c.saved_slots) {
+            auto it = vram_classes.find(sv.cls_key);
+            if (it == vram_classes.end() || sv.slot_idx < 0 || static_cast<size_t>(sv.slot_idx) >= it->second.size()) continue;
+            VramSlot& vs = it->second[static_cast<size_t>(sv.slot_idx)];
+            vs.ptr = c.ptr + sv.off;
+            if (sv.orig_owner >= 0 && exp_dev[static_cast<size_t>(sv.orig_owner)] == nullptr) {
+                const int id = sv.orig_owner;
+                const size_t bb = is_gguf ? static_cast<size_t>(layer_gpu_bytes[static_cast<size_t>(id / 512)])
+                                          : static_cast<size_t>(ents[static_cast<size_t>(id)].body_bytes);
+                if (is_gguf) {
+                    if (exp_host[static_cast<size_t>(id)] && exp_host_soa) {
+                        q.memcpy(vs.ptr, exp_host[static_cast<size_t>(id)], bb);
+                    } else {
+                        gguf_stage_expert_host(id, pin[0]);
+                        q.memcpy(vs.ptr, pin[0], bb).wait();
+                    }
+                } else {
+                    q.memcpy(vs.ptr, expert_host_ptr(id), bb);
+                }
+                vs.owner = id;
+                vs.last_use = cache_tick;
+                vs.hits = 0;
+                exp_dev[static_cast<size_t>(id)] = vs.ptr;
+                exp_slot_idx[static_cast<size_t>(id)] = sv.slot_idx;
+                pool_bytes += sv.cls_key;
+                ++n_resident;
+                ++n_exps_restored;
+                if (ed_d) {
+                    const ExpertEntry& e = ents[static_cast<size_t>(id)];
+                    const size_t sl = static_cast<size_t>(id / 512);
+                    ExpDev d{};
+                    d.ptr = vs.ptr;
+                    d.w2_off = is_gguf ? layer_w2_off[sl] : e.w2_off;
+                    d.w1_code = static_cast<uint8_t>(is_gguf ? layer_w1_code[sl] : e.w1_code);
+                    d.w2_code = static_cast<uint8_t>(is_gguf ? layer_w2_code[sl] : e.w2_code);
+                    d.rot1 = is_gguf ? 0 : (((e.flags & 1) && e.w1_code != C_MXFP4) ? 1 : 0);
+                    d.rot2 = is_gguf ? 0 : (((e.flags & 2) && e.w2_code != C_MXFP4) ? 1 : 0);
+                    d.vram = 1;
+                    q.memcpy(ed_d + id, &d, sizeof(ExpDev));
+                }
+            } else {
+                vs.owner = -1;
+            }
+        }
+        c.saved_slots.clear();
+    }
+    if (n_chunks_restored > 0) {
+        q.wait();
+        if (!any_still_trimmed && kv_grow_paused_async && ed_d) {
+            bool all_backed = true;
+            for (size_t i = 0; i < ents.size(); ++i) {
+                if (!exp_dev[i] && !exp_host[i]) { all_backed = false; break; }
+            }
+            if (all_backed) {
+                async_ok = true;
+                cpu_moe_on = kv_grow_prev_cpu_moe;
+                kv_grow_paused_async = false;
+            }
+        }
+        std::fprintf(stderr, "[ncsy] [kv-grow] restored %d expert chunks (%.1f MiB, %d experts, resident=%d)\n",
+                     n_chunks_restored, bytes_restored / 1048576.0, n_exps_restored, n_resident);
+    }
+}
+
+bool Engine::kv_ensure_capacity(int need_cells) {
+    if (need_cells <= 0) return true;
+    if (need_cells > o.max_ctx) return false;
+    if (kv_stream_on) return kv_stream_ensure_host(need_cells);
+    if (kv_grow_on) return kv_grow_ensure(need_cells);
+    return need_cells <= kv_cap_cells;
+}
+
+bool Engine::kv_stream_ensure_host(int need_cells) {
+    if (!kv_stream_on || kv_stream.empty()) return true;
+    if (need_cells > o.max_ctx) return false;
+    const int res_c = kv_stream[0].res_cells;
+    if (kv_host_lazy && need_cells <= res_c) return true;
+    int min_cap = kv_stream[0].host_cap;
+    for (const auto& ks : kv_stream) min_cap = std::min(min_cap, ks.host_cap);
+    if (need_cells <= min_cap) return true;
+
+    int target = std::max(min_cap, std::max(res_c * 2, 16384));
+    while (target < need_cells && target < o.max_ctx) {
+        target = (target <= o.max_ctx / 2) ? (target * 2) : o.max_ctx;
+    }
+    target = std::min(o.max_ctx, std::max(target, (need_cells + 255) & ~255));
+    const int exact = std::min(o.max_ctx, (need_cells + 255) & ~255);
+    const size_t n_dsa = kv_stream.size();
+    if (kv_host_pin_cap > 0) {
+        const uint64_t want_b = static_cast<uint64_t>(n_dsa) * static_cast<uint64_t>(target) * kKvLayerRowBytes;
+        if (want_b > kv_host_pin_cap) {
+            const uint64_t exact_b = static_cast<uint64_t>(n_dsa) * static_cast<uint64_t>(exact) * kKvLayerRowBytes;
+            if (exact_b > kv_host_pin_cap) {
+                std::fprintf(stderr, "[ncsy] [kv-resident] need %d cells (%.2f GiB) exceeds safe host pin ceiling (%.2f GiB)\n",
+                             need_cells, static_cast<double>(exact_b) / 1073741824.0,
+                             static_cast<double>(kv_host_pin_cap) / 1073741824.0);
+                return false;
+            }
+            target = exact;
+        }
+    }
+
+    auto try_grow_all = [&](int tgt) -> bool {
+        for (auto& ks : kv_stream) {
+            if (!ks.ensure_host(q, tgt, past, &kv_stream_host_bytes)) return false;
+        }
+        return true;
+    };
+    if (!try_grow_all(target)) {
+        if (exact < target && try_grow_all(exact)) {
+            target = exact;
+        } else {
+            std::fprintf(stderr, "[ncsy] [kv-resident] pinned host allocation failed for %d cells (non-fatal)\n", need_cells);
+            return false;
+        }
+    }
+    std::fprintf(stderr, "[ncsy] [kv-resident] pinned host KV grown to %d cells (%.2f GiB pinned, VRAM window %d cells)\n",
+                 target, static_cast<double>(kv_stream_host_bytes) / 1073741824.0, res_c);
+    return true;
+}
+
+bool Engine::kv_grow_ensure(int need_cells) {
+    if (!kv_grow_on || kc.empty()) return need_cells <= kv_cap_cells;
+    if (need_cells <= kv_cap_cells) return true;
+    if (need_cells > o.max_ctx) return false;
+
+    int target = std::max(kv_cap_cells, kKvGrowMinCells);
+    while (target < need_cells && target < o.max_ctx) {
+        target = (target <= o.max_ctx / 2) ? (target * 2) : o.max_ctx;
+    }
+    target = std::min(o.max_ctx, std::max(target, (need_cells + 255) & ~255));
+    const int old_cap = kv_cap_cells;
+
+    complete_active_promos();
+    pending_promos.clear();
+    q.wait();
+    qc.wait();
+
+    auto alloc_dev_arr = [&](size_t bytes) -> uint16_t* {
+        while (vram_cap_bytes > 0 && (tracked_bytes + bytes) > vram_cap_bytes) {
+            if (!trim_one_expert_chunk()) break;
+        }
+        for (;;) {
+            uint16_t* p = nullptr;
+            try { p = static_cast<uint16_t*>(sycl::aligned_alloc_device(64, bytes, q)); } catch (...) { p = nullptr; }
+            if (p) {
+                tracked_bytes += bytes;
+                return p;
+            }
+            if (!trim_one_expert_chunk()) return nullptr;
+        }
+    };
+
+    auto grow_one = [&](uint16_t*& ptr, int& cap_cur, int dim) -> bool {
+        if (cap_cur >= target) return true;
+        const size_t row_b = static_cast<size_t>(dim) * sizeof(uint16_t);
+        const size_t new_b = static_cast<size_t>(target) * row_b;
+        const size_t old_b = static_cast<size_t>(cap_cur) * row_b;
+        uint16_t* np = alloc_dev_arr(new_b);
+        if (!np) return false;
+        if (past > 0 && ptr) {
+            const int cp = std::min(past, cap_cur);
+            q.memcpy(np, ptr, static_cast<size_t>(cp) * row_b).wait();
+        }
+        if (ptr) {
+            sycl::free(ptr, q);
+            tracked_bytes = (tracked_bytes >= old_b) ? (tracked_bytes - old_b) : 0;
+            kv_vram_bytes = (kv_vram_bytes >= old_b) ? (kv_vram_bytes - old_b) : 0;
+        }
+        ptr = np;
+        cap_cur = target;
+        kv_vram_bytes += new_b;
+        return true;
+    };
+
+    for (size_t i = 0; i < kc.size(); ++i) {
+        if (!grow_one(kc[i], kv_k_cap[i], 256) ||
+            !grow_one(vc[i], kv_v_cap[i], 256) ||
+            !grow_one(ikc[i], kv_ik_cap[i], 128)) {
+            std::fprintf(stderr, "[ncsy] [kv-grow] VRAM OOM growing KV %d -> %d cells at layer %zu\n", old_cap, target, i);
+            return false;
+        }
+    }
+    kv_cap_cells = target;
+    std::fprintf(stderr, "[ncsy] [kv-grow] expanded VRAM DSA KV %d -> %d cells (%.1f MiB KV, tracked %.2f GiB)\n",
+                 old_cap, kv_cap_cells, kv_vram_bytes / 1048576.0, tracked_bytes / 1073741824.0);
+    return true;
+}
+
+void Engine::kv_grow_shrink_reset() {
+    if (!kv_grow_on || kc.empty()) return;
+    const int init_c = std::min(o.max_ctx, kv_grow_init_cells);
+    bool need_shrink = false;
+    for (size_t i = 0; i < kc.size(); ++i) {
+        if (kv_k_cap[i] > init_c || kv_v_cap[i] > init_c || kv_ik_cap[i] > init_c) { need_shrink = true; break; }
+    }
+    if (!need_shrink) {
+        restore_trimmed_expert_chunks();
+        return;
+    }
+    const int old_cap = kv_cap_cells;
+    q.wait();
+    qc.wait();
+    auto shrink_one = [&](uint16_t*& ptr, int& cap_cur, int dim) {
+        if (cap_cur <= init_c) return;
+        const size_t row_b = static_cast<size_t>(dim) * sizeof(uint16_t);
+        const size_t old_b = static_cast<size_t>(cap_cur) * row_b;
+        const size_t new_b = static_cast<size_t>(init_c) * row_b;
+        if (ptr) {
+            sycl::free(ptr, q);
+            ptr = nullptr;
+            tracked_bytes = (tracked_bytes >= old_b) ? (tracked_bytes - old_b) : 0;
+            kv_vram_bytes = (kv_vram_bytes >= old_b) ? (kv_vram_bytes - old_b) : 0;
+            cap_cur = 0;
+        }
+        uint16_t* np = nullptr;
+        for (;;) {
+            try { np = static_cast<uint16_t*>(sycl::aligned_alloc_device(64, new_b, q)); } catch (...) { np = nullptr; }
+            if (np) break;
+            if (!trim_one_expert_chunk()) throw std::runtime_error("kv-grow shrink reallocation failed");
+        }
+        ptr = np;
+        cap_cur = init_c;
+        tracked_bytes += new_b;
+        kv_vram_bytes += new_b;
+    };
+    for (size_t i = 0; i < kc.size(); ++i) {
+        shrink_one(kc[i], kv_k_cap[i], 256);
+        shrink_one(vc[i], kv_v_cap[i], 256);
+        shrink_one(ikc[i], kv_ik_cap[i], 128);
+    }
+    kv_cap_cells = init_c;
+    std::fprintf(stderr, "[ncsy] [kv-grow] shrunk VRAM DSA KV %d -> %d cells on reset (%.1f MiB KV)\n",
+                 old_cap, kv_cap_cells, kv_vram_bytes / 1048576.0);
+    restore_trimmed_expert_chunks();
+}
+
+void Engine::kv_stream_rewind(int new_past) {
+    if (!kv_stream_on) return;
+    if (new_past < kv_stream_high) {
+        for (const auto& ks : kv_stream) ks.rewind_ring(q, kv_stream_high, new_past);
+        q.wait();
+        kv_stream_high = new_past;
+    }
 }
 
 size_t Engine::pp_bind_arena(uint8_t* base, int C_in, bool bind) {

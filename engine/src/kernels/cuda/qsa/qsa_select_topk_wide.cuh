@@ -40,6 +40,7 @@ __device__ __forceinline__ void w2_bitonic_sort_u32(uint32_t* arr, int n_pow2, i
     }
 }
 
+template <bool TieFast = false>
 __global__ void __launch_bounds__(W2_T, 2)
 block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __restrict__ steps, int64_t max_blocks,
                           int64_t cap, int32_t* __restrict__ ids) {
@@ -48,6 +49,7 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
     __shared__ int s_h2[256];                //  1,024 B
     __shared__ int s_wscan[W2_WARPS];        //     64 B
     __shared__ int s_d0, s_above0, s_eq0, s_n_gt, s_n_cand, s_n_eq, s_digit, s_above;
+    __shared__ uint32_t s_bmin, s_bmax;
 
     const int64_t qi = blockIdx.x;
     const int32_t* st = steps + qi * kStepCount;
@@ -143,9 +145,14 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
 
     bool fast_ok = (width <= 2048) && (eq0 <= W2_MAX_CAND * R);
     if (fast_ok) {
-        if (t == 0) { s_n_gt = 0; s_n_cand = 0; s_n_eq = 0; }
+        if (t == 0) {
+            s_n_gt = 0; s_n_cand = 0; s_n_eq = 0;
+            if constexpr (TieFast) { s_bmin = 0xffffffffu; s_bmax = 0u; }
+        }
         __syncthreads();
 
+        uint32_t p1_min = 0xffffffffu, p1_max = 0u;
+        bool p1_hit = false;
         auto push_item = [&](int64_t b, float val) {
             const uint32_t k = order_key(val);
             const uint32_t hi = k >> 20;
@@ -153,6 +160,11 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
                 const int p = atomicAdd(&s_n_gt, 1);
                 if (p < W2_MAX_WIN) s_win[p] = ((uint32_t) b << 3) | (uint32_t) weight(b);
             } else if (hi == d0) {
+                if constexpr (TieFast) {
+                    if (k < p1_min) p1_min = k;
+                    if (k > p1_max) p1_max = k;
+                    p1_hit = true;
+                }
                 const int p = atomicAdd(&s_n_cand, 1);
                 if (p < W2_MAX_CAND) {
                     U.c.ckey[p] = k;
@@ -171,98 +183,175 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
             push_item(b + 3, v.w);
         }
         if (tail0 + t < nb_valid) push_item(tail0 + t, sc[tail0 + t]);
+        if constexpr (TieFast) {
+            if (__ballot_sync(0xffffffffu, p1_hit) != 0u) {
+#pragma unroll
+                for (int o = 16; o > 0; o >>= 1) {
+                    const uint32_t ym = __shfl_xor_sync(0xffffffffu, p1_min, o);
+                    const uint32_t yx = __shfl_xor_sync(0xffffffffu, p1_max, o);
+                    if (ym < p1_min) p1_min = ym;
+                    if (yx > p1_max) p1_max = yx;
+                }
+                if (lane == 0) {
+                    atomicMin(&s_bmin, p1_min);
+                    atomicMax(&s_bmax, p1_max);
+                }
+            }
+        }
         __syncthreads();
 
         const int n_cand = s_n_cand;
         if (n_cand <= W2_MAX_CAND && s_n_gt <= W2_MAX_WIN) {
-            uint32_t prefix = d0 << 20;
-            int above = above0;
-            const int shifts[3] = {12, 4, 0};
-            const uint32_t masks[3] = {0xffu, 0xffu, 0x0fu};
-            const uint32_t hi_masks[3] = {0xfff00000u, 0xfffff000u, 0xfffffff0u};
+            bool tie_all = false;
+            uint32_t thr = 0u;
+            int eq_budget = 0;
+            if constexpr (TieFast) {
+                if (n_cand > 0 && s_bmin <= s_bmax && s_bmin == s_bmax && above0 + eq0 >= width) {
+                    tie_all = true;
+                    thr = s_bmin;
+                    eq_budget = width - above0;
+                }
+            }
+            if (!tie_all) {
+                uint32_t prefix = d0 << 20;
+                int above = above0;
+                const int shifts[3] = {12, 4, 0};
+                const uint32_t masks[3] = {0xffu, 0xffu, 0x0fu};
+                const uint32_t hi_masks[3] = {0xfff00000u, 0xfffff000u, 0xfffffff0u};
 #pragma unroll
-            for (int pass = 0; pass < 3; ++pass) {
-                const int sh = shifts[pass];
-                const uint32_t mk = masks[pass];
-                const uint32_t hmk = hi_masks[pass];
-                if (t < 256) s_h2[t] = 0;
-                __syncthreads();
+                for (int pass = 0; pass < 3; ++pass) {
+                    const int sh = shifts[pass];
+                    const uint32_t mk = masks[pass];
+                    const uint32_t hmk = hi_masks[pass];
+                    if (t < 256) s_h2[t] = 0;
+                    if constexpr (TieFast) {
+                        if (t == 0) { s_bmin = 0xffffffffu; s_bmax = 0u; }
+                    }
+                    __syncthreads();
+                    uint32_t lmin = 0xffffffffu, lmax = 0u;
+                    bool hit = false;
+                    for (int i = t; i < n_cand; i += W2_T) {
+                        const uint32_t k = U.c.ckey[i];
+                        if ((k & hmk) == prefix) {
+                            atomicAdd(&s_h2[(k >> sh) & mk], weight(U.c.cidx[i]));
+                            if constexpr (TieFast) {
+                                if (k < lmin) lmin = k;
+                                if (k > lmax) lmax = k;
+                                hit = true;
+                            }
+                        }
+                    }
+                    if constexpr (TieFast) {
+                        if (__ballot_sync(0xffffffffu, hit) != 0u) {
+#pragma unroll
+                            for (int o = 16; o > 0; o >>= 1) {
+                                lmin = min(lmin, __shfl_xor_sync(0xffffffffu, lmin, o));
+                                lmax = max(lmax, __shfl_xor_sync(0xffffffffu, lmax, o));
+                            }
+                            if (lane == 0) {
+                                atomicMin(&s_bmin, lmin);
+                                atomicMax(&s_bmax, lmax);
+                            }
+                        }
+                    }
+                    __syncthreads();
+                    if constexpr (TieFast) {
+                        if (s_bmin <= s_bmax && s_bmin == s_bmax && above + s_h2[(s_bmin >> sh) & mk] >= width) {
+                            prefix = s_bmin;
+                            __syncthreads();
+                            break;
+                        }
+                    }
+                    int rbin = 0, v = 0, sx = 0;
+                    if (t < 256) {
+                        rbin = 255 - t;
+                        v = s_h2[rbin];
+                        sx = v;
+#pragma unroll
+                        for (int o = 1; o < 32; o <<= 1) {
+                            const int sy = __shfl_up_sync(0xffffffffu, sx, o);
+                            if (lane >= o) sx += sy;
+                        }
+                        if (lane == 31) s_wscan[warp] = sx;
+                    }
+                    __syncthreads();
+                    if (t < 256) {
+                        int inc = sx;
+#pragma unroll
+                        for (int w2 = 0; w2 < 8; ++w2) {
+                            if (w2 < warp) inc += s_wscan[w2];
+                        }
+                        const int bef = above + inc - v;
+                        if (bef < width && (above + inc >= width || t == 255)) {
+                            s_digit = rbin;
+                            s_above = bef;
+                        }
+                    }
+                    __syncthreads();
+                    prefix |= ((uint32_t) s_digit << sh);
+                    above = s_above;
+                }
+                thr = prefix;
+                eq_budget = width - above;
                 for (int i = t; i < n_cand; i += W2_T) {
                     const uint32_t k = U.c.ckey[i];
-                    if ((k & hmk) == prefix) atomicAdd(&s_h2[(k >> sh) & mk], weight(U.c.cidx[i]));
-                }
-                __syncthreads();
-                int rbin = 0, v = 0, sx = 0;
-                if (t < 256) {
-                    rbin = 255 - t;
-                    v = s_h2[rbin];
-                    sx = v;
-#pragma unroll
-                    for (int o = 1; o < 32; o <<= 1) {
-                        const int sy = __shfl_up_sync(0xffffffffu, sx, o);
-                        if (lane >= o) sx += sy;
-                    }
-                    if (lane == 31) s_wscan[warp] = sx;
-                }
-                __syncthreads();
-                if (t < 256) {
-                    int inc = sx;
-#pragma unroll
-                    for (int w2 = 0; w2 < 8; ++w2) {
-                        if (w2 < warp) inc += s_wscan[w2];
-                    }
-                    const int bef = above + inc - v;
-                    if (bef < width && (above + inc >= width || t == 255)) {
-                        s_digit = rbin;
-                        s_above = bef;
+                    if (k > thr) {
+                        const int p = atomicAdd(&s_n_gt, 1);
+                        if (p < W2_MAX_WIN) s_win[p] = ((uint32_t) U.c.cidx[i] << 3) | (uint32_t) weight(U.c.cidx[i]);
+                    } else if (k == thr) {
+                        atomicAdd(&s_n_eq, 1);
                     }
                 }
                 __syncthreads();
-                prefix |= ((uint32_t) s_digit << sh);
-                above = s_above;
             }
-
-            const uint32_t thr = prefix;
-            const int eq_budget = width - above;
-            for (int i = t; i < n_cand; i += W2_T) {
-                const uint32_t k = U.c.ckey[i];
-                if (k > thr) {
-                    const int p = atomicAdd(&s_n_gt, 1);
-                    if (p < W2_MAX_WIN) s_win[p] = ((uint32_t) U.c.cidx[i] << 3) | (uint32_t) weight(U.c.cidx[i]);
-                } else if (k == thr) {
-                    atomicAdd(&s_n_eq, 1);
-                }
-            }
-            __syncthreads();
 
             const int n_gt_all = s_n_gt;
-            const int n_eq_all = s_n_eq;
+            const int n_eq_all = tie_all ? n_cand : s_n_eq;
             if (n_gt_all + n_eq_all <= W2_MAX_WIN) {
                 if (n_eq_all == 1 && eq_budget > 0) {
-                    for (int i = t; i < n_cand; i += W2_T) {
-                        if (U.c.ckey[i] == thr) {
-                            const int32_t b = U.c.cidx[i];
+                    if (tie_all) {
+                        if (t == 0) {
+                            const int32_t b = U.c.cidx[0];
                             const int w = weight(b);
                             const int tk = eq_budget < w ? eq_budget : w;
                             s_win[n_gt_all] = ((uint32_t) b << 3) | (uint32_t) tk;
+                            s_n_gt = n_gt_all + 1;
                         }
+                        __syncthreads();
+                    } else {
+                        for (int i = t; i < n_cand; i += W2_T) {
+                            if (U.c.ckey[i] == thr) {
+                                const int32_t b = U.c.cidx[i];
+                                const int w = weight(b);
+                                const int tk = eq_budget < w ? eq_budget : w;
+                                s_win[n_gt_all] = ((uint32_t) b << 3) | (uint32_t) tk;
+                            }
+                        }
+                        __syncthreads();
+                        if (t == 0) s_n_gt = n_gt_all + 1;
+                        __syncthreads();
                     }
-                    __syncthreads();
-                    if (t == 0) s_n_gt = n_gt_all + 1;
-                    __syncthreads();
                 } else if (n_eq_all > 1 && eq_budget > 0) {
-                    // The wide selector also reuses the count as a write cursor.
-                    __syncthreads();
-                    if (t == 0) s_n_eq = 0;
-                    __syncthreads();
-                    for (int i = t; i < n_cand; i += W2_T) {
-                        if (U.c.ckey[i] == thr) {
-                            const int p = atomicAdd(&s_n_eq, 1);
+                    if (tie_all) {
+                        for (int i = t; i < n_eq_all; i += W2_T) {
                             const int32_t b = U.c.cidx[i];
-                            s_win[n_gt_all + p] = ((uint32_t) b << 3) | (uint32_t) weight(b);
+                            s_win[n_gt_all + i] = ((uint32_t) b << 3) | (uint32_t) weight(b);
                         }
+                        __syncthreads();
+                    } else {
+                        // The wide selector also reuses the count as a write cursor.
+                        __syncthreads();
+                        if (t == 0) s_n_eq = 0;
+                        __syncthreads();
+                        for (int i = t; i < n_cand; i += W2_T) {
+                            if (U.c.ckey[i] == thr) {
+                                const int p = atomicAdd(&s_n_eq, 1);
+                                const int32_t b = U.c.cidx[i];
+                                s_win[n_gt_all + p] = ((uint32_t) b << 3) | (uint32_t) weight(b);
+                            }
+                        }
+                        __syncthreads();
                     }
-                    __syncthreads();
                     int eq_p2 = 1;
                     while (eq_p2 < n_eq_all) eq_p2 <<= 1;
                     for (int i = t; i < eq_p2; i += W2_T) {
@@ -354,12 +443,46 @@ block_topk_wide_v2_kernel(const float* __restrict__ scores, const int32_t* __res
         const uint32_t mk = f_masks[pass];
         const uint32_t hmk = f_hmasks[pass];
         if (t < 256) s_h2[t] = 0;
-        __syncthreads();
-        for (int64_t b = t; b < nb_valid; b += W2_T) {
-            const uint32_t k = order_key(sc[b]);
-            if ((k & hmk) == prefix) atomicAdd(&s_h2[(k >> sh) & mk], weight(b));
+        if constexpr (TieFast) {
+            if (t == 0) { s_bmin = 0xffffffffu; s_bmax = 0u; }
         }
         __syncthreads();
+        uint32_t lmin = 0xffffffffu, lmax = 0u;
+        bool hit = false;
+        for (int64_t b = t; b < nb_valid; b += W2_T) {
+            const uint32_t k = order_key(sc[b]);
+            if ((k & hmk) == prefix) {
+                atomicAdd(&s_h2[(k >> sh) & mk], weight(b));
+                if constexpr (TieFast) {
+                    if (k < lmin) lmin = k;
+                    if (k > lmax) lmax = k;
+                    hit = true;
+                }
+            }
+        }
+        if constexpr (TieFast) {
+            if (__ballot_sync(0xffffffffu, hit) != 0u) {
+#pragma unroll
+                for (int o = 16; o > 0; o >>= 1) {
+                    const uint32_t ym = __shfl_xor_sync(0xffffffffu, lmin, o);
+                    const uint32_t yx = __shfl_xor_sync(0xffffffffu, lmax, o);
+                    if (ym < lmin) lmin = ym;
+                    if (yx > lmax) lmax = yx;
+                }
+                if (lane == 0) {
+                    atomicMin(&s_bmin, lmin);
+                    atomicMax(&s_bmax, lmax);
+                }
+            }
+        }
+        __syncthreads();
+        if constexpr (TieFast) {
+            if (s_bmin <= s_bmax && s_bmin == s_bmax && above + s_h2[(s_bmin >> sh) & mk] >= width) {
+                prefix = s_bmin;
+                __syncthreads();
+                break;
+            }
+        }
         if (t == 0) {
             int cum = above, d = (int) mk;
             for (; d > 0; --d) {

@@ -88,7 +88,11 @@ void qsa_block_topk(const ::strata::operations::SelectorOp& dispatch_policy, con
     const bool has_active = !capacity_guard && active_blocks > 0 && active_blocks <= max_blocks;
     const int64_t act_reach = has_active ? active_blocks : reach;
     if (has_active && topk_w2_from >= 0 && act_reach >= topk_w2_from) {
-        block_topk_wide_v2_kernel<<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        if (tp_tie_fast_on()) {
+            block_topk_wide_v2_kernel<true><<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        } else {
+            block_topk_wide_v2_kernel<false><<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        }
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk (w2): %s\n", cudaGetErrorString(e)); std::exit(1); }
         return;
@@ -101,7 +105,11 @@ void qsa_block_topk(const ::strata::operations::SelectorOp& dispatch_policy, con
     }
 #else
     if (strata::core::r9700_pf_active() && strata::core::r9700_pf_sub("STRATA_R9700_Q4_PF_TOPK_V2", true) && reach >= 4096) {
-        block_topk_wide_v2_kernel<<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        if (tp_tie_fast_on()) {
+            block_topk_wide_v2_kernel<true><<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        } else {
+            block_topk_wide_v2_kernel<false><<<(unsigned) nq, W2_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
+        }
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) { std::fprintf(stderr, "qsa_block_topk (w2 hip): %s\n", cudaGetErrorString(e)); std::exit(1); }
         return;

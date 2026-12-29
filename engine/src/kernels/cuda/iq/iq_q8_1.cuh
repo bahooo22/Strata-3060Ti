@@ -83,6 +83,11 @@ __global__ void __launch_bounds__(512) native_gu_swiglu_kernel(const unsigned lo
         const int e0 = grp_start[g], e1 = grp_start[g + 1];
         if (e0 >= e1) continue;
         const uint8_t* blob = (const uint8_t*) grp_ptr[g];
+        if (blob == nullptr) {
+            iq_record_null_expert();
+            iq_zero_hq_tile(hq, (int) (L.n_ff / 32), (int) blockIdx.x, e0, e1, threadIdx.x, 512);
+            continue;
+        }
         const float sg = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 0) : 1.0f;   // NVFP4: s_gate / s_up
         const float su = (TG == 40 && L.tail_off) ? ld_tail_f32(blob, L.tail_off, 1) : 1.0f;
         for (int e = e0; e < e1; e += GRP_NC) {

@@ -77,7 +77,9 @@ __device__ __forceinline__ int head_of_lane(int lane) {
 template <int KV_MODE>
 __device__ __forceinline__ float load_v1(const QsaAttnPools& p, long long row, int d) {
     if constexpr (KV_MODE == 0) {
-        return kv16::read(p.v_pool[row * HD + d],p.storage);
+        return __half2float(__ushort_as_half(p.v_pool[row * HD + d]));
+    } else if constexpr (KV_MODE == kKvModeBf16) {
+        return kv16::read_bf16(p.v_pool[row * HD + d]);
     } else if constexpr (KV_MODE == 1 || KV_MODE == kKvModeFp8) {
         const float sc = __half2float(__ushort_as_half(p.v_scale[row * (HD / KV_Q8_GROUP) + d / KV_Q8_GROUP]));
         return q8_code<KV_MODE == kKvModeFp8>(p.v_q[row * HD + d]) * sc;

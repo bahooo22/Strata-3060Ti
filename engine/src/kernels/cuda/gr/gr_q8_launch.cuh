@@ -242,6 +242,15 @@ template <int T> void launch_q8_t(const GrMulti& m, float* part, float* ssg, cud
 #endif
         }();
 #if !defined(__HIPCC__)
+        if (fused_gr_hc_soa128_enabled() &&
+            hc_soa128_lookup(m.a[0].q8_down) == 1 &&
+            hc_soa128_lookup(m.a[0].q8_up) == 3) {
+            if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0, (void*) st);
+            gr_down_q8_soa128_kernel<T><<<dim3(LR / (WARPS * 2) + 1, Q8_NKC), THREADS, 0, st>>>(m, part, ssg);
+            if (stamp_buf) gpu_stamp(stamp_buf, stamp_i0 + 1, (void*) st);
+            gr_up_q8_soa128_fp32_kernel<T><<<UP_SOA_BLOCKS, UP_SOA_THREADS, 0, st>>>(m, part, ssg);
+            return;
+        }
         if (tc_mode == 1 && fused_gr_hc_soa128_enabled() &&
             (reinterpret_cast<uintptr_t>(ssg) & 15u) == 0 &&
             hc_soa128_lookup(m.a[0].q8_down) == 1 &&

@@ -11,6 +11,9 @@
 
 void Engine::forward_prompt_mtp(const int32_t* ids, int n) {
     if (!mtp.loaded) { forward(ids, n, nullptr, 1); return; }
+    if (!kv_ensure_capacity(past + n)) {
+        throw std::runtime_error("KV capacity growth failed (need " + std::to_string(past + n) + " cells, ctx=" + std::to_string(o.max_ctx) + ")");
+    }
     mtp.reset_ring(0);
     const bool borrowed = pp_borrow_begin(n);
     const int first_cell = std::max(0, (n - 1) - mtp.W_mtp);
@@ -34,6 +37,9 @@ void Engine::forward_prompt_mtp(const int32_t* ids, int n) {
 }
 
 void Engine::forward(const int32_t* ids, int n, std::vector<float>* out, int nlog) {
+    if (!kv_ensure_capacity(past + n)) {
+        throw std::runtime_error("KV capacity growth failed (need " + std::to_string(past + n) + " cells, ctx=" + std::to_string(o.max_ctx) + ")");
+    }
     const bool borrowed = (n >= 2048 && !all_cb) ? pp_borrow_begin(n) : false;
     int done = 0;
     while (done < n) {
