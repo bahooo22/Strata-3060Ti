@@ -283,6 +283,14 @@ bool native_expert_grouped_sh9(const NativeExpertLayout& L, const unsigned long 
 
     const dim3 gl_gu((unsigned) (L.n_ff / 32), (unsigned) (cap_groups + 1));
     const size_t sh_gu = (size_t) LDS_NT * (size_t) (L.n_embd / 32) * sizeof(block_q8_1);
+#if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL)
+    static const bool fast_env = [] { const char* v = std::getenv("STRATA_EXPERT_FAST"); return v != nullptr && std::atoi(v) != 0; }();
+    const bool fast_gu = fast_env && L.gu_type == 23, fast_dn = fast_gu && L.d_type == 23;   // (n_embd 2048, n_ff 512: checked above)
+    if (fast_gu) {
+        strata::core::sm120_fill::hit(strata::core::sm120_fill::kExpertFast);
+        launch_pdl(native_gu_fast23_kernel, gl_gu, dim3(512), 0, s, grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, sh_g, sh_u, sh_hq_p, sh_ntok);
+    } else
+#endif
     switch (L.gu_type) {
         case 8:  launch_pdl(native_gu_fused_sh9_kernel<8>, gl_gu, dim3(512), sh_gu, s, grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, sh_g, sh_u, sh_hq_p, sh_ntok); break;
         case 10: launch_pdl(native_gu_fused_sh9_kernel<10>, gl_gu, dim3(512), sh_gu, s, grp_ptr, grp_start, n_groups, ent_tok, X, L, hq, sh_g, sh_u, sh_hq_p, sh_ntok); break;
@@ -307,6 +315,12 @@ bool native_expert_grouped_sh9(const NativeExpertLayout& L, const unsigned long 
     }
     const dim3 gl_dn((unsigned) ((L.n_embd + LDS_RB - 1) / LDS_RB), (unsigned) (cap_groups + 1));
     const size_t sh_dn = (size_t) LDS_NT * (size_t) (L.n_ff / 32) * sizeof(block_q8_1);
+#if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL)
+    if (fast_dn)
+        launch_pdl(native_down_fast23_kernel, gl_dn, dim3(512), 0, s, grp_ptr, grp_start, n_groups, ent_dst, (const block_q8_1*) hq, L, out, sh_d,
+                   (const block_q8_1*) sh_hq_p, sh_out, sh_ntok);
+    else
+#endif
     switch (L.d_type) {
         case 8:  launch_pdl(native_down_lds_sh9_kernel<8>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sh_d, sh_hq_p, sh_out, sh_ntok); break;
         case 10: launch_pdl(native_down_lds_sh9_kernel<10>, gl_dn, dim3(512), sh_dn, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, sh_d, sh_hq_p, sh_out, sh_ntok); break;

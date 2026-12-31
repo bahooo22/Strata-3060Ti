@@ -543,7 +543,7 @@
             std::atomic<uint64_t> next{0};
             for (int t = 0; t < NT; ++t)
                 th.emplace_back([&]() {
-                    CK(cudaSetDevice(0));
+                    CK(cudaSetDevice(dev));
                     uint8_t* hb = nullptr;
                     cudaStream_t s2;
                     CK(cudaMallocHost(&hb, CH));
@@ -552,7 +552,7 @@
                         const uint64_t o = next.fetch_add(CH);
                         if (o >= n4) break;
                         const size_t n = (size_t)std::min<uint64_t>(CH, n4 - o);
-                        if (!pack.pread_all(hb, pack.sec_off[4] + o, n)) { std::fprintf(stderr, "expert read failed\n"); std::exit(8); }
+                        if (!pack.pread_all(hb, pack.sec_off[4] + own_off + o, n)) { std::fprintf(stderr, "expert read failed\n"); std::exit(8); }
                         CK(cudaMemcpyAsync(d_sec4 + o, hb, n, cudaMemcpyHostToDevice, s2));
                         CK(cudaStreamSynchronize(s2));
                     }
@@ -560,7 +560,7 @@
                     CK(cudaFreeHost(hb));
                 });
             for (auto& x : th) x.join();
-            for (size_t i = 0; i < total_experts; ++i) tab[i].base = d_sec4 + (pack.experts[i].off - pack.sec_off[4]);
+            for (size_t i = 0; i < total_experts; ++i) tab[i].base = own[i] ? d_sec4 + (pack.experts[i].off - pack.sec_off[4] - own_off) : nullptr;
         }
         d_exp = dalloc<ncx::ExpDesc>(tab.size());
         CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
@@ -651,8 +651,10 @@
             return wa > wb;
         });
     }
-    // One filtered order drives slot sizing, RAM pinning, calibration and seeding in --peer-pool mode.
+    // One filtered order drives slot sizing, RAM pinning, calibration and seeding in --peer-pool / --layer-split / --tp 2 pool modes.
     if (peer) order.erase(std::remove_if(order.begin(), order.end(), [&](int g) { return peer_own1[(size_t)g] != 0; }), order.end());
+    if (split_on()) order.erase(std::remove_if(order.begin(), order.end(), [&](int g) { return !own[(size_t)g]; }), order.end());
+    if (tp_on() && !tp_own.empty()) order.erase(std::remove_if(order.begin(), order.end(), [&](int g) { return tp_own[(size_t)g] != (uint8_t)tp_rank; }), order.end());
     // Graceful OOM backoff (Issue #10435): if desktop compositor / driver fragmentation rejects the full pool allocation, step down cleanly instead of exiting.
     // When elastic KV is active, back the pool with VMM (PoolArena) with a fine 2 MiB upper tail so tail hot slots can transfer
     // physical handles directly into KvArena via take_chunk() / give_chunk() (--kv-grow) with zero driver churn.
@@ -664,11 +666,16 @@
     const bool want_pool_vmm = kv_elastic || vision_ondemand_gpu;
 #endif
     const size_t vis_fine_tail = vision_ondemand_gpu ? (size_t)(3072ull << 20) : 0;
-    const size_t kv_fine_tail = std::min<size_t>(pool_bytes, std::max(kv_elastic ? (kv_arena.reserved_bytes() + ((size_t)128 << 20)) : (size_t)0, vis_fine_tail));
+    // A static fallback cannot lend VRAM to any slot. Cover all the independent arenas.
+    size_t kv_reserved = 0;
+    if (kv_elastic) {
+        for (int i = 0; i < batch_slots; ++i) kv_reserved += slot_kv(i).reserved_bytes();
+    }
+    const size_t kv_fine_tail = std::min<size_t>(pool_bytes, std::max(kv_elastic ? (kv_reserved + ((size_t)128 << 20)) : (size_t)0, vis_fine_tail));
     for (int attempt = 0; attempt < 8; ++attempt) {
         const int neq = (int)std::min<size_t>(total_experts, pool_bytes / tier.slot_bytes);
         if (neq < MIN_POOL_SLOTS) { std::fprintf(stderr, "[ncx] VRAM budget too small for the expert pool (%d slots; minimum %d)\n", neq, MIN_POOL_SLOTS); std::exit(6); }
-        if (want_pool_vmm && pool_arena.init(0, pool_bytes, pool_chunk_hint, std::min(pool_bytes, kv_fine_tail))) {
+        if (want_pool_vmm && pool_arena.init(dev, pool_bytes, pool_chunk_hint, std::min(pool_bytes, kv_fine_tail))) {
             pool_elastic = true;
             tier.d_pool = pool_arena.base();
             pool_bytes = pool_arena.mapped_bytes();
@@ -679,7 +686,7 @@
         // lend chunks at runtime — hold the full elastic KV growth budget + headroom so ensure_kv_for() never OOMs!
         size_t static_bytes = pool_bytes;
         if (kv_elastic) {
-            const size_t kv_hold = kv_arena.reserved_bytes() + (256ull << 20);
+            const size_t kv_hold = kv_reserved + (256ull << 20);
             const size_t min_bytes = (size_t)MIN_POOL_SLOTS * tier.slot_bytes;
             if (static_bytes > kv_hold + min_bytes) {
                 static_bytes = (static_bytes - kv_hold) & ~(size_t)16383;
@@ -694,7 +701,7 @@
             bytes_experts += pool_bytes;
             if (kv_elastic) {
                 std::fprintf(stderr, "[ncx] elastic pool VMM unavailable; using static pool %.2f GiB (reserved %.2f GiB headroom for elastic KV)\n",
-                             pool_bytes / 1073741824.0, (kv_arena.reserved_bytes() + (256ull << 20)) / 1073741824.0);
+                             pool_bytes / 1073741824.0, (kv_reserved + (256ull << 20)) / 1073741824.0);
             }
             break;
         }
@@ -780,7 +787,8 @@
     tier.slot_g.assign((size_t)tier.nslots, -1);
     tier.last.assign((size_t)tier.nslots, 0);
     tier.res.assign(total_experts, -1);
-    tier.pin_off.assign(total_experts, -1);
+    tier.pin_ptr.assign(total_experts, nullptr);
+    tier.pin_dev.assign(total_experts, nullptr);
     tier.miss_heat.assign(total_experts, 0);
     tier.heat.assign(total_experts, 0.f);
     for (size_t i = 0; i < total_experts; ++i) tier.heat[i] = std::min(2.0f, std::max(0.05f, pack.experts[i].p_hit * 25.0f));  // gentle prior [0.05..2.0] so active prompt locality adapts within 2-3 hits
@@ -887,17 +895,23 @@
         if (cpu_env) thr = std::atoi(cpu_env);
         if (const char* v = std::getenv("NCX_CPU_ADMIT")) cpu_admit = std::max(1, std::atoi(v));
         if (thr > 0) {
-            const size_t cpu_t = (size_t)std::max(1, std::min(Tmax, 8));  // CPU experts only run on decode_like (T <= 8): saves ~60 MiB VRAM vs sizing to Tmax=2048
+            const size_t cpu_t = (size_t)std::max(1, std::min(Tmax, 8));
+            const size_t cpu_t_alloc = (cpu_short_max_t > 8 && !arch.integrated)
+                ? (size_t)std::max<int>((int)cpu_t, std::min(Tmax, cpu_short_max_t))
+                : cpu_t;
+            cpu_jobs_cap = (cpu_t_alloc > 8)
+                ? std::max<size_t>(cpu_t * TOPK, (size_t)std::min<int>((int)cpu_t_alloc * TOPK, (cpu_short_max_t > 128) ? 1024 : (int)CPU_SHORT_MAX_JOBS))
+                : (cpu_t * TOPK);
             cpool.reset(new ncx::NcxCpuExpertPool(thr, pack.e8p));
-            h_lat.assign(cpu_t * LAT, 0);
-            h_zf.assign(cpu_t * LAT, 0.f);
-            h_ycpu.assign(cpu_t * TOPK * LAT, 0.f);
+            h_lat.assign(cpu_t_alloc * LAT, 0);
+            h_zf.assign(cpu_t_alloc * LAT, 0.f);
+            h_ycpu.assign(cpu_jobs_cap * LAT, 0.f);
             // P13 (#11142): pin h_lat and h_ycpu on BOTH CUDA and HIP so async D2H/H2D never stalls the host thread.
             h_lat_registered = (cudaHostRegister(h_lat.data(), h_lat.size() * 2, cudaHostRegisterPortable) == cudaSuccess);
             h_ycpu_registered = (cudaHostRegister(h_ycpu.data(), h_ycpu.size() * 4, cudaHostRegisterPortable) == cudaSuccess);
             if (!h_lat_registered || !h_ycpu_registered) (void)cudaGetLastError();
-            d_ycpu = dalloc<float>(cpu_t * TOPK * LAT);
-            d_cpidx = dalloc<int>(cpu_t * TOPK);
+            d_ycpu = dalloc<float>(cpu_jobs_cap * LAT);
+            d_cpidx = dalloc<int>(cpu_jobs_cap);
             if (cpu_mapped) {
                 const size_t nm = (size_t)8 * TOPK;
                 if (cudaHostAlloc((void**)&h_ycpu_m, nm * LAT * 4, cudaHostAllocMapped) != cudaSuccess || cudaHostGetDevicePointer((void**)&d_ycpu_m, h_ycpu_m, 0) != cudaSuccess ||
@@ -927,5 +941,10 @@
         for (size_t i = hot_n; i < order.size(); ++i) ram_order.push_back(order[i]);
         for (size_t i = hot_n; i-- > 0;) ram_order.push_back(order[i]);
     }
+    // #12479: pre-allocate the small (~43 MB) pinned staging ring BEFORE the large pinned expert tier so that on
+    // Windows CUDA 13.3+ WDDM, hitting the driver's pinning ceiling on the expert tier can never poison h_stage with
+    // CUDA_ERROR_ALREADY_MAPPED (208) and force synchronous copies.
+    if (!tier.full) (void)ensure_stage();
+
     // pinned host copy of the hottest non-resident slabs (RAM tier); overflow fills ordinary pageable RAM before falling back to PACK/SSD
     // When CPU vision is loaded, reserve extra host RAM headroom (~3 GiB) for image decode/encoding buffers (#10739).

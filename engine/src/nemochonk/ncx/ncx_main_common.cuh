@@ -16,6 +16,7 @@
 #include "strata/core/serve_stop_bound.hpp"
 #include "ncx_arch.hpp"
 #include "ncx_prefill_clamp.hpp"
+#include "ncx_ram_policy.hpp"
 #include "ncx_cpu_expert.hpp"
 #include "ncx_kernels.hpp"
 #include "ncx_kvarena.hpp"
@@ -24,6 +25,11 @@
 #include "ncx_peer.hpp"
 #include "ncx_vision.hpp"
 #include "kernels/pdl.cuh"
+#if !defined(STRATA_USE_HIP)
+#include "strata/cuda/head_lora.cuh"
+#include <cublasLt.h>
+#endif
+#include <type_traits>
 
 #ifndef NCX_VERSION
 #define NCX_VERSION "0.2.35-ncx"
@@ -47,6 +53,7 @@
 #include <fstream>
 #include <map>
 #include <functional>
+#include <future>
 #include <numeric>
 #include <sstream>
 #include <string>
@@ -85,6 +92,12 @@ using bf16 = __nv_bfloat16;
 // --vram-reserve-mib N: VRAM left free for other programs (the app's "GPU memory for other apps"); < 0 = the arch table default (0.375 GiB)
 static double g_vram_reserve_mib = -1;
 
+// Also report on the serve pipe: stderr can be disabled before READY.
+static void refuse_head_lora(const char* reason) {
+    std::fprintf(stderr, "ncx: %s\n", reason);
+    std::printf("ERR head_lora %s\n", reason);
+}
+
 static double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -102,7 +115,13 @@ static double now_s() {
 #ifdef PASCAL
 #undef PASCAL  // windows.h defines PASCAL as __stdcall, colliding with ncx::ArchClass::PASCAL
 #endif
-static void ncx_trim_working_set() {
+// With `pack`, only the pages of its mapped view leave the working set. Use this once the expert tiers are filled: EmptyWorkingSet would
+// drop them too, and each of their pages then faults again when a CPU expert first reads it.
+static void ncx_trim_working_set(const ncx::Pack* pack = nullptr) {
+    if (pack) {
+        if (pack->map && pack->size) (void)VirtualUnlock((LPVOID)pack->map, (SIZE_T)pack->size);  // FALSE + ERROR_NOT_LOCKED = the unlocked pages were trimmed
+        return;
+    }
     using TrimFn = BOOL (WINAPI *)(HANDLE);
     static const TrimFn fn = reinterpret_cast<TrimFn>(
         GetProcAddress(GetModuleHandleA("kernel32.dll"), "K32EmptyWorkingSet"));
@@ -113,6 +132,26 @@ static double ncx_host_avail_bytes() {
     ms.dwLength = sizeof ms;
     if (!GlobalMemoryStatusEx(&ms)) return 0.0;
     return (double)ms.ullAvailPhys;
+}
+static double ncx_host_total_phys_bytes() {
+    MEMORYSTATUSEX ms;
+    ms.dwLength = sizeof ms;
+    if (!GlobalMemoryStatusEx(&ms)) return 0.0;
+    return (double)ms.ullTotalPhys;
+}
+// Windows system commit headroom usable after keeping a safety margin free (#12023, mirroring DSv4.1 70d8bb85a3).
+// Returns < 0 when commit guard is disabled via NCX_NO_COMMIT_CAP=1.
+static double ncx_host_commit_usable_gib(bool vision_cpu, double* out_avail_gib = nullptr, double* out_total_gib = nullptr) {
+    const char* nc = std::getenv("NCX_NO_COMMIT_CAP");
+    if (nc && nc[0] != '\0' && std::strcmp(nc, "0") != 0 && std::strcmp(nc, "false") != 0) return -1.0;
+    MEMORYSTATUSEX ms;
+    ms.dwLength = sizeof ms;
+    if (!GlobalMemoryStatusEx(&ms)) return -1.0;
+    const double av = (double)ms.ullAvailPageFile / 1073741824.0;
+    const double tot = (double)ms.ullTotalPageFile / 1073741824.0;
+    if (out_avail_gib) *out_avail_gib = av;
+    if (out_total_gib) *out_total_gib = tot;
+    return ncx::win_commit_usable_gib(av, tot, vision_cpu);
 }
 static void ncx_prefetch_mmap(const void* ptr, size_t bytes) {
     if (!ptr || !bytes) return;
@@ -127,12 +166,18 @@ static void ncx_prefetch_mmap(const void* ptr, size_t bytes) {
 }
 #else
 #include <sys/mman.h>
-static void ncx_trim_working_set() {}
+static void ncx_trim_working_set(const ncx::Pack* = nullptr) {}
 static void ncx_prefetch_mmap(const void* ptr, size_t bytes) {
     if (!ptr || !bytes) return;
     const uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
     const uintptr_t aligned = p & ~(uintptr_t)4095;
     (void)madvise(reinterpret_cast<void*>(aligned), bytes + (size_t)(p - aligned), MADV_WILLNEED);
+}
+static double ncx_host_total_phys_bytes() { return 0.0; }
+static double ncx_host_commit_usable_gib(bool, double* out_avail_gib = nullptr, double* out_total_gib = nullptr) {
+    if (out_avail_gib) *out_avail_gib = -1.0;
+    if (out_total_gib) *out_total_gib = -1.0;
+    return -1.0;
 }
 static double ncx_host_avail_bytes() {
     double avail = 0.0;
@@ -270,11 +315,26 @@ static bool file_is_gguf(const std::string& path) {
     }
     return std::memcmp(magic, "GGUF", 4) == 0;
 }
-// VRAM of the draft layer: a DMTP5 pack holds most of its experts in 2 bits, an mtp-*.gguf file holds all of them in MXFP4
+// VRAM of the draft layer: exact mixed-codec expert footprint (<=64 MXFP4 + remaining S2_E8P for DMTP5 pack;
+// all-MXFP4 for mtp-*.gguf) plus configurable proxy context and INT8 KV ring window deltas.
 static double mtp_plan_gib(double budget_gib, const std::string& path) {
     const bool gguf = file_is_gguf(path);
     const int hot = default_mtp_hot_experts(budget_gib, gguf);
-    return (hot > 0 && hot < NEXP) ? 0.36 : gguf ? 1.80 : 1.07;
+    int req_ctx = 512;
+    if (const char* penv = std::getenv("NCX_MTP_PROXY_CTX")) req_ctx = std::atoi(penv);
+    req_ctx = std::max(512, std::min(32768, ((req_ctx + 31) / 32) * 32));
+    const double proxy_delta_mib = ((double)(req_ctx - 512) / 32.0) * (48.0 * 32.0 * 20.0 + 40.0) / 1048576.0;
+    int w_req = std::getenv("NCX_MTP_WINDOW") ? std::atoi(std::getenv("NCX_MTP_WINDOW")) : 8192;
+    w_req = std::max(1024, std::min(32768, w_req));
+    int wp2 = 1024;
+    while ((wp2 << 1) <= w_req) wp2 <<= 1;
+    const double win_delta_mib = ((double)wp2 - 8192.0) * (double)(ATT_HD * 2 + 8) / 1048576.0;
+    if (gguf) return (1843.20 + proxy_delta_mib + win_delta_mib) / 1024.0;
+    if (hot <= 0 || hot >= NEXP) return (1095.68 + proxy_delta_mib + win_delta_mib) / 1024.0;
+    const int n_mx = std::min(hot, 64);
+    const int n_s2 = std::max(0, std::min(hot, NEXP) - 64);
+    const double exp_mib = (double)n_mx * 3.19 + (double)n_s2 * 1.641;
+    return (164.48 + exp_mib + proxy_delta_mib + win_delta_mib) / 1024.0;
 }
 
 // Per-layer non-uniform slot priority weights for the 28 MoE layers: layers 0..5 receive ~1.3-1.4x priority
@@ -320,28 +380,43 @@ struct QLin {
     bool is_iq() const { return ncx::code_is_gguf_iq(code); }
 };
 
-struct Gdp {
+constexpr int NCX_MAX_SLOTS = 4;
+struct GdpState {
+    bf16 *q_conv = nullptr, *k_conv = nullptr, *v_conv = nullptr;
+    float* ssm = nullptr;
+};
+struct Gdp : GdpState {
     QLin w_in, wo;
     QLin w_in_parts[6];  // GGUF heterogeneous split GDP input projections: q, k, v, gate, decay, beta
     bool split_in = false;
     bf16 *conv_w = nullptr, *o_norm = nullptr;
     float *A_log = nullptr, *dt_bias = nullptr;
-    bf16 *q_conv = nullptr, *k_conv = nullptr, *v_conv = nullptr;
-    float* ssm = nullptr;
+    GdpState state(int slot) const {
+        return {q_conv + slot * DQ * 3, k_conv + slot * DK * 3, v_conv + slot * DV * 3,
+                ssm + slot * GDP_HEADS * GDP_V * GDP_QK};
+    }
     // speculative verify: compact raw verify inputs [HIST_SLOTS, GDP_FUSED] BF16 (~6 MiB total across all GDP layers, replaces ~142-217 MiB ssm_hist)
     bf16* ver_fused = nullptr;
     bf16 *q_hist = nullptr, *k_hist = nullptr, *v_hist = nullptr;
     float* ssm_hist = nullptr;
 };
-struct Dsa {
-    QLin wq, wo;
-    bf16 *wk = nullptr, *wv = nullptr, *idx_wk = nullptr, *idx_wq_b = nullptr, *idx_wp = nullptr;
-    bf16 *qn_w = nullptr, *qn_b = nullptr, *kn_w = nullptr, *kn_b = nullptr;
+struct DsaCache {
     void *kc = nullptr, *vc = nullptr;
     void *ks = nullptr, *vs = nullptr;     // Task 18/18c: planar Q8_0 (fp16) or FP8 (f32) scales
     bf16 *ikc = nullptr;
     void *ikc_f16 = nullptr;               // Task 18: fp16 indexer key cache for sm120 exact FP16 top-k indexer
+#if defined(STRATA_USE_HIP)
+    void *kc_init = nullptr, *vc_init = nullptr;
+    bf16 *ikc_init = nullptr;              // #11860: initial 8K dynamic hipMalloc KV buffers (restored on kv_trim)
+#endif
+};
+struct Dsa : DsaCache {
+    QLin wq, wo;
+    bf16 *wk = nullptr, *wv = nullptr, *idx_wk = nullptr, *idx_wq_b = nullptr, *idx_wp = nullptr;
+    bf16 *qn_w = nullptr, *qn_b = nullptr, *kn_w = nullptr, *kn_b = nullptr;
     ncx::KvStreamLayer kv_stream;  // populated when --kv-resident streamed host-pinned DSA KV is active
+    DsaCache extra[NCX_MAX_SLOTS - 1];
+    DsaCache& cache(int slot) { return slot ? extra[slot - 1] : static_cast<DsaCache&>(*this); }
 };
 struct Layer {
     int lid = 0, mixer = 0 /*0 none,1 gdp,2 dsa*/, ffn = 0 /*0 none,1 dense,2 moe*/, moe_slot = -1;
@@ -375,21 +450,40 @@ struct Tier {
     std::vector<int> res;         // global expert -> slot (-1 not resident)
     std::vector<uint64_t> last;   // slot -> last use clock
     uint64_t clock = 1;
-    uint8_t* h_pin = nullptr;     // pinned copy of the hottest slabs (legacy monolithic mode)
-    uint8_t* d_pin_dev = nullptr; // device-mapped pointer to h_pin (zero-sync Tier-1 direct PCIe reads when direct_pin is active)
-    std::vector<uint8_t*> pin_arenas; // chunked pinned arenas (256 MiB each, pipelined alloc + O_DIRECT read)
-    std::vector<uint8_t*> pin_ptrs;   // global expert -> pinned host ptr (nullptr if not pinned)
-    bool direct_pin = false;      // true when 100% of experts reside in VRAM hot slots + device-mapped pinned RAM (unlocks hipGraph!)
-    std::vector<int64_t> pin_off; // global expert -> offset in h_pin (-1 not pinned; 0 when using pin_ptrs)
+    struct PinSlice {
+        uint8_t* h = nullptr;
+        uint8_t* d = nullptr;
+        uint64_t bytes = 0;
+    };
+    std::vector<PinSlice> pin_slices;   // sliced pinned host allocations (avoids Windows WDDM single-alloc ceiling & HIP compaction spikes)
+    std::vector<uint8_t*> pin_ptr;      // global expert -> host pointer in pin_slices (nullptr if not pinned)
+    std::vector<uint8_t*> pin_dev;      // global expert -> device-mapped pointer in pin_slices (nullptr if unmapped/not pinned)
+    bool direct_pin = false;            // true when 100% of experts reside in VRAM hot slots + device-mapped pinned RAM (unlocks hipGraph!)
     uint64_t pin_bytes = 0;
-    inline const uint8_t* pin_host_ptr(int g) const {
-        if (!pin_ptrs.empty()) return pin_ptrs[(size_t)g];
-        return (!pin_off.empty() && pin_off[(size_t)g] >= 0 && h_pin) ? (h_pin + pin_off[(size_t)g]) : nullptr;
+    inline bool is_pinned(int g) const {
+        return !pin_ptr.empty() && pin_ptr[(size_t)g] != nullptr;
     }
-    std::vector<uint8_t> h_pageable;   // stable ordinary-pageable slabs; never resized after setup or while CPU jobs can refer to them
+    inline const uint8_t* pin_host_ptr(int g) const {
+        return !pin_ptr.empty() ? pin_ptr[(size_t)g] : nullptr;
+    }
+    inline const uint8_t* pin_dev_ptr(int g) const {
+        return !pin_dev.empty() ? pin_dev[(size_t)g] : nullptr;
+    }
+    void free_pin() {
+        for (auto& s : pin_slices) {
+            if (s.h) (void)cudaFreeHost(s.h);
+        }
+        pin_slices.clear();
+        std::fill(pin_ptr.begin(), pin_ptr.end(), nullptr);
+        std::fill(pin_dev.begin(), pin_dev.end(), nullptr);
+        pin_bytes = 0;
+        direct_pin = false;
+    }
+    std::unique_ptr<uint8_t[]> h_pageable;   // stable uninitialized ordinary-pageable slabs; never resized after setup or while CPU jobs can refer to them
     std::vector<int64_t> pageable_off; // global expert -> offset in h_pageable (-1 not pageable; empty when the tier is off or setup failed)
     uint64_t pageable_bytes = 0;
     uint64_t hits = 0, misses = 0, fetch_bytes = 0, ssd_reads = 0, scratch_fetch = 0, cpu_expert_calls = 0;
+    uint64_t cpu_short_layers = 0, cpu_short_experts = 0, cpu_short_pairs = 0;
     std::vector<float> heat;        // decayed use count per expert (seeded from the pack prior): admission into the pool
     std::vector<uint8_t> miss_heat;  // consecutive CPU-served misses per expert (promotion into VRAM at cpu_admit)
     static constexpr int NSTAGE = 16;  // pinned staging ring for pageable-RAM and PACK slabs (never pass pageable homes to cudaMemcpyAsync)
@@ -495,6 +589,50 @@ static bool want_elastic_kv_budget(double budget_gib, int ctx, bool integrated =
 #endif
 }
 
+// Layer split: the thread that owns the next stage's engine (its GPU is current there, its thread_local kernel scratch is its own). Jobs run in order.
+struct SplitWorker {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::deque<std::packaged_task<void()>> jobs;
+    bool stop = false;
+    std::thread th;
+    explicit SplitWorker(int dev) {
+        th = std::thread([this, dev] {
+            cudaSetDevice(dev);
+            for (;;) {
+                std::packaged_task<void()> job;
+                {
+                    std::unique_lock<std::mutex> lk(mu);
+                    cv.wait(lk, [this] { return stop || !jobs.empty(); });
+                    if (jobs.empty()) return;
+                    job = std::move(jobs.front());
+                    jobs.pop_front();
+                }
+                job();
+            }
+        });
+    }
+    std::future<void> submit(std::function<void()> f) {
+        std::packaged_task<void()> t(std::move(f));
+        std::future<void> done = t.get_future();
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            jobs.push_back(std::move(t));
+        }
+        cv.notify_one();
+        return done;
+    }
+    void run(std::function<void()> f) { submit(std::move(f)).get(); }
+    ~SplitWorker() {
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            stop = true;
+        }
+        cv.notify_one();
+        if (th.joinable()) th.join();
+    }
+};
+
 struct Engine;
 static Engine* g_prof_engine = nullptr;
 struct Engine {
@@ -511,6 +649,9 @@ struct Engine {
                          (unsigned long long)sm120_planar_kv_attn_hits);
         }
         if (sm120_v3_ready) ncx::sm120::v3_print_dispatch_summary();
+#if !defined(STRATA_USE_HIP)
+        if (tp_rank == 0 && tp_comm) tp_comm->print_summary();
+#endif
         if (sm120_overlap_on) {
             ncx::sm120::overlap_destroy();
             sm120_overlap_on = false;
@@ -559,6 +700,8 @@ struct Engine {
         for (uint8_t* p : d_hip_colw2_layers) { if (p) (void)cudaFree(p); }
         d_hip_colw2_layers.clear();
         if (d_hip_colw2_ptrs) { (void)cudaFree(d_hip_colw2_ptrs); d_hip_colw2_ptrs = nullptr; }
+#else
+        if (prefill_lt) (void)cublasLtDestroy(prefill_lt);
 #endif
         if (arch_ready) (void)cudaDeviceSynchronize();
         // Issue #11745: explicitly unregister pinned host vectors and release pinned host allocations before destruction.
@@ -573,21 +716,29 @@ struct Engine {
         if (h_ycpu_m) { (void)cudaFreeHost(h_ycpu_m); h_ycpu_m = nullptr; d_ycpu_m = nullptr; }
         if (h_cpidx_m) { (void)cudaFreeHost(h_cpidx_m); h_cpidx_m = nullptr; d_cpidx_m = nullptr; }
         if (h_emb_raw) { (void)cudaFreeHost(h_emb_raw); h_emb_raw = nullptr; }
-        if (tier.h_pin) { (void)cudaFreeHost(tier.h_pin); tier.h_pin = nullptr; tier.d_pin_dev = nullptr; }
-        for (uint8_t* pa : tier.pin_arenas) { if (pa) (void)cudaFreeHost(pa); }
-        tier.pin_arenas.clear();
+        tier.free_pin();
         if (tier.h_stage) { (void)cudaFreeHost(tier.h_stage); tier.h_stage = nullptr; }
     }
     ncx::Pack pack;
     ncx::Pack* P = &pack;  // pack the up_* loaders read from (swapped to the DMTP5 pack while it loads)
     int max_ctx = 8192, Tmax = 512;
+    // Admission reads a sequence in prefill_slot. During a decode tick each row
+    // belongs to a different sequence, even if its neighbours have just finished.
+    int batch_slots = 1, prefill_slot = 0;
+    std::function<bool(int)> reclaim_idle;  // installed only during continuous serving
+    bool batch_decode = false;
+    int row_slot[NCX_MAX_SLOTS]{}, row_pos[NCX_MAX_SLOTS]{};
+    ncx::KvArena extra_kv[NCX_MAX_SLOTS - 1];
+    ncx::KvArena& slot_kv(int slot) { return slot ? extra_kv[slot - 1] : kv_arena; }
     bool tmax_explicit = false;
     size_t idx_topk_scratch_words = 0;
     ncx::KvArena kv_arena;      // elastic KV (--kv-grow; auto on <=24.5 GiB or ctx > 131072 or NCX_ELASTIC_KV=1): mapped as the context grows, unmapped by reset()
     ncx::PoolArena pool_arena;  // VMM backing for tier.d_pool when kv_elastic is on: unmaps tail hot slots to feed long-ctx KV growth
     bool kv_elastic = false;
+    bool kv_grow_checked = false;
     bool pool_elastic = false;
     bool force_pool_for_elastic_kv = false;  // FULL + elastic KV would overflow budget at full max_ctx -> use shrinkable VMM POOL
+    size_t kv_headroom = 128ull << 20;  // VRAM ensure_kv_for() keeps free when the KV grows (Windows: the load-time reserve, see setup_experts)
     int kv_resident_arg = -1;   // --kv-resident <cells>: -1=auto, 0=off, >0=VRAM resident cells
     int kv_grow_arg = -1;       // --kv-grow / --no-kv-grow: -1=auto, 0=off, 1=force on
     bool kv_stream_on = false;  // true when --kv-resident streamed host-pinned DSA KV is active
@@ -608,8 +759,18 @@ struct Engine {
     cudaEvent_t ev_da = nullptr, ev_db = nullptr;
     cudaEvent_t ev_fork = nullptr, ev_join = nullptr;
     cublasHandle_t cb = nullptr;
+#if !defined(STRATA_USE_HIP)
+    cublasLtHandle_t prefill_lt = nullptr;
+#endif
     std::vector<Layer> L;
     QLin lm_head;
+#if !defined(STRATA_USE_HIP)
+    strata::cuda::HeadLoRA head_loras;
+    strata::cuda::HeadLoRA::Selection head_choice;
+    std::vector<std::string> head_lora_paths;
+#endif
+    QLin lm_head_lo;  // zero-copy view of rows [0, VOCAB/2) for #12512 NCX_PEER_HEAD_SPLIT
+    int peer_head_check_rem = 0;
     bf16 *final_norm = nullptr, *ones768 = nullptr;
     std::vector<uint8_t> emb_host;
     const ncx::Tensor* embed_t = nullptr;  // embedding rows are decoded on demand (host gather -> GPU decode)
@@ -703,7 +864,7 @@ struct Engine {
         for (size_t g = 0; g < total_experts; ++g) {
             const int r = tier.res[g];
             if (r >= 0 && r < tier.nhot_active) res_ptrs[g] = tier.d_pool + tier.slot_off[(size_t)r];
-            if (!tier.pin_off.empty() && tier.pin_off[g] >= 0 && tier.h_pin) host_ptrs[g] = tier.h_pin + tier.pin_off[g];
+            if (const uint8_t* hp = tier.pin_host_ptr((int)g)) host_ptrs[g] = hp;
         }
         (void)ncx::sm120::overlap_update_tables(res_ptrs.data(), host_ptrs.data(), st);
         sm120_overlap_dirty = false;
@@ -754,15 +915,14 @@ struct Engine {
     // NCX_KCOPY=1 (#10872): during decode a kernel on the compute stream reads missed experts from pinned RAM instead of the copy engine.
     bool kcopy_opt = [] { const char* v = std::getenv("NCX_KCOPY"); return v && std::atoi(v) != 0; }();
     bool kcopy = false;
-    const uint8_t* d_pin_base = nullptr;
     const uint8_t* d_stage_base = nullptr;
-    void expert_h2d(int slot, const uint8_t* src, uint32_t bytes, cudaStream_t cs);
+    void expert_h2d(int slot, const uint8_t* src, uint32_t bytes, cudaStream_t cs, const uint8_t* d_src = nullptr);
     bool pp_readahead = [] { const char* v = std::getenv("NCX_PP_READAHEAD"); return v ? (std::atoi(v) != 0) : true; }();
     std::unique_ptr<PPReadPool> pp_read_pool;  // destroyed before tier and pack
     enum TierHome { HOME_VRAM = 0, HOME_PINNED = 1, HOME_PAGEABLE = 2, HOME_PACK = 3, HOME_COUNT = 4 };
     // The one source-of-truth for a nonresident expert. PAGEABLE remains ordinary host memory: only CPU code may dereference it directly.
     TierHome source_home(int g) const {
-        if (!tier.pin_off.empty() && tier.pin_off[(size_t)g] >= 0) return HOME_PINNED;
+        if (tier.is_pinned(g)) return HOME_PINNED;
         if (!tier.pageable_off.empty() && tier.pageable_off[(size_t)g] >= 0) return HOME_PAGEABLE;
         return HOME_PACK;
     }
@@ -821,7 +981,7 @@ struct Engine {
     // measured on NVIDIA pool cards only (sp-pp-pool): the HIP builds keep the old prefill unless NCX_PP_CHUNK / NCX_PP_DEFER=1 ask for it
     int pp_max = []() { const char* v = std::getenv("NCX_PP_CHUNK"); return v ? std::atoi(v) : 0; }();
 #else
-    int pp_max = []() { const char* v = std::getenv("NCX_PP_CHUNK"); return v ? std::atoi(v) : 4096; }();  // 0 / <= Tmax: off
+    int pp_max = []() { const char* v = std::getenv("NCX_PP_CHUNK"); return v ? std::atoi(v) : 8192; }();  // 0 / <= Tmax: off
 #endif
     bool pp_on = false;
 #if defined(STRATA_USE_HIP)

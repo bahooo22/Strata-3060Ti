@@ -1015,6 +1015,27 @@ void launch_chunks_batch(const float* q, const QsaAttnPools& pools, const int32_
     else
 #endif
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && defined(STRATA_ATTN_PRE75_BUILT)
+#if defined(STRATA_Q4_LITE)
+    if (kernel < 0 && pre && n_q >= 2 && kv_mode == 2 && G == 8 && HD == 256 &&
+        ([] {
+            static const bool on = [] {
+                const char* e = std::getenv("STRATA_ATTN_PRE75_F16");
+                if (e != nullptr && e[0] != '\0') return e[0] != '0';
+                return !strata::qwen_defaults_026();
+            }();
+            return on;
+        }())) {
+        static bool logged_dec_f16 = false;
+        if (!logged_dec_f16) {
+            logged_dec_f16 = true;
+            std::fprintf(stderr, "strata: qsa_attn: packed-FP16 Q4_0 decode attention active "
+                                 "(STRATA_ATTN_PRE75_F16=0 turns it off)\n");
+        }
+        const dim3 grid_sw((unsigned) n_q, (unsigned) s.n_head_kv, (unsigned) n_chunks);
+        launch_pdl(attn_chunk_kernel_pre75_q4_f16<true>, grid_sw, dim3(THREADS), 0, st, q, pools, ids, steps,
+                   (int) s.n_head_kv, (int) s.page_size, scale, part_acc, part_m, part_l, n_chunks, (int) cap, stride);
+    } else
+#endif
     if (kernel < 0 && pre && n_q >= 2 && kv_mode != kKvModeFp8 && kv_mode != kKvModeBf16 && strata::core::r9700_q4_active()) {
         const dim3 grid_sw((unsigned) n_q, (unsigned) s.n_head_kv, (unsigned) n_chunks);
         if (kv_mode == 3)

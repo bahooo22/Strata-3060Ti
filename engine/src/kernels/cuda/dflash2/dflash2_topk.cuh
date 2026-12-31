@@ -6,7 +6,11 @@
 constexpr int TK_CHUNK_MAX = 4096;
 __device__ __forceinline__ bool better(float va, int ia, float vb, int ib) { return va > vb || (va == vb && ia < ib); }
 
+#if defined(STRATA_Q4_LITE)
+__global__ void topk_part_kernel(const float* logits_, int n, int ld, float* cval_, int32_t* cidx_) {
+#else
 __global__ void topk_part_kernel(const float* logits_, int n, float* cval_, int32_t* cidx_) {
+#endif
     const float* DF2_PDL_RESTRICT logits = logits_;
     float* DF2_PDL_RESTRICT cval = cval_;
     int32_t* DF2_PDL_RESTRICT cidx = cidx_;
@@ -21,7 +25,11 @@ __global__ void topk_part_kernel(const float* logits_, int n, float* cval_, int3
     float my_v = -INFINITY;
     int my_i = 0x7fffffff;
     for (int i = tid; i < cs; i += 256) {
+#if defined(STRATA_Q4_LITE)
+        const float lv = (c0 + i < c1) ? logits[(size_t) row * ld + c0 + i] : -INFINITY;
+#else
         const float lv = (c0 + i < c1) ? logits[(size_t) row * n + c0 + i] : -INFINITY;
+#endif
         vals[i] = lv;
         if (better(lv, i, my_v, my_i)) { my_v = lv; my_i = i; }
     }

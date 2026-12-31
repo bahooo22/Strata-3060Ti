@@ -548,6 +548,18 @@ static bool test_ncx_tmax_clamp_11238() {
         ok &= (o == n);
     }
 
+    // Single-pass 5K prompt when borrowed pool cap >= n: must not split at 4096 (avoids double PCIe expert upload).
+    {
+        const int T = ncx::next_serve_prefill_chunk(0, 5051, -1, 8192, 512, true, 8192, 512);
+        ok &= (T == 5051);
+        // Agent turn crossing 4096 boundary within one chunk also stays single-pass.
+        const int T2 = ncx::next_serve_prefill_chunk(3600, 4600, -1, 4096, 512, true, 4096, 512);
+        ok &= (T2 == 1000);
+        // Long prompt exceeding one chunk still aligns intermediate checkpoints to ckpt_stride (8192).
+        const int T3 = ncx::next_serve_prefill_chunk(0, 16384, -1, 8192, 512, true, 8192, 512);
+        ok &= (T3 == 8192);
+    }
+
     std::printf("[%s] ncx clamped Tmax prefill chunking (#11238): %s\n",
                 ok ? "PASS/CHECK" : "FAIL", ok ? "OK" : "FAIL");
     return ok;
@@ -619,6 +631,9 @@ int main(int argc,char** argv) {
     ok &= test_grouped_gpu_vs_cpu_mxfp4();
     ok &= test_gdp_recurrence_parity();
     ok &= test_gdp_warp_fast_paths();
+#if !defined(STRATA_USE_HIP)
+    ok &= test_gdp_batch_slots();
+#endif
     ok &= test_gdp_wy_prefill_parity();
     ok &= test_dsa_radix_topk_and_mqa();
     ok &= test_dsa_ordered();
@@ -644,6 +659,9 @@ int main(int argc,char** argv) {
     ok &= test_gumbel_top_draw_clamp();
     ok &= test_mxfp4_tc_grouped_parity();
     ok &= test_mmproj_gguf();
+#if !defined(STRATA_USE_HIP)
+    ok &= test_dsa_score_tiles();
+#endif
     ok &= test_dsa_indexer_tc_parity();
     ok &= test_dense_bf16_prefill_cache();
     ok &= test_dsa_kv_quant_parity();

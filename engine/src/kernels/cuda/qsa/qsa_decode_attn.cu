@@ -56,6 +56,7 @@ namespace {
 #include "qsa_decode_attn_flags.cuh"
 #include "qsa_decode_attn_launch.cuh"
 }  // namespace
+#include "qsa_decode_attn_q4_f16_batch.cuh"
 
 #include "qsa_decode_attn_api_batch.cuh"
 #include "qsa_decode_attn_api_slots.cuh"

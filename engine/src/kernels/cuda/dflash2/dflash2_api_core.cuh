@@ -125,6 +125,19 @@ void df2_attention(const float* q, const float* kring, const float* vring, const
     } else if (g_attn_variant == 0 && df2_attn_wmma_enabled()) {
         attn_part_wmma_gfx11_kernel<<<grid, 128, 0, st>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, kv_heads, groups_per_kv, part, tag, epoch, causal);
         check("attn_part_wmma_gfx11");
+#if !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE)
+    } else if (g_attn_variant == 0 && df2_attn_f16_enabled()) {
+        static bool logged_df2_af16 = false;
+        if (!logged_df2_af16) {
+            logged_df2_af16 = true;
+            std::fprintf(stderr, "strata: dflash2: packed-FP16 Wave32 attention active (STRATA_DF2_ATTN_F16=0 turns it off)\n");
+        }
+        attn_part_f16_kernel<<<grid, 128, 0, st>>>(q, kring, vring, kblk, vblk, anchor_pos, ring_slots, window, kv_heads, groups_per_kv, part, tag, epoch, causal);
+        check("attn_part_f16");
+        launch_pdl(attn_merge_kernel<true>, dim3(groups * 32), dim3(HD), 0, st, part, anchor_pos, window, static_cast<int8_t*>(xq), xd);
+        check("attn_merge");
+        return;
+#endif
     } else
 #elif !defined(STRATA_USE_HIP) && !defined(__HIPCC__)
     int dev = 0;

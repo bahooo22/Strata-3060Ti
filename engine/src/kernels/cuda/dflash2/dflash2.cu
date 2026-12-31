@@ -23,6 +23,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#ifdef STRATA_Q4_LITE
+#include <atomic>
+#endif
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -33,6 +36,7 @@ namespace {
 #include "dflash2_common.cuh"
 #include "dflash2_conv_rope.cuh"
 #include "dflash2_attn_part.cuh"
+#include "dflash2_attn_f16_hip.cuh"
 #include "dflash2_attn_wmma.cuh"
 #include "dflash2_attn_tc.cuh"
 #include "dflash2_attn_merge.cuh"

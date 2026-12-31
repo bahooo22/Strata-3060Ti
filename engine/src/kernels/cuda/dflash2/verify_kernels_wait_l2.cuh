@@ -65,6 +65,49 @@ void l2_prefetch_ranges(const L2PrefetchSet& set, void* stream) {
     check("l2_prefetch_ranges");
 }
 
+#if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL)
+namespace {
+__global__ void l2_loader_kernel(const unsigned long long* list, const int32_t* start, int phases, const int* counter_) {
+#if !defined(__HIPCC__)
+    const volatile int* counter = counter_;
+    __shared__ int go;
+    const int me = (int) blockIdx.x + (int) gridDim.x * threadIdx.x, all = (int) (gridDim.x * blockDim.x);
+    const int base = threadIdx.x == 0 ? *counter : 0;
+    for (int p = 0; p < phases; ++p) {
+        if (threadIdx.x == 0) {
+            const long long t0 = clock64();
+            go = 1;
+            while (*counter - base < p) {
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+                __nanosleep(250);
+#endif
+                if (clock64() - t0 > 12000000ll) { go = 0; break; }   // about 4 ms
+            }
+        }
+        __syncthreads();
+        if (go == 0) return;
+        for (int c = start[p] + me; c < start[p + 1]; c += all) {
+            const unsigned long long a = list[c] & 0xffffffffffffull;
+            const unsigned len = (unsigned) (list[c] >> 48) << 4;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
+            asm volatile("cp.async.bulk.prefetch.L2.global [%0], %1;" ::"l"(a), "r"(len) : "memory");
+#else
+            for (unsigned o = 0; o < len; o += 128) asm volatile("prefetch.global.L2 [%0];" ::"l"(a + o));
+#endif
+        }
+        __syncthreads();
+    }
+#else
+    (void) list; (void) start; (void) phases; (void) counter_;
+#endif
+}
+}  // namespace
+void l2_loader(const unsigned long long* list, const int32_t* start, int phases, const int* counter, int blocks, void* stream) {
+    l2_loader_kernel<<<(unsigned) std::max(1, blocks), 128, 0, (cudaStream_t) stream>>>(list, start, phases, counter);
+    check("l2_loader");
+}
+#endif
+
 void wait_flag_ge_stamped(const uint32_t* flag, uint32_t value, unsigned long long* t_in, unsigned long long* t_out,
                           void* stream) {
     wait_flag_ge_stamped_kernel<<<1, 1, 0, (cudaStream_t) stream>>>(flag, value, t_in, t_out);

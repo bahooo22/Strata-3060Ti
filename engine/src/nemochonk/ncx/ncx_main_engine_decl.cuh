@@ -240,6 +240,9 @@
          *d_idx_k = nullptr, *d_idx_kn = nullptr, *d_idx_w = nullptr;
     float *d_idx_scores = nullptr, *d_split_o = nullptr, *d_split_ml = nullptr;
     size_t idx_scores_elems = 0;
+    float* pp_saved_idx_scores = nullptr;
+    size_t pp_saved_idx_scores_elems = 0;
+    uint64_t dsa_flt_hits = 0;
     size_t split_slots_cap = 0, pp_saved_split_slots_cap = 0;
     uint32_t* d_idx_topk_scratch = nullptr;
     int32_t* d_idx_topk = nullptr;
@@ -289,18 +292,104 @@
     // two-GPU expert parallelism (ncx_peer): peer_dev >= 0 splits the routed experts over device 0 and peer_dev
     std::unique_ptr<ncx::PeerExperts> peer;
     int peer_dev = -1;
+    // Two-GPU Tensor Parallelism (E13, --tp 2 / auto on matched 2-GPU CUDA):
+    // Both GPUs run all layers concurrently with 50/50 sharded GDP (12+12h), DSA (8+8h), Dense FFN (6144+6144),
+    // Shared Expert (2048+2048), Disjoint EP-2 Routed Experts, and 50/50 Sharded LM Head (131072+131072).
+    int tp_size = 1;
+    int tp_rank = 0;
+    bool tp_staged = false;
+    bool defer_setup_experts = false;
+    bool keep_full_lm_head = true;
+    bool tp_on() const { return tp_size == 2; }
+    int gdp_heads() const { return GDP_HEADS / tp_size; }
+    int gdp_dq() const { return DQ / tp_size; }
+    int gdp_dk() const { return DK / tp_size; }
+    int gdp_dv() const { return DV / tp_size; }
+    int gdp_dg() const { return DG / tp_size; }
+    int gdp_dd() const { return DD / tp_size; }
+    int gdp_db() const { return DB / tp_size; }
+    int gdp_fused() const { return GDP_FUSED / tp_size; }
+    int att_heads() const { return ATT_HEADS / tp_size; }
+    int dense_inter() const { return 12288 / tp_size; }
+    int shared_inter() const { return IDIM / tp_size; }
+    const uint8_t* shared_emb_host = nullptr;  // Rank 1 shares Rank 0's host embedding table
+#if !defined(STRATA_USE_HIP)
+    std::shared_ptr<ncx::Tp2Comm> tp_comm;
+#endif
+    Engine* tp_peer = nullptr;           // Rank 0 -> Rank 1 engine
+    std::unique_ptr<SplitWorker> tp_w;   // Rank 0 -> dedicated worker thread pinned to dev1
+    std::future<void> tp_job;
+    std::vector<int> tp_ids_buf;
+    std::vector<uint8_t> tp_own;         // [total_experts] -> 0 or 1 disjoint EP-2 owner
+    uint8_t* d_tp_own = nullptr;
+    float* d_tp_part_mix = nullptr;      // [T, H] FP32 partial mixer output before AllReduce #1
+    float* d_tp_part_z = nullptr;        // [T, LAT] FP32 partial routed output before fused AllReduce #1
+    float* d_tp_part_ffn = nullptr;      // [T, H] FP32 partial FFN/shared output before AllReduce #2
+    cudaEvent_t ev_tp_head = nullptr;
+    int32_t* h_tp_amax_id = nullptr;
+    float* h_tp_amax_val = nullptr;
+    float* h_tp_logits = nullptr;
+    size_t h_tp_logits_cap = 0;
+    void tp_drain() { if (tp_job.valid()) tp_job.get(); }
+    void tp_commit(int rows, int new_pos);
+    void forward_tp2_worker(const int* ids, int T, bool hist);
+    bool setup_experts_tp2_full(const std::vector<uint8_t>& own);
+    void setup_experts_tp2_pool(const std::vector<uint8_t>& own);
+    // Layer split (--layer-split K): the front engine embeds, runs blocks [0, K) and applies the final norm and the LM head; `nxt`, on its own GPU and
+    // thread, runs blocks [K, end). L keeps an empty entry for every block of the other stage, so loops over L see only this engine's blocks.
+    int dev = 0;
+    int stage_lb = 0, stage_le = -1;  // this engine's blocks [stage_lb, stage_end()); -1 = to the last block
+    Engine* nxt = nullptr;            // front only; lives until the process ends, like the front engine
+    std::unique_ptr<SplitWorker> nxt_w;
+    float* h_hand[2] = {};            // pinned: the wide streams of one chunk on their way between the stages, used in turn
+    int hand_b = 0;
+    bool pipe_next = false;           // prefill: more of the prompt follows, so go on with it while the next stage reads this chunk
+    std::future<void> nxt_job;        // the last job given to the next stage without waiting for it
+    void split_drain() { if (nxt_job.valid()) nxt_job.get(); }
+    // DMTP-5: the drafter reads the final hidden rows of the prompt. In a pipelined prefill they come from the next stage, one chunk later.
+    uint16_t* h_fin[2] = {};          // pinned, used in turn like h_hand
+    bf16* d_fin = nullptr;            // the previous chunk's rows, uploaded by split_handoff
+    int fin_under_way = 0, fin_rows = 0;  // rows the next stage is computing / rows in d_fin
+    size_t vram_experts() const {     // experts of this engine's blocks that sit in its VRAM
+        if (!tier.full) return (size_t)std::max(0, tier.nslots - tier.nscratch);
+        return (size_t)NEXP * (size_t)std::count_if(L.begin(), L.end(), [](const Layer& l) { return l.ffn == 2; });
+    }
+    void split_commit(int rows, int new_pos);
+    size_t used_base = 0;             // device memory in use before this stage loaded: --vram-gib / --split-vram-gib cap a stage's own share
+    bool split_on() const { return stage_lb > 0 || stage_le >= 0; }
+    bool owns(int i) const { return i >= stage_lb && (stage_le < 0 || i < stage_le); }
+    int stage_end() const { return stage_le < 0 ? (int)L.size() : stage_le; }
+    bool split_handoff(int T);
+    void split_run_stage(int T, float* h, bool back, uint16_t* fin);
     bool peer_staged = false, peer_pool = false;
     std::vector<uint8_t> peer_own1;
     int peer_expert_count = 0;
     double peer_share0 = -1, vram_cap1_gib = 0;
     void setup_experts_peer();
-    bool ensure_kv_for(int tokens);
-    void shrink_hot_pool_for_kv(size_t want_free, const char* reason = "KV growth");
+    bool ensure_kv_for(int tokens, int slot = -1);
+    size_t trim_kv_for(int keep_tokens);
+    void clear_slot(int slot);
+    void shrink_hot_pool_for_kv(size_t want_free, const char* reason = "KV growth", int min_hot = 0);
     void restore_hot_pool_after_kv(size_t target_bytes = 0);
+    void trim_slot(int i, int keep = 0, bool restore = true);
     struct VisEvict { int slot; int g; uint64_t last; };
     std::vector<VisEvict> vis_ev;
     int vis_old_nhot = 0;
-    bool vision_borrow_vram(size_t want_bytes, void** out_ptr = nullptr, size_t* out_bytes = nullptr);
+    size_t budget_free_vram(size_t* raw_fb = nullptr, size_t* raw_tb = nullptr) const {
+        size_t fb = 0, tb = 0;
+        ncx_mem_info(&fb, &tb);
+        if (raw_fb) *raw_fb = fb;
+        if (raw_tb) *raw_tb = tb;
+        if (arch.integrated) return fb;
+        if (vram_cap_gib > 0.0) {
+            const size_t cap = std::min<size_t>(tb, (size_t)(vram_cap_gib * 1073741824.0));
+            const size_t used = (tb > fb) ? (tb - fb) : 0;
+            return (cap > used) ? std::min(fb, cap - used) : 0;
+        }
+        const size_t res = acfg.reserve_gib > 0.0 ? (size_t)(acfg.reserve_gib * 1073741824.0) : 0;
+        return (fb > res) ? (fb - res) : 0;
+    }
+    bool vision_borrow_vram(size_t want_bytes, void** out_ptr = nullptr, size_t* out_bytes = nullptr, bool force = false);
     void vision_restore_vram();
     struct VisionElasticScope {
         Engine& e;
@@ -335,6 +424,12 @@
     bool encode_image_elastic(NcxVision& vis, const float* chw, int h, int w, std::vector<uint16_t>& out, int& gh, int& gw,
                               std::string& err, const std::function<bool()>& cancel_fn = {}, VisionElasticScope* batch_scope = nullptr);
     int cpu_threads = -1, cpu_admit = 3;
+    static constexpr int CPU_SHORT_MAX_T = 128;
+    static constexpr size_t CPU_SHORT_MAX_JOBS = 512;
+    int cpu_short_max_t = [] { const char* v = std::getenv("NCX_CPU_SHORT_T"); return v ? std::max(0, std::min(256, std::atoi(v))) : CPU_SHORT_MAX_T; }();
+    size_t cpu_jobs_cap = 8 * TOPK;
+    double cpu_short_job_s = 0.0;      // measured amortized CPU wall seconds per 1-token expert in batch mode
+    double cpu_short_ref_bytes = 0.0;  // mean slab bytes of the short-prefill calibration batch
     double link_gbs = 0;  // measured pinned H2D bandwidth at load (CPU-expert policy, nc-vast)
     double cpu_calib_ratio = std::getenv("NCX_CPU_CALIB_RATIO") ? std::atof(std::getenv("NCX_CPU_CALIB_RATIO")) : 1.0;
     bool cpu_calib = false;  // sp-itl: fast link, CPU experts kept only if the timed CPU path beats the copy path
@@ -361,13 +456,26 @@
     cudaEvent_t ev_emb_done = nullptr;
     bool emb_inflight = false;
     void* d_cublas_ws = nullptr;
-    int argmax_row0() {
-        nc_argmax_f32(d_logits, VOCAB, d_amax_id, d_amax_val, st);
+    int argmax_row0(int row = 0) {
+        nc_argmax_f32(d_logits + (size_t)row * VOCAB, VOCAB, d_amax_id, d_amax_val, st);
         int32_t r = 0;
         CK(cudaMemcpyAsync(&r, d_amax_id, 4, cudaMemcpyDeviceToHost, st));
         CK(cudaStreamSynchronize(st));
         return (int)r;
     }
+#if defined(_WIN32) && !defined(STRATA_USE_HIP)
+    // Windows WDDM (discrete): DXGI local budget / this process's local usage, so elastic KV growth can keep away from the
+    // adapter's dedicated-memory ceiling. Filling it makes WDDM page engine memory to system RAM and every kernel crawls (#11895).
+    strata::platform::VramGuard wddm_probe;
+    bool wddm_probe_ready = false;
+    bool wddm_snapshot(strata::platform::VramSnapshot* out) {
+        if (!wddm_probe_ready) return false;
+        strata::platform::VramSnapshot s = wddm_probe.sample();
+        if (!(s.source & strata::platform::VramSnapshot::Dxgi) || s.dxgi_usage == 0) return false;
+        if (out) *out = s;
+        return true;
+    }
+#endif
     bool prof = false;
     long w_pairs = 0, w_uniq = 0;  // sp-moe: pairs and distinct experts of decode windows (T = 2..8)
     double ht_sync = 0, ht_host = 0;
@@ -443,6 +551,13 @@
     std::vector<ncx::ElasticBuf> ekv;
     std::vector<size_t> ekv_bpt;  // bytes per token of each elastic buffer
     bool elastic_kv = false;
+    bool hip_dyn_kv = false;      // #11860: dynamic 8K->max_ctx hipMalloc KV with elastic pool-tail borrow (0 static idle reserve)
+    int kv_cap_ctx = 0;
+    bool hip_dyn_kv_borrowed = false;
+    int kv_old_nhot = 0;
+    size_t kv_pool_end = 0;
+    size_t kv_pool_lo = 0;
+    std::vector<VisEvict> kv_ev;
     size_t ekv_logged = 0;
 #endif
     uint8_t* kv_alloc_bytes(size_t total_bytes, size_t per_token_bytes, size_t* acct) {
@@ -468,48 +583,8 @@
     bf16* kv_alloc(size_t n, int per_token_elems, size_t* acct) {
         return reinterpret_cast<bf16*>(kv_alloc_bytes(n * sizeof(bf16), (size_t)per_token_elems * sizeof(bf16), acct));
     }
-    void kv_ensure(int upto) {
-#if defined(STRATA_USE_HIP)
-        if (!elastic_kv) return;
-        // the attention / indexer kernels read whole split-KV tiles past the last valid position (masked): map a margin of rows (4096-row rounding + 8192), never past the reserved range
-        const int upto_m = std::min(max_ctx, ((upto + 4095) / 4096) * 4096 + 8192);
-        bool need_flush = false;
-        for (size_t i = 0; i < ekv.size(); ++i) {
-            if (!ekv[i].ensure(std::min((size_t)upto_m * ekv_bpt[i], ekv[i].reserved_bytes()), &need_flush)) { std::fprintf(stderr, "elastic KV: cannot map memory for %d tokens\n", upto_m); std::exit(2); }
-        }
-        if (need_flush) {
-            if (!ncx::ElasticBuf::flush_tlb()) {
-                std::fprintf(stderr, "elastic KV: cannot flush GPU TLB after remap for %d tokens\n", upto_m);
-                std::exit(2);
-            }
-            for (auto& b : ekv) b.mark_flushed();
-        }
-        size_t tot = 0;
-        for (auto& b : ekv) tot += b.mapped_bytes();
-        if (tot >= ekv_logged + (256u << 20)) {
-            ekv_logged = tot;
-            size_t fb = 0, tb = 0;
-            ncx_mem_info(&fb, &tb);
-            std::fprintf(stderr, "[kv] ctx %d: KV mapped %.3f GiB, GPU used %.2f GiB\n", upto, tot / 1073741824.0, (tb - fb) / 1073741824.0);
-        }
-#else
-        (void)upto;
-#endif
-    }
-    void kv_trim() {
-#if defined(STRATA_USE_HIP)
-        if (!elastic_kv) return;
-        size_t tot = 0;
-        for (auto& b : ekv) tot += b.mapped_bytes();
-        for (auto& b : ekv) b.trim(0);
-        if (tot) {
-            size_t fb = 0, tb = 0;
-            ncx_mem_info(&fb, &tb);
-            std::fprintf(stderr, "[kv] reset: KV unmapped %.3f GiB, GPU used %.2f GiB\n", tot / 1073741824.0, (tb - fb) / 1073741824.0);
-        }
-        ekv_logged = 0;
-#endif
-    }
+    void kv_ensure(int upto);
+    void kv_trim();
 
     const ncx::Tensor* tensor(const std::string& n) {
         if (auto* t = P->find(n)) return t;
@@ -673,11 +748,11 @@
             return w;
         }
         const bool ok_qsub = (t->code == ncx::C_S4_K || t->code == ncx::C_S3_K || t->code == ncx::C_MXFP4);
-        if ((t->code != ncx::C_S8_K && !ok_qsub) || (K % 512) != 0) {
+        if ((t->code != ncx::C_S8_K && !ok_qsub) || (K % 256) != 0) {
             w.bf = up_bf16(name, N, K);
             return w;
         }
-        if (t->numel() != N * K || K % 512) {
+        if (t->numel() != N * K || K % 256) {
             std::fprintf(stderr, "tensor %s: bad shape for the quantized trunk path\n", name.c_str());
             std::exit(3);
         }
@@ -721,6 +796,291 @@
         return w;
     }
 
+    // TP=2 cleanroom tensor slicing helpers (row-slice, multi-range row-slice, and 256-aligned column-slice across ALL codecs)
+    QLin up_q_from_host(const std::string& name, int code, bool fwht,
+                        const uint8_t* raw_src, size_t raw_bytes,
+                        const uint8_t* mx_hi_src, size_t mx_hi_bytes,
+                        int64_t N, int64_t K) {
+        QLin w;
+        w.N = (int)N;
+        w.K = (int)K;
+        if (ncx::code_is_gguf_iq(code) && (K % 256) == 0) {
+#if defined(STRATA_USE_HIP)
+            w.code = code;
+            w.fwht = false;
+            w.raw = dalloc<uint8_t>(raw_bytes, &bytes_trunk);
+            CK(cudaMemcpy(w.raw, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+#else
+            const char* r4e = std::getenv("NCX_R4_TRUNK");
+            const double eff_vram_gib = (vram_cap_gib > 0.0)
+                ? std::min((double)arch.vram_bytes / 1073741824.0, vram_cap_gib)
+                : (double)arch.vram_bytes / 1073741824.0;
+            const bool keep_raw_sm120 = (sm120_v3_trunk_on && ncx::sm120::v3_supports_iq_code(code)) ||
+                                        (sm120_iq_single_on && ncx::sm120::supports_iq_code(code)) ||
+                                        (sm120_prefill_on && ncx::sm120::supports_prefill_code(code));
+            const bool auto_r4_off = (!arch.integrated && eff_vram_gib <= 16.5 && is_iq2_xxs_build()) || keep_raw_sm120;
+            const bool r4_trunk = r4e ? (std::atoi(r4e) != 0) : !auto_r4_off;
+            const uint8_t r4c = r4_trunk ? ncx::r4_code_for(code) : 0;
+            w.fwht = false;
+            if (r4c != 0) {
+                const size_t nsb = (size_t)(N * K / 256);
+                w.code = r4c;
+                w.raw = dalloc<uint8_t>(nsb * 144u, &bytes_trunk);
+                ensure_stage(raw_bytes);
+                CK(cudaMemcpy(d_stage, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+                ncx::launch_repack_iq_to_r4(code, d_stage, w.raw, nsb, st);
+                CK(cudaStreamSynchronize(st));
+            } else {
+                w.code = code;
+                w.raw = dalloc<uint8_t>(raw_bytes + 16u, &bytes_trunk);
+                CK(cudaMemset(w.raw + raw_bytes, 0, 16u));
+                CK(cudaMemcpy(w.raw, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+            }
+#endif
+            if (name.find("layers.") == 0) wscratch_elems = std::max(wscratch_elems, (size_t)(N * K));
+            return w;
+        }
+        const bool ok_qsub = (code == ncx::C_S4_K || code == ncx::C_S3_K || code == ncx::C_MXFP4);
+        if ((code != ncx::C_S8_K && !ok_qsub) || (K % 256) != 0) {
+            bf16* d = dalloc<bf16>((size_t)(N * K), &bytes_trunk);
+            if (code == ncx::C_BF16) {
+                CK(cudaMemcpy(d, raw_src, (size_t)(N * K) * 2, cudaMemcpyHostToDevice));
+            } else if (code == ncx::C_F32) {
+                std::vector<uint16_t> tmp((size_t)(N * K));
+                const float* f = reinterpret_cast<const float*>(raw_src);
+                for (size_t i = 0; i < tmp.size(); ++i) tmp[i] = f2bf(f[i]);
+                CK(cudaMemcpy(d, tmp.data(), tmp.size() * 2, cudaMemcpyHostToDevice));
+            } else {
+                ensure_stage(raw_bytes);
+                CK(cudaMemcpy(d_stage, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+                ncx::launch_decode_bf16(code, d_stage, (int)N, (int)K, fwht, d_e8p, d, st);
+                CK(cudaStreamSynchronize(st));
+            }
+            w.bf = d;
+            return w;
+        }
+        w.code = code;
+        w.fwht = (code == ncx::C_MXFP4) ? false : fwht;
+        if (code == ncx::C_S8_K) {
+            w.q = dalloc<int8_t>((size_t)(N * K), &bytes_trunk);
+            w.sc = dalloc<float>((size_t)(N * K / 64), &bytes_trunk);
+            ensure_stage(raw_bytes);
+            CK(cudaMemcpy(d_stage, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+            ncx::launch_relayout_s8(d_stage, (size_t)(N * K / 256), w.q, w.sc, st);
+            CK(cudaStreamSynchronize(st));
+        } else if (code == ncx::C_S4_K) {
+            const size_t nsb = (size_t)(N * K / 256);
+            w.raw = dalloc<uint8_t>((size_t)(N * K / 2), &bytes_trunk);
+            w.sd = dalloc<uint16_t>(nsb, &bytes_trunk);
+            w.su = dalloc<uint32_t>(nsb, &bytes_trunk);
+            ensure_stage(raw_bytes);
+            CK(cudaMemcpy(d_stage, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+            ncx::launch_relayout_s4(d_stage, nsb, w.raw, w.sd, w.su, st);
+            CK(cudaStreamSynchronize(st));
+        } else if (code == ncx::C_S3_K) {
+            const size_t nsb = (size_t)(N * K / 256);
+            w.raw = dalloc<uint8_t>((size_t)(N * K / 4), &bytes_trunk);
+            w.hi = dalloc<uint8_t>((size_t)(N * K / 8), &bytes_trunk);
+            w.sd = dalloc<uint16_t>(nsb, &bytes_trunk);
+            w.su = dalloc<uint32_t>(nsb, &bytes_trunk);
+            ensure_stage(raw_bytes);
+            CK(cudaMemcpy(d_stage, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+            ncx::launch_relayout_s3(d_stage, nsb, w.raw, w.hi, w.sd, w.su, st);
+            CK(cudaStreamSynchronize(st));
+        } else if (code == ncx::C_MXFP4) {
+            w.raw = dalloc<uint8_t>(raw_bytes, &bytes_trunk);
+            w.hi = dalloc<uint8_t>(mx_hi_bytes, &bytes_trunk);
+            CK(cudaMemcpy(w.raw, raw_src, raw_bytes, cudaMemcpyHostToDevice));
+            CK(cudaMemcpy(w.hi, mx_hi_src, mx_hi_bytes, cudaMemcpyHostToDevice));
+        }
+        if (name.find("layers.") == 0) wscratch_elems = std::max(wscratch_elems, (size_t)(N * K));
+        return w;
+    }
+
+    QLin up_q_row_slice(const std::string& name, int64_t N_full, int64_t K, int64_t row0, int64_t N_sub) {
+        if (row0 == 0 && N_sub == N_full) return up_q(name, N_full, K);
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != N_full * K) {
+            std::fprintf(stderr, "tensor %s: bad shape for row slice (%lld != %lld x %lld)\n",
+                         name.c_str(), (long long)t->numel(), (long long)N_full, (long long)K);
+            std::exit(3);
+        }
+        const uint8_t* src = P->ptr(*t);
+        if (t->code == ncx::C_MXFP4) {
+            const size_t full_wb = (size_t)N_full * (size_t)K / 2u;
+            const size_t wb = (size_t)N_sub * (size_t)K / 2u;
+            const size_t sb = (size_t)N_sub * (size_t)K / 32u;
+            return up_q_from_host(name, t->code, false,
+                                  src + (size_t)row0 * (size_t)K / 2u, wb,
+                                  src + full_wb + (size_t)row0 * (size_t)K / 32u, sb, N_sub, K);
+        }
+        const size_t rb = (size_t)ncx::matrix_bytes(t->code, 1, (uint64_t)K);
+        return up_q_from_host(name, t->code, t->fwht,
+                              src + (size_t)row0 * rb, (size_t)N_sub * rb, nullptr, 0, N_sub, K);
+    }
+
+    QLin up_q_row_slices(const std::string& name, int64_t N_full, int64_t K,
+                         const std::vector<std::pair<int64_t, int64_t>>& ranges) {
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != N_full * K) {
+            std::fprintf(stderr, "tensor %s: bad shape for multi-range row slice\n", name.c_str());
+            std::exit(3);
+        }
+        int64_t N_tot = 0;
+        for (const auto& rg : ranges) N_tot += rg.second;
+        const uint8_t* src = P->ptr(*t);
+        if (t->code == ncx::C_MXFP4) {
+            const size_t full_wb = (size_t)N_full * (size_t)K / 2u;
+            std::vector<uint8_t> raw_buf((size_t)N_tot * (size_t)K / 2u);
+            std::vector<uint8_t> hi_buf((size_t)N_tot * (size_t)K / 32u);
+            size_t ro = 0, ho = 0;
+            for (const auto& rg : ranges) {
+                const size_t wb = (size_t)rg.second * (size_t)K / 2u;
+                const size_t sb = (size_t)rg.second * (size_t)K / 32u;
+                std::memcpy(raw_buf.data() + ro, src + (size_t)rg.first * (size_t)K / 2u, wb);
+                std::memcpy(hi_buf.data() + ho, src + full_wb + (size_t)rg.first * (size_t)K / 32u, sb);
+                ro += wb;
+                ho += sb;
+            }
+            return up_q_from_host(name, t->code, false, raw_buf.data(), raw_buf.size(), hi_buf.data(), hi_buf.size(), N_tot, K);
+        }
+        const size_t rb = (size_t)ncx::matrix_bytes(t->code, 1, (uint64_t)K);
+        std::vector<uint8_t> buf((size_t)N_tot * rb);
+        size_t off = 0;
+        for (const auto& rg : ranges) {
+            const size_t nb = (size_t)rg.second * rb;
+            std::memcpy(buf.data() + off, src + (size_t)rg.first * rb, nb);
+            off += nb;
+        }
+        return up_q_from_host(name, t->code, t->fwht, buf.data(), buf.size(), nullptr, 0, N_tot, K);
+    }
+
+    QLin up_q_col_slice(const std::string& name, int64_t N, int64_t K_full, int64_t col0, int64_t K_sub) {
+        if (col0 == 0 && K_sub == K_full) return up_q(name, N, K_full);
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != N * K_full || (col0 % 256) != 0 || (K_sub % 256) != 0) {
+            std::fprintf(stderr, "tensor %s: bad shape for col slice (col0=%lld K_sub=%lld K_full=%lld)\n",
+                         name.c_str(), (long long)col0, (long long)K_sub, (long long)K_full);
+            std::exit(3);
+        }
+        const uint8_t* src = P->ptr(*t);
+        if (t->code == ncx::C_MXFP4) {
+            const size_t full_wb = (size_t)N * (size_t)K_full / 2u;
+            const size_t rwf = (size_t)K_full / 2u, rws = (size_t)K_sub / 2u, cwo = (size_t)col0 / 2u;
+            const size_t rhf = (size_t)K_full / 32u, rhs = (size_t)K_sub / 32u, cho = (size_t)col0 / 32u;
+            std::vector<uint8_t> raw_buf((size_t)N * rws);
+            std::vector<uint8_t> hi_buf((size_t)N * rhs);
+            for (int64_t r = 0; r < N; ++r) {
+                std::memcpy(raw_buf.data() + (size_t)r * rws, src + (size_t)r * rwf + cwo, rws);
+                std::memcpy(hi_buf.data() + (size_t)r * rhs, src + full_wb + (size_t)r * rhf + cho, rhs);
+            }
+            return up_q_from_host(name, t->code, false, raw_buf.data(), raw_buf.size(), hi_buf.data(), hi_buf.size(), N, K_sub);
+        }
+        const size_t sb_bytes = (size_t)ncx::matrix_bytes(t->code, 1, 256);
+        const size_t sb_full = (size_t)(K_full / 256);
+        const size_t sb0 = (size_t)(col0 / 256);
+        const size_t sb_sub = (size_t)(K_sub / 256);
+        if (sb_bytes == 0 || sb_full * sb_bytes != (size_t)ncx::matrix_bytes(t->code, 1, (uint64_t)K_full)) {
+            // Non-block-256 fallback (e.g. BF16/F32): decode full to BF16 and slice columns on GPU
+            const size_t esz = (t->code == ncx::C_F32) ? 4u : 2u;
+            if (t->code == ncx::C_BF16 || t->code == ncx::C_F32) {
+                std::vector<uint8_t> buf((size_t)N * (size_t)K_sub * esz);
+                for (int64_t r = 0; r < N; ++r)
+                    std::memcpy(buf.data() + (size_t)r * (size_t)K_sub * esz,
+                                src + ((size_t)r * (size_t)K_full + (size_t)col0) * esz, (size_t)K_sub * esz);
+                return up_q_from_host(name, t->code, false, buf.data(), buf.size(), nullptr, 0, N, K_sub);
+            }
+            std::fprintf(stderr, "tensor %s: unsupported codec %d for column slice\n", name.c_str(), t->code);
+            std::exit(3);
+        }
+        const size_t row_sub_b = sb_sub * sb_bytes;
+        const size_t row_full_b = sb_full * sb_bytes;
+        const size_t col_off_b = sb0 * sb_bytes;
+        std::vector<uint8_t> buf((size_t)N * row_sub_b);
+        for (int64_t r = 0; r < N; ++r) {
+            std::memcpy(buf.data() + (size_t)r * row_sub_b, src + (size_t)r * row_full_b + col_off_b, row_sub_b);
+        }
+        return up_q_from_host(name, t->code, t->fwht, buf.data(), buf.size(), nullptr, 0, N, K_sub);
+    }
+
+    bf16* up_bf16_slice(const std::string& name, int64_t N_full, int64_t K, int64_t row0, int64_t N_sub) {
+        if (row0 == 0 && N_sub == N_full) return up_bf16(name, N_full, K);
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != N_full * K) { std::fprintf(stderr, "tensor %s: bad shape for bf16 slice\n", name.c_str()); std::exit(3); }
+        bf16* d = dalloc<bf16>((size_t)(N_sub * K), &bytes_trunk);
+        const uint8_t* src = P->ptr(*t);
+        if (t->code == ncx::C_BF16) {
+            CK(cudaMemcpy(d, src + (size_t)(row0 * K) * 2u, (size_t)(N_sub * K) * 2u, cudaMemcpyHostToDevice));
+        } else if (t->code == ncx::C_F32) {
+            std::vector<uint16_t> tmp((size_t)(N_sub * K));
+            const float* f = reinterpret_cast<const float*>(src) + (size_t)(row0 * K);
+            for (size_t i = 0; i < tmp.size(); ++i) tmp[i] = f2bf(f[i]);
+            CK(cudaMemcpy(d, tmp.data(), tmp.size() * 2u, cudaMemcpyHostToDevice));
+        } else {
+            bf16* full_d = dalloc<bf16>((size_t)(N_full * K));
+            ensure_stage(t->bytes);
+            upload_dense(d_stage, *t);
+            ncx::launch_decode_bf16(t->code, d_stage, (int)N_full, (int)K, t->fwht, d_e8p, full_d, st);
+            CK(cudaMemcpyAsync(d, full_d + (size_t)(row0 * K), (size_t)(N_sub * K) * 2u, cudaMemcpyDeviceToDevice, st));
+            CK(cudaStreamSynchronize(st));
+            CK(cudaFree(full_d));
+        }
+        return d;
+    }
+
+    bf16* up_bf16_row_slices(const std::string& name, int64_t N_full, int64_t K,
+                             const std::vector<std::pair<int64_t, int64_t>>& ranges) {
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != N_full * K) { std::fprintf(stderr, "tensor %s: bad shape for bf16 row slices\n", name.c_str()); std::exit(3); }
+        int64_t N_tot = 0;
+        for (const auto& rg : ranges) N_tot += rg.second;
+        bf16* d = dalloc<bf16>((size_t)(N_tot * K), &bytes_trunk);
+        const uint8_t* src = P->ptr(*t);
+        if (t->code == ncx::C_BF16) {
+            std::vector<uint16_t> buf((size_t)(N_tot * K));
+            size_t off = 0;
+            for (const auto& rg : ranges) {
+                const size_t ne = (size_t)(rg.second * K);
+                std::memcpy(buf.data() + off, src + (size_t)(rg.first * K) * 2u, ne * 2u);
+                off += ne;
+            }
+            CK(cudaMemcpy(d, buf.data(), buf.size() * 2u, cudaMemcpyHostToDevice));
+        } else if (t->code == ncx::C_F32) {
+            std::vector<uint16_t> buf((size_t)(N_tot * K));
+            size_t off = 0;
+            const float* f = reinterpret_cast<const float*>(src);
+            for (const auto& rg : ranges) {
+                const size_t ne = (size_t)(rg.second * K);
+                for (size_t i = 0; i < ne; ++i) buf[off + i] = f2bf(f[(size_t)(rg.first * K) + i]);
+                off += ne;
+            }
+            CK(cudaMemcpy(d, buf.data(), buf.size() * 2u, cudaMemcpyHostToDevice));
+        } else {
+            bf16* full_d = dalloc<bf16>((size_t)(N_full * K));
+            ensure_stage(t->bytes);
+            upload_dense(d_stage, *t);
+            ncx::launch_decode_bf16(t->code, d_stage, (int)N_full, (int)K, t->fwht, d_e8p, full_d, st);
+            size_t off = 0;
+            for (const auto& rg : ranges) {
+                const size_t ne = (size_t)(rg.second * K);
+                CK(cudaMemcpyAsync(d + off, full_d + (size_t)(rg.first * K), ne * 2u, cudaMemcpyDeviceToDevice, st));
+                off += ne;
+            }
+            CK(cudaStreamSynchronize(st));
+            CK(cudaFree(full_d));
+        }
+        return d;
+    }
+
+    float* up_f32_slice(const std::string& name, int64_t n_full, int64_t off, int64_t n_sub) {
+        if (off == 0 && n_sub == n_full) return up_f32(name, n_full);
+        const ncx::Tensor* t = need(name);
+        if (t->numel() != n_full || t->code != ncx::C_F32) { std::fprintf(stderr, "tensor %s: expected F32 x %lld\n", name.c_str(), (long long)n_full); std::exit(3); }
+        float* d = dalloc<float>((size_t)n_sub, &bytes_trunk);
+        CK(cudaMemcpy(d, P->ptr(*t) + (size_t)off * 4u, (size_t)n_sub * 4u, cudaMemcpyHostToDevice));
+        return d;
+    }
+
     // Prefill can reuse the Q8 dequant buffer for FP32 cuBLAS on pre-Volta CUDA (PR #10399).
     // Keep the original stream handle: overlap code swaps st with st2 or st3.
 #if !defined(STRATA_USE_HIP)
@@ -737,6 +1097,38 @@
 #endif
         return nullptr;
     }
+#if !defined(STRATA_USE_HIP)
+    // With split K, changing the number of prompt rows can change how partial
+    // dot products are rounded, even for token zero. Exclude all such reductions
+    // for reproducibility runs. The layouts describe W^T X in column-major order.
+    void prefill_projection(const bf16* x, const bf16* w, void* y, cudaDataType_t out, int M, int N, int K) {
+        cublasLtMatrixLayoutOpaque_t weights, input, output;
+        cublasLtMatmulDescOpaque_t op;
+        cublasLtMatmulPreferenceOpaque_t pref;
+        cublasLtMatmulHeuristicResult_t plan;
+        const cublasOperation_t transpose = CUBLAS_OP_T;
+        const uint32_t mask = CUBLASLT_REDUCTION_SCHEME_NONE;
+        const float one = 1.f, zero = 0.f;
+        int count = 0;
+        auto check = [&](cublasStatus_t status) {
+            if (status != CUBLAS_STATUS_SUCCESS) {
+                std::fprintf(stderr, "[ncx] no-split prefill failed (M=%d N=%d K=%d, cuBLASLt status %d)\n", M, N, K, (int)status);
+                std::exit(2);
+            }
+        };
+        check(cublasLtMatrixLayoutInit(&weights, CUDA_R_16BF, K, N, K));
+        check(cublasLtMatrixLayoutInit(&input, CUDA_R_16BF, K, M, K));
+        check(cublasLtMatrixLayoutInit(&output, out, N, M, N));
+        check(cublasLtMatmulDescInit(&op, CUBLAS_COMPUTE_32F, CUDA_R_32F));
+        check(cublasLtMatmulDescSetAttribute(&op, CUBLASLT_MATMUL_DESC_TRANSA, &transpose, sizeof(transpose)));
+        check(cublasLtMatmulPreferenceInit(&pref));
+        check(cublasLtMatmulPreferenceSetAttribute(&pref, CUBLASLT_MATMUL_PREF_REDUCTION_SCHEME_MASK, &mask, sizeof(mask)));
+        check(cublasLtMatmulAlgoGetHeuristic(prefill_lt, &op, &weights, &input, &output, &output, &pref, 1, &plan, &count));
+        if (!count) check(CUBLAS_STATUS_NOT_SUPPORTED);
+        check(cublasLtMatmul(prefill_lt, &op, &one, w, &weights, x, &input, &zero, y, &output, y, &output,
+                             &plan.algo, nullptr, 0, st));
+    }
+#endif
     // NCX_TRUNK_F32 (opt-in): on pre-Volta CUDA (sm < 70, arch bf16_f32) a dequantised trunk weight sits in
     // d_wscratch, so bf16_f32_scratch() refuses it (w == d_wscratch) and nc_bf16_linear() falls into its 4-row
     // GEMV loop, which re-reads the whole weight matrix once per 4 rows (M/4 weight passes per GEMM). A dedicated
@@ -763,7 +1155,85 @@
         return nullptr;
 #endif
     }
-    void bf16_linear(const bf16* x, const bf16* w, bf16* y, int M, int N, int K) {
+#if defined(STRATA_USE_HIP)
+    // Race-free scratch placement inside [xs.h, xs.h + h_cap*4): carves aligned a16[Mt*K] and c16[Mt*nsl]
+    // strictly disjoint from both full input [x, x + M*K*2) and full output [y, y + M*y_ld*y_elem_bytes) so
+    // aliased buffers (d_dense_inter, d_shared_inter, d_gdp_fused, d_dsa_*) never race with a16/c16 (#12600).
+    // Picking the largest free segment keeps a16 invariant across gdp_in_f16() projections (a16_ready=true).
+    struct HipF16Plan {
+        __half* a16 = nullptr;
+        __half* c16 = nullptr;
+        int nsl = 0;
+    };
+    HipF16Plan hip_f16_place(const void* x, const void* y, int M, int N, int y_ld, int K, size_t y_elem_bytes, int M_tile) const {
+        HipF16Plan plan{};
+        if (!xs.h || M <= 0 || N <= 0 || y_ld <= 0 || K <= 0) return plan;
+        const int Mt = (M_tile > 0 && M_tile < M) ? M_tile : M;
+        const size_t h_cap = (size_t)Tcap * TOPK * IDIM;
+        const uintptr_t h_lo = reinterpret_cast<uintptr_t>(xs.h);
+        const uintptr_t h_hi = h_lo + h_cap * sizeof(float);
+        const size_t a16_bytes = (((size_t)Mt * (size_t)K * sizeof(__half)) + 255u) & ~(size_t)255u;
+        auto align_up = [](uintptr_t p) -> uintptr_t { return (p + 255u) & ~(uintptr_t)255u; };
+        auto align_dn = [](uintptr_t p) -> uintptr_t { return p & ~(uintptr_t)255u; };
+
+        struct Seg { uintptr_t lo, hi; };
+        Seg segs[4] = {{h_lo, h_hi}};
+        int nseg = 1;
+        auto subtract = [&](const void* ptr, size_t bytes) {
+            if (!ptr || bytes == 0) return;
+            const uintptr_t flo = reinterpret_cast<uintptr_t>(ptr);
+            const uintptr_t fhi = flo + bytes;
+            Seg nxt[4];
+            int nn = 0;
+            for (int i = 0; i < nseg; ++i) {
+                if (fhi <= segs[i].lo || flo >= segs[i].hi) {
+                    if (nn < 4) nxt[nn++] = segs[i];
+                } else {
+                    if (flo > segs[i].lo && nn < 4) nxt[nn++] = {segs[i].lo, flo};
+                    if (fhi < segs[i].hi && nn < 4) nxt[nn++] = {fhi, segs[i].hi};
+                }
+            }
+            nseg = nn;
+            for (int i = 0; i < nn; ++i) segs[i] = nxt[i];
+        };
+        const uintptr_t mix_lo = reinterpret_cast<uintptr_t>(d_gdp_fused);
+        const uintptr_t gdp_hi = d_gdp_onorm ? (reinterpret_cast<uintptr_t>(d_gdp_onorm) + (size_t)Tcap * DG * sizeof(bf16)) : mix_lo;
+        const uintptr_t dsa_hi = d_split_ml ? (reinterpret_cast<uintptr_t>(d_split_ml) + split_slots_cap * ATT_HEADS * 2u * sizeof(float)) : mix_lo;
+        const uintptr_t mix_hi = std::min(h_hi, std::max(gdp_hi, dsa_hi));
+        const uintptr_t x_lo = reinterpret_cast<uintptr_t>(x);
+        const uintptr_t y_lo = reinterpret_cast<uintptr_t>(y);
+        if (d_gdp_fused && mix_lo >= h_lo && mix_lo < mix_hi &&
+            ((x_lo >= mix_lo && x_lo < mix_hi) || (y_lo >= mix_lo && y_lo < mix_hi))) {
+            // Mixer GEMM (GDP or DSA): preserve all live aliased mixer intermediates (d_dsa_*, d_idx_*, d_gdp_*).
+            subtract(reinterpret_cast<const void*>(mix_lo), (size_t)(mix_hi - mix_lo));
+        }
+        subtract(y, (size_t)M * (size_t)y_ld * y_elem_bytes);
+        subtract(x, (size_t)M * (size_t)K * sizeof(bf16));
+
+        uintptr_t best_lo = 0;
+        size_t best_len = 0;
+        for (int i = 0; i < nseg; ++i) {
+            const uintptr_t s0 = align_up(segs[i].lo), s1 = align_dn(segs[i].hi);
+            if (s1 > s0 && (size_t)(s1 - s0) >= a16_bytes) {
+                const size_t c_len = (size_t)(s1 - s0) - a16_bytes;
+                if (c_len > best_len) { best_lo = s0; best_len = c_len; }
+            }
+        }
+        const int nsl = (int)std::min<size_t>((size_t)N, ((best_len / sizeof(__half)) / (size_t)Mt) & ~(size_t)7u);
+        if (nsl > 0) {
+            plan.a16 = reinterpret_cast<__half*>(best_lo);
+            plan.c16 = reinterpret_cast<__half*>(best_lo + a16_bytes);
+            plan.nsl = nsl;
+        }
+        return plan;
+    }
+    // RDNA2 rocBLAS/Tensile hits a performance cliff on FP16 GEMM when K > 4096 and M > 2048
+    // (e.g. dense_ffn W2: N=3072, M=4096, K=12288). Tiling M <= 2048 stays on the fast fdot2 path,
+    // halves a16 + c16 scratch, and preserves exact single-pass FP32 K-accumulation (beta = 0).
+    static int hip_f16_m_step(int M, int K) { return (K > 4096 && M > 2048) ? 2048 : M; }
+#endif
+    // ld_y / y_off write the N outputs into columns [y_off, y_off + N) of a row-major [M, ld_y] matrix; a16_ready: a16 already holds x as FP16 (RDNA2 fast path only)
+    void bf16_linear(const bf16* x, const bf16* w, bf16* y, int M, int N, int K, int ld_y = 0, int y_off = 0, bool a16_ready = false) {
         // E9: keep wide verify windows (T = 9..32) 0-ULP bit-identical to T = 1 row-invariant GEMV.
         if (record_hist && M > 8) {
             for (int r0 = 0; r0 < M; r0 += 8) {
@@ -774,32 +1244,33 @@
         }
 #if defined(STRATA_USE_HIP)
         static const bool hip_f16_bf = !(std::getenv("NCX_F16_TRUNK") && std::atoi(std::getenv("NCX_F16_TRUNK")) == 0);
-        if (hip_f16_bf && arch.cls == ncx::ArchClass::RDNA2 && M > 8 && M <= Tcap && xs.h && (K & 7) == 0 && (size_t)N * (size_t)K <= wscratch_elems) {
+        if (hip_f16_bf && w != d_wscratch && arch.cls == ncx::ArchClass::RDNA2 && M > 8 && M <= Tcap && xs.h && (K & 7) == 0 && (size_t)N * (size_t)K <= wscratch_elems) {
             if (!d_wscratch) d_wscratch = dalloc<bf16>(std::max<size_t>(wscratch_elems, (size_t)N * (size_t)K));
-            const size_t h_cap = (size_t)Tcap * TOPK * IDIM;
-            const size_t a16_off = ((((size_t)M * (size_t)K + 1u) / 2u) + 15u) & ~(size_t)15u;
-            if (a16_off < h_cap) {
-                __half* a16 = reinterpret_cast<__half*>(xs.h);
-                __half* c16 = reinterpret_cast<__half*>(xs.h + a16_off);
-                const size_t c16_cap = (h_cap - a16_off) * 2u;
+            const int out_ld = ld_y > 0 ? ld_y : N;
+            const int m_step = hip_f16_m_step(M, K);
+            const HipF16Plan pl = hip_f16_place(x, y, M, N, out_ld, K, sizeof(bf16), m_step);
+            if (pl.nsl > 0) {
                 __half* w16 = reinterpret_cast<__half*>(d_wscratch);
                 ncx::launch_bf16_to_h(w, w16, (size_t)N * (size_t)K, st);
-                ncx::launch_bf16_to_h(x, a16, (size_t)M * (size_t)K, st);
                 cublasSetStream(cb, st);
                 const float one = 1.0f, zero = 0.0f;
-                const int nsl = (int)std::min<size_t>((size_t)N, (c16_cap / (size_t)M) & ~(size_t)7);
-                if (nsl > 0) {
-                    for (int n0 = 0; n0 < N; n0 += nsl) {
-                        const int nn = std::min(nsl, N - n0);
-                        const cublasStatus_t s = cublasGemmEx(cb, CUBLAS_OP_T, CUBLAS_OP_N, nn, M, K, &one, w16 + (size_t)n0 * K, CUDA_R_16F, K, a16, CUDA_R_16F, K, &zero,
-                                                              c16, CUDA_R_16F, nn, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
+                for (int m0 = 0; m0 < M; m0 += m_step) {
+                    const int mm = std::min(m_step, M - m0);
+                    if (!a16_ready || m_step < M) ncx::launch_bf16_to_h(x + (size_t)m0 * (size_t)K, pl.a16, (size_t)mm * (size_t)K, st);
+                    for (int n0 = 0; n0 < N; n0 += pl.nsl) {
+                        const int nn = std::min(pl.nsl, N - n0);
+                        const cublasStatus_t s = cublasGemmEx(cb, CUBLAS_OP_T, CUBLAS_OP_N, nn, mm, K, &one, w16 + (size_t)n0 * K, CUDA_R_16F, K, pl.a16, CUDA_R_16F, K, &zero,
+                                                              pl.c16, CUDA_R_16F, nn, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
                         if (s != CUBLAS_STATUS_SUCCESS) { std::fprintf(stderr, "[ncx] fp16 bf16_linear GEMM failed (%d)\n", (int)s); std::exit(2); }
-                        ncx::launch_slice_out_h_bf16(c16, M, nn, N, n0, y, st);
+                        ncx::launch_slice_out_h_bf16(pl.c16, mm, nn, out_ld, y_off + n0, y + (size_t)m0 * (size_t)out_ld, st);
                     }
-                    return;
                 }
+                return;
             }
         }
+#else
+        (void)ld_y; (void)y_off; (void)a16_ready;
+        if (prefill_lt && M > 8) return prefill_projection(x, w, y, CUDA_R_16BF, M, N, K);
 #endif
         bf16* sc = bf16_f32_scratch(w, M, N, K, true);
         nc_bf16_linear(cb, x, w, y, M, N, K, st, sc ? sc : trunk_f32_scratch(N, K, M));
@@ -812,6 +1283,9 @@
             }
             return;
         }
+#if !defined(STRATA_USE_HIP)
+        if (prefill_lt && M > 8) return prefill_projection(x, w, y, CUDA_R_32F, M, N, K);
+#endif
         nc_bf16_linear_f32(cb, x, w, y, M, N, K, st, bf16_f32_scratch(w, M, N, K, false));
     }
 
@@ -821,33 +1295,35 @@
     __half* d_a16 = nullptr;        // [Tmax, 12288] activation rows as FP16
     float* d_c32 = nullptr;         // GEMM tile of the output (FP32), sliced over N when M * N does not fit
     size_t c32_elems = 0;
-    bool trunk_f16(const QLin& w, const bf16* x, int M, bf16* yb, float* yf, void* wscr) {
+    bool trunk_f16(const QLin& w, const bf16* x, int M, bf16* yb, float* yf, void* wscr, int ld_y = 0, int y_off = 0, bool a16_ready = false) {
 #if defined(STRATA_USE_HIP)
         static const bool hip_f16_on = !(std::getenv("NCX_F16_TRUNK") && std::atoi(std::getenv("NCX_F16_TRUNK")) == 0);
         if (!hip_f16_on || arch.cls != ncx::ArchClass::RDNA2 || !w.is_iq() || !xs.h || !wscr || M <= 8 || M > Tcap || (w.K & 7)) return false;
-        const size_t h_cap = (size_t)Tcap * TOPK * IDIM;
-        const size_t a16_off = ((((size_t)M * (size_t)w.K + 1u) / 2u) + 15u) & ~(size_t)15u;
-        if (a16_off >= h_cap) return false;
-        __half* a16 = reinterpret_cast<__half*>(xs.h);
-        __half* c16 = reinterpret_cast<__half*>(xs.h + a16_off);
-        const size_t c16_cap = (h_cap - a16_off) * 2u;
+        const int out_ld = ld_y > 0 ? ld_y : w.N;
+        const void* y_ptr = yb ? static_cast<const void*>(yb) : static_cast<const void*>(yf);
+        const size_t y_eb = yb ? sizeof(bf16) : sizeof(float);
+        const int m_step = hip_f16_m_step(M, w.K);
+        const HipF16Plan pl = hip_f16_place(x, y_ptr, M, w.N, out_ld, w.K, y_eb, m_step);
+        if (pl.nsl <= 0) return false;
         __half* w16 = reinterpret_cast<__half*>(wscr);
         ncx::launch_decode_iq_h(w.code, w.raw, w.N, w.K, w16, st);
-        ncx::launch_bf16_to_h(x, a16, (size_t)M * w.K, st);
         cublasSetStream(cb, st);
         const float one = 1.0f, zero = 0.0f;
-        const int nsl = (int)std::min<size_t>((size_t)w.N, (c16_cap / (size_t)M) & ~(size_t)7);
-        if (nsl <= 0) return false;
-        for (int n0 = 0; n0 < w.N; n0 += nsl) {
-            const int nn = std::min(nsl, w.N - n0);
-            const cublasStatus_t s = cublasGemmEx(cb, CUBLAS_OP_T, CUBLAS_OP_N, nn, M, w.K, &one, w16 + (size_t)n0 * w.K, CUDA_R_16F, w.K, a16, CUDA_R_16F, w.K, &zero,
-                                                  c16, CUDA_R_16F, nn, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
-            if (s != CUBLAS_STATUS_SUCCESS) { std::fprintf(stderr, "[ncx] fp16 trunk GEMM failed (%d)\n", (int)s); std::exit(2); }
-            if (yb) ncx::launch_slice_out_h_bf16(c16, M, nn, w.N, n0, yb, st);
-            else ncx::launch_slice_out_h_f32(c16, M, nn, w.N, n0, yf, st);
+        for (int m0 = 0; m0 < M; m0 += m_step) {
+            const int mm = std::min(m_step, M - m0);
+            if (!a16_ready || m_step < M) ncx::launch_bf16_to_h(x + (size_t)m0 * (size_t)w.K, pl.a16, (size_t)mm * (size_t)w.K, st);
+            for (int n0 = 0; n0 < w.N; n0 += pl.nsl) {
+                const int nn = std::min(pl.nsl, w.N - n0);
+                const cublasStatus_t s = cublasGemmEx(cb, CUBLAS_OP_T, CUBLAS_OP_N, nn, mm, w.K, &one, w16 + (size_t)n0 * w.K, CUDA_R_16F, w.K, pl.a16, CUDA_R_16F, w.K, &zero,
+                                                      pl.c16, CUDA_R_16F, nn, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP);
+                if (s != CUBLAS_STATUS_SUCCESS) { std::fprintf(stderr, "[ncx] fp16 trunk GEMM failed (%d)\n", (int)s); std::exit(2); }
+                if (yb) ncx::launch_slice_out_h_bf16(pl.c16, mm, nn, out_ld, y_off + n0, yb + (size_t)m0 * (size_t)out_ld, st);
+                else ncx::launch_slice_out_h_f32(pl.c16, mm, nn, out_ld, y_off + n0, yf + (size_t)m0 * (size_t)out_ld, st);
+            }
         }
         return true;
 #else
+        (void)ld_y; (void)y_off; (void)a16_ready;
         __half* a16 = xs.a ? reinterpret_cast<__half*>(xs.a) : d_a16;
         float* c32 = xs.h ? xs.h : d_c32;
         const size_t c32_cap = (xs.h ? (size_t)Tcap * TOPK * IDIM : c32_elems);
@@ -869,6 +1345,31 @@
             else ncx::launch_slice_out_f32(c32, M, nn, w.N, n0, yf, st);
         }
         return true;
+#endif
+    }
+    // RDNA2 prefill of a split GDP input projection (q, k, v, gate IQ + decay, beta BF16): x goes to FP16 once and each projection is written straight
+    // into its columns of the [T, GDP_FUSED] row, so the six separate outputs and the pack launch are not needed.
+    bool gdp_in_f16(const Gdp& g, bf16* dst, int T) {
+#if defined(STRATA_USE_HIP)
+        static const bool f16_on = !(std::getenv("NCX_F16_TRUNK") && std::atoi(std::getenv("NCX_F16_TRUNK")) == 0);
+        if (!f16_on || record_hist || arch.cls != ncx::ArchClass::RDNA2 || T <= 8 || T > Tcap || !xs.h || (H & 7)) return false;
+        const QLin* p = g.w_in_parts;
+        for (int i = 0; i < 4; ++i) if (!p[i].is_iq()) return false;
+        if (!p[4].bf || !p[5].bf || (size_t)DB * H > wscratch_elems) return false;
+        size_t need = 0;
+        for (int i = 0; i < 4; ++i) need = std::max(need, (size_t)p[i].N * (size_t)p[i].K);
+        if (need > wscratch_elems) return false;
+        if (!d_wscratch) d_wscratch = dalloc<bf16>(std::max<size_t>(wscratch_elems, need));
+        const int col[4] = {0, DQ, DQ + DK, DQ + DK + DV};
+        if (!trunk_f16(p[0], d_normed, T, dst, nullptr, d_wscratch, GDP_FUSED, col[0], false)) return false;
+        for (int i = 1; i < 4; ++i)
+            if (!trunk_f16(p[i], d_normed, T, dst, nullptr, d_wscratch, GDP_FUSED, col[i], true)) return false;
+        bf16_linear(d_normed, p[4].bf, dst, T, DD, H, GDP_FUSED, DQ + DK + DV + DG, true);
+        bf16_linear(d_normed, p[5].bf, dst, T, DB, H, GDP_FUSED, DQ + DK + DV + DG + DD, true);
+        return true;
+#else
+        (void)g; (void)dst; (void)T;
+        return false;
 #endif
     }
     // NCX_PP_TILE=1 (default ON on CUDA): reuse the PP workspace for oversized M via row tiling; same-stream launches serialize each tile.
@@ -915,7 +1416,7 @@
 #endif
     }
     // y[M,N] (bf16) = W x[M,K]
-    void qlin(const QLin& w, const bf16* x, int M, bf16* y) {
+    void qlin(const QLin& w, const bf16* x, int M, bf16* y, bool x_prequant = false) {
         if (record_hist && M > 8) {
 #if !defined(STRATA_USE_HIP)
             // E9: CUDA IQ trunk GEMV supports MT=16 single-pass weight reads (0-ULP bit-exact with M=1).
@@ -940,7 +1441,7 @@
                     ncx::sm120::v3_launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st)) return;
                 if (sm120_iq_single_on && (M == 1 || M == 4 || M == 8) &&
                     ncx::sm120::launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st)) return;
-                ncx::launch_gemv_iq_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st);
+                ncx::launch_gemv_iq_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st, x_prequant);
                 return;
             }
             if (sm120_prefill_on && M >= 16 &&

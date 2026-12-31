@@ -68,6 +68,7 @@ namespace {
 #include "verify_kernels_window_ids.cuh"
 
 #include "verify_kernels_gdn_wrappers.cuh"
+#include "verify_kernels_gdn_out_norm_rows.cuh"
 
 #include "verify_kernels_handoff_pdl.cuh"
 

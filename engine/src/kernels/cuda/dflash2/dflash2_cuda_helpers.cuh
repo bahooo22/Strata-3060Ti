@@ -73,6 +73,29 @@ bool df2_sm120_gemm_opt_on() {
     return on;
 }
 
+#ifdef STRATA_Q4_LITE
+bool df2_dev_is_sm89_hw(int dev) {
+    static strata::core::PerDeviceFlag<> sm89_hw;
+    return sm89_hw.get(dev, [](int d) {
+        int maj = 0, mnr = 0;
+        if (cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, d) != cudaSuccess ||
+            cudaDeviceGetAttribute(&mnr, cudaDevAttrComputeCapabilityMinor, d) != cudaSuccess) {
+            (void) cudaGetLastError();
+            return false;
+        }
+        return strata::cc_of(maj, mnr) == 89;
+    });
+}
+
+bool df2_sm89_gemm_opt_on() {
+    static const bool on = [] {
+        const char* e = std::getenv("STRATA_DF2_SM89_GEMM");
+        return e != nullptr && e[0] == '1';
+    }();
+    return on;
+}
+#endif
+
 bool df2_attn_split_opt_on() {
     static const bool on = [] {
         const char* e = std::getenv("STRATA_DF2_ATTN_SPLIT");

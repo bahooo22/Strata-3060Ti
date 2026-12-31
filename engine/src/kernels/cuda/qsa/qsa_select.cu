@@ -6,6 +6,10 @@
 #include "strata/core/dispatch_stats.hpp"
 #include "strata/core/sm75_series.hpp"
 #include <cuda_runtime.h>
+#if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE)
+#include <cuda_fp16.h>
+#include "strata/core/defaults_026.hpp"
+#endif
 #include "strata/core/nv8211.hpp"
 #include "strata/core/geometry.hpp"
 #include "strata/core/halo_env.hpp"
@@ -70,6 +74,7 @@ namespace {
 #include "qsa_select_scores_multi.cuh"
 #include "qsa_select_wide_l8_rows.cuh"
 #include "qsa_select_thread_hip.cuh"
+#include "qsa_select_block_scores_f16_hip.cuh"
 #include "qsa_select_thread_turing.cuh"
 #include "qsa_select_thread_r97.cuh"
 #include "qsa_select_topk_cluster.cuh"

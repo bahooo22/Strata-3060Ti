@@ -553,3 +553,17 @@
     std::fprintf(stderr, "unknown command %s\n", cmd.c_str());
     return 1;
 }
+
+int main(int argc, char** argv) {
+    try {
+        return ncx_main_impl(argc, argv);
+    } catch (const std::exception& ex) {
+        std::fprintf(stderr, "[ncx] FATAL uncaught exception: %s\n", ex.what());
+        std::fflush(stderr);
+        return 1;
+    } catch (...) {
+        std::fprintf(stderr, "[ncx] FATAL uncaught unknown exception\n");
+        std::fflush(stderr);
+        return 1;
+    }
+}

@@ -2,6 +2,7 @@
 #include "kernels_common.cuh"
 #include "kernels_norm.cuh"
 #include "kernels_linear.cuh"
+#include "kernels_gemv_dual_bf16.cuh"
 #include "kernels_fp8.cuh"
 #include "kernels_gdp_conv.cuh"
 #include "kernels_gdp_wy.cuh"

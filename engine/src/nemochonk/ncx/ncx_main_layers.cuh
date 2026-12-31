@@ -221,7 +221,7 @@
             const ncx::Expert& x = pack.experts[(size_t)g];
             const TierHome home = source_home(g);
             const uint8_t* slab = home == HOME_PINNED ? tier.pin_host_ptr(g)
-                                  : home == HOME_PAGEABLE ? tier.h_pageable.data() + tier.pageable_off[(size_t)g]
+                                  : home == HOME_PAGEABLE ? tier.h_pageable.get() + tier.pageable_off[(size_t)g]
                                                           : pack.at(x.off);
             if (home == HOME_PACK) {
                 ++tier.ssd_reads;
@@ -567,8 +567,11 @@ void Engine::reset() {
     }
 }
 
-void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
+void Engine::run_gdp(Layer& l, int T, bool skip_wo, bool x_prequant, bool* wo_preq_out) {
     Gdp& g = l.gdp;
+    const auto state = g.state(prefill_slot);
+    const int dq_l = gdp_dq(), dk_l = gdp_dk(), dv_l = gdp_dv(), dg_l = gdp_dg();
+    const int dd_l = gdp_dd(), db_l = gdp_db(), gf_l = gdp_fused(), gh_l = gdp_heads();
     pmark("g_pre");
     auto run_in = [&](bf16* dst) {
         if (g.split_in) {
@@ -580,7 +583,7 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
                 g.w_in_parts[3].is_iq() && g.w_in_parts[4].bf && g.w_in_parts[5].bf) {
                 const int codes[4] = {g.w_in_parts[0].code, g.w_in_parts[1].code, g.w_in_parts[2].code, g.w_in_parts[3].code};
                 const uint8_t* raws[4] = {g.w_in_parts[0].raw, g.w_in_parts[1].raw, g.w_in_parts[2].raw, g.w_in_parts[3].raw};
-                const int ns[4] = {DQ, DK, DV, DG};
+                const int ns[4] = {dq_l, dk_l, dv_l, dg_l};
 #if defined(STRATA_USE_HIP)
                 const int step_g6 = 8;
 #else
@@ -588,17 +591,19 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
 #endif
                 for (int r0 = 0; r0 < T; r0 += step_g6) {
                     const int mm = std::min(step_g6, T - r0);
-                    ncx::launch_gdp_in_iq6(codes, raws, ns, g.w_in_parts[4].bf, DD, g.w_in_parts[5].bf, DB,
-                                           d_normed + (size_t)r0 * H, mm, H, dst + (size_t)r0 * GDP_FUSED, st);
+                    ncx::launch_gdp_in_iq6(codes, raws, ns, g.w_in_parts[4].bf, dd_l, g.w_in_parts[5].bf, db_l,
+                                           d_normed + (size_t)r0 * H, mm, H, dst + (size_t)r0 * gf_l, st,
+                                           x_prequant && r0 == 0 && mm == T);
                 }
             } else
             if (T == 1) {
                 qlin(g.w_in_parts[0], d_normed, 1, dst);
-                qlin(g.w_in_parts[1], d_normed, 1, dst + DQ);
-                qlin(g.w_in_parts[2], d_normed, 1, dst + DQ + DK);
-                qlin(g.w_in_parts[3], d_normed, 1, dst + DQ + DK + DV);
-                qlin(g.w_in_parts[4], d_normed, 1, dst + DQ + DK + DV + DG);
-                qlin(g.w_in_parts[5], d_normed, 1, dst + DQ + DK + DV + DG + DD);
+                qlin(g.w_in_parts[1], d_normed, 1, dst + dq_l);
+                qlin(g.w_in_parts[2], d_normed, 1, dst + dq_l + dk_l);
+                qlin(g.w_in_parts[3], d_normed, 1, dst + dq_l + dk_l + dv_l);
+                qlin(g.w_in_parts[4], d_normed, 1, dst + dq_l + dk_l + dv_l + dg_l);
+                qlin(g.w_in_parts[5], d_normed, 1, dst + dq_l + dk_l + dv_l + dg_l + dd_l);
+            } else if (!tp_on() && gdp_in_f16(g, dst, T)) {
             } else {
                 qlin(g.w_in_parts[0], d_normed, T, d_gdp_q);
                 qlin(g.w_in_parts[1], d_normed, T, d_gdp_k);
@@ -606,46 +611,74 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
                 qlin(g.w_in_parts[3], d_normed, T, d_gdp_gate);
                 qlin(g.w_in_parts[4], d_normed, T, d_gdp_decay);
                 qlin(g.w_in_parts[5], d_normed, T, d_gdp_beta);
-                ncx::launch_pack_6_bf16(d_gdp_q, DQ, d_gdp_k, DK, d_gdp_v, DV, d_gdp_gate, DG, d_gdp_decay, DD, d_gdp_beta, DB, dst, T, st);
+                ncx::launch_pack_6_bf16(d_gdp_q, dq_l, d_gdp_k, dk_l, d_gdp_v, dv_l, d_gdp_gate, dg_l, d_gdp_decay, dd_l, d_gdp_beta, db_l, dst, T, st);
             }
         } else {
-            qlin(g.w_in, d_normed, T, dst);
+            qlin(g.w_in, d_normed, T, dst, x_prequant);
         }
     };
     const bool rec_commit = record_hist && T <= HIST_SLOTS && g.ver_fused != nullptr && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3;
     if (rec_commit) {
         run_in(g.ver_fused);
         pmark("g_in");
-        ncx::GdpCommitDesc desc{g.ver_fused, g.q_conv, g.k_conv, g.v_conv, g.conv_w, g.A_log, g.dt_bias, g.ssm};
-        ncx::launch_gdp_verify_ro(desc, g.o_norm, d_gdp_o, d_gdp_onorm, T, GDP_HEADS, -1e30f, EPS, st);
+        int8_t* gxq = nullptr; float* gxsc = nullptr;
+        bool gpq = false;
+#if defined(STRATA_USE_HIP)
+        if (wo_preq_out != nullptr && T <= 8 && g.wo.is_iq() && g.wo.K <= 3072) { ncx::hip_act_buf_ptrs(&gxq, &gxsc); gpq = (gxq && gxsc); }
+#endif
+        ncx::GdpCommitDesc desc{g.ver_fused, state.q_conv, state.k_conv, state.v_conv, g.conv_w, g.A_log, g.dt_bias, state.ssm};
+        ncx::launch_gdp_verify_ro(desc, g.o_norm, d_gdp_o, d_gdp_onorm, T, gh_l, -1e30f, EPS, st, gxq, gxsc);
         pmark("g_ver_ro");
+        if (wo_preq_out) *wo_preq_out = gpq;
         if (skip_wo) return;
-        qlin(g.wo, d_gdp_onorm, T, d_mixer);
+        qlin(g.wo, d_gdp_onorm, T, d_mixer, gpq);
         return;
     }
     run_in(d_gdp_fused);
     pmark("g_in");
+#if !defined(STRATA_USE_HIP)
+    if (batch_decode) {
+        if (T < 1 || T > NCX_MAX_SLOTS) std::abort();
+        NcGdpRows rows{T, GDP_FUSED};
+        static_assert(NCX_MAX_SLOTS <= sizeof(rows.slot) / sizeof(rows.slot[0]));
+        std::copy_n(row_slot, T, rows.slot);
+        const bf16* q = d_gdp_fused;
+        const bf16* k = q + DQ;
+        const bf16* v = k + DK;
+        const bf16* gate = v + DV;
+        const bf16* decay = gate + DG;
+        nc_gdp_t1_fused(q, g.q_conv, g.conv_w, k, g.k_conv, g.conv_w + DQ * 4,
+                        v, g.v_conv, g.conv_w + (DQ + DK) * 4, decay, decay + DD, g.A_log,
+                        g.dt_bias, g.ssm, gate, g.o_norm, d_gdp_onorm, GDP_HEADS, -1e30f, EPS, st, rows);
+        if (!skip_wo) qlin(g.wo, d_gdp_onorm, T, d_mixer);
+        return;
+    }
+#endif
     const bool rec = record_hist && T <= HIST_SLOTS && g.ssm_hist != nullptr;
     // sp-mega: conv + recurrence + o-norm of a decode token/window in one launch (bit-identical; NCX_GDP_FUSE=0 = unfused launches)
     static const bool gdp_fuse = !std::getenv("NCX_GDP_FUSE") || std::atoi(std::getenv("NCX_GDP_FUSE")) != 0;
 #if defined(STRATA_USE_HIP)
-    if (gdp_fuse && T >= 1 && T <= 8 && !sub_cb && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3 && (((uintptr_t)g.ssm & 15u) == 0u) &&
+    if (gdp_fuse && T >= 1 && T <= 8 && !sub_cb && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3 && (((uintptr_t)state.ssm & 15u) == 0u) &&
         (((uintptr_t)d_gdp_fused | (uintptr_t)d_gdp_onorm) & 3u) == 0u) {
-        ncx::launch_gdp_fused(d_gdp_fused, T, g.q_conv, g.conv_w, g.k_conv, g.conv_w + (size_t)DQ * 4, g.v_conv, g.conv_w + (size_t)(DQ + DK) * 4,
-                              g.A_log, g.dt_bias, g.ssm, g.o_norm, d_gdp_onorm, GDP_HEADS, -1e30f, EPS,
-                              rec ? g.q_hist : nullptr, rec ? g.k_hist : nullptr, rec ? g.v_hist : nullptr, rec ? g.ssm_hist : nullptr, st);
+        int8_t* gxq = nullptr; float* gxsc = nullptr;
+        bool gpq = false;
+        if (wo_preq_out != nullptr && g.wo.is_iq() && g.wo.K <= 3072) { ncx::hip_act_buf_ptrs(&gxq, &gxsc); gpq = (gxq && gxsc); }
+        ncx::launch_gdp_fused(d_gdp_fused, T, state.q_conv, g.conv_w, state.k_conv, g.conv_w + (size_t)dq_l * 4, state.v_conv, g.conv_w + (size_t)(dq_l + dk_l) * 4,
+                              g.A_log, g.dt_bias, state.ssm, g.o_norm, d_gdp_onorm, gh_l, -1e30f, EPS,
+                              rec ? g.q_hist : nullptr, rec ? g.k_hist : nullptr, rec ? g.v_hist : nullptr, rec ? g.ssm_hist : nullptr, st, gxq, gxsc);
         pmark("g_fused");
+        if (wo_preq_out) *wo_preq_out = gpq;
         if (skip_wo) return;
-        qlin(g.wo, d_gdp_onorm, T, d_mixer);
+        qlin(g.wo, d_gdp_onorm, T, d_mixer, gpq);
         return;
     }
 #endif
     static const bool no_wy = std::getenv("NCX_NO_WY") != nullptr;  // nc-fastmtp: deterministic prefill for the identity tests
     static const bool gdp_fast = !std::getenv("NCX_GDP_FAST") || std::atoi(std::getenv("NCX_GDP_FAST")) != 0;
     if (gdp_fast && T > 1 && !rec && !sub_cb && !no_wy && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3) {
-        ncx::launch_gdp_prefill_fused(d_gdp_fused, g.q_conv, g.k_conv, g.v_conv, g.conv_w, g.A_log, g.dt_bias,
-                                      g.ssm, g.o_norm, d_gdp_o, d_gdp_onorm, d_gdp_wy, gdp_wy_bytes,
-                                      T, GDP_HEADS, -1e30f, EPS, st);
+        ncx::launch_gdp_prefill_fused(d_gdp_fused, state.q_conv, state.k_conv, state.v_conv, g.conv_w, g.A_log, g.dt_bias,
+                                      state.ssm, g.o_norm, d_gdp_o, d_gdp_onorm, d_gdp_wy, gdp_wy_bytes,
+                                      T, gh_l, -1e30f, EPS, st);
         pmark("g_fast_pp");
         if (skip_wo) return;
         qlin(g.wo, d_gdp_onorm, T, d_mixer);
@@ -654,23 +687,23 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
     const bf16 *pq = d_gdp_q, *pk = d_gdp_k, *pv = d_gdp_v, *pg = d_gdp_gate, *pd = d_gdp_decay, *pb = d_gdp_beta;
     if (T == 1) {
         pq = d_gdp_fused;
-        pk = pq + DQ;
-        pv = pk + DK;
-        pg = pv + DV;
-        pd = pg + DG;
-        pb = pd + DD;
+        pk = pq + dq_l;
+        pv = pk + dk_l;
+        pg = pv + dv_l;
+        pd = pg + dg_l;
+        pb = pd + dd_l;
     } else {
         if (!d_gdp_q || !d_gdp_k || !d_gdp_v || !d_gdp_gate || !d_gdp_decay || !d_gdp_beta) {
             std::fprintf(stderr, "[ncx] FATAL: GDP split scratch unavailable for T=%d (pp_on=%d)\n", T, pp_on ? 1 : 0);
             std::exit(2);
         }
-        nc_split_6_bf16(d_gdp_fused, d_gdp_q, DQ, d_gdp_k, DK, d_gdp_v, DV, d_gdp_gate, DG, d_gdp_decay, DD, d_gdp_beta, DB, T, st);
+        nc_split_6_bf16(d_gdp_fused, d_gdp_q, dq_l, d_gdp_k, dk_l, d_gdp_v, dv_l, d_gdp_gate, dg_l, d_gdp_decay, dd_l, d_gdp_beta, db_l, T, st);
     }
 #if !defined(STRATA_USE_HIP)
-    if (gdp_fuse && T == 1 && !rec && !sub_cb && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3 && (((uintptr_t)g.ssm & 15u) == 0u) &&
+    if (gdp_fuse && T == 1 && !rec && !sub_cb && GDP_QK == 128 && GDP_V == 64 && GDP_HH == 3 && (((uintptr_t)state.ssm & 15u) == 0u) &&
         (((uintptr_t)pq | (uintptr_t)pk | (uintptr_t)pv | (uintptr_t)pg | (uintptr_t)d_gdp_onorm) & 3u) == 0u) {
-        nc_gdp_t1_fused(pq, g.q_conv, g.conv_w, pk, g.k_conv, g.conv_w + (size_t)DQ * 4, pv, g.v_conv, g.conv_w + (size_t)(DQ + DK) * 4, pd, pb, g.A_log,
-                        g.dt_bias, g.ssm, pg, g.o_norm, d_gdp_onorm, GDP_HEADS, -1e30f, EPS, st);
+        nc_gdp_t1_fused(pq, state.q_conv, g.conv_w, pk, state.k_conv, g.conv_w + (size_t)dq_l * 4, pv, state.v_conv, g.conv_w + (size_t)(dq_l + dk_l) * 4, pd, pb, g.A_log,
+                        g.dt_bias, state.ssm, pg, g.o_norm, d_gdp_onorm, gh_l, -1e30f, EPS, st);
         pmark("g_fused");
         if (skip_wo) return;
         qlin(g.wo, d_gdp_onorm, T, d_mixer);
@@ -681,25 +714,26 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
         std::fprintf(stderr, "[ncx] FATAL: GDP conv scratch unavailable for T=%d (pp_on=%d)\n", T, pp_on ? 1 : 0);
         std::exit(2);
     }
-    nc_gdp_conv1d_silu_qkv(pq, d_gdp_qc, g.q_conv, g.conv_w, DQ, pk, d_gdp_kc, g.k_conv, g.conv_w + (size_t)DQ * 4, DK, pv, d_gdp_vc,
-                           g.v_conv, g.conv_w + (size_t)(DQ + DK) * 4, DV, T, st, rec ? g.q_hist : nullptr, rec ? g.k_hist : nullptr,
+    nc_gdp_conv1d_silu_qkv(pq, d_gdp_qc, state.q_conv, g.conv_w, dq_l, pk, d_gdp_kc, state.k_conv, g.conv_w + (size_t)dq_l * 4, dk_l, pv, d_gdp_vc,
+                           state.v_conv, g.conv_w + (size_t)(dq_l + dk_l) * 4, dv_l, T, st, rec ? g.q_hist : nullptr, rec ? g.k_hist : nullptr,
                            rec ? g.v_hist : nullptr);
     pmark("g_conv");
     const bool use_wy = (T >= 32) && !rec && !no_wy && acfg.gdp_wy && d_gdp_wy != nullptr;
-    if (!use_wy || !nc_gdp_wy_prefill(cb, d_gdp_wy, gdp_wy_bytes, d_gdp_qc, d_gdp_kc, d_gdp_vc, pd, pb, g.A_log, g.dt_bias, g.ssm,
-                                      d_gdp_o, T, GDP_HEADS, -1e30f, st, false, false)) {
-        nc_gdp_recurrence(d_gdp_qc, d_gdp_kc, d_gdp_vc, pd, pb, g.A_log, g.dt_bias, g.ssm, d_gdp_o, T, GDP_HEADS, GDP_QK, GDP_V, GDP_HH,
+    if (!use_wy || !nc_gdp_wy_prefill(cb, d_gdp_wy, gdp_wy_bytes, d_gdp_qc, d_gdp_kc, d_gdp_vc, pd, pb, g.A_log, g.dt_bias, state.ssm,
+                                      d_gdp_o, T, gh_l, -1e30f, st, false, false)) {
+        nc_gdp_recurrence(d_gdp_qc, d_gdp_kc, d_gdp_vc, pd, pb, g.A_log, g.dt_bias, state.ssm, d_gdp_o, T, gh_l, GDP_QK, GDP_V, GDP_HH,
                           -1e30f, st, rec ? g.ssm_hist : nullptr, false, false);
     }
     pmark("g_rec");
-    nc_gdp_o_norm_gated(d_gdp_o, pg, g.o_norm, d_gdp_onorm, T, GDP_HEADS, GDP_V, EPS, st);
+    nc_gdp_o_norm_gated(d_gdp_o, pg, g.o_norm, d_gdp_onorm, T, gh_l, GDP_V, EPS, st);
     pmark("g_onorm");
     if (skip_wo) return;
     qlin(g.wo, d_gdp_onorm, T, d_mixer);
 }
 
-void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo) {
-    qlin(d.wq, d_normed, T, d_dsa_q);
+
+void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo, bool x_prequant) {
+    qlin(d.wq, d_normed, T, d_dsa_q, x_prequant);
     bf16_linear(d_normed, d.wk, d_dsa_k, T, ATT_HD, H);
     bf16_linear(d_normed, d.wv, d_dsa_v, T, ATT_HD, H);
     bf16_linear(d_normed, d.idx_wk, d_idx_k, T, IDX_HD, H);

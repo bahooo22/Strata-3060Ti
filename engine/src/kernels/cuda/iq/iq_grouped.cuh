@@ -741,7 +741,15 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
 #endif
             case 16: STRATA_DOWN_LDS_IQ(16); break;
             case 17: STRATA_DOWN_LDS_IQ(17); break;
-            case 18: STRATA_DOWN_LDS_IQ(18); break;
+            case 18:
+#if defined(STRATA_Q4_LITE) && defined(STRATA_HIP_GFX906)
+                // gfx906 (PR #11512): 8-lane sub-warp rows (NV16_SUB8) are ~25% faster on IQ3_XXS down
+                // with bitwise-equal sums (0 differing words / 0 ULP on MI50 native_grouped_parity).
+                launch_pdl(native_down_lds_kernel<18, 256, false, true>, gl, dim3(256), sh, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, (const int32_t*) nullptr);
+#else
+                STRATA_DOWN_LDS_IQ(18);
+#endif
+                break;
             case 20: STRATA_DOWN_LDS_PDL(20); break;
             case 21: {
 #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906)

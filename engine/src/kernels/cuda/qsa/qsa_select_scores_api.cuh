@@ -311,6 +311,33 @@ void qsa_block_scores(const ::strata::operations::SelectorOp& dispatch_policy, c
     }
     const int64_t reach = active_blocks > 0 && active_blocks < max_blocks ? active_blocks : max_blocks;
 #if defined(__HIPCC__)
+#if !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE)
+    static const bool thread_f16_on = [] {
+        const char* v = std::getenv("STRATA_SCORES_THREAD_F16");
+        if (v != nullptr && v[0] != '\0') return v[0] != '0';
+        return !strata::qwen_defaults_026();
+    }();
+    if (thread_f16_on && active_blocks > 0 && nq >= 16) {
+        static bool logged_f16 = false;
+        if (!logged_f16) {
+            logged_f16 = true;
+            std::fprintf(stderr, "strata: qsa_select: packed-FP16 Wave32 prompt block scorer active "
+                                 "(nq=%lld active_blocks=%lld; STRATA_SCORES_THREAD_F16=0 turns it off)\n",
+                         (long long) nq, (long long) active_blocks);
+        }
+        const dim3 tgrid((unsigned) ((reach + TS_BR - 1) / TS_BR), (unsigned) ((nq + TS_Q - 1) / TS_Q));
+        block_scores_thread_f16_kernel<<<tgrid, 256, 0, (cudaStream_t) stream>>>(pooled, q_idx, steps, nq,
+                                                                                 max_blocks, reach, scores);
+        block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps,
+                                                                                  max_blocks, scores);
+        const cudaError_t error = cudaGetLastError();
+        if (error != cudaSuccess) {
+            std::fprintf(stderr, "qsa thread_f16: %s\n", cudaGetErrorString(error));
+            std::exit(1);
+        }
+        return;
+    }
+#endif
     // STRATA_SCORES_THREAD: 1 = on (gfx1100, gfx12), 0 = off, unset = on for gfx12 only (gfx1100: off, nothing measured here)
     const int thread_env=dispatch_policy.thread;
     // The bound is the ACTUAL live extent. A reserved 256K context never enables this by itself.

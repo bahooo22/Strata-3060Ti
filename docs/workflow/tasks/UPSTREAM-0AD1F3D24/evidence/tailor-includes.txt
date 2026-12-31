@@ -1,0 +1,55 @@
+# tailor-includes.txt - доводка мержа v0.2.48: что не было закрыто в merge-коммите 582b0aa36
+# Снято со staged diff перед вторым коммитом; 49 файлов, все правки были в дереве во время
+# сборки F:/tmp/build-0ad1-1231 и прогонов tests.txt / combo-*.txt, но не попали в индекс merge-коммита.
+
+| путь | +N/-M | что добавлено (первые значимые строки) |
+|---|---|---|
+| engine/src/kernels/cuda/dense_tc/dense_i8_tc_quant.cuh | +7/-0 | #if defined(STRATA_Q4_LITE) ; // The block stores d in FP16. Below its smallest positive value, dividing |
+| engine/src/kernels/cuda/dflash2/dflash2.cu | +4/-0 | #ifdef STRATA_Q4_LITE ; #include <atomic> |
+| engine/src/kernels/cuda/dflash2/dflash2_api_auto.cuh | +34/-0 | #ifdef STRATA_Q4_LITE ; if (df2_sm89_gemm_opt_on() && df2_dev_is_sm89_hw(dev)) { |
+| engine/src/kernels/cuda/dflash2/dflash2_api_core.cuh | +13/-0 | #if !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE) ; } else if (g_attn_variant == 0 && df2_attn_f16_enabled()) { |
+| engine/src/kernels/cuda/dflash2/dflash2_api_quant_select.cuh | +13/-0 | #if defined(STRATA_Q4_LITE) ; void df2_topk(const float* logits, int n, const int32_t* idx_map, int rows, uint32_t* scra |
+| engine/src/kernels/cuda/dflash2/dflash2_cuda_helpers.cuh | +23/-0 | #ifdef STRATA_Q4_LITE ; bool df2_dev_is_sm89_hw(int dev) { |
+| engine/src/kernels/cuda/dflash2/dflash2_topk.cuh | +8/-0 | #if defined(STRATA_Q4_LITE) ; __global__ void topk_part_kernel(const float* logits_, int n, int ld, float* cval_, int32_ |
+| engine/src/kernels/cuda/dflash2/verify_kernels.cu | +1/-0 | #include "verify_kernels_gdn_out_norm_rows.cuh" |
+| engine/src/kernels/cuda/dflash2/verify_kernels_gdn_wrappers.cuh | +49/-0 | #ifdef STRATA_Q4_LITE ; static const bool kburst_narrow = [] { |
+| engine/src/kernels/cuda/dflash2/verify_kernels_wait_l2.cuh | +43/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; namespace { |
+| engine/src/kernels/cuda/gr/fused_gr.cu | +27/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; #include "strata/core/sm120_fill_stats.hpp" |
+| engine/src/kernels/cuda/iq/iq_amd.cuh | +39/-13 | #if defined(STRATA_Q4_LITE) && defined(STRATA_HIP_GFX906) && !STRATA_IQ_W32 ; // gfx906 (PR #11512): read the two 4-byte sign masks of the 7-bit sign field from grid[25 |
+| engine/src/kernels/cuda/iq/iq_grouped.cuh | +9/-1 | case 18: ; #if defined(STRATA_Q4_LITE) && defined(STRATA_HIP_GFX906) |
+| engine/src/kernels/cuda/iq/iq_i8_sh9.cuh | +14/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; static const bool fast_env = [] { const char* v = std::getenv("STRATA_EXPERT_FAST"); retur |
+| engine/src/kernels/cuda/iq/iq_kernels.cu | +56/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; #include "strata/core/scratch_lane.hpp" |
+| engine/src/kernels/cuda/iq/iq_mmvq.cuh | +6/-0 | #ifdef STRATA_Q4_LITE ; // Each code is in [0, 63]. Adding 96 cannot carry between bytes, and flipping |
+| engine/src/kernels/cuda/mmvq/native_mmvq.cu | +52/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; #include "strata/core/sm120_fill_stats.hpp" |
+| engine/src/kernels/cuda/mmvq/native_mmvq_multi.cuh | +14/-0 | #ifdef STRATA_Q4_LITE ; if constexpr (extra) { |
+| engine/src/kernels/cuda/mmvq/native_mmvq_traits.cuh | +27/-0 | #if defined(STRATA_Q4_LITE) ; struct W { int2 v[4]; int ls; float dw; }; |
+| engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh | +21/-0 | #if defined(STRATA_Q4_LITE) ; const float p0 = d8[0][c] * float(__mul24(STRATA_DP4A(vi0, u[0][c], 0), r.sc0)); |
+| engine/src/kernels/cuda/qsa/qsa_decode_attn.cu | +1/-0 | #include "qsa_decode_attn_q4_f16_batch.cuh" |
+| engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh | +21/-0 | #if defined(STRATA_Q4_LITE) ; if (kernel < 0 && pre && n_q >= 2 && kv_mode == 2 && G == 8 && HD == 256 && |
+| engine/src/kernels/cuda/qsa/qsa_decode_attn_pre75.cuh | +503/-0 | #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE) ; template <bool DPP, int H> |
+| engine/src/kernels/cuda/qsa/qsa_select.cu | +5/-0 | #if defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE) ; #include <cuda_fp16.h> |
+| engine/src/kernels/cuda/qsa/qsa_select_scores_api.cuh | +27/-0 | #if !defined(STRATA_HIP_GFX906) && defined(STRATA_Q4_LITE) ; static const bool thread_f16_on = [] { |
+| engine/src/kernels/cuda/qsa/qsa_select_topk_main.cuh | +7/-0 | #if defined(STRATA_Q4_LITE) && defined(STRATA_Q4_SM120_FILL) ; // (block_topk_sample_kernel flags the queries it could not take in g_tk_fail, one table p |
+| engine/src/kernels/cuda/vhead/vhead_bitplane_stage1.cuh | +11/-0 | #if defined(STRATA_Q4_LITE) ; // Even warps without an output tile must load their share of the activation |
+| engine/src/nemochonk/kernels/kernels.cu | +1/-0 | #include "kernels_gemv_dual_bf16.cuh" |
+| engine/src/nemochonk/kernels/kernels_common.cuh | +25/-3 | int8_t* pack, int8_t* out_xq, float* out_xsc) { ; } else if (out_xq != nullptr) { |
+| engine/src/nemochonk/kernels/kernels_gdp_fused_kv.cuh | +32/-10 | // Predecessor-written activation pointers (q_in, k_in, v_in, decay_raw, beta_raw, gate) i ; // __restrict__ so nvcc/ptxas does not emit ld.global.nc (LDG.E.*.CONSTANT) and hoist load |
+| engine/src/nemochonk/kernels/kernels_mqa_router.cuh | +2/-1 | if (n_heads == 8 && T <= 8 && max_kv >= 128) n_splits = 16;  // TP=2: invariant across T=1 ; else if ((T <= 4 \|\| (n_heads==4 && T<=6)) && max_kv >= 128) n_splits = 8; |
+| engine/src/nemochonk/ncx/ncx_kernels_experts.cuh | +1/-1 | static thread_local int g_cur_T = 0;  // sp-moe: token rows of the forward call that launc |
+| engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh | +30/-7 | }  // namespace ncx ; #include "ncx_hip_mqa_r2.cuh"  // RDNA2: one-wave dot2 prompt attention over a Q8_0 K/V ca |
+| engine/src/nemochonk/ncx/ncx_kernels_prep.cuh | +64/-21 | for (int c = 0; c < (K & ~511); c += 512) { ; if constexpr ((KT & 256) != 0) { |
+| engine/src/nemochonk/ncx/ncx_main_cmds.cuh | +14/-0 | int main(int argc, char** argv) { ; try { |
+| engine/src/nemochonk/ncx/ncx_main_common.cuh | +188/-28 | #include "ncx_ram_policy.hpp" ; #if !defined(STRATA_USE_HIP) |
+| engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh | +586/-85 | float* pp_saved_idx_scores = nullptr; ; size_t pp_saved_idx_scores_elems = 0; |
+| engine/src/nemochonk/ncx/ncx_main_entry.cuh | +277/-21 | static int ncx_main_impl(int argc, char** argv) { ; #if !defined(STRATA_USE_HIP) |
+| engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh | +34/-15 | CK(cudaSetDevice(dev)); ; if (!pack.pread_all(hb, pack.sec_off[4] + own_off + o, n)) { std::fprintf(stderr, "expert  |
+| engine/src/nemochonk/ncx/ncx_main_experts_setup.cuh | +28/-11 | g.w_in_parts[0] = up_q_row_slice(p + "attention.wq.weight", DQ, H, (int64_t)tp_rank * dq_l ; g.w_in_parts[1] = up_q_row_slice(p + "attention.wk.weight", DK, H, (int64_t)tp_rank * dk_l |
+| engine/src/nemochonk/ncx/ncx_main_forward.cuh | +448/-32 | if (kv_elastic && !batch_decode) { ; #if !defined(STRATA_USE_HIP) |
+| engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh | +899/-166 | if (ram_gib < 0) ncx_trim_working_set(); ; const double avail_gib = ncx_host_avail_bytes() / 1073741824.0; |
+| engine/src/nemochonk/ncx/ncx_main_layers.cuh | +74/-40 | : home == HOME_PAGEABLE ? tier.h_pageable.get() + tier.pageable_off[(size_t)g] ; void Engine::run_gdp(Layer& l, int T, bool skip_wo, bool x_prequant, bool* wo_preq_out) { |
+| engine/src/nemochonk/ncx/ncx_main_load.cuh | +17/-10 | void run_gdp(Layer& l, int T, bool skip_wo = false, bool x_prequant = false, bool* wo_preq ; void run_dsa(Dsa& d, int p0, int T, bool skip_wo = false, bool x_prequant = false); |
+| engine/src/nemochonk/ncx/ncx_main_prefill.cuh | +110/-31 | if (pp_idx_tile > 0) { ; std::fprintf(stderr, "[pp-pool] indexer tile %d (%.1f MiB borrowed from arena for pos+n=%z |
+| engine/src/nemochonk/ncx/ncx_vision_cpu_impl.cuh | +5/-3 | #if defined(_MSC_VER) ; #endif |
+| engine/src/nemochonk/tests/unit_test_core.cuh | +54/-0 | #if !defined(STRATA_USE_HIP) ; static bool test_gdp_batch_slots() { |
+| engine/src/nemochonk/tests/unit_test_sampling.cuh | +65/-0 | #if !defined(STRATA_USE_HIP) ; // Test the score-only interface directly. A single nonzero BF16 component |
+| engine/src/nemochonk/tests/unit_test_split_serve.cuh | +18/-0 | // Single-pass 5K prompt when borrowed pool cap >= n: must not split at 4096 (avoids doubl ; { |

@@ -1,6 +1,6 @@
 unmerged after resolution: 0
-staged entries: 727, by status: A=279 M=448
-staged line delta: +139281 / -28522
+paths closed in merge commit 582b0aa36: 727 code entries (A=279 M=448) plus 24 evidence artifacts = 751
+line delta of the merge commit: +139281 / -28522 for code, +622 / -0 for evidence; tailoring commit adds 49 files (+4007 / -499) closed separately
 
 The seven conflicted paths and the script that resolved each one (all scripts live in
 _work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24):

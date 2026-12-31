@@ -1,20 +1,37 @@
 // ncx: ncx_main_experts_setup.cuh - part 04 of the ncx_main split. Engine::alloc_row_scratch, setup_experts
-                g.wo = up_q(p + "attention.wo.weight", H, DG);
-                g.conv_w = up_bf16(p + "attention.w_conv1d.weight", DQ + DK + DV, 4);
-                g.A_log = up_f32(p + "attention.decay.A_log", GDP_HEADS);
-                g.dt_bias = up_f32(p + "attention.decay.dt_bias", GDP_HEADS);
-                g.o_norm = up_bf16(p + "attention.o_norm.weight", 1, DG);
-                g.q_conv = dalloc<bf16>((size_t)DQ * 3, &bytes_state);
-                g.k_conv = dalloc<bf16>((size_t)DK * 3, &bytes_state);
-                g.v_conv = dalloc<bf16>((size_t)DV * 3, &bytes_state);
-                g.ssm = dalloc<float>((size_t)GDP_HEADS * GDP_V * GDP_QK, &bytes_state);
+                    g.w_in_parts[0] = up_q_row_slice(p + "attention.wq.weight", DQ, H, (int64_t)tp_rank * dq_l, dq_l);
+                    g.w_in_parts[1] = up_q_row_slice(p + "attention.wk.weight", DK, H, (int64_t)tp_rank * dk_l, dk_l);
+                    g.w_in_parts[2] = up_q_row_slice(p + "attention.wv.weight", DV, H, (int64_t)tp_rank * dv_l, dv_l);
+                    g.w_in_parts[3] = up_q_row_slice(p + "attention.wgate.weight", DG, H, (int64_t)tp_rank * dg_l, dg_l);
+                    g.w_in_parts[4] = up_q_row_slice(p + "attention.wdecay.weight", DD, H, (int64_t)tp_rank * dd_l, dd_l);
+                    g.w_in_parts[5] = up_q_row_slice(p + "attention.wbeta.weight", DB, H, (int64_t)tp_rank * db_l, db_l);
+                }
+                g.wo = up_q_col_slice(p + "attention.wo.weight", H, DG, (int64_t)tp_rank * dg_l, dg_l);
+                if (tp_on()) {
+                    std::vector<std::pair<int64_t, int64_t>> crgs = {
+                        {(int64_t)tp_rank * dq_l, dq_l},
+                        {(int64_t)DQ + (int64_t)tp_rank * dk_l, dk_l},
+                        {(int64_t)(DQ + DK) + (int64_t)tp_rank * dv_l, dv_l},
+                    };
+                    g.conv_w = up_bf16_row_slices(p + "attention.w_conv1d.weight", DQ + DK + DV, 4, crgs);
+                } else {
+                    g.conv_w = up_bf16(p + "attention.w_conv1d.weight", DQ + DK + DV, 4);
+                }
+                g.A_log = up_f32_slice(p + "attention.decay.A_log", GDP_HEADS, (int64_t)tp_rank * gh_l, gh_l);
+                g.dt_bias = up_f32_slice(p + "attention.decay.dt_bias", GDP_HEADS, (int64_t)tp_rank * gh_l, gh_l);
+                g.o_norm = up_bf16_slice(p + "attention.o_norm.weight", DG, 1, (int64_t)tp_rank * dg_l, dg_l);
+                g.q_conv = dalloc<bf16>((size_t)dq_l * 3 * batch_slots, &bytes_state);
+                g.k_conv = dalloc<bf16>((size_t)dk_l * 3 * batch_slots, &bytes_state);
+                g.v_conv = dalloc<bf16>((size_t)dv_l * 3 * batch_slots, &bytes_state);
+                g.ssm = dalloc<float>((size_t)gh_l * GDP_V * GDP_QK * batch_slots, &bytes_state);
             } else {
                 l.mixer = 2;
                 Dsa& d = l.dsa;
-                d.wq = up_q(p + "attention.wq.weight", ATT_HEADS * ATT_HD, H);
+                const int ah_l = att_heads();
+                d.wq = up_q_row_slice(p + "attention.wq.weight", ATT_HEADS * ATT_HD, H, (int64_t)tp_rank * ah_l * ATT_HD, (int64_t)ah_l * ATT_HD);
                 d.wk = up_bf16(p + "attention.wk.weight", ATT_HD, H);
                 d.wv = up_bf16(p + "attention.wv.weight", ATT_HD, H);
-                d.wo = up_q(p + "attention.wo.weight", H, ATT_HEADS * ATT_HD);
+                d.wo = up_q_col_slice(p + "attention.wo.weight", H, ATT_HEADS * ATT_HD, (int64_t)tp_rank * ah_l * ATT_HD, (int64_t)ah_l * ATT_HD);
                 d.qn_w = up_bf16(p + "attention.indexer.q_input_norm.weight", 1, H);
                 d.qn_b = up_bf16(p + "attention.indexer.q_input_norm.bias", 1, H);
                 d.idx_wq_b = up_bf16(p + "attention.indexer.wq_b.weight", IDX_HEADS * IDX_HD, H);

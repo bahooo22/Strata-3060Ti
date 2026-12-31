@@ -41,7 +41,7 @@ static int ncx_vmmtest() {
 
 #include "ncx_pptest.inc"
 
-int main(int argc, char** argv) {
+static int ncx_main_impl(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: ncx s5check|run|golden|dumptaps --model PACK ...\n"); return 1; }
     {   // host wake-up policy of the per-layer router sync (NCX_SCHED=auto|spin|yield|block; spin measured no faster on the 3090 box)
         const char* sv = std::getenv("NCX_SCHED");
@@ -53,6 +53,9 @@ int main(int argc, char** argv) {
     int cpu_experts_arg = -1, prefix_cache_arg = 1, max_ckpts_arg = 12;
     int conv_cache_mib_arg = -1, conv_cache_slots_arg = 12, conv_cache_min_tokens_arg = 1024;  // P09: -1 = auto (40% of free RAM up to 8 GiB, smaller on UMA); --conversation-cache-mib 0 disables
     std::string predict_arg;
+#if !defined(STRATA_USE_HIP)
+    strata::cuda::HeadLoRA::Files head_files;
+#endif
     int spec_arg = -1;
     bool no_mtp_arg = false, no_look_arg = false, no_pred_arg = false;
     // strata-nemochonk compatible entry points: --version, --info FILE [--kv], --serve (flags in any order)
@@ -85,7 +88,7 @@ int main(int argc, char** argv) {
     bool vision_gpu = false;
     bool kv_arg_set = false;
     NcKvType kv_arg = NcKvType::BF16;
-    int gpus_arg = -1;
+    int gpus_arg = -1, slots = 1;
     int gen = 0, max_prompts = 1 << 30, ctx = 8192, tmax = -1, first = 0;
     int kv_resident_cli = -1, kv_grow_cli = -1;
     bool tmax_arg_set = false;
@@ -94,6 +97,12 @@ int main(int argc, char** argv) {
     bool peer_staged_arg = false;
     const char* pool_env = std::getenv("NCX_PEER_POOL");
     bool peer_pool_arg = pool_env && std::strcmp(pool_env, "1") == 0;
+    int split_k = 0, split_dev = 1;
+    double split_vram_gib = 0;
+    int tp_arg = -1;  // -1 = auto (enabled on matched 2-GPU CUDA), 1 = force 1-GPU / disable TP, 2 = force TP=2
+    int tp_dev = 1;
+    bool tp_staged_arg = false;
+    bool tp_explicit = false;
     for (int i = arg_start; i < argc; ++i) {
         std::string a = argv[i];
         auto nx = [&]() { return std::string(i + 1 < argc ? argv[++i] : ""); };
@@ -107,6 +116,14 @@ int main(int argc, char** argv) {
             } else {
                 info_kv = true;
             }
+        }
+        else if (a == "--parallel" || a == "--batch") {
+            const auto n = nx();
+            if (n.size() != 1 || n[0] < '1' || n[0] > '0' + NCX_MAX_SLOTS) {
+                std::fprintf(stderr, "ncx: --parallel expects 1 to %d requests\n", NCX_MAX_SLOTS);
+                return 2;
+            }
+            slots = n[0] - '0';
         }
         else if (a == "--gpus") gpus_arg = std::atoi(nx().c_str());
         else if (a == "--gpu-ids") gpu_ids_arg = nx();
@@ -124,6 +141,17 @@ int main(int argc, char** argv) {
         else if (a == "--conversation-cache-min-tokens") conv_cache_min_tokens_arg = std::atoi(nx().c_str());
         else if (a == "--vision") vision_pack = nx();
         else if (a == "--vision-mode") vision_mode = nx();
+        else if (a == "--head-lora" || a == "--head-loras") {
+#if defined(STRATA_USE_HIP)
+            refuse_head_lora("--head-lora requires CUDA");
+            return 2;
+#else
+            if (cmd != "serve" || !head_files.append(nx(), a == "--head-loras")) {
+                refuse_head_lora("with --serve use --head-lora FILE repeatedly or one --head-loras A,B (max 8), not both");
+                return 2;
+            }
+#endif
+        }
         else if (a == "--image") image_path = nx();
         else if (a == "--ids-file") ids_file = nx();
         else if (a == "--taps") taps = nx();
@@ -150,6 +178,27 @@ int main(int argc, char** argv) {
         else if (a == "--peer-staged") peer_staged_arg = true;
         else if (a == "--peer-share0") peer_share0_arg = std::atof(nx().c_str());
         else if (a == "--vram-gib1") vram_cap1 = std::atof(nx().c_str());
+        else if (a == "--layer-split") { split_k = std::atoi(nx().c_str()); if (split_k < 1) { std::fprintf(stderr, "--layer-split takes the number of blocks on the first GPU\n"); return 2; } }
+        else if (a == "--split-device") split_dev = std::atoi(nx().c_str());
+        else if (a == "--split-vram-gib") split_vram_gib = std::atof(nx().c_str());
+        else if (a == "--tp") {
+            std::string tv = nx();
+            tp_explicit = true;
+            if (tv == "auto") tp_arg = -1;
+            else if (tv == "1" || tv == "off" || tv == "0") tp_arg = 1;
+            else if (tv == "2") tp_arg = 2;
+            else { std::fprintf(stderr, "--tp expects auto|1|2 (got '%s')\n", tv.c_str()); return 2; }
+        }
+        else if (a == "--tp-device") tp_dev = std::atoi(nx().c_str());
+        else if (a == "--tp-staged") tp_staged_arg = true;
+    }
+    if (split_k > 0) {
+        const char* no = (cmd != "serve" && cmd != "bench" && cmd != "spec2" && cmd != "run") ? "another command than serve/bench/spec2/run" : peer_dev_arg != -1 ? "--peer-device" : !vision_pack.empty() ? "--vision"
+                       : conv_cache_mib_arg > 0 ? "--conversation-cache-mib" : nullptr;
+#if defined(STRATA_USE_HIP)
+        no = "the HIP build";
+#endif
+        if (no) { std::fprintf(stderr, "--layer-split does not support %s\n", no); return 2; }
     }
     if (!gpu_ids_arg.empty() || gpus_arg > 0) {
         std::vector<int> req_ids = gpu_ids_arg.empty() ? std::vector<int>{} : parse_ids(gpu_ids_arg);
@@ -161,16 +210,55 @@ int main(int argc, char** argv) {
                          gpus_arg, gpu_ids_arg.c_str(), req_n);
             return 2;
         }
-        if (req_n == 2 && peer_dev_arg == -1) {
-            if (req_ids.size() == 2 && req_ids[0] == 0) peer_dev_arg = req_ids[1];
-            else {
-                peer_dev_arg = -2;
-                if (!req_ids.empty() && req_ids[0] != 0)
-                    std::fprintf(stderr, "[ncx] note: --gpu-ids '%s' mapped to --peer-auto (set CUDA_VISIBLE_DEVICES=%s to pin lead GPU order)\n",
-                                 gpu_ids_arg.c_str(), gpu_ids_arg.c_str());
+        if (req_n == 1 && !tp_explicit) tp_arg = 1;  // --gpus 1 pins single-GPU execution
+        if (req_n == 2 && peer_dev_arg == -1 && split_k == 0) {  // --layer-split picks the second card itself
+            if (req_ids.size() == 2 && req_ids[0] == 0) tp_dev = req_ids[1];
+            if (tp_arg == 1) {
+                if (req_ids.size() == 2 && req_ids[0] == 0) peer_dev_arg = req_ids[1];
+                else peer_dev_arg = -2;
             }
         }
     }
+    // Reject a requested peer/split/tp before auto discovery can collapse it to a single device.
+    if (slots > 1 && (peer_dev_arg != -1 || peer_pool_arg || split_k > 0 || tp_arg == 2)) {
+        std::fprintf(stderr, "ncx: --parallel requires a single GPU without peer routing\n");
+        return 2;
+    }
+    // E13 TP=2 auto-selection on matched 2-GPU CUDA (0 user env vars), with automatic fallback to peer on asymmetric GPUs
+    bool use_tp2 = false;
+#if !defined(STRATA_USE_HIP)
+    {
+        const bool cmd_tp_ok = (cmd == "serve" || cmd == "bench" || cmd == "spec2" || cmd == "spec" || cmd == "run" || cmd == "gen" || cmd == "golden" || cmd == "longctx" || cmd == "ident2");
+        const bool env_tp_off = std::getenv("NCX_TP_AUTO") && std::atoi(std::getenv("NCX_TP_AUTO")) == 0;
+        const bool user_wants_multi = (tp_arg == 2) || (tp_explicit && tp_arg == -1) || (gpus_arg == 2);
+        const bool peer_or_split_explicit = (peer_dev_arg >= 0) || peer_pool_arg || (split_k > 0);
+        if (cmd_tp_ok && slots <= 1 && !peer_or_split_explicit && vision_pack.empty() && tp_arg != 1 && (!env_tp_off || user_wants_multi)) {
+            int nd = 0;
+            if (cudaGetDeviceCount(&nd) == cudaSuccess && nd >= 2 && tp_dev >= 0 && tp_dev < nd && tp_dev != 0) {
+                ncx::ArchInfo a0, a1;
+                if (ncx::detect_arch(0, a0) && ncx::detect_arch(tp_dev, a1)) {
+                    const double v0 = (vram_cap > 0) ? std::min(vram_cap * 1073741824.0, (double)a0.vram_bytes) : (double)a0.vram_bytes;
+                    const double v1 = (vram_cap1 > 0) ? std::min(vram_cap1 * 1073741824.0, (double)a1.vram_bytes) : (double)a1.vram_bytes;
+                    const double vratio = (std::max(v0, v1) > 0) ? (std::min(v0, v1) / std::max(v0, v1)) : 0.0;
+                    const bool matched = (a0.cls == a1.cls) && (vratio >= 0.85) && !a0.integrated && !a1.integrated;
+                    if (matched) {
+                        use_tp2 = true;
+                        peer_dev_arg = -1;  // TP=2 supersedes --peer-auto on matched GPUs
+                        std::fprintf(stderr, "[ncx-tp2] %s TP=2 on matched dual-GPU CUDA (dev0 %s %.1f GiB + dev%d %s %.1f GiB)\n",
+                                     tp_arg == 2 ? "enabled" : "auto-enabled",
+                                     a0.name.c_str(), v0 / 1073741824.0, tp_dev, a1.name.c_str(), v1 / 1073741824.0);
+                    } else if (user_wants_multi || peer_dev_arg == -2) {
+                        std::fprintf(stderr, "[ncx-tp2] asymmetric dual-GPU detected (dev0 %s %.1f GiB vs dev%d %s %.1f GiB, ratio=%.2f); falling back automatically to --peer-device %d\n",
+                                     a0.name.c_str(), v0 / 1073741824.0, tp_dev, a1.name.c_str(), v1 / 1073741824.0, vratio, tp_dev);
+                        peer_dev_arg = tp_dev;
+                    }
+                }
+            } else if (tp_arg == 2) {
+                std::fprintf(stderr, "[ncx-tp2] --tp 2 requested but %d CUDA device(s) visible; running single-GPU\n", nd);
+            }
+        }
+    }
+#endif
     if (peer_dev_arg == -2) {  // --peer-auto: the next visible CUDA device (the primary is the first one CUDA lists = the fastest)
         int nd = 0;
         cudaGetDeviceCount(&nd);
@@ -181,6 +269,37 @@ int main(int argc, char** argv) {
         tmax = 512;
         if (cudaSetDevice(0) == cudaSuccess && ncx::detect_arch(0, ai0)) { ncx::ArchConfig ac0 = ncx::arch_table(ai0.cls); ncx::arch_vram_rules(ac0, ai0, vram_cap); ncx::arch_apply_env(ac0); tmax = ac0.default_tmax; const double eff_v = vram_cap > 0 ? std::min((double)ai0.vram_bytes / 1073741824.0, vram_cap) : (double)ai0.vram_bytes / 1073741824.0; if (!std::getenv("NCX_TMAX") && eff_v < 10.0) tmax = std::min(tmax, 512); }  // a big prefill chunk costs scratch VRAM: cards under 10 GiB keep 512 at most (nc-vast: 5080 15.5 GiB prefill 402 -> 430 tok/s at 1024, decode unchanged)
     }
+    if (kv_resident_cli < 0) {
+        if (const char* kr = std::getenv("NCX_KV_RESIDENT")) kv_resident_cli = std::atoi(kr);
+    }
+    if (kv_grow_cli < 0) {
+        if (const char* kg = std::getenv("NCX_KV_GROW")) kv_grow_cli = std::atoi(kg) != 0 ? 1 : 0;
+    }
+    // Text batches can borrow larger scratch. Exclusive image GEN cannot,
+    // so keep its original chunk boundaries for vision-enabled launches.
+    if (slots > 1 && vision_pack.empty() && !tmax_arg_set && !std::getenv("NCX_TMAX"))
+        tmax = std::min(tmax, ncx::BATCH_PREFILL_ROWS);
+    if (slots > 1) {
+#if defined(STRATA_USE_HIP)
+        std::fprintf(stderr, "ncx: parallel requests require the CUDA engine\n");
+        return 2;
+#endif
+        if ((cmd != "serve" && cmd != "plan") || ctx < slots || tmax < slots) {
+            std::fprintf(stderr, "ncx: --parallel needs single-GPU serve or plan, with ctx and tmax >= slots\n");
+            return 2;
+        }
+        // Host streaming has a single page table. Each parallel sequence needs its own VMM arena.
+        if (kv_resident_cli > 0 || kv_grow_cli == 0) {
+            std::fprintf(stderr, "ncx: --parallel requires --kv-grow and cannot use --kv-resident > 0\n");
+            return 2;
+        }
+        kv_grow_cli = 1;
+        std::fprintf(stderr, "[ncx] %d request slots, drafting off%s\n", slots,
+                     conv_cache_mib_arg > 0 ? "" : ", conversation parking off");
+        dmtp_path.clear();
+        spec_arg = 0;
+        if (conv_cache_mib_arg < 0) conv_cache_mib_arg = 0;
+    }
     if (cmd == "s5check") return cmd_s5check(model);
     if (cmd == "info") return cmd_info(model, info_kv);
     if (cmd == "plan") {
@@ -188,6 +307,9 @@ int main(int argc, char** argv) {
         std::string err;
         if (!pe.pack.open(model, err)) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
         pe.max_ctx = ctx;
+        pe.batch_slots = slots;
+        pe.kv_grow_arg = kv_grow_cli;
+        if (kv_arg_set) pe.kv_type = kv_arg;
         pe.Tmax = tmax;
         pe.want_golden = (taps == "golden");
         pe.want_hist = spec_arg > 0 || !dmtp_path.empty();  // DMTP loads history even with --spec 0; a plain dry-run stays unchanged
@@ -202,7 +324,13 @@ int main(int argc, char** argv) {
     }
     Engine e;
     e.kv_resident_arg = kv_resident_cli;
+#if !defined(STRATA_USE_HIP)
+    e.head_lora_paths = std::move(head_files.paths);
+#endif
     e.kv_grow_arg = kv_grow_cli;
+    e.batch_slots = slots;
+    // A replay captured for one slot would retain its recurrence pointers.
+    if (slots > 1) e.use_graph = false;
     if (kv_arg_set) {
         e.kv_type = kv_arg;
         e.kv_pinned = true;
@@ -210,7 +338,7 @@ int main(int argc, char** argv) {
     }
     e.taps_dir = taps;
     e.cpu_threads = cpu_experts_arg;
-    e.prof = std::getenv("NCX_PROF") != nullptr;
+    e.prof = std::getenv("NCX_PROF") != nullptr && split_k == 0 && !use_tp2;  // the profiler follows one engine on one thread
     g_prof_engine = &e;
     if (e.prof) ncx::g_probe = [](const char* t) { g_prof_engine->pmark(t); };
 #if defined(STRATA_USE_HIP) && defined(_WIN32)
@@ -288,39 +416,163 @@ int main(int argc, char** argv) {
         ctx = ctx_need;
     }
     e.tmax_explicit = tmax_arg_set;
+    if (split_k > 0) e.stage_le = split_k;
+#if !defined(STRATA_USE_HIP)
+    if (use_tp2) {
+        e.tp_size = 2;
+        e.tp_rank = 0;
+        e.tp_staged = tp_staged_arg;
+        e.defer_setup_experts = true;
+        e.keep_full_lm_head = !dmtp_path.empty() || (cmd == "tkbench");
+    }
+#endif
     if (!e.load(model, ctx, tmax)) return 1;
+    if (e.Tmax < slots) { std::fprintf(stderr, "ncx: insufficient scratch for --parallel\n"); return 2; }
     tmax = e.Tmax;  // propagate any tight-VRAM long-context Tmax clamp (e.g., 512 -> 256 at 128K, #11238)
-    if (!dmtp_path.empty() && !e.load_dmtp(dmtp_path)) {
+#if !defined(STRATA_USE_HIP)
+    if (use_tp2) {
+        auto comm = std::make_shared<ncx::Tp2Comm>();
+        std::string terr;
+        if (!comm->init(0, tp_dev, tmax, tp_staged_arg, terr)) {
+            std::fprintf(stderr, "[ncx-tp2] FATAL: comm init failed (%s)\n", terr.c_str());
+            return 1;
+        }
+        e.tp_comm = comm;
+        // Pin drafter FIRST on GPU 0 (Standing Rule: Trunk + Drafter before filling remaining VRAM with experts!)
+        if (!dmtp_path.empty() && !e.load_dmtp(dmtp_path)) {
+            std::fprintf(stderr, "[ncx] WARNING: drafter failed to load (%s); continuing without speculative drafting\n", dmtp_path.c_str());
+            e.mtp.loaded = false;
+            e.mtp.pack.close();
+        }
+        // Load Rank 1 on dev1 (shares Rank 0's host embedding table to save ~786 MiB RAM)
+        Engine* p1 = new Engine();
+        p1->dev = tp_dev;
+        p1->tp_size = 2;
+        p1->tp_rank = 1;
+        p1->tp_staged = tp_staged_arg;
+        p1->tp_comm = comm;
+        p1->defer_setup_experts = true;
+        p1->shared_emb_host = e.emb_host.data();
+        p1->vram_cap_gib = vram_cap1;
+        p1->ram_gib = ram_gib_arg;
+        p1->cpu_threads = cpu_experts_arg;
+        p1->want_hist = e.want_hist;
+        p1->kv_type = e.kv_type;
+        p1->kv_pinned = e.kv_pinned;
+        p1->kv_source = e.kv_source;
+        p1->kv_resident_arg = kv_resident_cli;
+        p1->kv_grow_arg = kv_grow_cli;
+        p1->tmax_explicit = tmax_arg_set;
+        e.tp_w = std::make_unique<SplitWorker>(tp_dev);
+        bool ok1 = false;
+        e.tp_w->run([&] { ok1 = p1->load(model, ctx, tmax); });
+        if (!ok1) return 1;
+        e.tp_peer = p1;
+
+        // Compute exact remaining VRAM on BOTH GPUs after trunk + KV + drafter, and plan 50/50 disjoint EP-2 experts!
+        size_t fb0 = 0, tb0 = 0, fb1 = 0, tb1 = 0;
+        CK(cudaSetDevice(0));
+        ncx_mem_info(&fb0, &tb0);
+        e.tp_w->run([&] { ncx_mem_info(&fb1, &tb1); });
+        CK(cudaSetDevice(0));
+        size_t ngdp = 0;
+        for (const auto& l : e.L) if (l.mixer == 1) ++ngdp;
+        const size_t hist_res = e.want_hist ? gdp_history_bytes(ngdp) / 2u : 0u;
+        const size_t res0 = (size_t)(e.acfg.reserve_gib * 1073741824.0) + hist_res + (96ull << 20);
+        const size_t res1 = (size_t)(p1->acfg.reserve_gib * 1073741824.0) + hist_res + (96ull << 20);
+        const size_t bud0 = (vram_cap > 0) ? std::min(tb0, (size_t)(vram_cap * 1073741824.0)) : tb0;
+        const size_t bud1 = (vram_cap1 > 0) ? std::min(tb1, (size_t)(vram_cap1 * 1073741824.0)) : tb1;
+        const size_t used0 = tb0 - fb0, used1 = tb1 - fb1;
+        uint64_t cap[2];
+        cap[0] = std::min(bud0 > used0 + res0 ? bud0 - used0 - res0 : 0, fb0 > res0 ? fb0 - res0 : 0);
+        cap[1] = std::min(bud1 > used1 + res1 ? bud1 - used1 - res1 : 0, fb1 > res1 ? fb1 - res1 : 0);
+        ncx::PeerPlan pp;
+        std::string perr;
+        if (ncx::peer_plan_owner(e.pack, cap, 0.50, pp, perr)) {
+            bool ok_e0 = false, ok_e1 = false;
+            auto f1 = e.tp_w->submit([&] { ok_e1 = p1->setup_experts_tp2_full(pp.owner); });
+            ok_e0 = e.setup_experts_tp2_full(pp.owner);
+            f1.get();
+            if (!ok_e0 || !ok_e1) { std::fprintf(stderr, "[ncx-tp2] FATAL: FULL disjoint EP-2 expert upload failed\n"); return 8; }
+            std::fprintf(stderr, "[ncx-tp2] READY FULL EP-2 (%s): GPU0 %.2f GiB + GPU%d %.2f GiB experts (heat share %.3f/%.3f)\n",
+                         comm->transport_name(), pp.bytes[0] / 1073741824.0, tp_dev, pp.bytes[1] / 1073741824.0, pp.heat[0], pp.heat[1]);
+        } else {
+            // Elastic Whole-PC Priority Law: combined VRAM < all experts -> partition 50/50 by prior heat and fill 100% remaining VRAM on BOTH GPUs -> Host RAM -> SSD!
+            uint64_t vcap[2] = {1ull << 50, 1ull << 50};
+            if (!ncx::peer_plan_owner(e.pack, vcap, 0.50, pp, perr)) {
+                std::fprintf(stderr, "[ncx-tp2] FATAL: 50/50 expert partition failed (%s)\n", perr.c_str());
+                return 6;
+            }
+            std::fprintf(stderr, "[ncx-tp2] experts (%.2f GiB) > combined free VRAM (%.2f + %.2f GiB); engaging dual-card POOL -> RAM -> SSD\n",
+                         e.pack.sec_len[4] / 1073741824.0, cap[0] / 1073741824.0, cap[1] / 1073741824.0);
+            auto f1 = e.tp_w->submit([&] { p1->setup_experts_tp2_pool(pp.owner); });
+            e.setup_experts_tp2_pool(pp.owner);
+            f1.get();
+        }
+        e.reset();
+        if (e.mtp.loaded) e.tp_w->run([&] { gdp_hist_setup(*e.tp_peer); });
+    }
+#endif
+    if (split_k > 0) {
+        int nd = 0;
+        cudaGetDeviceCount(&nd);
+        if (split_dev < 0 || split_dev >= nd) { std::fprintf(stderr, "--split-device %d: only %d CUDA device(s)\n", split_dev, nd); return 2; }
+        Engine* n = new Engine();
+        n->dev = split_dev;
+        n->stage_lb = split_k;
+        n->vram_cap_gib = split_vram_gib;
+        n->ram_gib = ram_gib_arg;
+        n->cpu_threads = cpu_experts_arg;
+        n->want_hist = e.want_hist;
+        n->kv_type = e.kv_type;
+        n->kv_pinned = e.kv_pinned;
+        n->kv_source = e.kv_source;
+        e.nxt_w = std::make_unique<SplitWorker>(split_dev);
+        bool ok = false;
+        e.nxt_w->run([&] { ok = n->load(model, ctx, tmax); });
+        if (!ok) return 1;
+        if (n->arch.cls != e.arch.cls) { std::fprintf(stderr, "--layer-split needs two GPUs of the same architecture (the kernel choice is per process)\n"); return 2; }
+        for (float*& h : e.h_hand) CK(cudaHostAlloc((void**)&h, (size_t)tmax * R * H * 4, cudaHostAllocPortable));
+        if (!dmtp_path.empty()) {
+            for (uint16_t*& h : e.h_fin) CK(cudaHostAlloc((void**)&h, (size_t)tmax * H * 2, cudaHostAllocPortable));
+            e.d_fin = e.dalloc<bf16>((size_t)tmax * H);
+        }
+        e.nxt = n;
+        if (conv_cache_mib_arg < 0) conv_cache_mib_arg = 0;  // --layer-split does not support conversation cache
+    }
+    if (!use_tp2 && !dmtp_path.empty() && !e.load_dmtp(dmtp_path)) {
         std::fprintf(stderr, "[ncx] WARNING: drafter failed to load (%s); continuing without speculative drafting\n", dmtp_path.c_str());
         e.mtp.loaded = false;
         e.mtp.pack.close();
     }
     if (!vision_pack.empty() && vision_enc.is_ondemand_gpu() && (cmd == "serve" || cmd == "image")) {
         size_t fb_v = 0, tb_v = 0;
-        ncx_mem_info(&fb_v, &tb_v);
+        const size_t eff_fb_v = e.budget_free_vram(&fb_v, &tb_v);
         const size_t warm_thresh = vision_enc.estimated_weight_bytes() + (1ull << 30);
-        // Auto Warm-Keep ONLY when 100% of experts already fit in VRAM AND >= ViT + 1 GiB remains free.
-        if (e.tier.full && fb_v >= warm_thresh) {
+        // Auto Warm-Keep ONLY when 100% of experts already fit in VRAM AND >= ViT + 1 GiB remains free inside budget.
+        if (e.tier.full && eff_fb_v >= warm_thresh) {
             std::string verr;
             const double tl = now_s();
             if (vision_enc.ensure_gpu_loaded(verr)) {
                 vision_load_s = now_s() - tl;
                 vision_enc.set_warm_keep(true);
                 e.vision_loaded_gpu = true;
-                std::fprintf(stderr, "[ncx] vision encoder: GPU Warm-Keep (100%% experts resident, %.2f GiB free; VRAM %.2f GiB, %.1fs)\n",
-                             fb_v / 1073741824.0, vision_enc.vram_bytes() / 1073741824.0, vision_load_s);
+                std::fprintf(stderr, "[ncx] vision encoder: GPU Warm-Keep (100%% experts resident, %.2f GiB budget-free / %.2f GiB raw-free; VRAM %.2f GiB, %.1fs)\n",
+                             eff_fb_v / 1073741824.0, fb_v / 1073741824.0, vision_enc.vram_bytes() / 1073741824.0, vision_load_s);
             } else {
                 std::fprintf(stderr, "[ncx] vision encoder: Dynamic Elastic GPU on-demand (Warm-Keep skipped: %s; 0.00 GiB idle VRAM)\n", verr.c_str());
             }
         } else {
-            std::fprintf(stderr, "[ncx] vision encoder: Dynamic Elastic GPU on-demand (0.00 GiB idle VRAM, %.2f GiB free, pool_elastic=%d; CPU fallback cap 70%%)\n",
-                         fb_v / 1073741824.0, e.pool_elastic ? 1 : 0);
+            std::fprintf(stderr, "[ncx] vision encoder: Dynamic Elastic GPU on-demand (0.00 GiB idle VRAM, %.2f GiB budget-free / %.2f GiB raw-free, pool_elastic=%d; CPU fallback cap 70%%)\n",
+                         eff_fb_v / 1073741824.0, fb_v / 1073741824.0, e.pool_elastic ? 1 : 0);
         }
     }
     if (cmd == "serve") {
         // greedy requests are decoded speculatively (draft from the request's predicted output and the history) when expected hit mass in VRAM reaches 40% (below that the CPU experts matter more and are kept); --spec 0|1 overrides.
         // In --peer-pool mode GPU0's local hot pool determines synchronous verify misses, so gate auto spec on local expected-hit coverage (#10765).
-        const double covered = e.tier.full ? 1.0 : (double)(e.tier.nslots - e.tier.nscratch + e.peer_expert_count) / (double)std::max<size_t>(1, e.pack.experts.size());
+        const double covered = e.nxt ? (double)(e.vram_experts() + e.nxt->vram_experts()) / (double)std::max<size_t>(1, e.pack.experts.size())
+                             : e.tp_peer ? (e.tier.full && e.tp_peer->tier.full ? 1.0 : (double)(e.vram_experts() + e.tp_peer->vram_experts()) / (double)std::max<size_t>(1, e.pack.experts.size()))
+                             : e.tier.full ? 1.0 : (double)(e.tier.nslots - e.tier.nscratch + e.peer_expert_count) / (double)std::max<size_t>(1, e.pack.experts.size());
         const size_t local_total = e.pack.experts.size() > (size_t)e.peer_expert_count ? (e.pack.experts.size() - (size_t)e.peer_expert_count) : 1;
         const double local_covered = e.tier.full ? 1.0 : (double)e.tier.nhot / (double)local_total;
         double covered_hit = covered;
@@ -343,10 +595,14 @@ int main(int argc, char** argv) {
         }
         g_serve_spec = spec_arg >= 0 ? spec_arg : (e.peer_pool ? (local_covered_hit >= 0.40 ? 1 : 0) : ((covered_hit >= 0.40 || (!e.cpool && e.acfg.spec_mtp)) ? 1 : 0));
         if (g_serve_spec) gdp_hist_setup(e);
+        if (g_serve_spec && e.nxt) e.nxt_w->run([&] { gdp_hist_setup(*e.nxt); });
+        if (g_serve_spec && e.tp_peer) e.tp_w->run([&] { gdp_hist_setup(*e.tp_peer); });
         if (conv_cache_mib_arg < 0) {
             // P09: auto RAM conversation cache (matching core/conversation_memory.hpp:140-148: 40% of free RAM up to 8 GiB, smaller on UMA, off below 1 GiB).
-            ncx_trim_working_set();
-            const double avail_b = ncx_host_avail_bytes();
+            ncx_trim_working_set(&e.pack);
+            double avail_b = ncx_host_avail_bytes();
+            const double commit_usable_gib = ncx_host_commit_usable_gib(e.vision_loaded_cpu);
+            if (commit_usable_gib >= 0.0) avail_b = std::min(avail_b, commit_usable_gib * 1073741824.0);
             const int64_t avail_mib = (int64_t)(avail_b / 1048576.0);
             const int64_t floor_mib = (e.arch.integrated ? 4096 : 2048) + (e.vision_loaded_cpu ? 2048 : 0);
             const int64_t usable = avail_mib - floor_mib;

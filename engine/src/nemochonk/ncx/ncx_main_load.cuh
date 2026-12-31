@@ -422,8 +422,8 @@
     int pick_victim_heat(const std::vector<char>& protect, uint32_t need);
     void enqueue_async_promos(Layer& l, const std::vector<int>& candidates, std::vector<char>& protect);
     void forward(const int* ids, int T);
-    void run_gdp(Layer& l, int T, bool skip_wo = false);  // skip_wo: stop before the output projection (the caller fuses it with the residual write)
-    void run_dsa(Dsa& d, int p0, int T, bool skip_wo = false);
+    void run_gdp(Layer& l, int T, bool skip_wo = false, bool x_prequant = false, bool* wo_preq_out = nullptr);  // skip_wo: stop before the output projection (the caller fuses it with the residual write)
+    void run_dsa(Dsa& d, int p0, int T, bool skip_wo = false, bool x_prequant = false);
     void logits(int row0, int n);
     void reset();
 };
@@ -749,15 +749,22 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
             if (tensor(p + "attention.w_gdp_in.weight") || tensor(p + "attention.wgate.weight")) {
                 l.mixer = 1;
                 Gdp& g = l.gdp;
+                const int dq_l = gdp_dq(), dk_l = gdp_dk(), dv_l = gdp_dv(), dg_l = gdp_dg();
+                const int dd_l = gdp_dd(), db_l = gdp_db(), gh_l = gdp_heads();
                 if (tensor(p + "attention.w_gdp_in.weight")) {
                     g.split_in = false;
-                    g.w_in = up_q(p + "attention.w_gdp_in.weight", GDP_FUSED, H);
+                    if (tp_on()) {
+                        std::vector<std::pair<int64_t, int64_t>> rgs = {
+                            {(int64_t)tp_rank * dq_l, dq_l},
+                            {(int64_t)DQ + (int64_t)tp_rank * dk_l, dk_l},
+                            {(int64_t)(DQ + DK) + (int64_t)tp_rank * dv_l, dv_l},
+                            {(int64_t)(DQ + DK + DV) + (int64_t)tp_rank * dg_l, dg_l},
+                            {(int64_t)(DQ + DK + DV + DG) + (int64_t)tp_rank * dd_l, dd_l},
+                            {(int64_t)(DQ + DK + DV + DG + DD) + (int64_t)tp_rank * db_l, db_l},
+                        };
+                        g.w_in = up_q_row_slices(p + "attention.w_gdp_in.weight", GDP_FUSED, H, rgs);
+                    } else {
+                        g.w_in = up_q(p + "attention.w_gdp_in.weight", GDP_FUSED, H);
+                    }
                 } else {
                     g.split_in = true;
-                    g.w_in_parts[0] = up_q(p + "attention.wq.weight", DQ, H);
-                    g.w_in_parts[1] = up_q(p + "attention.wk.weight", DK, H);
-                    g.w_in_parts[2] = up_q(p + "attention.wv.weight", DV, H);
-                    g.w_in_parts[3] = up_q(p + "attention.wgate.weight", DG, H);
-                    g.w_in_parts[4] = up_q(p + "attention.wdecay.weight", DD, H);
-                    g.w_in_parts[5] = up_q(p + "attention.wbeta.weight", DB, H);
-                }
