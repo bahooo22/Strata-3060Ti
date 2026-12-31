@@ -1,0 +1,60 @@
+layout-audit.txt - пост-мерж аудит layout по шагу 20 merge-with-evidence
+Дата: 2026-12-31, кандидат sync/upstream-03bfd7fa6 = 1589bb2a20b2a229a2ddb691f98a2e09fdba52f7
+Пороги читаются из плана: maxFileLines=600, minOurRegionLines=100.
+layoutDocs, найденные аудитом: engine/src/kernels/cuda/LAYOUT.md,
+engine/src/nemochonk/LAYOUT.md, engine/src/nemotron/LAYOUT.md.
+
+=== ПРОГОН 1: scope=diff (мерж против ours) ===
+$ python -X utf8 <plugin>/skills/merge-with-evidence/scripts/merge-gate.py layout-audit \
+    --repo . --candidate sync/upstream-03bfd7fa6 \
+    --plan docs/workflow/tasks/UPSTREAM-03BFD7FA6/merge-plan.json --format json
+scope=diff, base=de6e712b9801, codeFiles=4039, scanned=600, truncated=true,
+unmanagedOverLimit=508, regionsSkipped=513
+Счётчики предупреждений: file-over-limit=85, new-file-not-in-layout=5, region-oversized=184
+Самые длинные файлы:
+  engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh            4343
+  engine/src/kernels/cuda/iq/iq_amd.cuh                     3241
+  engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh     3221
+  engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh              2899
+  engine/src/kernels/cuda/mmvq/native_mmvq.cu               2438
+new-file-not-in-layout (5):
+  engine/src/kernels/cuda/iq/moe_wmma_kq_exact_hip.cuh
+  engine/src/nemochonk/ncx/ncx_hip_iq_wmma_gfx12.cuh
+  engine/src/nemochonk/sycl/ncsy/ncsy_engine_gguf.cuh
+  engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh
+  engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh
+
+=== ПРОГОН 2: scope=directories (порт nemochonk целиком) ===
+$ python -X utf8 <plugin>/skills/merge-with-evidence/scripts/merge-gate.py layout-audit \
+    --repo . --candidate HEAD --directories engine/src/nemochonk --format json
+scope=directories, codeFiles=4039, scanned=317, truncated=false,
+unmanagedOverLimit=0, regionsSkipped=0
+Счётчики предупреждений: file-over-limit=59, new-file-not-in-layout=26, region-oversized=60
+Самые длинные файлы:
+  engine/src/nemochonk/ncx/ncx_hip_iq.cuh                   2414
+  engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh              2173
+  engine/src/nemochonk/sycl/ncsy/ncsy_iq_esimd.cpp          1930
+  engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh              1783
+  engine/src/nemochonk/ncx/ncx_sm120.cu                     1518
+new-file-not-in-layout (26) - каталоги nemochonk вне LAYOUT.md:
+  kernels/kquant_kernels_{dot,helpers,launch}.cuh
+  ncx/ncx_cpu_expert_avx2q_rows.inc, ncx/ncx_gdp_halo_plan.hpp,
+  ncx/ncx_hip_dsa_wmma.cuh, ncx/ncx_hip_gdp_wmma.cuh, ncx/ncx_hip_iq_wmma_gfx12.cuh,
+  ncx/ncx_s60_decode.cuh, ncx/ncx_sm120_v3.cu
+  pack/nemochonk_cpu_kernels_{avx,gemm,host}.cuh, pack/nemochonk_engine_{batch,forward,model}.cuh,
+  pack/nemochonk_main_plan.cuh, pack/nemochonk_main_util.cuh, pack/nemochonk_tekken_config.cuh
+  sycl/ncsy/ncsy_engine_{gguf,layers,state}.cuh, sycl/ncsy/ncsy_serve_{dual,multi}.cuh
+  tests/unit_test_kv_ssd.cuh, tests/unit_test_mqa_tc.cuh
+
+=== КАК ЭТО ЧИТАТЬ ===
+- Прогон 1 усечён (scanned=600 из 4039): он меряет поверхность мержа, а не всё дерево,
+  поэтому unmanagedOverLimit=508 - это файлы вне layout-покрытия, где перерасход не порождает
+  предупреждений; число приведено как площадь, подлежащая разметке.
+- Прогон 2 не усечён (317 файлов nemochonk): там все файлы под управлением, поэтому
+  unmanagedOverLimit=0, а 26 new-file-not-in-layout - прямой список того, что нужно внести
+  в engine/src/nemochonk/LAYOUT.md.
+- Приезжая из апстрима площадь немочонка (ncx/ncsy) расколота на части только нашими
+  более ранними волнами: 85 и 59 файлов выше 600 строк - это апстримные тела регионов,
+  а не новые правки. Разметка LAYOUT.md и вынос регионов - шаги 1-4 очереди
+  acceptance.postMergeRefactor, а не блокер гейта: merge-gate check --run-checks
+  на этом же кандидате даёт blockers=[] (gate-run-checks.txt).

@@ -1,0 +1,59 @@
+gate-run-checks.txt - протокол зелёного merge-gate с фактическим прогоном checks
+Дата: 2026-12-31, кандидат sync/upstream-03bfd7fa6 = 1589bb2a20b2a229a2ddb691f98a2e09fdba52f7
+Стенд: RTX 3060 Ti 8 GiB, sm_86, Windows 11 22631, CUDA 13.3.33, MSVC 14.51.36231, node v24.23.0
+
+Команда (обёртка поднимает vcvars64 + CUDA bin/bin/x64 + node из E:/tmp/env_all.bat,
+поскольку merge-gate запускает checks с env=os.environ.copy() без shell):
+    python -X utf8 <store>/2026-12-31_session/merge-03bfd7fa6/gate_env_03bfd.py --run-checks --format both
+Эквивалент ядра:
+    python -X utf8 <plugin>/skills/merge-with-evidence/scripts/merge-gate.py check \
+      --repo . --plan docs/workflow/tasks/UPSTREAM-03BFD7FA6/merge-plan.json --run-checks --format both
+
+ВЕРДИКТ: result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False
+Состояние до и после прогона идентично (gate печатает checkState.before/after):
+    ours      de6e712b98017d9c3d74db673fe1ec31ca0a160c
+    upstream  03bfd7fa6b43cb5cde8f060b01ffb526eda0d7b3
+    candidate 1589bb2a20b2a229a2ddb691f98a2e09fdba52f7
+    HEAD      1589bb2a20b2a229a2ddb691f98a2e09fdba52f7   (HEAD=candidate - требование --run-checks)
+    git status --porcelain: пусто до и после (ни одна проверка не изменила дерево и не ушла с HEAD)
+
+Прогоны checks (argv без shell, cwd внутри репозитория):
+1) cuda-compile  cwd=.  timeout=3600000  rc=0  ok=true
+   python tools/check --only cuda-compile --keep --scratch engine/build/check-merge03bfd
+   хвост: "check: 1 passed, 0 failed, 0 not run (of 1 steps)"
+   Первичная полная съёмка того же пресета на этом scratch - 32m06s (cuda-compile.txt),
+   контрольный прогон на 87836b1a1 - 30m41s; прогон гейта инкрементальный поверх scratch.
+2) nemochonk-unit-test  cwd=engine/build/check-merge03bfd/build-cuda-compile/nemochonk  rc=0  ok=true
+   cmd /c nc_unit_test.exe
+   хвост: "[PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96
+   pread_runs=6 (16x coalesced)" и "ALL UNIT TESTS: PASS"
+   (головная часть вывода: 85 PASS / 0 FAIL / 1 SKIP - см. combo-ncx-hybrid.txt;
+   cmd /c обязателен: CPython на Windows резолвит exe до смены cwd, см. host-ps-encoding.txt раздел 7)
+3) host-tests  cwd=app/host  timeout=900000  rc=0  ok=true
+   node --test <20 файлов из плана>
+   хвост: "tests 170 / suites 0 / pass 167 / fail 0 / cancelled 0 / skipped 3 / duration_ms 44602.6036"
+4) isa-guard  cwd=tools  rc=0  ok=true
+   python -X utf8 test_check_isa_guard.py
+   хвост: "Ran 14 tests in 0.001s" / "OK"
+
+Evidence-категории гейта: все 14 passed, revision у каждой = 1589bb2a2
+(build, tests, correctness, quality, route, fallback, backends, architectureReview,
+benchmarksResources, implementationCombinations, targetCoverage, regression, bisect, rollback).
+Комбинации реализаций: upstream-only passed, ours-only passed, hybrid passed
+(implementationCombinations.combinations).
+Architecture review: completed, verdict=approved, independent=True, reviewer=N=9ba7a8a6
+со ссылкой на architectureReview.txt и architectureReview-addendum.txt.
+
+Предупреждения (7, все с подтверждением и reviewer=N=9ba7a8a6):
+copy-paste, global-state, ifdef-growth (1925 добавленных строк с защитой),
+invariants-changed (fmaf-order, il-pf-lazy-static, probe-single-source, sm86-no-cpasync-host,
+oem-decode-for-5.1), large-diff-files (794 изменённых пути), large-diff-lines, offset-coupling.
+Ни одно не отменяет требований гейта; блокеров после --run-checks не осталось.
+
+ЧТО ЭТО НЕ ДОКАЗЫВАЕТ
+- GPU parity 4096/32768 бит-в-бит, ttft и MMLU/KAT: на стенде нет весов - условие приёмки
+  в acceptance.postMergeRefactor (шаги 5-6 очереди), а не результат этого прогона.
+- SYCL/ncsy, HIP/RDNA, Metal не компилировались (oneAPI на машине отсутствует) - темы доказаны
+  структурно, см. backends.txt.
+- Полный npm-набор app/host (793 файла .test.mjs) не доведён до итога (470 s без результата);
+  направленный набор из 20 файлов выше - то, что реально исполнено и записано в checks.
