@@ -370,6 +370,9 @@ Delta-контракты (минимальная наша вставка пов�
 - JSON Schema: `python scripts/schema_validate.py` → pass (схема 0.1.2, коммит плана `20e4b83c8`)
 - Режим только чтения: `merge-gate.py check --repo <worktree> --plan <plan> --format both` → `gate-readonly-4.txt`, blockers сняты, remaining = не выполненные checks
 - `--run-checks`: `merge-gate.py check ... --run-checks --format both` → `gate-runchecks-1.txt`, PASS/exit 0, 5 проверок rc=0; повтор после волны — в секции приёмки ниже
+- `--run-checks` на приёмочном `4f279d08f` → `gate-final-2.txt`: `result=review`, `exitCode=3`, `blockers=[]`, пять checks ok; причина review — 40 layout-предупреждений (21 `file-over-limit`, 19 `region-oversized`) без ручного вердикта
+- Read-only после вердиктов → `gate-ro-7.txt`: `blockers=[checks-not-run, dirty-tree]` (снимаются коммитом `fcd9a15aa`), `unacknowledged=[]`, `rejected=[]`
+- Финальный `--run-checks` на `fcd9a15aa` → `gate-final-3.txt`: **`result=pass`, `exitCode=0`, `blockers=[]`**, `head=candidate=fcd9a15aa`, пять проверок rc=0
 - Проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
 - Conflict markers по всему candidate: не найдены (гейт сканирует diff3, Unicode-пути, кавычки)
 
@@ -416,6 +419,7 @@ Delta-контракты (минимальная наша вставка пов�
 - `layout-audit --directories engine/src/nemochonk` на `d518f7ece` → rc=0: file-over-limit 67, region-oversized 82, new-file-not-in-layout 0
 - `layout-audit` scope=diff (base=merge-base, прогон гейта) на ours → 2 файла вне реестра, на `d518f7ece` → **0** в срезе `file_limit=600`; file-over-limit 115, region-oversized 234, unmanagedOverLimit 349
 - Происхождение дельты: upstream v0.2.48 (277 коммитов) — волна обязательна
+- Ручной вердикт по оставшимся структурным предупреждениям — `evidence/layout-warnings-0ad1.txt`: 40 кодов, по каждому длина в candidate, длина того же пути в merge-base и в upstream, дельта `+/-` и границы региона с kind; 21 `file-over-limit` → `outcome=mitigated`, 19 `region-oversized` → `outcome=accepted`. Пороги (`maxFileLines=600`, `minOurRegionLines=100`) не ослаблены, `thresholdRequests` пуст. Разделение природы: у `ncx_dsa_prefill.cuh`, `ncx_gdp_prefill.cuh`, `ncx_hip_iq.cuh`, `ncx_serve.inc` длина в upstream равна длине в candidate (3153, 2142, 3091, 1934 против 2173, 1783, 2414, 1439 в merge-base) — превышение приносит апстримный носитель; у 15 файлов `kernels/cuda` и двух `ncx_main_engine_decl.cuh`/`ncx_main_kv_pool.cuh` пути нет ни в merge-base, ни в upstream — это наши части, появившиеся при расколе entry
 
 | Регион | Файл-часть | Объём | Тип |
 |---|---|---|---|
@@ -439,7 +443,7 @@ Delta-контракты (минимальная наша вставка пов�
 ## Итог
 
 - Решение: принять v0.2.48 в `sync/upstream-0ad1f3d24`, `main` переводить `--ff-only`
-- Финальный gate: `--run-checks` → PASS (см. секцию приёмки ниже после коммита)
+- Финальный gate: `--run-checks` на `fcd9a15aa` → `result=pass`, `exitCode=0`, `blockers=[]`, пять checks rc=0 (`gate-final-3.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
 - Не проверено: GPU-паритет ответов на модели, HIP/ROCm-сборка, 2-GPU TP, sm_120/sm_75 цели
 
