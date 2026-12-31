@@ -57,3 +57,28 @@ oem-decode-for-5.1), large-diff-files (794 изменённых пути), large
   структурно, см. backends.txt.
 - Полный npm-набор app/host (793 файла .test.mjs) не доведён до итога (470 s без результата);
   направленный набор из 20 файлов выше - то, что реально исполнено и записано в checks.
+
+ПЕРЕСЪЁМКИ ПОСЛЕ ПЕРВОГО ПРОТОКОЛА (тот же вызов, другой HEAD и другой acceptance)
+
+88d10d635, acceptance.status=accepted - лог E:\tmp\gate-run-checks2.log
+    result=review, exitCode=3, blockers=[], notRun=[], dirtyTree=False
+    refs: ours de6e712b9 / upstream 03bfd7fa6 / candidate sync/upstream-03bfd7fa6 = 88d10d635 ; HEAD до и после = 88d10d635/88d10d635
+    предупреждений всего 48, неподтверждённых 41: file-over-limit=22, post-merge-wave-queued=1, region-oversized=18
+    check cuda-compile: ok=True rc=0; вывод: cuda-compile passed | step          status  passed  failed  skipped   time | cuda-compile  passed       1       0        0  0m04s | check: 1 passed, 0 failed, 0 not run (of 1 steps)
+    check nemochonk-unit-test: ok=True rc=0; вывод: [PASS/CHECK] Serve image path percent-decoding: OK | [PASS/CHECK] Serve GEN hold=N:ID parse and draft cap: OK | [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK | ALL UNIT TESTS: PASS
+    check host-tests: ok=True rc=0; вывод: ℹ pass 167 | ℹ fail 0 | ℹ skipped 3 | ℹ duration_ms 44564.4132
+    check isa-guard: ok=True rc=0; вывод: Ran 14 tests in 0.001s | OK
+
+f7116d6b4, acceptance.status=pending - лог E:\tmp\gate-run-final.log
+    result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False
+    refs: ours de6e712b9 / upstream 03bfd7fa6 / candidate sync/upstream-03bfd7fa6 = f7116d6b4 ; HEAD до и после = f7116d6b4/f7116d6b4
+    предупреждений всего 7, неподтверждённых 0
+    check cuda-compile: ok=True rc=0; вывод: cuda-compile passed | step          status  passed  failed  skipped   time | cuda-compile  passed       1       0        0  0m04s | check: 1 passed, 0 failed, 0 not run (of 1 steps)
+    check nemochonk-unit-test: ok=True rc=0; вывод: [PASS/CHECK] Serve image path percent-decoding: OK | [PASS/CHECK] Serve GEN hold=N:ID parse and draft cap: OK | [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK | ALL UNIT TESTS: PASS
+    check host-tests: ok=True rc=0; вывод: ℹ pass 167 | ℹ fail 0 | ℹ skipped 3 | ℹ duration_ms 47396.8083
+    check isa-guard: ok=True rc=0; вывод: Ran 14 tests in 0.001s | OK
+
+Вывод из пересъёмок: зелёный результат держится на measure со status=pending. Перевод acceptance
+в accepted включает в гейте layout-блок дельты (gate.py:60-62) и даёт result=review при тех же
+исполненных checks; layout-коды не acknowledge-абельны по схеме 0.1.2 (паттерн кода без пути),
+поэтому accepted ставится только на коммите пост-мерж волны - классы и меры в layout-ack-classes.txt.
