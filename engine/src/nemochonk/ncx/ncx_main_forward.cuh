@@ -1,6 +1,14 @@
 // ncx: ncx_main_forward.cuh - part 09 of the ncx_main split. Engine::forward, logits, top64, parse_ids, cmd_info, cmd_s5check
     static const bool mqa_wr = !std::getenv("NCX_MQA_WR") || std::atoi(std::getenv("NCX_MQA_WR")) != 0;
-    if (record_hist && T > 8) {
+    if (batch_decode) {
+        for (int r = 0; r < T; ++r) {
+            const DsaCache& rc = d.cache(row_slot[r]);
+            nc_mqa_attention(d_dsa_q + (size_t)r * ATT_HEADS * ATT_HD, rc.kc, rc.vc,
+                             sparse ? sparse + (size_t)r * DSA_TOPK : nullptr, DSA_TOPK,
+                             d_dsa_o + (size_t)r * ATT_HEADS * ATT_HD, d_split_o, d_split_ml, row_pos[r], 1,
+                             ATT_HEADS, ATT_HD, st, nullptr, kv_type, nc_device_sm_version(0) >= 80);
+        }
+    } else if (record_hist && T > 8) {
         // E9: wide verify windows tile MQA in <= 8-token chunks so split-K reduction stays 0-ULP identical to T = 1.
         const bool use_tc_mqa = nc_device_sm_version(0) >= 80;
         for (int t0 = 0; t0 < T; t0 += 8) {
@@ -11,21 +19,21 @@
                 std::exit(2);
             }
             nc_mqa_attention(d_dsa_q + (size_t)t0 * ATT_HEADS * ATT_HD,
-                             d.kc, d.vc,
+                             dcache.kc, dcache.vc,
                              sparse ? sparse + (size_t)t0 * DSA_TOPK : nullptr,
                              DSA_TOPK,
                              d_dsa_o + (size_t)t0 * ATT_HEADS * ATT_HD,
                              d_split_o, d_split_ml, p0 + t0, tb, ATT_HEADS, ATT_HD, st, nullptr,
                              kv_type, use_tc_mqa);
         }
-    } else if (!(mqa_wr && kv_type == NcKvType::BF16 && T > 8 && ncx::launch_mqa_prefill_whole_row(d_dsa_q, (const bf16*)d.kc, (const bf16*)d.vc, sparse, DSA_TOPK, d_dsa_o, p0, T, ATT_HEADS, nc_device_sm_version(0), st))) {
+    } else if (!(mqa_wr && kv_type == NcKvType::BF16 && T > 8 && ncx::launch_mqa_prefill_whole_row(d_dsa_q, (const bf16*)dcache.kc, (const bf16*)dcache.vc, sparse, DSA_TOPK, d_dsa_o, p0, T, ATT_HEADS, nc_device_sm_version(0), st))) {
         const size_t need_split_slots = (T <= 8) ? (size_t)T * 32 : ((T <= 16 && p0 + T >= 512) ? (size_t)T * 4 : (size_t)T);
         if (!d_split_o || !d_split_ml || need_split_slots > split_slots_cap) {
             std::fprintf(stderr, "[ncx] FATAL: MQA fallback split scratch insufficient (T=%d, p0=%d, pp_on=%d, need=%zu, cap=%zu, ptrs=%p/%p)\n",
                          T, p0, pp_on ? 1 : 0, need_split_slots, split_slots_cap, (void*)d_split_o, (void*)d_split_ml);
             std::exit(2);
         }
-        nc_mqa_attention(d_dsa_q, d.kc, d.vc, sparse, DSA_TOPK, d_dsa_o, d_split_o, d_split_ml, p0, T, ATT_HEADS, ATT_HD, st, nullptr,
+        nc_mqa_attention(d_dsa_q, dcache.kc, dcache.vc, sparse, DSA_TOPK, d_dsa_o, d_split_o, d_split_ml, p0, T, ATT_HEADS, ATT_HD, st, nullptr,
                          kv_type, nc_device_sm_version(0) >= 80);
     }
     pmark("dsa_mqa");

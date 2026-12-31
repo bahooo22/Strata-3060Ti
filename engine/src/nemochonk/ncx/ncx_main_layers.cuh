@@ -734,22 +734,34 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo, bool x_prequant, bool* wo_pr
 
 void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo, bool x_prequant) {
     qlin(d.wq, d_normed, T, d_dsa_q, x_prequant);
+    DsaCache& dcache = d.cache(prefill_slot);
+    const auto drow = [&](int r) -> DsaCache& { return d.cache(batch_decode ? row_slot[r] : prefill_slot); };
+    const auto dpos = [&](int t0) { return batch_decode ? row_pos[t0] : dpos(t0); };
     bf16_linear(d_normed, d.wk, d_dsa_k, T, ATT_HD, H);
     bf16_linear(d_normed, d.wv, d_dsa_v, T, ATT_HD, H);
     bf16_linear(d_normed, d.idx_wk, d_idx_k, T, IDX_HD, H);
-    nc_kv_cache_append(d_dsa_k, d_dsa_v, d.kc, d.vc, p0, T, ATT_HD, st, kv_type);
+    for (int r = 0; r < (batch_decode ? T : 1); ++r) {
+        const DsaCache& rc = drow(r);
+        nc_kv_cache_append(d_dsa_k + (size_t)r * ATT_HD, d_dsa_v + (size_t)r * ATT_HD, rc.kc, rc.vc,
+                           dpos(r), batch_decode ? 1 : T, ATT_HD, st, kv_type);
+    }
     nc_layernorm_bf16(d_idx_k, d.kn_w, d.kn_b, d_idx_kn, T, IDX_HD, DSA_EPS, st);
-    nc_idx_k_cache_append(d_idx_kn, d.ikc, p0, T, IDX_HD, st);
+    for (int r = 0; r < (batch_decode ? T : 1); ++r) {
+        nc_idx_k_cache_append(d_idx_kn + (size_t)r * IDX_HD, drow(r).ikc, dpos(r), batch_decode ? 1 : T, IDX_HD, st);
+    }
     const int32_t* sparse = nullptr;
-    if (p0 + T > DSA_TOPK) {
+    const bool dsa_sparse = batch_decode
+        ? std::any_of(row_pos, row_pos + T, [](int p) { return p >= DSA_TOPK; })
+        : (p0 + T > DSA_TOPK);
+    if (dsa_sparse) {
         bf16_linear(d_normed, d.idx_wp, d_idx_w, T, IDX_HEADS, H);
         nc_layernorm_bf16(d_normed, d.qn_w, d.qn_b, d_idx_qin, T, H, DSA_EPS, st);
         bf16_linear(d_idx_qin, d.idx_wq_b, d_idx_q, T, IDX_HEADS * IDX_HD, H);
         static const bool topk_fast = !std::getenv("NCX_TOPK_FAST") || std::atoi(std::getenv("NCX_TOPK_FAST")) != 0;
-        const bool det_topk = topk_fast || (p0 + T <= 8192);
+        const bool det_topk = topk_fast || ((batch_decode ? row_pos[T - 1] + 1 : p0 + T) <= 8192);
         const int base_tile = idx_tile();
-        int dyn_tile = base_tile;
-        if (idx_scores_elems > 0 && p0 + T > 0) {
+        int dyn_tile = batch_decode ? 1 : base_tile;
+        if (!batch_decode && idx_scores_elems > 0 && p0 + T > 0) {
             const size_t fit = idx_scores_elems / (size_t)(p0 + T);
             dyn_tile = std::max(base_tile, (int)std::min<size_t>((size_t)T, fit));
             if (dyn_tile > base_tile && dyn_tile >= 32) dyn_tile = std::max(base_tile, dyn_tile & ~31);
@@ -762,22 +774,22 @@ void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo, bool x_prequant) {
             const int tc = std::min(dyn_tile, T - t0);
             const bool did_fast_idx = det_topk && idx_fast &&
                 ncx::launch_dsa_indexer_scores_fast(d_idx_q + (size_t)t0 * IDX_HEADS * IDX_HD, d_idx_w + (size_t)t0 * IDX_HEADS,
-                                                    d.ikc, d_idx_scores, p0 + t0, tc, IDX_HEADS, IDX_HD, smv, st);
+                                                    drow(t0).ikc, d_idx_scores, dpos(t0), tc, IDX_HEADS, IDX_HD, smv, st);
             if (!did_fast_idx) {
-                nc_dsa_indexer_topk(d_idx_q + (size_t)t0 * IDX_HEADS * IDX_HD, d_idx_w + (size_t)t0 * IDX_HEADS, d.ikc, d_idx_scores,
-                                    d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, IDX_HEADS, IDX_HD, DSA_TOPK, st, d_idx_topk_scratch,
+                nc_dsa_indexer_topk(d_idx_q + (size_t)t0 * IDX_HEADS * IDX_HD, d_idx_w + (size_t)t0 * IDX_HEADS, drow(t0).ikc, d_idx_scores,
+                                    d_idx_topk + (size_t)t0 * DSA_TOPK, dpos(t0), tc, IDX_HEADS, IDX_HD, DSA_TOPK, st, d_idx_topk_scratch,
                                     smv >= 80, det_topk);
             }
             if (det_topk) {
-                if (topk_fast && (T <= 8 || record_hist) && ncx::launch_topk_par(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK,
+                if (topk_fast && (T <= 8 || record_hist) && ncx::launch_topk_par(d_idx_scores, dpos(t0) + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, dpos(t0), tc, DSA_TOPK,
                                                                                                  d_idx_topk_scratch, idx_topk_scratch_words, st)) {}
                 else if (topk_fast) {
                     static const bool topk_mb = std::getenv("NCX_TOPK_MB") && std::atoi(std::getenv("NCX_TOPK_MB")) != 0;
-                    const bool mb_ok = topk_mb && tc <= 4 && (p0 + t0) >= DSA_TOPK &&
-                        ncx::launch_topk_det_fast_mb(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
-                    if (!mb_ok) ncx::launch_topk_det_fast(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                    const bool mb_ok = topk_mb && tc <= 4 && (dpos(t0)) >= DSA_TOPK &&
+                        ncx::launch_topk_det_fast_mb(d_idx_scores, dpos(t0) + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, dpos(t0), tc, DSA_TOPK, st);
+                    if (!mb_ok) ncx::launch_topk_det_fast(d_idx_scores, dpos(t0) + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, dpos(t0), tc, DSA_TOPK, st);
                 } else {
-                    ncx::launch_topk_det(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                    ncx::launch_topk_det(d_idx_scores, dpos(t0) + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, dpos(t0), tc, DSA_TOPK, st);
                 }
                 pmark("dsa_topk");
             }

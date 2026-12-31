@@ -1,0 +1,42 @@
+# combo-dsa-batch.txt - подтверждение пришивки апстримского batch-dispatch в run_dsa (снято 2026-12-31)
+# Причина прогона: ревью нашло, что апстримские hunks run_dsa (batch_decode, row_slot[], row_pos[],
+#   prefill_slot, Dsa::cache(slot)) были отброшены молча, и с ncx_batch_test (--parallel) DSA-слои
+#   читали/писали чужие KV-слоты. Патч: хелперы dcache/drow/dpos в ncx_main_layers.cuh (+26/-14) и
+#   batch-цикл nc_mqa_attention в ncx_main_forward.cuh (+12/-4); сборка F:/tmp/build-0ad1-1231 rc=0.
+# Стенд: 1x RTX 3060 Ti 8 GiB, sm_86, CUDA cuda-13.3, PATH содержит bin;bin/x64;lib/x64
+
+$ nemochonk\nc_unit_test.exe    rc=0   lines=89   wall_s=[11.32, 11.43, 11.37]   repeats=3
+    [PASS] GDP compact rows vs independent slots (output, convolution and recurrent state)
+    [PASS/CHECK] DSA Lightning Indexer top-2048 over 2500 tokens: bad=0
+    [PASS/CHECK] Stable DSA ties and live cutoffs exact=1
+    [PASS/CHECK] Parallel MoE router (score bias): id_mismatch=0 max_w_diff=5.96e-08
+    [PASS/CHECK] Parallel MoE router (logit bias): id_mismatch=0 max_w_diff=5.96e-08
+    [PASS/CHECK] K-Quant Q4_K CUDA(M=1/4/6/16) min_cos=0.9999876 | MoE batched=1.0000000 smem_grp5=1.0000000
+    [PASS/CHECK] K-Quant Q6_K CUDA(M=1/4/6/16) min_cos=0.9999892 | MoE batched=0.9999927 smem_grp5=0.9999991
+    [PASS/CHECK] K-Quant Q5_K CUDA(M=1/4/6/16) min_cos=0.9999827 | MoE batched=1.0000000 smem_grp5=1.0000000
+    [PASS/CHECK] K-Quant Q3_K CUDA(M=1/4/6/16) min_cos=0.9999900 | MoE batched=1.0000000 smem_grp5=1.0000000
+    [PASS/CHECK] K-Quant Q8_0 CUDA(M=1/4/6/16) min_cos=0.9999911 | MoE batched=1.0000000 smem_grp5=0.9999997
+    [PASS/CHECK] K-Quant Q4_0 CUDA(M=1/4/6/16) min_cos=0.9999907 | MoE batched=0.9999982 smem_grp5=0.9999992
+    [PASS/CHECK] K-Quant Q4_1 CUDA(M=1/4/6/16) min_cos=0.9999831 | MoE batched=1.0000000 smem_grp5=1.0000000
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+$ ncx_batch_test.exe    rc=0   lines=463   wall_s=[0.01, 0.01, 0.01]   repeats=3
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+$ kv_fp8_test.exe    rc=0   lines=1   wall_s=[0.01]   repeats=1
+    строки с FAIL/error: 1; первые: kv_fp8_test: PASS (worst relative error 0.05882)
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+$ ncx_ram_policy_test.exe    rc=0   lines=17   wall_s=[0.0]   repeats=1
+    строки с FAIL/error: 2; первые: PASS: WDDM stop error recognizes OOM (2), ALREADY_MAPPED (208), AlreadyRegistered (712) ;; PASS: cudaSuccess is not a WDDM stop error
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+$ ncx_cpu_grouping_test.exe    rc=0   lines=12   wall_s=[0.07]   repeats=1
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+$ side_hold_cap_test.exe    rc=0   lines=1   wall_s=[0.01]   repeats=1
+    вердикт: PASS; строк FAIL/CHECK-неудач в выводе: 0
+
+размер strata.exe: кандидат 119279104 Б, ours (bin/, 4a7547946) 113329152 Б, дельта +5949952 Б
+ctest-целей собрано в кандидате: 6 (tests.txt полный список)
+не проверено: ответы на реальном GGUF - весов на стенде нет (targetCoverage.txt, backends.txt)

@@ -1,6 +1,6 @@
 unmerged after resolution: 0
 paths closed in merge commit 582b0aa36: 727 code entries (A=279 M=448) plus 24 evidence artifacts = 751
-line delta of the merge commit: +139281 / -28522 for code, +622 / -0 for evidence; tailoring commit adds 49 files (+4007 / -499) closed separately
+line delta of the merge commit: +139281 / -28522 for code, +622 / -0 for evidence; tailoring commit 0a062a65c adds 51 files (+4064 / -501) closed separately; merge commit 582b0aa36 = 751 files (+139903 / -28522)
 
 The seven conflicted paths and the script that resolved each one (all scripts live in
 _work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24):
@@ -9,7 +9,7 @@ _work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24):
   engine/src/nemochonk/ncx/ncx_kernels.cu                                  apply_nemo_hunks.py        19 hunks applied through the split mapper, unmapped=0
   engine/src/nemochonk/ncx/ncx_vision.cu                                   apply_nemo_hunks.py        3 hunks, unmapped=0
   engine/src/nemochonk/sycl/ncsy/**  (47 hunks)                            apply_ncx_manual.py / merge_ncx_regions.py SYCL carriers merged into the split parts
-  engine/src/nemochonk/ncx/ncx_main.cu  (187 hunks, 19 hand-carried)       apply_ncx_tail.py          h53 hybrid TP weight slicing; h76 upstream #12479 pinned budget; run_gdp = upstream body; run_dsa = delta x_prequant only; h116/h128 unique_ptr spelling
+  engine/src/nemochonk/ncx/ncx_main.cu  (187 hunks, 19 hand-carried)       apply_ncx_tail.py          h53 hybrid TP weight slicing; h76 upstream #12479 pinned budget; run_gdp = upstream body; run_dsa = hybrid: наш host-pinned каркас + пришитый апстримский batch-dispatch (dcache/drow/dpos, per-row cache(row_slot[r]), batch-цикл nc_mqa_attention); h116/h128 unique_ptr spelling
   engine/CMakeLists.txt                                                    resolve_build_system.py    hybrid: upstream header/version 0.1.100 + our targets (ncx_batch_test, warmup_thread_test, side_hold_cap_test, kv_fp8_test, ncx_cpu_grouping_test, ncx_ram_policy_test)
   engine/src/core/verify.cpp                                               resolve_build_system.py    hybrid: our q4s_swapab block + upstream grouped(tp2_on() ? hit_out : parts_out)
   engine/src/program/generate.cpp                                          resolve_generate.py        hybrid: 8 spans - upstream Q4_LITE fencing + VMM/slot validation, our tier trace and STRATA_Q4_TIER_SAVE block re-anchored

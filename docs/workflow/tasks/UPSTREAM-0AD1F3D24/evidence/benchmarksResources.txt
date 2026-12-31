@@ -1,0 +1,21 @@
+# benchmarksResources.txt - ресурсы кандидата sync/upstream-0AD1F3D24 против ours 4a7547946 (2026-12-31)
+# Мера: os.path.getsize для strata.exe; wall-time прогонов через subprocess с PATH, содержащим
+#   F:/CUDA/cuda-13.3/bin;bin/x64;lib/x64; три повтора на nc_unit_test и ncx_batch_test.
+# Ограничение: весов моделей на стенде нет, поэтому токены/секунды генерации не измеряются;
+#   числовой контракт ограничен размером бинарника и wall-time тестовых целей.
+
+strata.exe: кандидат 119279104 Б, ours 113329152 Б, дельта +5949952 Б (допуск absolute 8000000 Б)
+
+цель | rc | строк вывода | wall повторов, с
+  nc_unit_test             rc=0 lines=  89 walls=[11.32, 11.43, 11.37]
+  ncx_batch_test           rc=0 lines= 463 walls=[0.01, 0.01, 0.01]
+  kv_fp8_test              rc=0 lines=   1 walls=[0.01]
+  ncx_ram_policy_test      rc=0 lines=  17 walls=[0.0]
+  ncx_cpu_grouping_test    rc=0 lines=  12 walls=[0.07]
+  side_hold_cap_test       rc=0 lines=   1 walls=[0.01]
+
+median nc_unit_test = 11.37 c (3 повтора), median ncx_batch_test = 0.01 c; допуск relative 0.35 на каждую
+GPU-память не измерялась отдельным счётчиком: пик residency держит NCX_RAM_KEEP_GIB=6 и test E12
+cold-KV spill (ram=1024 ssd=7168, bad=0) - см. tests.txt; тест падает при переполнении, поэтому
+регрессия политики видна как ненулевой rc, а не как метрика.
+полный след прогонов: combo-dsa-batch.txt

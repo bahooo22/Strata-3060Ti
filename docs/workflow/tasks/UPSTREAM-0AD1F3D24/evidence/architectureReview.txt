@@ -30,3 +30,23 @@ Q6. Что осталось непроверенным и почему?
   - defer по settings-register: машинный identity-мерж доказуем, defer заблокировал бы приёмку без причины.
 
 вердикт: approved-with-remainder (три непроверенные поверхности выше), дата 2026-12-31.
+
+## Раунд ревью 2026-12-31 (отдельный субагент-ревьюер, не автор кандидата)
+находка БЛОКЕР: evidence/conflict-resolution.txt:12 и строка матрицы ncx-run-dsa-x-prequant-delta против
+ncx_main_layers.cuh:735-789 и ncx_main_forward.cuh:2-34 - апстримские batch_decode/HIP-fusion hunks
+run_dsa были отброшены молча; с ncx_batch.inc (--parallel) DSA-слои читали и писали чужие KV-слоты.
+
+устранение: патч хелперов dcache/drow/dpos (+26/-14 в ncx_main_layers.cuh) - per-row nc_kv_cache_append
+и nc_idx_k_cache_append со stride ATT_HD/IDX_HD, dsa_sparse через any_of(row_pos), det_topk по
+row_pos[T-1]+1, dyn_tile=1 при batch_decode; batch-цикл nc_mqa_attention по рядам (+12/-4 в
+ncx_main_forward.cuh) вместо однослотового d.kc/d.vc.
+
+подтверждение: сборка F:/tmp/build-0ad1-1231 rc=0; nc_unit_test rc=0 (89 строк, 3 повтора 11.32/11.37/11.43 c),
+ncx_batch_test rc=0 (463 строки), kv_fp8_test rc=0, ncx_ram_policy_test rc=0 (17), ncx_cpu_grouping_test
+rc=0 (12), side_hold_cap_test rc=0 - combo-dsa-batch.txt. Non-batch путь не регрессировал:
+det_topk и record_hist считаются при batch_decode=false по прежним веткам.
+
+вердикт раунда: блокёр снят, остальные темы остались approved-with-remainder; три непроверенные поверхности
+остаются принятым остатком (GPU-паритет на реальных весах, HIP/SYCL, MXFP4 peer-direct).
+reviewer: review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31
+signature: merge-report://UPSTREAM-0AD1F3D24/architecture-review#2026-12-31

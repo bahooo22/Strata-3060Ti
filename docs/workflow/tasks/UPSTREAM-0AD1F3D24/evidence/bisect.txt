@@ -1,0 +1,46 @@
+# bisect.txt - кто из апстримных коммитов внёс ключевые символы мержа v0.2.48 (снято 2026-12-31)
+# Мера:
+#   git -C engine rev-list --count 03bfd7fa6..0ad1f3d24
+#   git -C engine log --format='%h %ad %s' --date=short -S<токен> 03bfd7fa6..0ad1f3d24 -- <носитель>
+
+диапазон merge-base..upstream: 277 коммитов (03bfd7fa6 = v0.2.47 -> 0ad1f3d24 = v0.2.48)
+
+-S 'batch_decode' в engine/src/nemochonk/ncx/ncx_main.cu:
+    f921f1d6b 2026-12-30 nemochonk(ncx): add opt-in continuous text batching (--parallel 1..4) on one CUDA GPU (#11742)
+
+-S 'row_slot' в engine/src/nemochonk/ncx:
+    f921f1d6b 2026-12-30 nemochonk(ncx): add opt-in continuous text batching (--parallel 1..4) on one CUDA GPU (#11742)
+
+-S 'prefill_slot' в engine/src/nemochonk/ncx:
+    f921f1d6b 2026-12-30 nemochonk(ncx): add opt-in continuous text batching (--parallel 1..4) on one CUDA GPU (#11742)
+
+-S 'cache(int slot)' в engine/src/nemochonk/ncx:
+    f921f1d6b 2026-12-30 nemochonk(ncx): add opt-in continuous text batching (--parallel 1..4) on one CUDA GPU (#11742)
+
+-S 'kv_fp8_test' в engine/CMakeLists.txt:
+    7ab346e1c 2026-12-30 [Other] Run the E4M3 KV conversion test in CTest (#10115)
+
+-S 'object_source' в tools/check_isa_guard.py:
+    нет коммитов в диапазоне: символ приехал раньше merge-base или добавлен нами
+
+-S 'NCX_MAX_SLOTS' в engine/src/nemochonk/ncx:
+    f921f1d6b 2026-12-30 nemochonk(ncx): add opt-in continuous text batching (--parallel 1..4) on one CUDA GPU (#11742)
+
+-S 'warmup_thread_test' в engine/CMakeLists.txt:
+    c5e7f2dc4 2026-12-30 Join the GEMM warm-up thread before main returns (#12192)
+
+-S 'side_hold_cap_test' в engine/CMakeLists.txt:
+    63f65fe75 2026-12-30 conversation cache(q4_lite): dynamic side-request in-place hold cap (>4096 tokens) and --conversation-cache-side-prefix
+
+-S 'ncx_cpu_grouping_test' в engine/CMakeLists.txt:
+    1774701c6 2026-12-30 [Engine] nemochonk: check W2 address, codecs, and rotation before grouping CPU expert jobs (#12461)
+
+-S 'prompt_attn_i8v3_q4_kernel' в engine/src/kernels/cuda/qsa_prompt_attn.cu:
+    нет коммитов в диапазоне: символ приехал раньше merge-base или добавлен нами
+
+-S 'decodeOem' в app/host/server/agent/custom-command-run.mjs:
+    нет коммитов в диапазоне: символ приехал раньше merge-base или добавлен нами
+
+вывод: multi-slot DSA (batch_decode, row_slot, prefill_slot, NCX_MAX_SLOTS) - новые апстримные
+фичи v0.2.48, которых в ours нет ни в каком виде; наши тестовые цели и object_source/decodeOem
+приехали отдельными коммитами и потому получают собственные строки матрицы и commitRef.

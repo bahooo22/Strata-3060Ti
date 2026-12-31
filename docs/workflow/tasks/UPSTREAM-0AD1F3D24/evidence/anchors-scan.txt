@@ -55,3 +55,16 @@ our-docs-surface                   STRATA  ours=118/1  up=76/4  cand=76/4
 ncx-head-lora-include              head_lora  ours=-/0  up=16/12  cand=29/5
 ncx-tp2-weight-slicing             tp2_active  ours=-/0  up=-/0  cand=-/0
 cuda-s26-tsum-carriers             s26_tsum  ours=-/0  up=13/25  cand=-/0
+
+# Поправка 2026-12-31 (после независимого ревью) - пересъёмка тех же мер
+#   git grep -In -F -e SYMBOL REF -- PATHSPEC; формат строки: номер-первого-вхождения/число-вхождений
+
+iq_record_null_expert        engine/src/kernels/cuda/iq           ours=engine/src/kernels/cuda/iq/iq_amd.cuh/42  up=-/0  cand=engine/src/kernels/cuda/iq/iq_amd.cuh/42
+eff_ikc_is_host              engine/src/nemochonk/ncx             ours=-/0  up=engine/src/nemochonk/ncx/ncx_main.cu/4  cand=-/0
+k_kv_hot_plan                engine/src/nemochonk/ncx             ours=engine/src/nemochonk/ncx/ncx_kernels.cu/3  up=engine/src/nemochonk/ncx/ncx_kernels.cu/3  cand=engine/src/nemochonk/ncx/ncx_kernels.cu/3
+nc_mqa_attention             engine/src/nemochonk/ncx             ours=engine/src/nemochonk/ncx/ncx_main_forward.cuh/2  up=engine/src/nemochonk/ncx/ncx_main.cu/3  cand=engine/src/nemochonk/ncx/ncx_main_forward.cuh/2
+
+ncx-kernels-m16-kv-hot: k_kv_hot_plan в кандидате мёртв (обёртка на 481 строке ncx_kernels.cu не
+вызывается) - носитель перенесён в ncx_kernels.cuh; проверка живости - сборка с /W4 и grep вызовов.
+ncx-main-run-dsa: eff_ikc_is_host в ours и в кандидате отсутствует (это апстримское имя), наш каркас
+узнаётся по NCX_TOPK_MB и run_dsa; якорь матрицы поэтому ведётся путём части, а не символом.

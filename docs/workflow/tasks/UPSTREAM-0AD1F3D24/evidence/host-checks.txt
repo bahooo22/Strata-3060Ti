@@ -1,0 +1,26 @@
+# host-checks.txt - host/terminal/tools-поверхность кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры: python -m unittest tools.test_check_isa_guard (14 тестов) + PE-прогон с rc=77 (нет /MAP); node --check; python -m py_compile; json.load реестра
+# Стенд: node --version ниже, Python 3.12, рабочее дерево кандидата (HEAD=0a062a65c)
+
+$ python -m unittest tools.test_check_isa_guard   rc=0   ISA-гейт: unittest по our-кодекам и object_source
+   | OK
+$ python tools/check_isa_guard.py F:/tmp/build-0ad1-1231/strata.exe   rc=77   PE-прогон по собранному strata.exe (rc=77 = пропуск: линковка без /MAP)
+   | check_isa_guard: a PE binary needs --map (link with /MAP)
+$ C:/Users/eXample/AppData/Local/Programs/nodejs/node.exe --version   rc=0   версия node на стенде
+   | v24.23.0
+$ C:/Users/eXample/AppData/Local/Programs/nodejs/node.exe --check app/host/server/native-control.mjs   rc=0   синтаксис native-control (withKv-блок)
+   | нет вывода
+$ C:/Users/eXample/AppData/Local/Programs/nodejs/node.exe --check app/host/server/agent/custom-command-run.mjs   rc=0   синтаксис custom-command-run (decodeOem)
+   | нет вывода
+$ python -m py_compile terminal/serve/images.py   rc=0   компиляция terminal/serve/images.py
+   | нет вывода
+$ python -m py_compile terminal/serve/server.py   rc=0   компиляция terminal/serve/server.py
+   | нет вывода
+$ python -m py_compile terminal/strata_control/models.py   rc=0   компиляция terminal/strata_control/models.py
+   | нет вывода
+$ python -m py_compile terminal/setup.py   rc=0   компиляция terminal/setup.py
+   | нет вывода
+$ python -m py_compile tools/settings_register.py   rc=0   компиляция tools/settings_register.py
+   | нет вывода
+$ python -c json.load(terminal/data/settings-register.json)   rc=0   реестр настроек
+   | records=2932 keys=version,scanned,launch,statuses,settings
