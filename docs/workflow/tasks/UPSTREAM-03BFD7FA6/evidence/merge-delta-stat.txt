@@ -1,7 +1,7 @@
 # merge delta vs our main (HEAD до merge-коммита), CR-insensitive
-  полная дельта: 793 files changed, 127612 insertions(+), 6269 deletions(-)
+  полная дельта: 794 files changed, 127703 insertions(+), 6269 deletions(-)
   код без каталога задачи: 749 files changed, 119340 insertions(+), 6269 deletions(-)
-  каталог задачи (evidence + merge-plan): 44 files changed, 8272 insertions(+), 0 deletions(-)
+  каталог задачи (evidence + merge-plan): 45 files changed, 8363 insertions(+), 0 deletions(-)
   снято: git diff --cached --numstat de6e712b9 -- (2026-12-31, пересъёмка перед merge-коммитом,
          после добавления benchmarksResources.txt, host-ps-encoding.txt, темы host-ps-encoding-oem
          и финальной сборки merge-plan.json; скрипт пересъёмки - redelta_03bfd.py)
@@ -9,7 +9,7 @@
 # by area (пути / +строк / -строк)
    156 путей  +  64371  -    54  engine/include
    228 путей  +  30797  -  2363  engine/src
-    44 путей  +   8272  -     0  docs/workflow
+    45 путей  +   8363  -     0  docs/workflow
    115 путей  +   6741  -  1362  app/host
     44 путей  +   4534  -   329  terminal/serve
     32 путей  +   2198  -   179  terminal/tests

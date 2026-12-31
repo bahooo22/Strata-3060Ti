@@ -3881,7 +3881,7 @@
         "upstream": {
           "ref": "03bfd7fa6",
           "path": "app/host/server/agent/custom-command-run.mjs",
-          "line": 73,
+          "line": 82,
           "symbol": "decodeOem"
         }
       },
@@ -3918,7 +3918,7 @@
         "upstream": "planShell -> args без преамбулы, decodeOem ветка readBytes/consoleText",
         "candidate": "апстримный путь целиком",
         "gate": "process.platform === 'win32' && plan.file === 'powershell.exe'",
-        "dispatch": "app/host/server/agent/custom-command-run.mjs:73",
+        "dispatch": "app/host/server/agent/custom-command-run.mjs:82",
         "fallback": "pwsh (PowerShell 7) остаётся на нативном UTF-8 без decodeOem",
         "defaultFlags": "node scripts/test.mjs tests/custom-command-tools.test.mjs",
         "target": "Windows-хост форка, Windows PowerShell 5.1",
@@ -4172,7 +4172,7 @@
   "warningAcknowledgments": [
     {
       "code": "large-diff-files",
-      "reason": "Мерж за один проход: 793 изменённых пути против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
+      "reason": "Мерж за один проход: 794 изменённых пути против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
       "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
       "scope": [
         "engine/src/kernels/cuda",
@@ -4397,7 +4397,8 @@
       "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
       "artifacts": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/MERGE-COMPARE.md"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/MERGE-COMPARE.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview-addendum.txt"
       ],
       "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)"
     },
@@ -4780,7 +4781,7 @@
     ],
     "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
     "verdict": "approved",
-    "signature": "merge-report://UPSTREAM-03BFD7FA6/architecture-review#2026-12-31 - separate dialogue 9ba7a8a6-9973-4bce-8a66-93acde030932 (read-only method), verdict APPROVED_WITH_CONDITIONS; условия 1-2 (правка матрицы по находкам A-N-1/A-N-2) закрыты до merge-коммита, условия 3-4 (пост-мерж волна и merge-gate --run-checks с GPU parity) - в acceptance.postMergeRefactor."
+    "signature": "merge-report://UPSTREAM-03BFD7FA6/architecture-review#2026-12-31 - separate dialogue 9ba7a8a6-9973-4bce-8a66-93acde030932 (read-only method), verdict APPROVED_WITH_CONDITIONS; условия 1-2 (правка матрицы по находкам A-N-1/A-N-2) закрыты до merge-коммита, условия 3-4 (пост-мерж волна и merge-gate --run-checks с GPU parity) - в acceptance.postMergeRefactor. Дополнение того же ревьюера (evidence/architectureReview-addendum.txt): вердикт APPROVED по теме host-ps-encoding-oem, блоку checks и переснятым числам; найдено и закрыто расхождение строки якоря decodeOem (73 -> 82)."
   },
   "acceptance": {
     "status": "pending",

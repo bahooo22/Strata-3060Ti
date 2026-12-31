@@ -1,0 +1,84 @@
+architectureReview-addendum.txt - дополнение к независимому ревью UPSTREAM-03BFD7FA6
+Дата: 2026-12-31
+Статус: approved
+Ревьюер: reviewer=N=9ba7a8a6-9973-4bce-8a66-93acde030932, independent=true; автор кандидата - основной сеанс 9be370e5.
+Предмет: коммиты 5ec47337d (мерж, родители de6e712b9 и 03bfd7fa6), cc908023b, 87836b1a1; HEAD worktree = 87836b1a1,
+дерево чистое (git status --porcelain пуст). Основной вердикт от того же дня (architectureReview.txt,
+APPROVED_WITH_CONDITIONS) остаётся в силе; здесь закрыты пункты 1-4 продолжения ревью.
+
+A. Тема host-ps-encoding-oem против дерева - ПОДТВЕРЖДЕНО
+Команды (все read-only, в C:/Projects/Strata-3060Ti/tmp/wt-merge-03bfd):
+- git cat-file -e <ref>:<path> для четырёх снятых модулей (app/host/server/powershell-utf8.mjs,
+  app/host/server/windows-poll.mjs, app/host/tests/helpers/shell-judge.ps1,
+  app/host/tests/powershell-utf8.test.mjs) на refs de6e712b9, 03bfd7fa6, HEAD: все четыре ЕСТЬ в ours,
+  НЕТ в upstream, НЕТ в HEAD - удаления приехали апстримом 5bc97dec8 (#12270) ровно как записано.
+- Побитовое равенство: git rev-parse даёт blob custom-command-run.mjs = 7da502c22ffd... и для
+  03bfd7fa6, и для HEAD (ours = 4177298ebafe, иной); git diff --numstat de6e712b9 03bfd7fa6 по файлу =
+  8 8 - заявленные +8/-8 подтверждены. Файл в кандидате байт-в-байт апстримный.
+- app/desktop/src-tauri/src/win32_bridge.rs: НЕТ в de6e712b9, ЕСТЬ в 03bfd7fa6, ЕСТЬ в HEAD - bridge приехал апстримом.
+- Висячие ссылки: grep -rIl по кодовым расширениям (.mjs, .js, .ps1, .json, .py) в app, terminal, tools,
+  docs и корневых json - единственные вхождения снятых имён в трёх документах самой задачи
+  (merge-plan.json, host-ps-encoding.txt, snap-facts.txt); в коде ссылок нет.
+- decodeOem и powershell.exe 5.1: в кандидате :82 стоит
+  decodeOem = plan.name === 'cmd.exe' || (process.platform === 'win32' && plan.file === 'powershell.exe');
+  powershellExe() на win32 возвращает ровно тот же литерал 'powershell.exe' (без pwsh) либо 'pwsh' -
+  сравнение строки корректно, ветка 5.1 попадает в OEM-развёртку (readBytes + consoleText).
+- Удаление -ExecutionPolicy Bypass: зондом на стенде подтверждено, что powershell.exe 5.1 с
+  Get-ExecutionPolicy=RemoteSigned выполняет -NoProfile -Command <строка> без флага Bypass (мой же зонд
+  отработал); политика ограничивает файлы .ps1, а единственный .ps1 слоя (shell-judge.ps1) снят вместе со
+  слоем. Тест custom-command-tools.test.mjs:27 ждёт args.slice(0,3) = ['-NoProfile','-NonInteractive','-Command'] -
+  переснят в дереве, совпадает. Оснований считать запуск команд сломанным на этом стенде нет.
+
+B. Согласованность чисел и формулировок - ПОДТВЕРЖДЕНО (с одной дрейф-находкой)
+- Дельта: git diff --shortstat de6e712b9 HEAD = 793 files, +127612/-6269 - мои числа; те же 793 в
+  merge-delta-stat.txt (строка 2, плюс 749 файлов без каталога задачи), в warningAcknowledgments
+  large-diff-files, в coverage.gaps матрицы и MERGE-COMPARE.md. Старые +118480/-5411 из моей первой съёмки
+  заменены - условие N-2 прошлого аддендума выполнено.
+- Пять инвариантов (fmaf-order, il-pf-lazy-static, oem-decode-for-5.1, probe-single-source,
+  sm86-no-cpasync-host) совпадают в merge-plan.json (invariantsChanged), в строке 20 таблицы
+  MERGE-COMPARE.md (oem-decode-for-5.1) и в матрице темы; oem-decode-for-5.1 в теме: ours=changed,
+  upstream=preserved, candidate=preserved - согласуется с байт-равенством файла апстриму.
+- checks плана пересняты аргументами и cwd: cuda-compile (tools/check --only cuda-compile --keep
+  --scratch engine/build/check-merge03bfd, cwd "."), nemochonk-unit-test (cmd /c nc_unit_test.exe,
+  cwd сборки; rc=0, 11.2 s, ALL UNIT TESTS: PASS), host-tests (node --test по 20 файлам, cwd app/host;
+  rc=0, 170/167/0/3), isa-guard (python -X utf8 test_check_isa_guard.py, cwd tools; Ran 14 tests / OK).
+  Замечание: в checks входит powershell-зависимый host-tests набор, а падение umlaut-теста в нём не
+  воспроизведено (в списке 20 файлов custom-command-tools нет) - это согласовано с regression.txt п.6,
+  где падение разобрано отдельно; противоречия нет.
+- ДРЕЙФ (находка A-N-3, не блокер): линейные якоря темы указывают decodeOem на строку 73
+  (anchorLocations.upstream.line, route.dispatch, compatibility.upstream), фактическая строка в blob
+  03bfd7fa6 = 82 (grep -n по рабочему дереву, файл байт-равен blob). Класс тех же дрейфов, что
+  зафиксированы в первом аддендуме (dflash2, ncsy, mmvq); символьные якоря верны.
+
+C. Вердикты по пунктам продолжения
+1) Тема host-ps-encoding-oem: APPROVED. decision=upstream следует из фактов; описания алгоритмов,
+   контракт, маршрут и границы соответствуют дереву; удалений и побитового равенства достаточно;
+   замена PowerShell-мостика native bridge подтверждена наличием win32_bridge.rs в апстриме и HEAD.
+2) Падение «umlauts arrive whole»: ЧЕСТНО названо ожидаемым следствием принятого алгоритма, а НЕ
+   регрессией мержа. Моя независимая пересъёмка механизма: на этом стенде (cp866) и powershell.exe 5.1,
+   и pwsh 7 печатают папку 'Kästé' как 'Kaste' ещё ДО всякого декодирования в Node (мой зонд в C:/tmp,
+   вне репозитория) - то есть потеря букв происходит на выводе самого PowerShell, когда страница консоли
+   не содержит умлаутов; ours проходил только потому, что преамбула форсила cp65001. Апстримный соседний
+   cmd-тест на том же стенде штатно скипается ('the console page of this Windows has no German letters'),
+   а PS-ветка umlaut-теста гейта chcp не имеет - на не-немецкой OEM-странице тест красен по построению.
+   Формулировка «не проходит и не может пройти» подтверждена измерением. Ценовое следствие для форка
+   записано честно: кириллица (в cp866 есть) становится корректной, диакритика вне страницы теряется.
+3) Блок checks: APPROVED. Аргументы исполнимы внутри репозитория, cwd относительные, снятые цифры
+   воспроизводимы по evidence (раздел 7 host-ps-encoding.txt) и не противоречат матрице; обход
+   «голого exe» через cmd /c обоснован поведением CPython.
+4) Переснятые числа: ПОДТВЕРЖДЕНЫ моей мерой (см. B).
+
+НЕДОКАЗУЕМО НА ЭТОМ СТЕНДЕ
+- Поведение на немецких/французских OEM-страницах (cp437/850/858) - там тест umlauts зелёный по
+  замыслу апстрима; физически проверить нечем.
+- Полный npm-набор app/host (793 файла) не доводится до итога (470 s) - сравнение ведено по 27
+  затронутым файлам; harness-зависимые тесты пропущены (STRATA_HARNESS_DIR не задан).
+- Реальная политика запуска при AllSigned/BypassLock (на стенде RemoteSigned) и поведение в средах,
+  где pwsh отсутствует, веткой не гонялись; вывод опирается на чтение кода ветки powershellExe().
+- Итоговый GPU-пакет (parity 4096/32768, MMLU/KAT) остаётся непройденным - вне рамок этого аддендума,
+  зафиксирован условием в первом вердикте.
+
+ИТОГ: APPROVED. Из четырёх заявленных изменений ни одно не противоречит дереву; новых блоков нет;
+прежние условия первого вердикта (правки двух описаний в матрице, шаг 3 пост-мерж, merge-gate
+--run-checks на HEAD=merge-коммит, parity-прогоны) остаются в силе; к ним добавляется только
+починка дрейфа строки якоря decodeOem (73 -> 82) в матрице темы.

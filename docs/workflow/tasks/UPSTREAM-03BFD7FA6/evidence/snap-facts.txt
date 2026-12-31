@@ -209,6 +209,11 @@ $ git diff --cached --name-only de6e712b9 | wc -l
 изменённых путей против ours: 793
 $ git diff --cached --shortstat de6e712b9
 793 files changed, 127612 insertions(+), 6269 deletions(-)
+# --- пересъёмка 2026-12-31 09:45 финальная, после architectureReview-addendum.txt и правки якоря decodeOem ---
+$ git diff --cached --name-only de6e712b9 | wc -l
+изменённых путей против ours: 794
+$ git diff --cached --shortstat de6e712b9
+794 files changed, 127703 insertions(+), 6269 deletions(-)
 
 === 1. rollback-точки ===
 $ git-batch: git tag --list pre-*
