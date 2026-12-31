@@ -9,9 +9,11 @@
 #include <cmath>
 #include <cstddef>
 #include <deque>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <random>
+#include <unordered_set>
 
 namespace ncsy {
 
@@ -78,6 +80,8 @@ void ckpt_save(Engine& e, Ckpt& c, bool save_mtp) {
 }
 
 void ckpt_restore(Engine& e, const Ckpt& c) {
+    e.complete_active_promos();
+    e.qc.wait();
     const size_t n = e.gdp_S.size();
     for (size_t i = 0; i < n; ++i) {
         const float* b = c.blob.data() + i * (kSsm + kPrev);
@@ -97,6 +101,212 @@ void ckpt_restore(Engine& e, const Ckpt& c) {
     e.q.wait();
     e.past = static_cast<int>(c.toks.size());
     if (e.kv_stream_on) e.kv_stream_rewind(e.past);
+    if (!e.slots.empty()) e.slots[static_cast<size_t>(e.bound_slot)].past = e.past;
+}
+
+void ckpt_save_slot(Engine& e, int s, Ckpt& c) {
+    const auto& st = e.slots[static_cast<size_t>(s)];
+    const size_t n = st.gdp_S.size();
+    c.blob.resize(n * (kSsm + kPrev));
+    for (size_t i = 0; i < n; ++i) {
+        float* b = c.blob.data() + i * (kSsm + kPrev);
+        e.q.memcpy(b, st.gdp_S[i], kSsm * 4);
+        e.q.memcpy(b + kSsm, st.gdp_prev[i], kPrev * 4);
+    }
+    c.has_mtp = false;
+    e.q.wait();
+}
+
+void ckpt_restore_slot(Engine& e, int s, const Ckpt& c) {
+    auto& st = e.slots[static_cast<size_t>(s)];
+    const size_t n = st.gdp_S.size();
+    for (size_t i = 0; i < n; ++i) {
+        const float* b = c.blob.data() + i * (kSsm + kPrev);
+        e.q.memcpy(st.gdp_S[i], b, kSsm * 4);
+        e.q.memcpy(st.gdp_prev[i], b + kSsm, kPrev * 4);
+    }
+    e.q.wait();
+    st.past = static_cast<int>(c.toks.size());
+    if (s == e.bound_slot) e.past = st.past;
+}
+
+// Opt-in 2-stage micro-batch pipelined prefill for dual-GPU SYCL (NCSY_PIPE_PP=1).
+// Default is OFF to preserve the existing serial path until validated by ABBA measurements.
+bool pipe_pp_enabled() {
+    static const bool on = []() {
+        const char* v = std::getenv("NCSY_PIPE_PP");
+        return v != nullptr && std::atoi(v) != 0;
+    }();
+    return on;
+}
+
+// Wall-clock ms budget per pipelined prefill slice when DECODE slots are parked (NCSY_PIPE_SLICE_MS, default 4000; 0 = unlimited).
+double pipe_slice_ms() {
+    static const double ms = []() {
+        const char* v = std::getenv("NCSY_PIPE_SLICE_MS");
+        if (!v) return 4000.0;
+        return std::max(0.0, std::atof(v));
+    }();
+    return ms;
+}
+
+int choose_pipe_chunk(int rem, int max_ch) {
+    static const int env_ch = []() {
+        const char* v = std::getenv("NCSY_PIPE_CHUNK");
+        return v ? std::atoi(v) : 0;
+    }();
+    if (env_ch > 0) return std::max(64, std::min(env_ch, max_ch));
+    if (rem >= 8192) return std::min(max_ch, 2048);
+    if (rem >= 4096) return std::min(max_ch, 1024);
+    if (rem >= 1536) return std::min(max_ch, 512);
+    return std::min(max_ch, 256);
+}
+
+// Double-buffered pinned USM host staging for GPU0 -> GPU1 activation handoff (falls back to pageable vector).
+struct PinnedStageBuf {
+    sycl::queue* owner_q = nullptr;
+    size_t elems = 0;
+    float* p[2] = {nullptr, nullptr};
+    std::vector<float> fb[2];
+
+    void init(sycl::queue& q, size_t n_elems, int n_slots = 2) {
+        release();
+        owner_q = &q;
+        elems = n_elems;
+        for (int i = 0; i < n_slots && i < 2; ++i) {
+            try {
+                p[i] = sycl::malloc_host<float>(n_elems, q);
+            } catch (...) {
+                p[i] = nullptr;
+            }
+            if (!p[i]) fb[i].resize(n_elems);
+        }
+    }
+    void release() {
+        for (int i = 0; i < 2; ++i) {
+            if (p[i] && owner_q) {
+                try { sycl::free(p[i], *owner_q); } catch (...) {}
+            }
+            p[i] = nullptr;
+            fb[i].clear();
+        }
+        owner_q = nullptr;
+        elems = 0;
+    }
+    ~PinnedStageBuf() { release(); }
+    float* data(int slot = 0) { return p[slot] ? p[slot] : fb[slot].data(); }
+};
+
+// Runs causal prefill chunks [done..n) across GPU0 (producer / main thread) and GPU1 (consumer / worker thread)
+// overlapped via a 2-slot pinned ring buffer. Both GPUs finish in lockstep at the exact same token count.
+void prefill_dual_pipelined(
+    Engine& e0,
+    Engine& e1,
+    PinnedStageBuf& stage,
+    const std::vector<int32_t>& ids,
+    int n,
+    int done_start,
+    int& next_cp,
+    bool prefix_cache,
+    const std::function<bool()>& should_stop,
+    const std::function<std::unique_ptr<Ckpt>(int done_after)>& on_ckpt0,
+    const std::function<void(int chunk_start, int chunk_len, bool last, std::unique_ptr<Ckpt> ck0)>& on_chunk_done) {
+    struct PipeItem {
+        bool ready = false;
+        int start = 0;
+        int len = 0;
+        bool last = false;
+        std::unique_ptr<Ckpt> ck0;
+    };
+    PipeItem ring[2];
+    std::mutex mu;
+    std::condition_variable cv;
+    bool prod_done = false;
+    bool cons_failed = false;
+    std::exception_ptr cons_err;
+
+    std::thread worker([&]() {
+        try {
+            int slot = 0;
+            for (;;) {
+                int start = 0, len = 0;
+                bool last = false;
+                std::unique_ptr<Ckpt> ck0;
+                {
+                    std::unique_lock<std::mutex> lk(mu);
+                    cv.wait(lk, [&]() { return ring[slot].ready || prod_done; });
+                    if (!ring[slot].ready && prod_done) break;
+                    start = ring[slot].start;
+                    len = ring[slot].len;
+                    last = ring[slot].last;
+                    ck0 = std::move(ring[slot].ck0);
+                }
+                e1.forward_stage1(stage.data(slot), len, nullptr, last ? 1 : 0, last);
+                if (len <= 8 || last) e1.sync();
+                on_chunk_done(start, len, last, std::move(ck0));
+                {
+                    std::lock_guard<std::mutex> lk(mu);
+                    ring[slot].ready = false;
+                }
+                cv.notify_all();
+                slot ^= 1;
+            }
+        } catch (...) {
+            std::lock_guard<std::mutex> lk(mu);
+            cons_err = std::current_exception();
+            cons_failed = true;
+            cv.notify_all();
+        }
+    });
+
+    const int max_ch = std::min(e0.CH, e1.CH);
+    const int micro_ch = choose_pipe_chunk(n - done_start, max_ch);
+    int cur_done = done_start;
+    int slot = 0;
+    std::exception_ptr prod_err;
+    try {
+        while (cur_done < n) {
+            if (should_stop && should_stop()) break;
+            int c = std::min(micro_ch, n - cur_done);
+            if (prefix_cache) {
+                const int to4k = next_cp - cur_done;
+                if (to4k > 0 && to4k < c) c = to4k;
+            }
+            const bool last = (cur_done + c == n);
+            const bool want_cp = prefix_cache && !last && (cur_done + c >= next_cp);
+            if (want_cp) next_cp = ((cur_done + c) / 4096 + 1) * 4096;
+
+            {
+                std::unique_lock<std::mutex> lk(mu);
+                cv.wait(lk, [&]() { return !ring[slot].ready || cons_failed; });
+                if (cons_failed) break;
+            }
+            e0.forward_stage0(ids.data() + cur_done, c, stage.data(slot));
+            std::unique_ptr<Ckpt> ck0;
+            if (want_cp && on_ckpt0) ck0 = on_ckpt0(cur_done + c);
+            {
+                std::lock_guard<std::mutex> lk(mu);
+                ring[slot].start = cur_done;
+                ring[slot].len = c;
+                ring[slot].last = last;
+                ring[slot].ck0 = std::move(ck0);
+                ring[slot].ready = true;
+            }
+            cv.notify_all();
+            cur_done += c;
+            slot ^= 1;
+        }
+    } catch (...) {
+        prod_err = std::current_exception();
+    }
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        prod_done = true;
+    }
+    cv.notify_all();
+    worker.join();
+    if (prod_err) std::rethrow_exception(prod_err);
+    if (cons_err) std::rethrow_exception(cons_err);
 }
 
 size_t lcp(const std::vector<int>& a, const std::vector<int>& b, size_t lim) {
@@ -261,6 +471,28 @@ struct GpuSampler {
         }
         return sample_row_cpu(e, 0, temp, top_p, min_p, top_k, rng);
     }
+
+    int sample_one_at(Engine& e, int row, float temp, float top_p, float min_p, int top_k, std::mt19937_64& rng) {
+        if (gpu_on && ok && row >= 0) {
+            const float offset = filter_offset(temp, top_p, min_p);
+            filter_logits_rows(e.q, e.logits + static_cast<size_t>(row) * V, V, 1, offset, top_k,
+                               d_part_max, d_max, d_hist, d_cut, d_pack, d_ovf);
+            const size_t copy_bytes = offsetof(SamplePack, head) + sizeof(LogitCand) * kSampleHeadCand;
+            e.q.memcpy(h_pack, d_pack, copy_bytes).wait();
+            const int cnt = h_pack->cnt[0];
+            if (cnt > 0 && cnt <= kSampleHeadCand) {
+                return sample_cands(h_pack->head[0], cnt, temp, top_p, min_p, top_k, rng);
+            }
+            if (cnt > kSampleHeadCand && cnt <= kSampleMaxCand) {
+                std::memcpy(h_ovf, h_pack->head[0], static_cast<size_t>(kSampleHeadCand) * sizeof(LogitCand));
+                const int rem = cnt - kSampleHeadCand;
+                e.q.memcpy(h_ovf + kSampleHeadCand, d_ovf + kSampleHeadCand,
+                           static_cast<size_t>(rem) * sizeof(LogitCand)).wait();
+                return sample_cands(h_ovf, cnt, temp, top_p, min_p, top_k, rng);
+            }
+        }
+        return sample_row_cpu(e, row, temp, top_p, min_p, top_k, rng);
+    }
 };
 
 struct Queue {
@@ -299,8 +531,8 @@ int run_serve(Engine& e, const ServeOpts& so) {
     const int V = e.V;
     const int tmax = e.CH;
     const bool serve_mtp = e.mtp.loaded && e.o.spec;
-    std::printf("INFO engine=ncsy-serve-0 arch=nemochonk backend=sycl gpus=1 blocks=44 vocab=%d chunk=%d vram_experts=%d/%d expert_slots=%d experts=%d expert_cache_mib=%d mtp=%d images=0 prefix_cache=%d kv_resident=%d kv_grow=%d\n",
-                V, tmax, e.n_resident, static_cast<int>(e.ents.size()), e.n_resident, static_cast<int>(e.ents.size()), static_cast<int>((e.ram_bytes + e.page_bytes) >> 20), serve_mtp ? 1 : 0, so.prefix_cache ? 1 : 0, e.kv_stream_on ? e.kv_resident_cells : 0, e.kv_grow_on ? 1 : 0);
+    std::printf("INFO engine=ncsy-serve-0 arch=nemochonk backend=sycl gpus=1 blocks=44 vocab=%d chunk=%d vram_experts=%d/%d expert_slots=%d experts=%d expert_cache_mib=%d mtp=%d images=0 prefix_cache=%d\n",
+                V, tmax, e.n_resident, static_cast<int>(e.ents.size()), e.n_resident, static_cast<int>(e.ents.size()), static_cast<int>((e.ram_bytes + e.page_bytes) >> 20), serve_mtp ? 1 : 0, so.prefix_cache ? 1 : 0);
     std::printf("READY %d stop\n", e.o.max_ctx);
     std::fflush(stdout);
 
@@ -430,14 +662,6 @@ int run_serve(Engine& e, const ServeOpts& so) {
 
             // ---- prefill ----
             const int n = static_cast<int>(ids.size());
-            if (!e.kv_ensure_capacity(n)) {
-                e.reset();
-                live.clear();
-                cks.clear();
-                std::printf("ERR kv_oom\n");
-                std::fflush(stdout);
-                continue;
-            }
             static const bool allow_spec_sampled = !std::getenv("NCSY_SPEC_SAMPLED") || std::atoi(std::getenv("NCSY_SPEC_SAMPLED")) != 0;
             const bool use_spec_req = serve_mtp && (temp <= 0.f || allow_spec_sampled);
             bool mtp_have_prev = false;
@@ -498,6 +722,8 @@ int run_serve(Engine& e, const ServeOpts& so) {
             }
 
             // ---- decode ----
+            const long c_h = e.n_hit, c_m = e.n_miss, c_p = e.n_promotions, c_c = e.n_cpu_jobs, c_s = e.n_staged;
+            const uint64_t c_t = e.cache_tick;
             auto pick = [&]() -> int {
                 if (temp <= 0.f) return e.next_token_greedy();
                 return gsampler.sample_one(e, temp, top_p, min_p, top_k, rng);
@@ -531,7 +757,6 @@ int run_serve(Engine& e, const ServeOpts& so) {
                 }
                 while (!stop && gen_cnt < limit) {
                     if (stop_req()) { finish = "stopped"; break; }
-                    if (!e.kv_ensure_capacity(std::min(e.o.max_ctx, e.past + MtpState::HIST_SLOTS))) { finish = "length"; break; }
                     const int budget = limit - gen_cnt;
                     mtp_spec_cycle(e, next, budget, em, stop, prep_fn, samp_fn);
                     for (int32_t tk : em) {
@@ -551,7 +776,6 @@ int run_serve(Engine& e, const ServeOpts& so) {
                     ++gen_cnt;
                     if (next == 2) { finish = "stop"; break; }
                     if (gen_cnt >= max_new || e.past + 1 >= e.o.max_ctx) { finish = "length"; break; }
-                    if (!e.kv_ensure_capacity(e.past + 1)) { finish = "length"; break; }
                     e.forward(&next, 1, nullptr, 1);
                     live.push_back(next);
                     next = pick();
@@ -560,6 +784,14 @@ int run_serve(Engine& e, const ServeOpts& so) {
             const double tg_ms = (now_s() - tg0) * 1000.0;
             add_ckpt(use_spec_req);  // end of generation (covers the prompt and every token fed back)
             e.fold_counters();
+            static const bool cache_stats = std::getenv("NCSY_CACHE_STATS") != nullptr;
+            if (cache_stats) {
+                const long dh = e.n_hit - c_h, dm = e.n_miss - c_m;
+                const double np = static_cast<double>(std::max<uint64_t>(1, e.cache_tick - c_t));
+                std::fprintf(stderr, "[ncsy] [cache] decode %d tokens in %.0f ms, %.0f passes (%.2f ms, %.2f tokens each): hit rate %.4f, per pass %.1f slabs copied, %.1f on the CPU, %.2f swapped\n",
+                             gen_cnt, tg_ms, np, tg_ms / np, gen_cnt / np, dh + dm > 0 ? static_cast<double>(dh) / static_cast<double>(dh + dm) : 0.0,
+                             (e.n_staged - c_s) / np, (e.n_cpu_jobs - c_c) / np, (e.n_promotions - c_p) / np);
+            }
             std::printf("DONE %d %d %.2f %.2f %s %llu %llu %d %llu %llu 0 0\n", gen_cnt, n, pp_ms, tg_ms, finish,
                         use_spec_req ? static_cast<unsigned long long>(e.mtp.accepted) : 0ull,
                         use_spec_req ? static_cast<unsigned long long>(e.mtp.drafted) : 0ull,
@@ -574,10 +806,12 @@ int run_serve(Engine& e, const ServeOpts& so) {
         std::fflush(stderr);
         std::_Exit(1);
     }
-    e.xe2.print_dispatch_stats();
     std::fflush(stdout);
     std::fflush(stderr);
     std::_Exit(0);  // the reader thread may sit in getline: leave without destructors
 }
+
+#include "ncsy_serve_dual.cuh"
+#include "ncsy_serve_multi.cuh"
 
 }  // namespace ncsy

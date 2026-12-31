@@ -1,0 +1,5 @@
+CUDA-гейт кандидата (merge 03bfd7fa6): python tools/check --only cuda-compile --keep --scratch engine/build/check-merge03bfd
+Дата: 2026-12-31T05:12:42+03:00, кандидат: de6e712b98017d9c3d74db673fe1ec31ca0a160c + неразрешённых конфликтов 0
+Вердикт: cuda-compile passed (1 step, 0 failed, 1927 s); тулчейн CUDA 13.x + MSVC, цели sm_86/sm_89.
+Полный лог компиляции: evidence/cuda-compile.log; машиночитаемо: evidence/check-cuda-merge.json
+-rwxr-xr-x 1 eXample 197121 325967360 Dec 31 05:12 engine/build/check-merge03bfd/build-cuda-compile/strata.exe

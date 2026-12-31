@@ -1,0 +1,21 @@
+# schema-gate-conflict.txt - расхождение merge-plan.schema.json и merge-gate.py в 0.1.2
+
+Факт 1. Схема корня запрещает поле author:
+  "$defs": ... properties: version, oursRef, upstreamRef, candidateRef, decision, rationale,
+  matrix, hybridContract, deltaContract, invariantsChanged, evidence, checks,
+  warningAcknowledgments, thresholds, architectureReview, acceptance
+  additionalProperties: false
+
+Факт 2. Гейт требует этот же корневой author (merge_gate/evidence.py:162-166):
+  plan_author = plan.get("author", "")
+  if plan_author: authors.append(plan_author)
+  else: blockers.append("plan-author-missing")
+
+Следствие: план, проходящий JSON Schema 0.1.2, не может пройти merge-gate 0.1.2 - блокер
+plan-author-missing снимаётся только полем, которое схема отклоняет. Легаси-ветка
+(is_legacy_plan) не подходит: она требует отсутствия author, architectureReview, acceptance
+и revision в evidence.
+
+Решение этого мержа: исполнительный механизм - гейт, поэтому план пишется с корневым author
+(флаг --gate-author в build_plan_03bfd.py), а расхождение фиксируется здесь. Dry-run без флага
+проверяет план по схеме (SCHEMA errors=0).

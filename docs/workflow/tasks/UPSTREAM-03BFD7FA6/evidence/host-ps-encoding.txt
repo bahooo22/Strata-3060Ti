@@ -1,0 +1,118 @@
+host-ps-encoding.txt - хост-тесты кандидата и смена алгоритма кодировки PowerShell (#12270)
+Снято 2026-12-31 07:00-07:55, стенд 3060 Ti, Windows 11 22631, OEM-страница 866.
+
+== 1. Как снималось ==
+tools/check на шаге py-tests/py-tools/host-test не проходит стенд целиком:
+  py-tests  FAILED  timed out after 3600 s (прогресс 57%, 569 файлов тестов)
+  py-tools  FAILED  timed out after 1200 s (прогресс 62%)
+  host-test NOT RUN Node.js is not installed (needs >= 24.12)  <- node лежит вне PATH:
+            C:\Users\eXample\AppData\Local\Programs\nodejs\node.exe, v24.23.0
+Вместо полного прогона сняты направленные наборы, каждый - двумя деревьями (ours=de6e712b9
+в E:/tmp/ours03bfd, кандидат=staged-дерево sync/upstream-03bfd7fa6).
+
+== 2. python-контракты по темам мержа (17 файлов, tools/ + terminal/tools/) ==
+$ python -X utf8 -m pytest -q -p no:cacheprovider --tb=line -o addopts= <17 файлов>
+кандидат: 3 failed, 187 passed, 21 skipped, 89 subtests passed, 17.83 s
+ours    : те же 3 failed, 21 passed (файлы test_per_device_scratch_contract.py,
+          test_q36_divergence_trace.py) - падения идентичны, регрессии мержа нет.
+Природа падений (обе стороны одинаково):
+  a) tools/test_q36_divergence_trace.py::ProcessTests (2 теста) -
+     RuntimeError: process inventory failed: FileNotFoundError [WinError 2];
+     tools/q36_divergence_trace.py:169 зовёт отсутствующую на стенде утилиту списка процессов.
+  b) tools/test_per_device_scratch_contract.py::...unallowlisted_singleton_device_scratch -
+     AssertionError: 'MISSING_FILE:...engine/src/kernels/cuda/qsa_select.cu'.
+     Наш же контрактный тест ждёт монолит qsa_select.cu, которого нет после раскола на части;
+     падает и до мержа - легаси-дрейф контракта, уносится в acceptance.postMergeRefactor.
+
+== 3. Тематический прогон terminal/tests (62 файла по токенам тем) ==
+$ python -X utf8 -m pytest -q -p no:cacheprovider --tb=line -o addopts= $(<E:/tmp/topic-tests-rel.txt)
+кандидат: 1 failed, 1026 passed, 7 skipped, 278 subtests passed, 95.85 s
+ours    : тот же test_qwen4_route_move.py::TheUpdateStep::test_run_update_runs_the_step_after_the_shape_engine_steps_and_before_control
+          FAILED с идентичным assert: ['engine','shape','model-move','config-refresh','control']
+          != ['engine','shape','model-move','control']
+Вывод: апстримный тест не знает про наш шаг config-refresh; расхождение жило в ветке до мержа,
+мерж его не меняет (1026 против 1026).
+
+== 4. Хост-тесты app/host, изменённые мержем (27 файлов) ==
+npm ci в app/host дал RC=0 (node_modules в дереве не было - 72 падения
+ERR_MODULE_NOT_FOUND по vite/esbuild в первом разведочном прогоне 793 файлов).
+Прогон по файлам, которых касается диф (timeout 45 s на файл, node --test):
+файл                      кандидат pass/fail   ours pass/fail
+agent-events              25/0                  25/0
+agent-old-encodings       3/1                   2/2
+cloudflared-find          11/0                  11/0
+command-surroundings      3/0                   3/0
+custom-command-tools      12/1                  13/0   <- разобран в разделе 5
+folder-dialog             8/0                   11/0
+gh-app-features           14/0                  0/1
+h5-hotfix-v0246           13/0                  (нет итога за 45 s)
+hardware-slow-probe       4/0                   4/0
+harness-pin               12/0                  11/0
+harness-session-link      3/0                   (нет итога за 45 s)
+harness-shell-command     0/1                   0/1
+harness-shell-old-files   4/0                   0/1
+harness-shell-writers     2/0                   0/1
+model-directory-default   9/0                   9/0
+nemochonk-vision-device   11/0                  0/1
+no-av-powershell-triggers 4/0                   (нет итога за 45 s)
+powershell-utf8           (нет итога за 45 s)   1/1
+project-saves             0/1 (нет итога за 170 s)  то же
+request-guard             9/0                   0/1
+run-as-admin              8/0                   7/0
+sensor-pace               8/0                   8/0
+stale-pid-update          6/0                   6/0
+system-fonts              4/0                   4/0
+v0247-app-fixes           4/0                   (нет итога за 45 s)
+windows-disk-reader       3/0                   3/0
+windows-gpu               9/0                  10/0
+Итог: 21 файл совпадает или у кандидата лучше; ours теряет там, где апстрим добавил тесты
+(harness-shell-old-files, harness-shell-writers, nemochonk-vision-device, request-guard,
+gh-app-features - в ours 0/1, в кандидате зелёные). Единственное расхождение в пользу ours -
+custom-command-tools, ему посвящён раздел 5.
+
+== 5. custom-command-tools::«umlauts arrive whole» - разбор ==
+Фактическое падение кандидата (node --test, tests/custom-command-tools.test.mjs:85:1):
+  AssertionError: + 'Kase\nGrun'  - 'Käse\nGrün'
+Апстрим тем же коммитом изменил и тест, и модуль app/host/server/agent/custom-command-run.mjs
+(+8/-8): удалена преамбула
+  const UTF8 = 'try{[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false)}catch{};';
+удалён флаг '-ExecutionPolicy','Bypass', добавлен PYTHONUTF8=1 в env и
+  const decodeOem = plan.name === 'cmd.exe' || (process.platform === 'win32' && plan.file === 'powershell.exe');
+то есть Windows PowerShell 5.1 теперь декодируется как OEM-страница консоли (readBytes+consoleText),
+а не как UTF-8, который нами форсился преамбулой.
+Проверка среды стенда:
+  cmd /c chcp                                   -> 866
+  [Console]::OutputEncoding.WebName             -> cp866
+  powershell -NoProfile -Command (Get-Item K*).Name для папки 'Kästé' -> 'Kaste'
+Значит умлауты физически отсутствуют в OEM-странице стенда: PowerShell 5.1 транслитерирует их сам,
+до всякого декодирования в Node. Соседний тест cmd.exe на этом же стенде даёт штатный skip
+'the console page of this Windows has no German letters' - апстрим ожидает CP437/850/858.
+ ours проходил только потому, что UTF8-преамбула переводила консоль на cp65001 (и ломала при этом
+ кириллический вывод - тот класс ошибок, который апстрим закрыл в #12270).
+Вердикт: это не регрессия мержа, а ожидаемое следствие принятого апстримного алгоритма на
+CP866-стенде; решение по теме - upstream (записано в матрицу как host-ps-encoding-oem).
+Подтверждение равенства деревьев: кандидат vs апстрим в app/ отличается только 23 путями
+(native-control.mjs, native-settings.mjs, NativeSettings.tsx и 20 файлов gtui-*/guic-* локалей),
+среди них custom-command-run.mjs отсутствует - то есть файл в кандидате байт-в-байт апстримный.
+
+== 5b. Что именно снял апстрим 5bc97dec8 (#12270) ==
+$ git diff --cached --name-status de6e712b9 -- app/host/server app/host/tests | grep ^D
+D	app/host/server/powershell-utf8.mjs
+D	app/host/server/windows-poll.mjs
+D	app/host/tests/helpers/shell-judge.ps1
+D	app/host/tests/powershell-utf8.test.mjs
+Все четыре есть в ours (de6e712b9) и отсутствуют в 03bfd7fa6 - удаление приехало из апстрима,
+наш PowerShell-слой заменён native Win32 bridge (app/desktop/src-tauri/src/win32_bridge.rs в этом же
+дифе) плюс OEM-развёрткой в custom-command-run.mjs.
+$ grep -rln "powershell-utf8\|windows-poll\|shell-judge" --include=*.mjs --include=*.js --include=*.ps1 --include=*.json --include=*.py .
+(пусто) - висячих ссылок на снятые модули в кандидате нет; проверка поиском по исходникам.
+Наш node:test powershell-utf8 на ours падал (1/1), в кандидате файла нет вовсе - класс закрыт удалением.
+
+
+== 6. Что осталось непроверенным ==
+- Полный npm-набор app/host (793 файла): на стенде не завершается за 470 s даже с
+  node_modules; отдельные файлы (project-saves) не дают итог и за 170 s.
+- Тесты, требующие Harness: прогон печатает
+  'Skipped: every test that needs the Harness ... Set STRATA_HARNESS_DIR to a staged Harness'.
+- 72 файла хоста, которым нужны vite/esbuild, проверены только после npm ci; повторять
+  полный прогон на ours времени не было - сравнение ведено по затронутым дифом файлам.

@@ -92,10 +92,8 @@ int main(int argc, char** argv) {
     double vram_cap = 0, ram_gib_arg = -1, plan_total = 0, vram_cap1 = 0, peer_share0_arg = -1;
     int peer_dev_arg = -1;
     bool peer_staged_arg = false;
-#if !defined(STRATA_USE_HIP)
     const char* pool_env = std::getenv("NCX_PEER_POOL");
     bool peer_pool_arg = pool_env && std::strcmp(pool_env, "1") == 0;
-#endif
     for (int i = arg_start; i < argc; ++i) {
         std::string a = argv[i];
         auto nx = [&]() { return std::string(i + 1 < argc ? argv[++i] : ""); };
@@ -148,9 +146,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-pred") no_pred_arg = true;
         else if (a == "--peer-device") peer_dev_arg = std::atoi(nx().c_str());
         else if (a == "--peer-auto") peer_dev_arg = -2;
-#if !defined(STRATA_USE_HIP)
         else if (a == "--peer-pool") peer_pool_arg = true;
-#endif
         else if (a == "--peer-staged") peer_staged_arg = true;
         else if (a == "--peer-share0") peer_share0_arg = std::atof(nx().c_str());
         else if (a == "--vram-gib1") vram_cap1 = std::atof(nx().c_str());
@@ -197,8 +193,7 @@ int main(int argc, char** argv) {
         pe.want_hist = spec_arg > 0 || !dmtp_path.empty();  // DMTP loads history even with --spec 0; a plain dry-run stays unchanged
         if (!dmtp_path.empty()) {
             const double p_bud = vram_cap > 0 ? std::min(plan_total > 0 ? plan_total : 94.97, vram_cap) : (plan_total > 0 ? plan_total : 94.97);
-            const int hot_req = default_mtp_hot_experts(p_bud);
-            pe.mtp_gib_plan = (hot_req > 0 && hot_req < NEXP) ? 0.36 : 1.07;  // excludes GDP rollback history (counted in want_hist)
+            pe.mtp_gib_plan = mtp_plan_gib(p_bud, dmtp_path);  // excludes GDP rollback history (counted in want_hist)
         }
         Engine::Plan p = pe.plan(plan_total > 0 ? plan_total : 94.97, vram_cap);
         std::printf("{\"context_gib\":%.3f,\"trunk_gib\":%.3f,\"state_gib\":%.3f,\"kv_max_gib\":%.3f,\"kv_elastic\":%s,\"scratch_gib\":%.3f,\"experts_gib\":%.3f,\"expert_mode\":\"%s\",\"pool_slots\":%d,\"planned_start_vram_gib\":%.3f,\"budget_gib\":%.2f}\n",
@@ -229,9 +224,7 @@ int main(int argc, char** argv) {
     e.vram_cap_gib = vram_cap;
     e.peer_dev = (cmd == "plan" ? -1 : peer_dev_arg);
     e.peer_staged = peer_staged_arg;
-#if !defined(STRATA_USE_HIP)
     e.peer_pool = e.peer_dev >= 0 && peer_pool_arg;
-#endif
     e.peer_share0 = peer_share0_arg;
     e.vram_cap1_gib = vram_cap1;
     e.ram_gib = ram_gib_arg;
@@ -244,42 +237,47 @@ int main(int argc, char** argv) {
     NcxVision vision_enc;
     double vision_load_s = 0;
     {
-        // owner rule: the vision encoder runs on the CPU below 24 GB of VRAM (22 GiB cut: a 24 GB card reports ~23.5 GiB), on the GPU above
-        size_t fb = 0, tb = 0;
+        // Universal ALL-GPU Dynamic Elastic Vision (v0.2.47+):
+        // Trunk + Drafter + Hot Experts get 100% of VRAM first (0.00 GiB reserved for Vision -> fixes #12150).
+        // When --vision-mode is auto/gpu, prepare the pack with 0 idle VRAM and decide Warm-Keep vs on-demand
+        // elastic GPU after e.load() + load_dmtp() finish. --vision-mode cpu loads CPU vision capped at 70% threads.
         CK(cudaSetDevice(0));
-        cudaMemGetInfo(&fb, &tb);
-        const double budget = (vram_cap > 0 ? std::min(vram_cap, tb / 1073741824.0) : tb / 1073741824.0);
-        vision_gpu = vision_mode == "gpu" || (vision_mode == "auto" && budget >= 22.0);
+        std::string vwhy;
+        vision_gpu = ncx_vision_pick_gpu(vision_mode, 0, &vwhy);
         if (!vision_pack.empty() && (cmd == "serve" || cmd == "image")) {
-            // PR #10403: load vision before e.load() so setup_experts() sizes the pool against its real GPU footprint.
             std::string verr;
-            size_t vf0 = 0, vt0 = 0, vf1 = 0, vt1 = 0;
-            ncx_mem_info(&vf0, &vt0);
-            const double tl = now_s();
-            if (!vision_enc.load(vision_pack, vision_gpu, verr)) { std::fprintf(stderr, "vision load: %s\n", verr.c_str()); return 1; }
-            vision_load_s = now_s() - tl;
-            ncx_mem_info(&vf1, &vt1);
-            if (vision_enc.on_gpu()) {
-                e.vision_loaded_gpu = true;
-                const size_t vused = std::max(vf0 > vf1 ? vf0 - vf1 : (size_t)0, vision_enc.vram_bytes());
-                e.vision_gib_plan = (double)vused / 1073741824.0;
+            if (vision_gpu) {
+                if (!vision_enc.prepare_ondemand(vision_pack, true, verr)) {
+                    std::fprintf(stderr, "vision prepare: %s\n", verr.c_str());
+                    return 1;
+                }
+                e.vision_ondemand_gpu = true;
+                e.vision_loaded_gpu = false;
+                e.vision_gib_plan = 0.0;
+                if (cmd == "serve")
+                    std::fprintf(stderr, "[ncx] vision encoder: %s (0.00 GiB idle VRAM, lazy elastic load)\n", vwhy.c_str());
             } else {
+                const double tl = now_s();
+                if (!vision_enc.load(vision_pack, false, verr)) {
+                    std::fprintf(stderr, "vision load: %s\n", verr.c_str());
+                    return 1;
+                }
+                vision_load_s = now_s() - tl;
                 e.vision_loaded_cpu = true;
+                e.vision_gib_plan = 0.0;
+                if (cmd == "serve")
+                    std::fprintf(stderr, "[ncx] vision encoder on CPU (70%% cap): VRAM 0.00 GiB, RAM %.2f GiB (%.1fs)\n",
+                                 vision_enc.ram_bytes() / 1073741824.0, vision_load_s);
             }
-            if (cmd == "serve")
-                std::fprintf(stderr, "[ncx] vision encoder on %s: VRAM %.2f GiB, RAM %.2f GiB (%.1fs)\n", vision_enc.on_gpu() ? "GPU" : "CPU", vision_enc.vram_bytes() / 1073741824.0, vision_enc.ram_bytes() / 1073741824.0, vision_load_s);
-        } else if (!vision_pack.empty() && vision_gpu) {
-            e.vision_gib_plan = 1.9;
         }
     }
     if (!dmtp_path.empty()) {
         size_t fb_m = 0, tb_m = 0;
         ncx_mem_info(&fb_m, &tb_m);
         const double m_bud = (vram_cap > 0 ? std::min(vram_cap, tb_m / 1073741824.0) : tb_m / 1073741824.0);
-        const int hot_req = default_mtp_hot_experts(m_bud);
         // Adaptive MTP: all-512 (~1.07 GiB) on >=22 GiB cards; Hot-64 (~0.36 GiB) on <=16 GiB cards.
         // GDP verify-window history (~9 MiB ver_fused) is reserved separately via want_hist / history_reserve.
-        e.mtp_gib_plan = (hot_req > 0 && hot_req < NEXP) ? 0.36 : 1.07;
+        e.mtp_gib_plan = mtp_plan_gib(m_bud, dmtp_path);
     }
     if (cmd == "longctx") {
         // Reserve decode headroom when a requested checkpoint size equals --ctx (e.g. --ids 524288,1048576 --ctx 1048576 --gen 32).
@@ -296,6 +294,28 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[ncx] WARNING: drafter failed to load (%s); continuing without speculative drafting\n", dmtp_path.c_str());
         e.mtp.loaded = false;
         e.mtp.pack.close();
+    }
+    if (!vision_pack.empty() && vision_enc.is_ondemand_gpu() && (cmd == "serve" || cmd == "image")) {
+        size_t fb_v = 0, tb_v = 0;
+        ncx_mem_info(&fb_v, &tb_v);
+        const size_t warm_thresh = vision_enc.estimated_weight_bytes() + (1ull << 30);
+        // Auto Warm-Keep ONLY when 100% of experts already fit in VRAM AND >= ViT + 1 GiB remains free.
+        if (e.tier.full && fb_v >= warm_thresh) {
+            std::string verr;
+            const double tl = now_s();
+            if (vision_enc.ensure_gpu_loaded(verr)) {
+                vision_load_s = now_s() - tl;
+                vision_enc.set_warm_keep(true);
+                e.vision_loaded_gpu = true;
+                std::fprintf(stderr, "[ncx] vision encoder: GPU Warm-Keep (100%% experts resident, %.2f GiB free; VRAM %.2f GiB, %.1fs)\n",
+                             fb_v / 1073741824.0, vision_enc.vram_bytes() / 1073741824.0, vision_load_s);
+            } else {
+                std::fprintf(stderr, "[ncx] vision encoder: Dynamic Elastic GPU on-demand (Warm-Keep skipped: %s; 0.00 GiB idle VRAM)\n", verr.c_str());
+            }
+        } else {
+            std::fprintf(stderr, "[ncx] vision encoder: Dynamic Elastic GPU on-demand (0.00 GiB idle VRAM, %.2f GiB free, pool_elastic=%d; CPU fallback cap 70%%)\n",
+                         fb_v / 1073741824.0, e.pool_elastic ? 1 : 0);
+        }
     }
     if (cmd == "serve") {
         // greedy requests are decoded speculatively (draft from the request's predicted output and the history) when expected hit mass in VRAM reaches 40% (below that the CPU experts matter more and are kept); --spec 0|1 overrides.
@@ -357,11 +377,20 @@ int main(int argc, char** argv) {
         if (!ncx_load_image_rgb(image_path, 0, 0, chw, &ih, &iw)) { std::fprintf(stderr, "cannot read image %s\n", image_path.c_str()); return 1; }
         int gh = 0, gw = 0;
         double te = now_s();
-        if (!vision_enc.encode(chw.data(), ih, iw, e.img_emb, gh, gw, err)) { std::fprintf(stderr, "vision encode: %s\n", err.c_str()); return 1; }
+        size_t vis_vram_peak = 0;
+        {
+            Engine::VisionElasticScope vscope(e, vision_enc);
+            if (!e.encode_image_elastic(vision_enc, chw.data(), ih, iw, e.img_emb, gh, gw, err, {}, &vscope)) {
+                std::fprintf(stderr, "vision encode: %s\n", err.c_str());
+                return 1;
+            }
+            vis_vram_peak = std::max(vscope.peak_vram_bytes, vision_enc.vram_bytes());
+            vscope.release();
+        }
         size_t n10 = 0;
         for (int t : ids) n10 += (t == 10);
-        std::fprintf(stderr, "[ncx] vision %s: image %dx%d -> %dx%d merged grid = %d tokens in %.3fs (load %.1fs); vision VRAM %.2f GiB RAM %.2f GiB; prompt has %zu [IMG] tokens\n",
-                     vision_enc.on_gpu() ? "GPU" : "CPU", ih, iw, gh, gw, gh * gw, now_s() - te, vision_load_s, vision_enc.vram_bytes() / 1073741824.0, vision_enc.ram_bytes() / 1073741824.0, n10);
+        std::fprintf(stderr, "[ncx] vision %s: image %dx%d -> %dx%d merged grid = %d tokens in %.3fs (load %.1fs); vision VRAM %.2f GiB (peak %.2f GiB) RAM %.2f GiB; prompt has %zu [IMG] tokens\n",
+                     vision_enc.on_gpu() ? "GPU" : "CPU", ih, iw, gh, gw, gh * gw, now_s() - te, vision_load_s, vision_enc.vram_bytes() / 1073741824.0, vis_vram_peak / 1073741824.0, vision_enc.ram_bytes() / 1073741824.0, n10);
         if (n10 != (size_t)gh * gw) { std::fprintf(stderr, "prompt [IMG] count %zu != %d image tokens\n", n10, gh * gw); return 1; }
         e.img_count = (size_t)gh * gw;
         e.img_next = 0;

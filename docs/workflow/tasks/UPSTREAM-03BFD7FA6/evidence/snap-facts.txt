@@ -1,0 +1,325 @@
+=== 0. состояние дерева кандидата (bisect/rollback) ===
+$ git-batch: git status --porcelain=v1
+rc=0
+M  AGENTS.md
+M  README.md
+M  START-HERE.bat
+M  app/desktop/harness-pin.json
+M  app/desktop/package-lock.json
+M  app/desktop/package.json
+A  app/desktop/scripts/harness-session-link.mjs
+M  app/desktop/scripts/harness-shell-command.mjs
+M  app/desktop/scripts/stage-harness.mjs
+M  app/desktop/src-tauri/Cargo.lock
+M  app/desktop/src-tauri/Cargo.toml
+M  app/desktop/src-tauri/nsis/installer.nsi
+M  app/desktop/src-tauri/src/main.rs
+M  app/desktop/src-tauri/src/shell.rs
+M  app/desktop/src-tauri/src/supervisor.rs
+M  app/desktop/src-tauri/src/updater.rs
+A  app/desktop/src-tauri/src/win32_bridge.rs
+M  app/host/package-lock.json
+M  app/host/package.json
+M  app/host/server/agent/admin-tool-mcp.mjs
+M  app/host/server/agent/console-text.mjs
+M  app/host/server/agent/context-budget.mjs
+M  app/host/server/agent/custom-command-run.mjs
+M  app/host/server/agent/harness-runtime.mjs
+M  app/host/server/agent/plugins/strata-shell.mjs
+M  app/host/server/agent/profile.mjs
+M  app/host/server/agent/project-saves.mjs
+M  app/host/server/agent/tools-settings.mjs
+M  app/host/server/app-ui.mjs
+M  app/host/server/app-updater.mjs
+M  app/host/server/bundled-engine.mjs
+M  app/host/server/cloudflared-find.mjs
+M  app/host/server/engine-library.mjs
+M  app/host/server/folder-dialog.mjs
+M  app/host/server/fonts.mjs
+M  app/host/server/glimmer.mjs
+M  app/host/server/hardware.mjs
+M  app/host/server/index.mjs
+M  app/host/server/model-directory-default.mjs
+M  app/host/server/native-companions.mjs
+A  app/host/server/native-context.mjs
+M  app/host/server/native-control.mjs
+M  app/host/server/native-settings.mjs
+M  app/host/server/nemochonk.mjs
+D  app/host/server/powershell-utf8.mjs
+M  app/host/server/request-guard.mjs
+M  app/host/server/sandbox-layout.mjs
+M  app/host/server/shell-prefs.mjs
+M  app/host/server/snapshot.mjs
+M  app/host/server/system-telemetry.mjs
+M  app/host/server/temperature-telemetry.mjs
+A  app/host/server/win32-bridge.mjs
+M  app/host/server/windows-gpu.mjs
+D  app/host/server/windows-poll.mjs
+M  app/host/src/app/App.tsx
+M  app/host/src/app/ChatNavigation.tsx
+M  app/host/src/app/Sidebar.tsx
+M  app/host/src/components/ModelLibrary.tsx
+M  app/host/src/components/NativeModels.tsx
+M  app/host/src/components/SettingsEngine.tsx
+M  app/host/src/components/SettingsStorage.tsx
+M  app/host/src/components/SettingsTools.tsx
+M  app/host/src/components/ShellSettings.tsx
+A  app/host/src/lib/composer-focus.ts
+M  app/host/src/lib/engines.ts
+M  app/host/src/lib/load-decision.ts
+M  app/host/src/lib/nemochonk-pictures.ts
+M  app/host/src/lib/plain-errors.ts
+M  app/host/src/locales/de.json
+M  app/host/src/locales/en.json
+M  app/host/src/locales/es.json
+M  app/host/src/locales/fr.json
+M  app/host/src/locales/he.json
+M  app/host/src/locales/ja.json
+M  app/host/src/locales/ko.json
+M  app/host/src/locales/pt.json
+M  app/host/src/locales/ru.json
+M  app/host/src/locales/tools-de.json
+M  app/host/src/locales/tools-en.json
+M  app/host/src/locales/tools-es.json
+M  app/host/src/locales/tools-fr.json
+M  app/host/src/locales/tools-he.json
+M  app/host/src/locales/tools-ja.json
+M  app/host/src/locales/tools-ko.json
+M  app/host/src/locales/tools-pt.json
+M  app/host/src/locales/tools-ru.json
+M  app/host/src/locales/tools-zh.json
+M  app/host/src/locales/ui-de.json
+M  app/host/src/locales/ui-en.json
+M  app/host/src/locales/ui-es.json
+M  app/host/src/locales/ui-fr.json
+M  app/host/src/locales/ui-he.json
+M  app/host/src/locales/ui-ja.json
+M  app/host/src/locales/ui-ko.json
+M  app/host/src/locales/ui-pt.json
+M  app/host/src/locales/ui-ru.json
+M  app/host/src/locales/ui-zh.json
+M  app/host/src/locales/zh.json
+M  app/host/src/screens/Chat.tsx
+M  app/host/src/screens/Monitor.tsx
+M  app/host/src/screens/Settings.tsx
+M  app/host/src/styles/chat-redesign.css
+M  app/host/tests/agent-events.test.mjs
+M  app/host/tests/agent-old-encodings.test.mjs
+M  app/host/tests/cloudflared-find.test.mjs
+M  app/host/tests/command-surroundings.test.mjs
+M  app/host/tests/custom-command-tools.test.mjs
+A  app/host/tests/fixtures/d
+$ git-batch: git diff --check de6e712b9 --
+rc=2
+app/desktop/package-lock.json:3: trailing whitespace.
++  "version": "0.2.47",
+app/desktop/package-lock.json:9: trailing whitespace.
++      "version": "0.2.47",
+app/desktop/package.json:4: trailing whitespace.
++  "version": "0.2.47",
+app/desktop/src-tauri/Cargo.lock:3628: trailing whitespace.
++version = "0.2.47"
+app/desktop/src-tauri/Cargo.lock:3648: trailing whitespace.
++ "windows",
+app/desktop/src-tauri/Cargo.toml:3: trailing whitespace.
++version = "0.2.47"
+app/desktop/src-tauri/Cargo.toml:14: trailing whitespace.
++# Windows: WebView2 ProcessFailed handling plus native Win32 bridge (dialogs, DXGI/D3DKMT/PDH telemetry, DirectWrite fonts, known folders, process inspection, UAC elevation) so Strata spawns zero host powershell.exe processes.
+app/desktop/src-tauri/Cargo.toml:18: trailing whitespace.
++windows = { version = "0.62", features = [
+app/desktop/src-tauri/Cargo.toml:19: trailing whitespace.
++  "Win32_Foundation",
+app/desktop/src-tauri/Cargo.toml:20: trailing whitespace.
++  "Win32_System_Com",
+app/desktop/src-tauri/Cargo.toml:21: trailing whitespace.
++  "Win32_UI_Shell",
+app/desktop/src-tauri/Cargo.toml:22: trailing whitespace.
++  "Win32_UI_Shell_Common",
+app/desktop/src-tauri/Cargo.toml:23: trailing whitespace.
++  "Win32_UI_WindowsAndMessaging",
+app/desktop/src-tauri/Cargo.toml:24: trailing whitespace.
++  "Win32_Graphics_Dxgi",
+app/desktop/src-tauri/Cargo.toml:25: trailing whitespace.
++  "Win32_Graphics_DirectWrite",
+app/desktop/src-tauri/Cargo.toml:26: trailing whitespace.
++  "Win32_System_Performance",
+app/desktop/src-tauri/Cargo.toml:27: trailing whitespace.
++  "Win32_System_Diagnostics_ToolHelp",
+app/desktop/src-tauri/Cargo.toml:28: trailing whitespace.
++  "Win32_System_Threading",
+app/desktop/src-tauri/Cargo.toml:29: trailing whitespace.
++  "Win32_System_SystemInformation",
+app/desktop/src-tauri/Cargo.toml:30: trailing whitespace.
++  "Win32_System_Registry",
+app/desktop/src-tauri/Cargo.toml:31: trailing whitespace.
++  "Win32_Globalization",
+app/desktop/src-tauri/Cargo.toml:32: trailing whitespace.
++  "Win32_Storage_FileSystem",
+app/desktop/src-tauri/Cargo.toml:33: trailing whitespace.
++  "Win32_System_IO",
+app/desktop/src-tauri/Cargo.toml:34: trailing whitespace.
++  "Win32_Devices_DeviceAndDriverInstallation",
+app/desktop/src-tauri/Cargo.toml:35: trailing whitespace.
++  "Win32_Devices_Properties",
+app/desktop/src-tauri/Cargo.toml:36: trailing whitespace.
++  "Win32_Security",
+app/desktop/src-tauri/Cargo.toml:37: trailing whitespace.
++] }
+app/host/package-lock.json:3: trailing whitespace.
++  "version": "0.2.47",
+app/host/package-lock.json:9: trailing whitespace.
++      "version": "0.2.47",
+app/host/package.json:4: trailing whitespace.
++  "version": "0.2.47",
+app/host/src/locales/ui-de.json:115: trailing whitespace.
++ "uiRev3_03": "Engines können in der installierten Strata-App verwaltet werden.",
+app/host/src/locales/ui-de.json:116: trailing whitespace.
++ "uiRev3_04": "Minimiert starten",
+app/host/src/locales/ui-de.json:117: trailing whitespace.
++ "uiRev3_05": "Startet Strata minimiert in der Taskleiste oder im Infobereich, ohne das Fenster zu öffnen.",
+app/host/src/locales/ui-de.json:118: trailing whitespace.
++ "uiRev3_06": "Auslagern"
+app/host/src/locales/ui-en.json:115: trailing whitespace.
++ "uiRev3_03": "Engines can be managed in the installed Strata app.",
+app/host/src/locales/ui-en.json:116: trailing whitespace.
++ "uiRev3_04": "Start minimized",
+app/host/src/locales/ui-en.json:117: trailing whitespace.
++ "uiRev3_05": "Launch Strata minimized to the taskbar or tray instead of opening the window.",
+app/host/src/locales/ui-en.json:118: trailing whitespace.
++ "uiRev3_06": "Pop out"
+app/host/src/locales/ui-es.json:115: trailing whitespace.
++ "uiRev3_03": "Los motores se pueden gestionar en la aplicación Strata instalada.",
+app/host/src/locales/ui-es.json:116: trailing whitespace.
++ "uiRev3_04": "Iniciar minimizado",
+app/host/src/locales/ui-es.json:117: trailing whitespace.
++ "uiRev3_05": "Inicia Strata minimizado en 
+$ git diff --name-only --diff-filter=U
+unmerged=0
+$ git diff --cached --name-only de6e712b9 | wc -l
+изменённых путей против ours: 747
+$ git diff --cached --shortstat de6e712b9
+747 files changed, 119237 insertions(+), 6168 deletions(-)
+# --- пересъёмка 2026-12-31 06:55 после git add test-parts и каталога задачи ---
+$ git diff --cached --name-only de6e712b9 | wc -l
+изменённых путей против ours: 790
+$ git diff --cached --shortstat de6e712b9
+790 files changed, 127021 insertions(+), 6269 deletions(-)
+# --- пересъёмка 2026-12-31 08:40 финальная, после benchmarksResources.txt, host-ps-encoding.txt и сборки плана ---
+$ git diff --cached --name-only de6e712b9 | wc -l
+изменённых путей против ours: 792
+$ git diff --cached --shortstat de6e712b9
+792 files changed, 127554 insertions(+), 6269 deletions(-)
+
+=== 1. rollback-точки ===
+$ git-batch: git tag --list pre-*
+rc=0
+pre-03bfd7fa6
+pre-7db-2026-12-10
+pre-adapter-stage-a-2026-11-29
+pre-adapter-stage-b-2026-11-29
+pre-adapter-stage-c-2026-11-29
+pre-divergence-trace-2026-11-29
+pre-manual-fused-2026-11-29
+pre-msg-rewrite-20261102
+pre-post-item-cleanup-2026-11-29
+pre-rebase-20261104
+pre-rollback-20261104
+pre-stream-depth-docs-2026-11-30
+pre-tidy-20261103
+pre-upstream-20261205-020313
+pre-upstream-3c18849d1-2026-12-09
+pre-upstream-7f7dda380-2026-12-08
+pre-upstream-merge-2026-11-24
+pre-upstream-merge-d46f5f2-2026-11-24
+pre-v028-20261031
+$ git-batch: git rev-parse --short pre-03bfd7fa6
+rc=0
+3de88c6ab
+$ git-batch: git rev-parse --short HEAD
+rc=0
+de6e712b9
+$ git-batch: git branch --list sync/upstream-03bfd7fa6 -v
+rc=0
+* sync/upstream-03bfd7fa6 de6e712b9 RU: q4 tier reset: очистка pending-свопов адаптива — детерминизм с адаптивом
+
+=== 2. conflict-маркеры во всём кандидате ===
+$ git grep -I -n -E '^(<<<<<<<|>>>>>>>|>>>>>>>|\|\|\|)' -- .
+маркеров: 0
+
+
+=== 3. backends: тронуты ли не-CUDA бэкэнды мержем ===
+engine/src/hip               путей в мерже: 0
+engine/hip                   путей в мерже: 0
+engine/sycl                  путей в мерже: 20 | 46	34	engine/sycl/CMakeLists.txt
+engine/src/sycl              путей в мерже: 0
+engine/metal                 путей в мерже: 19 | 31	3	engine/metal/kernels/gemv.metal
+engine/src/metal             путей в мерже: 0
+engine/src/kernels/hip       путей в мерже: 0
+engine/src/kernels/sycl      путей в мерже: 0
+
+=== 4. route/fallback: токены в ours / upstream / кандидате (engine/src) ===
+STRATA_Q4_MONOMOE        de6e712b9    файлы: 2 | de6e712b9:engine/src/kernels/cuda/q4s/q4s_swapab.cuh:4; de6e712b9:engine/src/q4lite/q4_arch_switches.hpp:5
+STRATA_Q4_MONOMOE        03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_Q4_MONOMOE        WORKTREE     файлы: 2 | engine/src/kernels/cuda/q4s/q4s_swapab.cuh:4; engine/src/q4lite/q4_arch_switches.hpp:5
+STRATA_SPECMOEOFF        de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_SPECMOEOFF        03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_SPECMOEOFF        WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_RTX30_Q4          de6e712b9    файлы: 16 | de6e712b9:engine/src/prefill/gemm.cu:3; de6e712b9:engine/src/prefill/gemm_ampere_i8.cuh:7; de6e712b9:engine/src/prefill/prefill.cpp:1; de6e712b9:engine/src/program/generate.cpp:31
+STRATA_RTX30_Q4          03bfd7fa6    файлы: 17 | 03bfd7fa6:engine/src/prefill/gemm_ampere_i8.cuh:7; 03bfd7fa6:engine/src/prefill/prefill.cpp:1; 03bfd7fa6:engine/src/program/generate.cpp:31; 03bfd7fa6:engine/src/spec/ubtree_test.cpp:2
+STRATA_RTX30_Q4          WORKTREE     файлы: 17 | engine/src/prefill/gemm_ampere_i8.cuh:7; engine/src/prefill/prefill.cpp:1; engine/src/program/generate.cpp:31; engine/src/spec/ubtree_test.cpp:2
+CUDA_MODULE_LOADING      de6e712b9    файлы: 8 | de6e712b9:engine/src/inkling2/ink_main.cpp:1; de6e712b9:engine/src/kernels/cuda/q6k_tc_exact.cuh:1; de6e712b9:engine/src/program/generate.cpp:3; de6e712b9:engine/src/qwen35/q36_engine.cu:2
+CUDA_MODULE_LOADING      03bfd7fa6    файлы: 8 | 03bfd7fa6:engine/src/inkling2/ink_main.cpp:1; 03bfd7fa6:engine/src/kernels/cuda/q6k_tc_exact.cuh:1; 03bfd7fa6:engine/src/program/generate.cpp:3; 03bfd7fa6:engine/src/qwen35/q36_engine.cu:1
+CUDA_MODULE_LOADING      WORKTREE     файлы: 8 | engine/src/inkling2/ink_main.cpp:1; engine/src/kernels/cuda/q6k_tc_exact.cuh:1; engine/src/program/generate.cpp:3; engine/src/qwen35/q36_engine.cu:2
+STRATA_NCX               de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_NCX               03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_NCX               WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_NEMOCHONK         de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_NEMOCHONK         03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_NEMOCHONK         WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_DYNK              de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_DYNK              03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_DYNK              WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_XTRUNC            de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_XTRUNC            03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_XTRUNC            WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_VBUDGET           de6e712b9    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_VBUDGET           03bfd7fa6    файлы: 0 | ОТСУТСТВУЕТ
+STRATA_VBUDGET           WORKTREE     файлы: 0 | ОТСУТСТВУЕТ
+STRATA_MTP               de6e712b9    файлы: 12 | de6e712b9:engine/src/kernels/verify_parity.cpp:6; de6e712b9:engine/src/prefill/prefill.cpp:8; de6e712b9:engine/src/program/generate.cpp:29; de6e712b9:engine/src/spec/window_rule_test.cpp:2
+STRATA_MTP               03bfd7fa6    файлы: 12 | 03bfd7fa6:engine/src/kernels/verify_parity.cpp:6; 03bfd7fa6:engine/src/prefill/prefill.cpp:8; 03bfd7fa6:engine/src/program/generate.cpp:29; 03bfd7fa6:engine/src/spec/window_rule_test.cpp:2
+STRATA_MTP               WORKTREE     файлы: 12 | engine/src/kernels/verify_parity.cpp:6; engine/src/prefill/prefill.cpp:8; engine/src/program/generate.cpp:29; engine/src/spec/window_rule_test.cpp:2
+STRATA_SSD               de6e712b9    файлы: 1 | de6e712b9:engine/src/program/generate.cpp:8
+STRATA_SSD               03bfd7fa6    файлы: 1 | 03bfd7fa6:engine/src/program/generate.cpp:8
+STRATA_SSD               WORKTREE     файлы: 1 | engine/src/program/generate.cpp:8
+
+=== 5. fallback-токены в кандидате (worktree, engine/src) ===
+cublasLtMatmul       файлы: 12 | glimmer_ada_sm89.cuh, glimmer_engine.cu, glimmer_mxfp8_prefill.cuh, glimmer_nvfp4_prefill.cuh, glimmer_tc16.cuh
+cublas_fallback      файлы: 0 | нет
+no_cublas            файлы: 0 | нет
+STRATA_NO_CUBLAS     файлы: 0 | нет
+fallback             файлы: 313 | strata_reader.cpp, dense.hpp, startup.hpp, conversation_file.cpp, conversation_snapshot_test.cpp
+cpu_path             файлы: 0 | нет
+host_mapped          файлы: 6 | glimmer_engine.cu, hy4_graph.hip.h, forward.cu, overlapped_moe_v2.cu, ink_hip_backend.hip.cpp
+
+=== 6. дефолты маршрута: где читаются env (кандидат) ===
+$ git grep -I -n -E 'getenv\("STRATA_...")' -- engine/src
+вхождений: 2359
+engine/src/backends/cuda/startup.hpp:49:        std::getenv("STRATA_EMULATE_CC"), std::getenv("STRATA_EXP_MODE"),
+engine/src/backends/cuda/startup.hpp:50:        std::getenv("STRATA_VOLTA_FOREVER"), std::getenv("LD_PRELOAD"),
+engine/src/backends/cuda/startup.hpp:76:    const char* nt = std::getenv("STRATA_GU_NT512");
+engine/src/comm/split_dflash2.hpp:23:        const char* v = std::getenv("STRATA_SPLIT_DFLASH2");
+engine/src/core/arch_defaults.cpp:44:        const char* off12 = std::getenv("STRATA_GFX12_DEFAULTS");
+engine/src/core/arch_defaults.cpp:90:        const char* off1150 = std::getenv("STRATA_IGPU_DEFAULTS");
+engine/src/core/arch_defaults.cpp:113:    const char* off = std::getenv("STRATA_GFX1151_DEFAULTS");
+engine/src/core/arch_defaults.cpp:172:    const char* off12 = std::getenv("STRATA_GFX12_DEFAULTS");
+engine/src/core/arch_defaults.cpp:186:    const char* off = std::getenv("STRATA_IGPU_DEFAULTS");
+engine/src/core/arch_defaults.cpp:188:    const char* e = std::getenv("STRATA_IGPU_PROMPT_SET");
+engine/src/core/arch_defaults.cpp:210:    const char* reg = std::getenv("STRATA_UMA_REGISTER");
+engine/src/core/arch_defaults.cpp:317:    const char* off = std::getenv("STRATA_GFX1151_DEFAULTS");
+ours-вхождений: 2337, кандидат-вхождений: 2359
+
+=== 7. quality: менялись ли дефолтные кванты/веса в мерже ===
+engine/src/core                    путей:   17  строк: 1596
+engine/include/strata              путей:  156  строк: 64425
+engine/src/nemochonk/ncx           путей:   59  строк: 9048
+terminal/strata_control            путей:   20  строк: 1374

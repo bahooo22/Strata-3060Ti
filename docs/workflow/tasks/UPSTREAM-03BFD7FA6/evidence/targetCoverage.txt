@@ -1,0 +1,35 @@
+# targetCoverage.txt - покрытие целей и платформ кандидатом sync/upstream-03bfd7fa6 (2026-12-31)
+# Меры:
+#   sed -n 38p engine/build/check-merge03bfd/cuda-compile.log
+#   git diff de6e712b9 -- engine/CMakePresets.json                (пусто = конфигурация не уехала)
+#   прогон nc_unit_test.exe на RTX 3060 Ti (tests.txt), combo-ncx.txt (standalone -DCMAKE_CUDA_ARCHITECTURES=86)
+
+Цели компиляции:
+  engine/build/check-merge03bfd/cuda-compile.log:38 -
+    "-- strata-nemochonk: CUDA 13.3.33 using CMAKE_CUDA_ARCHITECTURES = 86-real;89-real;89-virtual"
+  preset cuda-compile (engine/CMakePresets.json): STRATA_ENABLE_CUDA=ON, STRATA_NATIVE_EXPERTS=ON,
+  STRATA_Q6K_EXPERTS=ON, STRATA_BUILD_HY4_FLASH=ON, STRATA_EXPERIMENTAL_SM60=OFF,
+  STRATA_BUILD_TESTS=OFF; против ours файл пресетов не отличается (diff пуст), значит ours и
+  кандидат сравниваются при одинаковом наборе целей.
+
+Исполняемость sm_86 доказана прогоном, а не только флагом:
+  nc_unit_test.exe на RTX 3060 Ti (compute capability 8.6) - 85 PASS / 0 FAIL / rc=0 (tests.txt);
+  strata.exe кандидата собран тем же прогоном гейта (build.txt, 325967360 Б, CUDA 13.3.33 + MSVC);
+  standalone-цель nemochonk с -DCMAKE_CUDA_ARCHITECTURES=86 проходит во всех трёх реализациях
+  (combo-ncx.txt): upstream-only nc_unit_test PASS rc=0, ours-only strata-nemochonk BUILD_OK,
+  hybrid 85 PASS rc=0.
+
+Покрытие вне CUDA-ядер:
+  инструменты ISA-гейта: python tools/check_isa_guard.py unittest -> 14/14 (апстримный набор) и
+  10/10 (наш) в гибриде (combo-isa-guard.txt);
+  хост-слой: node:test native-settings-file 4/4 и fixapp-0217 2/2 во всех трёх реализациях
+  (combo-native-control.txt, tests.txt);
+  пути split-layout: presence-checks.txt - по каждому апстримному символу и каждой нашей дельте
+  зафиксировано место в новом дереве частей.
+
+Граница:
+  перечисление cubin'ов (cuobjdump --list-elf / --list-ptx) снимается синхронно с ours-бинарником,
+  чтобы сверить списки целей двух деревьев (E:/tmp/arch_probe_03bfd.bat); до этого момента покрытие
+  целей доказано configure-строкой лога сборки и фактическим исполнением на sm_86.
+  Цели sm_120 (FP4-регион hy4_flash) в пресете cuda-compile не собираются (86-real;89-real;
+  89-virtual) - как и в ours, изменения не касаются этого пути; sm_60 выключен обоими пресетами.

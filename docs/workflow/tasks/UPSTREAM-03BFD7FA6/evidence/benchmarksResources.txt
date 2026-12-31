@@ -1,0 +1,44 @@
+benchmarksResources.txt - замеры ресурсов кандидата sync/upstream-03bfd7fa6
+Снято 2026-12-31 08:40-08:45, стенд RTX 3060 Ti 8 GiB, Windows 11 22631, CUDA 13.3.33, MSVC 14.51.36231.
+Мерка - E:/eXample/Documents/Source/Github/_work_with_llm/glm/2026-12-31_session/merge-03bfd7fa6/ram_probe.py
+(Psapi GetProcessMemoryInfo -> PeakWorkingSetSize каждые 0.3 s + nvidia-smi --query-gpu=memory.used;
+сырой вывод - E:/tmp/ram-probe-rows.json, логи процессов E:/tmp/nc-ram-out.txt, E:/tmp/ram-strata-*.txt).
+
+== 1. Пики живого GPU-теста (nc_unit_test, sm_86) ==
+$ python -X utf8 ram_probe.py
+nc_unit_test: rc=0 13.0 s samples=42 peak_ws=1039.4MiB gpu_base=171 gpu_peak=304
+              lines=87 pass=84 fail=0 skip=1 allpass=True size=13177856
+- RAM: пик рабочего набора 1039.4 MiB (1.01 GiB) - тест держит CPU-референсы MXFP4/K-Quant и
+  широкие GDP-буферы; это верхняя граница хост-памяти тестового контура, она же и есть бюджет
+  регрессии: любой следующий мерж, поднимающий пик выше ~1.1 GiB, требует объяснения.
+- VRAM: 171 MiB -> 304 MiB, прирост 133 MiB на время прогона (контексты 4k/32k аллоцируются
+  фрагментами; пик далёк от потолка 8192 MiB).
+- Тест зелёный: 84 PASS / 0 FAIL / 1 SKIP, ALL UNIT TESTS: PASS (rc=0).
+
+== 2. Размеры бинарников (дельта после мержа) ==
+ours      strata.exe : 323 091 456 байт (E:/tmp/ours03bfd/engine/build/ours-03bfd/build-cuda-compile)
+кандидат  strata.exe : 325 967 360 байт (engine/build/check-merge03bfd/build-cuda-compile)
+дельта               : +2 875 904 байт = +0.89 %
+nc_unit_test.exe     :  13 177 856 байт
+Прирост объясняется составом: +106 cubin/PTX-целей не изменилось (target-cubins.txt: 106/106/106 в
+обоих деревьях), добавлены апстримные тела dflash2-tree16-calibrated, qsa pooled/bitonic, mvq il75
+таблицы и части nemochonk; наши зоны не раздуваются.
+
+== 3. Поведенческая мерка загрузчика (обе сборки) ==
+$ strata.exe -m E:/tmp/pruned_test.gguf -p abc -n 4        (битая модель 251 Б)
+strata-ours      : rc=2 0.4 s samples=1 peak_ws=1.6MiB  gpu_base=171 gpu_peak=171 lines=316
+strata-candidate : rc=2 0.4 s samples=1 peak_ws=1.6MiB  gpu_base=171 gpu_peak=171 lines=316
+Отказ наступает до CUDA-аллокаций (пики RAM/VRAM не различимы), вывод побитово идентичен
+(cli-surface.txt: 316 строк, diff 0), то есть мерж не изменил ни путь инициализации, ни объём
+предварительных резервирований.
+
+== 4. Чего этот артефакт НЕ содержит ==
+- pp/tg (токены в секунду) и ttft для трёх комбинаций (ours-only / upstream-only / hybrid):
+  на стенде нет модельных весов (C:/m, C:/Strata/models, C:/d/models отсутствуют), поэтому
+  замеры скорости перенесены в acceptance.postMergeRefactor шагом 5 и не могут входить в
+  доказательство этого мержа;
+- пиков VRAM на реальном контексте 32768 и на --resident-experts/--ssd-experts - тот же лимит;
+- профиль CUDA malloc/free (нет compute-sanitizer прогона на этом наборе).
+- ours-версия nc_unit_test не запускается: цель не собирается (C3861, ours-test-defect.txt),
+  поэтому сравнение пиков RAM по тесту между деревьями физически невозможно; снят пик кандидата
+  как абсолютная величина и зафиксирована как базовая для следующих мержей.

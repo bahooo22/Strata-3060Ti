@@ -216,6 +216,11 @@ bool qsa_prompt_attn_batch(const float* q, const QsaAttnPools& pools, const int3
             return v != nullptr && v[0] == '1';
         }();
         if (q4_off || volta || (turing && !q4_tc) || pools.v_q4 == nullptr) return false;
+#if defined(STRATA_Q4_LITE) && !defined(__HIPCC__)
+        if (!turing && q4_i8v3_enabled()) {
+            if (launch_i8v3_q4(q, pools, ids, steps, cap, s, attn, n_q, st)) return true;
+        }
+#endif
         return launch<4>(q, pools, ids, steps, cap, s, attn, n_q, st);
     }
 #if defined(STRATA_KV_FP8)

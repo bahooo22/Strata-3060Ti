@@ -44,7 +44,7 @@
 #endif
         if (pp.early) {  // the experts that are in the pool right now run straight away, from the device-side table; the pairs of absent experts are skipped by the kernels
 #if defined(STRATA_USE_HIP)
-            if (pack.is_gguf) {
+            if (pack.iq_experts()) {
                 const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
                 ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2, hip_colw2_layer_ptrs(l.moe_slot));
             }
@@ -112,6 +112,8 @@
         for (int e : pp.touched) tier.heat[(size_t)(base_g + e)] += 1.0f;
     }
     std::vector<int> resident, missing, cpu_list;
+    // MXFP4 blocks of a .gguf are converted when they are read: an expert that is only in the file goes to the card, not to the CPU
+    auto cpu_can_read = [&](int g) { return !(pack.mx_blocks && source_home(g) == HOME_PACK); };
     if (use_cpu && async_promo) {
         std::vector<int> non_pinned, pinned_miss;
         for (int e = 0; e < NEXP; ++e) {
@@ -119,6 +121,7 @@
             const int g = base_g + e;
             if (tier.res[(size_t)g] >= 0) { resident.push_back(e); continue; }
             if (source_home(g) == HOME_PINNED) pinned_miss.push_back(e);
+            else if (!cpu_can_read(g)) missing.push_back(e);
             else non_pinned.push_back(e);
         }
         // Coldest misses compute in place on CPU (zero PCIe stall); overflow hottest misses (if any) go to GPU copy+compute.
@@ -139,7 +142,7 @@
             if (by_e[(size_t)e].empty()) continue;
             if (tier.res[(size_t)(base_g + e)] >= 0) { resident.push_back(e); continue; }
             // a miss: computed in place on the CPU from the RAM slab; an expert that keeps missing is promoted into VRAM
-            if (use_cpu && ++tier.miss_heat[(size_t)(base_g + e)] < cpu_admit) cpu_list.push_back(e);
+            if (use_cpu && cpu_can_read(base_g + e) && ++tier.miss_heat[(size_t)(base_g + e)] < cpu_admit) cpu_list.push_back(e);
             else { missing.push_back(e); if (use_cpu) tier.miss_heat[(size_t)(base_g + e)] = 0; }
         }
     }
@@ -217,9 +220,9 @@
             const int g = base_g + e;
             const ncx::Expert& x = pack.experts[(size_t)g];
             const TierHome home = source_home(g);
-            const uint8_t* slab = home == HOME_PINNED ? tier.h_pin + tier.pin_off[(size_t)g]
+            const uint8_t* slab = home == HOME_PINNED ? tier.pin_host_ptr(g)
                                   : home == HOME_PAGEABLE ? tier.h_pageable.data() + tier.pageable_off[(size_t)g]
-                                                          : pack.map + x.off;
+                                                          : pack.at(x.off);
             if (home == HOME_PACK) {
                 ++tier.ssd_reads;
                 if (pack.is_gguf) {
@@ -233,7 +236,7 @@
             for (int p : by_e[(size_t)e]) {
                 ncx::NcxCpuExpertJob j;
                 j.slab = slab;
-                j.w2_ptr = (home == HOME_PACK && pack.is_gguf) ? (pack.map + x.w2_file_off) : nullptr;
+                j.w2_ptr = (home == HOME_PACK && pack.is_gguf) ? pack.at(x.w2_file_off) : nullptr;
                 j.w2off = h_tab_meta[(size_t)g].w2off;
                 j.c1 = h_tab_meta[(size_t)g].c1;
                 j.c2 = h_tab_meta[(size_t)g].c2;
@@ -571,12 +574,23 @@ void Engine::run_gdp(Layer& l, int T, bool skip_wo) {
         if (g.split_in) {
             static const bool gdp6_on = (!std::getenv("NCX_HIP_GDP6") || std::atoi(std::getenv("NCX_HIP_GDP6")) != 0) &&
                                         (!std::getenv("NCX_HIP_IQ") || std::atoi(std::getenv("NCX_HIP_IQ")) != 0);
-            if (gdp6_on && !(sm120_iq_single_on && (T == 1 || T == 4 || T == 8)) && T <= 8 && g.w_in_parts[0].is_iq() && g.w_in_parts[1].is_iq() && g.w_in_parts[2].is_iq() &&
+            if (gdp6_on && !(sm120_v3_trunk_on && T <= 8) && !(sm120_iq_single_on && (T == 1 || T == 4 || T == 8)) &&
+                (T <= 8 || (record_hist && T <= HIST_SLOTS)) &&
+                g.w_in_parts[0].is_iq() && g.w_in_parts[1].is_iq() && g.w_in_parts[2].is_iq() &&
                 g.w_in_parts[3].is_iq() && g.w_in_parts[4].bf && g.w_in_parts[5].bf) {
                 const int codes[4] = {g.w_in_parts[0].code, g.w_in_parts[1].code, g.w_in_parts[2].code, g.w_in_parts[3].code};
                 const uint8_t* raws[4] = {g.w_in_parts[0].raw, g.w_in_parts[1].raw, g.w_in_parts[2].raw, g.w_in_parts[3].raw};
                 const int ns[4] = {DQ, DK, DV, DG};
-                ncx::launch_gdp_in_iq6(codes, raws, ns, g.w_in_parts[4].bf, DD, g.w_in_parts[5].bf, DB, d_normed, T, H, dst, st);
+#if defined(STRATA_USE_HIP)
+                const int step_g6 = 8;
+#else
+                const int step_g6 = 16;
+#endif
+                for (int r0 = 0; r0 < T; r0 += step_g6) {
+                    const int mm = std::min(step_g6, T - r0);
+                    ncx::launch_gdp_in_iq6(codes, raws, ns, g.w_in_parts[4].bf, DD, g.w_in_parts[5].bf, DB,
+                                           d_normed + (size_t)r0 * H, mm, H, dst + (size_t)r0 * GDP_FUSED, st);
+                }
             } else
             if (T == 1) {
                 qlin(g.w_in_parts[0], d_normed, 1, dst);
@@ -706,6 +720,8 @@ void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo) {
             dyn_tile = std::max(base_tile, (int)std::min<size_t>((size_t)T, fit));
             if (dyn_tile > base_tile && dyn_tile >= 32) dyn_tile = std::max(base_tile, dyn_tile & ~31);
         }
+        // E9: wide verify windows (T = 9..32) use <= 8-row indexer/topk slices so sparse selection is 0-ULP identical to T = 1.
+        if (record_hist && T > 8) dyn_tile = std::min(dyn_tile, 8);
         static const bool idx_fast = !std::getenv("NCX_IDX_FAST") || std::atoi(std::getenv("NCX_IDX_FAST")) != 0;
         const int smv = nc_device_sm_version(0);
         for (int t0 = 0; t0 < T; t0 += dyn_tile) {
@@ -719,10 +735,17 @@ void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo) {
                                     smv >= 80, det_topk);
             }
             if (det_topk) {
-                if (topk_fast && T <= 8 && ncx::launch_topk_par(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK,
-                                                                d_idx_topk_scratch, idx_topk_scratch_words, st)) {}
-                else if (topk_fast) ncx::launch_topk_det_fast(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
-                else ncx::launch_topk_det(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                if (topk_fast && (T <= 8 || record_hist) && ncx::launch_topk_par(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK,
+                                                                                                 d_idx_topk_scratch, idx_topk_scratch_words, st)) {}
+                else if (topk_fast) {
+                    static const bool topk_mb = std::getenv("NCX_TOPK_MB") && std::atoi(std::getenv("NCX_TOPK_MB")) != 0;
+                    const bool mb_ok = topk_mb && tc <= 4 && (p0 + t0) >= DSA_TOPK &&
+                        ncx::launch_topk_det_fast_mb(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                    if (!mb_ok) ncx::launch_topk_det_fast(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                } else {
+                    ncx::launch_topk_det(d_idx_scores, p0 + t0 + tc, d_idx_topk + (size_t)t0 * DSA_TOPK, p0 + t0, tc, DSA_TOPK, st);
+                }
+                pmark("dsa_topk");
             }
         }
         if (!det_topk) ncx::launch_sort_topk_rows(d_idx_topk, T, DSA_TOPK, st);

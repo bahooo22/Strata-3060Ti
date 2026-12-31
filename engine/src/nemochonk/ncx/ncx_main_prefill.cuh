@@ -206,7 +206,7 @@ void Engine::fetch_experts_batch(const int* gs, const int* slots, int count, cud
         const ncx::Expert& x = pack.experts[(size_t)g];
         if (tier.pin_off[(size_t)g] >= 0) {
             dsts.push_back(tier.d_pool + tier.slot_off[(size_t)slot]);
-            srcs.push_back(tier.h_pin + tier.pin_off[(size_t)g]);
+            srcs.push_back(tier.pin_host_ptr(g));
             sizes.push_back(x.bytes);
             tier.fetch_bytes += x.bytes;
         } else {
@@ -329,7 +329,8 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
         if (!use_kv && !use_ik) return false;
         if (pos > 0) {
             ly.dsa.kv_stream.copy_host_to_dev(0, pos, use_kv ? d_pp_kv_k : nullptr, use_kv ? d_pp_kv_v : nullptr,
-                                              use_ik ? d_pp_kv_ik : nullptr, st);
+                                              use_ik ? d_pp_kv_ik : nullptr, st,
+                                              kv_ssd_spill_on ? &kv_ssd_stage : nullptr);
         }
         dsa_mir_kc = use_kv ? d_pp_kv_k : nullptr;
         dsa_mir_vc = use_kv ? d_pp_kv_v : nullptr;
@@ -342,16 +343,17 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
         const uint8_t* src_k = dsa_mir_kc ? (static_cast<const uint8_t*>(dsa_mir_kc) + (size_t)pos * kv_rb) : nullptr;
         const uint8_t* src_v = dsa_mir_vc ? (static_cast<const uint8_t*>(dsa_mir_vc) + (size_t)pos * kv_rb) : nullptr;
         const uint8_t* src_ik = dsa_mir_ikc ? (reinterpret_cast<const uint8_t*>(dsa_mir_ikc) + (size_t)pos * 256u) : nullptr;
-        ly.dsa.kv_stream.copy_dev_to_host(pos, M_tot, src_k, src_v, src_ik, st);
+        ly.dsa.kv_stream.copy_dev_to_host(pos, M_tot, src_k, src_v, src_ik, st,
+                                          kv_ssd_spill_on ? &kv_ssd_stage : nullptr);
         if (!ly.dsa.kv_stream.hot_cache_engaged && pos < ly.dsa.kv_stream.res_cells) {
             const int rT = std::min(M_tot, ly.dsa.kv_stream.res_cells - pos);
             const size_t off_k = (size_t)pos * kv_rb;
-            const size_t off_ik = (size_t)pos * 256u;
             if (src_k) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_kc) + off_k, src_k, (size_t)rT * kv_rb, cudaMemcpyDeviceToDevice, st));
             if (src_v) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_vc) + off_k, src_v, (size_t)rT * kv_rb, cudaMemcpyDeviceToDevice, st));
-            if (src_ik) CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_ikc) + off_ik, src_ik, (size_t)rT * 256u, cudaMemcpyDeviceToDevice, st));
             ly.dsa.kv_stream.prefix_written = std::min(ly.dsa.kv_stream.res_cells, std::max(ly.dsa.kv_stream.prefix_written, pos + M_tot));
         }
+        if (const int iT = ly.dsa.kv_stream.idx_rows_to_vram(pos, M_tot); src_ik && iT > 0)
+            CK(cudaMemcpyAsync(static_cast<uint8_t*>(ly.dsa.kv_stream.d_res_ikc) + (size_t)pos * 256u, src_ik, (size_t)iT * 256u, cudaMemcpyDeviceToDevice, st));
         dsa_mir_kc = nullptr;
         dsa_mir_vc = nullptr;
         dsa_mir_ikc = nullptr;
@@ -407,7 +409,8 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
             nc_wide_read_rmsnorm(d_streams, l.sc_read, l.sc_norm, d_shortcut, Tc, H, R, EPS, st, pack.is_gguf, nullptr);
             nc_bf16_linear_f32(cb, d_shortcut, l.gate, d_router, Tc, NEXP, H, st);
             nc_moe_router_topk(d_router, l.router_bias, d_lm_ids + (size_t)off * TOPK, d_lm_wts + (size_t)off * TOPK, Tc, NEXP, TOPK, ROUTED_SCALE, true, st);
-            nc_bf16_linear(cb, d_shortcut, l.down, d_lm_latent + (size_t)off * LAT, Tc, LAT, H, st);
+            if (l.down_q.is_iq()) qlin(l.down_q, d_shortcut, Tc, d_lm_latent + (size_t)off * LAT);
+            else nc_bf16_linear(cb, d_shortcut, l.down, d_lm_latent + (size_t)off * LAT, Tc, LAT, H, st);
             if (l.mixer) {
                 nc_wide_read_rmsnorm(d_streams, l.a_read, l.attn_norm, d_normed, Tc, H, R, EPS, st, pack.is_gguf, nullptr);
                 if (l.mixer == 1) {
@@ -424,7 +427,7 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
         pmark("super_mix");
         // B2 = routed experts: resident first, then each off-card staging group ONCE across all S chunks!
 #if defined(STRATA_USE_HIP)
-        if (pack.is_gguf) {
+        if (pack.iq_experts()) {
             const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
             ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2);
         }
@@ -494,7 +497,8 @@ bool Engine::prefill_super_chunks(const int* ids, const std::vector<SuperChunk>&
             d_streams = d_lm_streams + (size_t)off * R * H;
             ncx::launch_f64_to_bf16(d_lm_zacc + (size_t)off * LAT, d_zroute, (size_t)Tc * LAT, st);
             nc_rmsnorm_bf16(d_zroute, l.latent_norm, d_znorm, Tc, LAT, EPS, st);
-            nc_bf16_linear(cb, d_znorm, l.up, d_routed_out, Tc, H, LAT, st);
+            if (l.up_q.is_iq()) qlin(l.up_q, d_znorm, Tc, d_routed_out);
+            else nc_bf16_linear(cb, d_znorm, l.up, d_routed_out, Tc, H, LAT, st);
             nc_wide_read_rmsnorm(d_streams, l.f_read, l.ffn_norm, d_ffn_in, Tc, H, R, EPS, st, pack.is_gguf, nullptr);
             qlin(l.sh_w1, d_ffn_in, Tc, d_shared_inter);
             qlin_act(l.sh_w2, d_shared_inter, Tc, d_shared_out);
@@ -588,7 +592,7 @@ void Engine::fetch_expert(int g, int slot, cudaStream_t cs) {
     const TierHome home = source_home(g);
     if (home == HOME_PINNED) {
         // Pinned homes keep the original direct asynchronous H2D path.
-        const uint8_t* src = tier.h_pin + tier.pin_off[(size_t)g];
+        const uint8_t* src = tier.pin_host_ptr(g);
         expert_h2d(slot, src, x.bytes, cs);
         tier.fetch_bytes += x.bytes;
         return;
@@ -603,7 +607,7 @@ void Engine::fetch_expert(int g, int slot, cudaStream_t cs) {
         } else {
             // cudaMemcpy accepts ordinary pageable and mapped PACK sources and performs its own driver staging.
             const uint8_t* src = home == HOME_PAGEABLE ? tier.h_pageable.data() + tier.pageable_off[(size_t)g]
-                                                       : pack.map + x.off;
+                                                       : pack.at(x.off);
             CK(cudaMemcpy(tier.d_pool + tier.slot_off[(size_t)slot], src, x.bytes, cudaMemcpyHostToDevice));
         }
         tier.fetch_bytes += x.bytes;
@@ -868,7 +872,7 @@ void Engine::pool_group(const std::vector<int>& experts, const std::vector<std::
     CK(cudaMemcpyAsync(d_tab, tab, (size_t)NEXP * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice, st));
     CK(cudaMemcpyAsync(d_pairs, pairs, (size_t)npairs * 4, cudaMemcpyHostToDevice, st));
 #if defined(STRATA_USE_HIP)
-    if (pack.is_gguf) {
+    if (pack.iq_experts()) {
         const auto& dm = h_tab_meta[(size_t)base_g];
         ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2, hip_colw2_layer_ptrs(base_g / NEXP));
     }

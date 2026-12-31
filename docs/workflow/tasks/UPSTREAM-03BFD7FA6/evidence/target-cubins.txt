@@ -1,0 +1,12 @@
+# target-cubins.txt - cuobjdump по собранным бинарникам (ours против кандидата)
+# метод: E:/tmp/arch_probe_03bfd.bat и E:/tmp/arch_ours_ptx.bat, cuobjdump 13.3 (CUDA v13.3),
+#        --list-elf и --list-ptx по strata.exe; логи E:/tmp/arch-probe2.txt, E:/tmp/arch-ours-ptx.txt.
+#
+#                     cubin sm_86   cubin sm_89   PTX sm_89
+#   кандидат            106           106           106
+#   ours (до мержа)     106           106           106
+#
+# Разница по всем трём колонкам - 0: мерж сохранил состав целей сборки (пресет cuda-compile,
+# CMAKE_CUDA_ARCHITECTURES = 86-real;89-real;89-virtual - см. cuda-compile.log:38).
+# PTX только sm_89 - ожидаемо: 89-virtual даёт forward-совместимый PTX, 86 compiled-only.
+# Исполняемость sm_86 доказана прогоном на RTX 3060 Ti: nc_unit_test 85 PASS / 0 FAIL / rc=0 (tests.txt).

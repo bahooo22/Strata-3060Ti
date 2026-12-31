@@ -175,10 +175,16 @@
     // sp-pp-pool: the borrowed prefill chunk + deferred prefill experts are measured on Ampere / Ada / Blackwell / Volta / RDNA3 pool cards; Turing / Pascal keep the old prefill unless NCX_PP_CHUNK / NCX_PP_DEFER ask
     bool pp_cls_ok(const char* env) const {
         if (std::getenv(env)) return true;
-        return arch.cls == ncx::ArchClass::AMPERE || arch.cls == ncx::ArchClass::ADA || arch.cls == ncx::ArchClass::BW_SMALL || arch.cls == ncx::ArchClass::BW_BIG
+        return arch.cls == ncx::ArchClass::AMPERE || arch.cls == ncx::ArchClass::ADA || arch.cls == ncx::ArchClass::BW_SMALL || arch.cls == ncx::ArchClass::BW_BIG || arch.cls == ncx::ArchClass::TURING
                || arch.cls == ncx::ArchClass::VOLTA || arch.cls == ncx::ArchClass::RDNA4 || arch.cls == ncx::ArchClass::RDNA3 || arch.cls == ncx::ArchClass::RDNA2;
     }
     int idx_tile() const {
+        // NCX_IDX_TILE=N: override the score-row tile (defaults: 8 @ >=512k ctx, 16 @ >=256k, else IDX_TILE).
+        static const int ov = []() {
+            const char* e = std::getenv("NCX_IDX_TILE");
+            return e ? std::atoi(e) : 0;
+        }();
+        if (ov > 0) return ov;
         if (max_ctx >= 524288) return 8;
         if (max_ctx >= 262144) return 16;
         return IDX_TILE;
@@ -198,8 +204,9 @@
     size_t planned_bytes = 0, used_scratch = 0;
     double plan_total_gib = 0;
     double mtp_gib_plan = 0;     // DMTP-5 block weights + its caches (sp-draft): counted in the plan so the pool leaves room for --dmtp5
-    double vision_gib_plan = 0;  // Vision pack VRAM counted in the plan when the encoder runs on the GPU (>= 22 GiB budget)
-    bool vision_loaded_gpu = false;  // true once vision weights + cuBLAS handle are already resident on GPU before e.load()
+    double vision_gib_plan = 0;  // Vision pack VRAM counted in the plan (0 for Universal Dynamic Elastic GPU vision)
+    bool vision_loaded_gpu = false;  // true when GPU vision is warm-kept in surplus VRAM
+    bool vision_ondemand_gpu = false;  // true when Dynamic Elastic GPU vision loads on demand and immediately unloads after encoding
     bool vision_loaded_cpu = false;  // true when CPU vision encoder is loaded; preserves extra host RAM headroom (#10739)
     bool pp_aliasing = false;        // true during pp_begin() arena sizing/carving (T > 8, shortcut_overlap & pp.early are always false)
     bool keep_homeless = false;      // avoid evicting VRAM-only (HOME_PACK) experts while RAM-backed victims exist (#10665)
@@ -288,14 +295,53 @@
     double peer_share0 = -1, vram_cap1_gib = 0;
     void setup_experts_peer();
     bool ensure_kv_for(int tokens);
-    void shrink_hot_pool_for_kv(size_t want_free);
-    void restore_hot_pool_after_kv();
+    void shrink_hot_pool_for_kv(size_t want_free, const char* reason = "KV growth");
+    void restore_hot_pool_after_kv(size_t target_bytes = 0);
+    struct VisEvict { int slot; int g; uint64_t last; };
+    std::vector<VisEvict> vis_ev;
+    int vis_old_nhot = 0;
+    bool vision_borrow_vram(size_t want_bytes, void** out_ptr = nullptr, size_t* out_bytes = nullptr);
+    void vision_restore_vram();
+    struct VisionElasticScope {
+        Engine& e;
+        NcxVision& vis;
+        size_t prev_mapped = 0;
+        size_t peak_vram_bytes = 0;
+        bool borrowed_inplace = false;
+        bool borrowed_vmm = false;
+        bool entered = false;
+        VisionElasticScope(Engine& eng, NcxVision& v) : e(eng), vis(v) {}
+        ~VisionElasticScope() { release(); }
+        void release() {
+            if (!entered) return;
+            entered = false;
+            const size_t cur_v = vis.vram_bytes();
+            if (cur_v > peak_vram_bytes) peak_vram_bytes = cur_v;
+            if (borrowed_inplace || (vis.is_ondemand_gpu() && !vis.is_warm_keep())) {
+                vis.unload_gpu();
+            } else {
+                vis.release_scratch();
+            }
+            if (borrowed_inplace) {
+                e.vision_restore_vram();
+                borrowed_inplace = false;
+            }
+            if (borrowed_vmm) {
+                e.restore_hot_pool_after_kv(prev_mapped);
+                borrowed_vmm = false;
+            }
+        }
+    };
+    bool encode_image_elastic(NcxVision& vis, const float* chw, int h, int w, std::vector<uint16_t>& out, int& gh, int& gw,
+                              std::string& err, const std::function<bool()>& cancel_fn = {}, VisionElasticScope* batch_scope = nullptr);
     int cpu_threads = -1, cpu_admit = 3;
     double link_gbs = 0;  // measured pinned H2D bandwidth at load (CPU-expert policy, nc-vast)
     double cpu_calib_ratio = std::getenv("NCX_CPU_CALIB_RATIO") ? std::atof(std::getenv("NCX_CPU_CALIB_RATIO")) : 1.0;
     bool cpu_calib = false;  // sp-itl: fast link, CPU experts kept only if the timed CPU path beats the copy path
     std::vector<uint16_t> h_lat;
     std::vector<float> h_zf, h_ycpu;
+    bool h_lat_registered = false;
+    bool h_ycpu_registered = false;
     float* d_ycpu = nullptr;
     float* h_ycpu_m = nullptr;   // sp-moe: mapped pinned CPU-expert output / pair index of decode steps (T <= 6), read by the scatter kernel in place
     float* d_ycpu_m = nullptr;
@@ -427,8 +473,16 @@
         if (!elastic_kv) return;
         // the attention / indexer kernels read whole split-KV tiles past the last valid position (masked): map a margin of rows (4096-row rounding + 8192), never past the reserved range
         const int upto_m = std::min(max_ctx, ((upto + 4095) / 4096) * 4096 + 8192);
+        bool need_flush = false;
         for (size_t i = 0; i < ekv.size(); ++i) {
-            if (!ekv[i].ensure(std::min((size_t)upto_m * ekv_bpt[i], ekv[i].reserved_bytes()))) { std::fprintf(stderr, "elastic KV: cannot map memory for %d tokens\n", upto_m); std::exit(2); }
+            if (!ekv[i].ensure(std::min((size_t)upto_m * ekv_bpt[i], ekv[i].reserved_bytes()), &need_flush)) { std::fprintf(stderr, "elastic KV: cannot map memory for %d tokens\n", upto_m); std::exit(2); }
+        }
+        if (need_flush) {
+            if (!ncx::ElasticBuf::flush_tlb()) {
+                std::fprintf(stderr, "elastic KV: cannot flush GPU TLB after remap for %d tokens\n", upto_m);
+                std::exit(2);
+            }
+            for (auto& b : ekv) b.mark_flushed();
         }
         size_t tot = 0;
         for (auto& b : ekv) tot += b.mapped_bytes();
@@ -478,6 +532,38 @@
         CK(cudaMemcpyAsync(d_cpidx, h_cpidx_pin, v.size() * 4, cudaMemcpyHostToDevice, st));
     }
 
+    size_t dense_staged = 0, dense_fallback = 0, dense_peak = 0;
+    void upload_dense(void* dst, const ncx::Tensor& t) {
+#if defined(__linux__) && !defined(STRATA_USE_HIP) && defined(NCX_GGUF_DENSE_STAGE) && NCX_GGUF_DENSE_STAGE
+        if (P == &pack && pack.is_gguf && !pack.sec1buf && t.synth_idx < 0 && t.bytes >= (1u << 20)) {
+            if (!pack.map || t.off > pack.size || t.bytes > pack.size - t.off) {
+                std::fprintf(stderr, "[ncx] invalid GGUF dense tensor span\n");
+                std::exit(3);
+            }
+            const size_t cap = std::min<size_t>(t.bytes, 8u << 20);
+            std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[cap]);
+            if (buf) dense_peak = std::max(dense_peak, cap);
+            size_t pos = 0;
+            while (pos < t.bytes) {
+                const size_t n = std::min<size_t>(cap, t.bytes - pos);
+                auto* out = static_cast<uint8_t*>(dst) + pos;
+                if (!buf || !pack.pread_all(buf.get(), t.off + pos, n)) {
+                    // Discard any partial read. The original mapping owns the entire remaining suffix.
+                    CK(cudaMemcpy(out, pack.map + t.off + pos, t.bytes - pos, cudaMemcpyHostToDevice));
+                    dense_fallback += t.bytes - pos;
+                    return;
+                }
+                // Synchronous API with a pageable source. No queued copy retains the caller's buffer.
+                CK(cudaMemcpy(out, buf.get(), n, cudaMemcpyHostToDevice));
+                dense_staged += n;
+                pos += n;
+            }
+            return;
+        }
+#endif
+        CK(cudaMemcpy(dst, P->ptr(t), t.bytes, cudaMemcpyHostToDevice));
+    }
+
     void ensure_stage(size_t n) {
         if (n <= stage_cap) return;
         if (d_stage) CK(cudaFree(d_stage));
@@ -503,7 +589,7 @@
             CK(cudaMemcpy(d, tmp.data(), tmp.size() * 2, cudaMemcpyHostToDevice));
         } else {
             ensure_stage(t->bytes);
-            CK(cudaMemcpy(d_stage, src, t->bytes, cudaMemcpyHostToDevice));
+            upload_dense(d_stage, *t);
             ncx::launch_decode_bf16(t->code, d_stage, (int)N, (int)K, t->fwht, d_e8p, d, st);
             CK(cudaStreamSynchronize(st));
         }
@@ -560,7 +646,8 @@
             const double eff_vram_gib = (vram_cap_gib > 0.0)
                 ? std::min((double)arch.vram_bytes / 1073741824.0, vram_cap_gib)
                 : (double)arch.vram_bytes / 1073741824.0;
-            const bool keep_raw_sm120 = (sm120_iq_single_on && ncx::sm120::supports_iq_code(t->code)) ||
+            const bool keep_raw_sm120 = (sm120_v3_trunk_on && ncx::sm120::v3_supports_iq_code(t->code)) ||
+                                        (sm120_iq_single_on && ncx::sm120::supports_iq_code(t->code)) ||
                                         (sm120_prefill_on && ncx::sm120::supports_prefill_code(t->code));
             const bool auto_r4_off = (!arch.integrated && eff_vram_gib <= 16.5 && is_iq2_xxs_build()) || keep_raw_sm120;
             const bool r4_trunk = r4e ? (std::atoi(r4e) != 0) : !auto_r4_off;
@@ -571,13 +658,14 @@
                 w.code = r4c;
                 w.raw = dalloc<uint8_t>(nsb * 144u, &bytes_trunk);
                 ensure_stage(t->bytes);
-                CK(cudaMemcpy(d_stage, P->ptr(*t), (size_t)t->bytes, cudaMemcpyHostToDevice));
+                upload_dense(d_stage, *t);
                 ncx::launch_repack_iq_to_r4(t->code, d_stage, w.raw, nsb, st);
                 CK(cudaStreamSynchronize(st));
             } else {
                 w.code = t->code;
-                w.raw = dalloc<uint8_t>((size_t)t->bytes, &bytes_trunk);
-                CK(cudaMemcpy(w.raw, P->ptr(*t), (size_t)t->bytes, cudaMemcpyHostToDevice));
+                w.raw = dalloc<uint8_t>((size_t)t->bytes + 16u, &bytes_trunk);
+                CK(cudaMemset(w.raw + (size_t)t->bytes, 0, 16u));
+                upload_dense(w.raw, *t);
             }
 #endif
             if (name.find("layers.") == 0 || name == "output.weight")
@@ -649,7 +737,41 @@
 #endif
         return nullptr;
     }
+    // NCX_TRUNK_F32 (opt-in): on pre-Volta CUDA (sm < 70, arch bf16_f32) a dequantised trunk weight sits in
+    // d_wscratch, so bf16_f32_scratch() refuses it (w == d_wscratch) and nc_bf16_linear() falls into its 4-row
+    // GEMV loop, which re-reads the whole weight matrix once per 4 rows (M/4 weight passes per GEMM). A dedicated
+    // FP32 scratch keeps the cuBLAS SGEMM path open for those calls. Same guard set as bf16_f32_scratch()
+    // (M > 8, main stream only); on allocation failure the GEMV fallback stays. On sm_60 the FP16 trunk path
+    // discussed in #12109 is the faster route; this one targets sm_61/62, where FP16 runs at a fraction of FP32.
+    float* d_trunk_f32 = nullptr;
+    size_t trunk_f32_floats = 0;
+    bf16* trunk_f32_scratch(int N, int K, int M) {
+#if !defined(STRATA_USE_HIP)
+        static const bool trunk_f32_on = std::getenv("NCX_TRUNK_F32") && std::atoi(std::getenv("NCX_TRUNK_F32")) != 0;
+        if (!trunk_f32_on || M <= 8 || bf16_f32_stream == nullptr || st != bf16_f32_stream) return nullptr;
+        const size_t need = (size_t)N * K + (size_t)M * ((size_t)K + N);  // w_f32 + a_f32 + c_f32, as in nc_bf16_linear
+        if (need > trunk_f32_floats) {
+            float* p = nullptr;
+            if (cudaMalloc((void**)&p, need * sizeof(float)) != cudaSuccess) { (void)cudaGetLastError(); return nullptr; }
+            cudaFree(d_trunk_f32);
+            d_trunk_f32 = p;
+            trunk_f32_floats = need;
+        }
+        return reinterpret_cast<bf16*>(d_trunk_f32);
+#else
+        (void)N; (void)K; (void)M;
+        return nullptr;
+#endif
+    }
     void bf16_linear(const bf16* x, const bf16* w, bf16* y, int M, int N, int K) {
+        // E9: keep wide verify windows (T = 9..32) 0-ULP bit-identical to T = 1 row-invariant GEMV.
+        if (record_hist && M > 8) {
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                bf16_linear(x + (size_t)r0 * K, w, y + (size_t)r0 * N, mm, N, K);
+            }
+            return;
+        }
 #if defined(STRATA_USE_HIP)
         static const bool hip_f16_bf = !(std::getenv("NCX_F16_TRUNK") && std::atoi(std::getenv("NCX_F16_TRUNK")) == 0);
         if (hip_f16_bf && arch.cls == ncx::ArchClass::RDNA2 && M > 8 && M <= Tcap && xs.h && (K & 7) == 0 && (size_t)N * (size_t)K <= wscratch_elems) {
@@ -679,9 +801,17 @@
             }
         }
 #endif
-        nc_bf16_linear(cb, x, w, y, M, N, K, st, bf16_f32_scratch(w, M, N, K, true));
+        bf16* sc = bf16_f32_scratch(w, M, N, K, true);
+        nc_bf16_linear(cb, x, w, y, M, N, K, st, sc ? sc : trunk_f32_scratch(N, K, M));
     }
     void bf16_linear(const bf16* x, const bf16* w, float* y, int M, int N, int K) {
+        if (record_hist && M > 8) {
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                bf16_linear(x + (size_t)r0 * K, w, y + (size_t)r0 * N, mm, N, K);
+            }
+            return;
+        }
         nc_bf16_linear_f32(cb, x, w, y, M, N, K, st, bf16_f32_scratch(w, M, N, K, false));
     }
 
@@ -777,15 +907,37 @@
         const size_t sc_off = (((size_t)w.N * (size_t)w.K) + 255u) & ~size_t{255};
         float* wsc = reinterpret_cast<float*>(wq + sc_off);
         ncx::launch_decode_iq_to_q8_64(w.code, w.raw, w.N, w.K, wq, wsc, st);
-        ncx::launch_pp_gemm_bf16(wq, wsc, x, M, w.N, w.K, false, act, CLAMP, y, st);
+        for (int row0 = 0; row0 < M; row0 += step) {
+            const int mc = std::min(step, M - row0);
+            ncx::launch_pp_gemm_bf16(wq, wsc, x + (size_t)row0 * w.K, mc, w.N, w.K, false, act, CLAMP, y + (size_t)row0 * w.N, st);
+        }
         return true;
 #endif
     }
     // y[M,N] (bf16) = W x[M,K]
     void qlin(const QLin& w, const bf16* x, int M, bf16* y) {
+        if (record_hist && M > 8) {
+#if !defined(STRATA_USE_HIP)
+            // E9: CUDA IQ trunk GEMV supports MT=16 single-pass weight reads (0-ULP bit-exact with M=1).
+            if (w.is_iq() && !w.bf) {
+                for (int r0 = 0; r0 < M; r0 += 16) {
+                    const int mm = std::min(16, M - r0);
+                    ncx::launch_gemv_iq_bf16(w.code, w.raw, x + (size_t)r0 * w.K, mm, w.N, w.K, false, CLAMP, y + (size_t)r0 * w.N, st);
+                }
+                return;
+            }
+#endif
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                qlin(w, x + (size_t)r0 * w.K, mm, y + (size_t)r0 * w.N);
+            }
+            return;
+        }
         if (w.bf) { bf16_linear(x, w.bf, y, M, w.N, w.K); return; }
         if (w.is_iq()) {
             if (M <= 8) {
+                if (sm120_v3_trunk_on &&
+                    ncx::sm120::v3_launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st)) return;
                 if (sm120_iq_single_on && (M == 1 || M == 4 || M == 8) &&
                     ncx::sm120::launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st)) return;
                 ncx::launch_gemv_iq_bf16(w.code, w.raw, x, M, w.N, w.K, false, CLAMP, y, st);
@@ -810,7 +962,7 @@
             if (!d_wscratch) d_wscratch = dalloc<bf16>(std::max<size_t>(wscratch_elems, (size_t)w.N * w.K));
             if (trunk_f16(w, x, M, y, nullptr, d_wscratch)) return;
             ncx::launch_dequant_qsub(w.code, w.raw, w.hi, w.sd, w.su, w.N, w.K, w.fwht, d_wscratch, st);
-            nc_bf16_linear(cb, x, d_wscratch, y, M, w.N, w.K, st);
+            bf16_linear(x, d_wscratch, y, M, w.N, w.K);
             return;
         }
         if (w.q && dp4a_ready(M, w.K)) {
@@ -831,13 +983,31 @@
 #endif
             if (!d_wscratch) d_wscratch = dalloc<bf16>(std::max<size_t>(wscratch_elems, (size_t)w.N * w.K));
             ncx::launch_dequant_q8(w.q, w.sc, w.N, w.K, w.fwht, d_wscratch, st);
-            nc_bf16_linear(cb, x, d_wscratch, y, M, w.N, w.K, st);
+            bf16_linear(x, d_wscratch, y, M, w.N, w.K);
         }
     }
     // y = W relu2(x): the activation of the shared / dense expert middle layer fused into the GEMV when possible
     void qlin_act(const QLin& w, bf16* x, int M, bf16* y) {
+        if (record_hist && M > 8) {
+#if !defined(STRATA_USE_HIP)
+            if (w.is_iq()) {
+                for (int r0 = 0; r0 < M; r0 += 16) {
+                    const int mm = std::min(16, M - r0);
+                    ncx::launch_gemv_iq_bf16(w.code, w.raw, x + (size_t)r0 * w.K, mm, w.N, w.K, true, CLAMP, y + (size_t)r0 * w.N, st);
+                }
+                return;
+            }
+#endif
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                qlin_act(w, x + (size_t)r0 * w.K, mm, y + (size_t)r0 * w.N);
+            }
+            return;
+        }
         if (w.is_iq()) {
             if (M <= 8) {
+                if (sm120_v3_trunk_on &&
+                    ncx::sm120::v3_launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, true, CLAMP, y, st)) return;
                 if (sm120_iq_single_on && (M == 1 || M == 4 || M == 8) &&
                     ncx::sm120::launch_iq_single_bf16(w.code, w.raw, x, M, w.N, w.K, true, CLAMP, y, st)) return;
                 ncx::launch_gemv_iq_bf16(w.code, w.raw, x, M, w.N, w.K, true, CLAMP, y, st);

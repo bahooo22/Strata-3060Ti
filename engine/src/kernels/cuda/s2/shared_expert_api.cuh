@@ -20,6 +20,10 @@ bool router_shared_coop_r97(const RouterSharedCoopArgsR97& a, int n_tok, void* s
     if (!a.x || !a.x_q8_1 || !a.w_router || !a.w_sgi || !a.w_sh_gate || !a.w_sh_up || !a.w_sh_down ||
         !a.logits || !a.ids || !a.weights || !a.res_layer || !a.plan || !a.sh_g || !a.sh_gate || !a.sh_up || !a.sh_hq || !a.sh_out)
         return false;
+#ifdef STRATA_Q4_LITE
+    if (native_q8_0_is_inplace(a.w_sh_gate) || native_q8_0_is_inplace(a.w_sh_up) ||
+        native_q8_0_is_inplace(a.w_sh_down)) return false;
+#endif
     if ((reinterpret_cast<uintptr_t>(a.x) & 15u) != 0 || (reinterpret_cast<uintptr_t>(a.w_router) & 15u) != 0)
         return false;
     int dev = 0;

@@ -33,9 +33,32 @@ static int prefer_l0_gpu_selector(const sycl::device& d) {
     return 100;
 }
 
+std::vector<sycl::device> Engine::enumerate_l0_gpus() {
+    std::vector<sycl::device> l0, other;
+    for (const auto& plat : sycl::platform::get_platforms()) {
+        const bool is_l0 = (plat.get_backend() == sycl::backend::ext_oneapi_level_zero);
+        for (const auto& d : plat.get_devices()) {
+            if (!d.is_gpu()) continue;
+            if (is_l0) l0.push_back(d);
+            else other.push_back(d);
+        }
+    }
+    return !l0.empty() ? l0 : other;
+}
+
 Engine::Engine()
     : q(prefer_l0_gpu_selector, make_qprops()),
       qc(q.get_context(), q.get_device(), make_qprops()),
+      tgraphs(std::make_unique<TrunkGraphs>()) {
+    trunk_graph_on = std::getenv("NCSY_NO_TRUNK_GRAPH") == nullptr;
+}
+
+Engine::Engine(const sycl::device& dev, int dev_idx_, int layer_begin_, int layer_end_)
+    : q(sycl::context(dev), dev, make_qprops()),
+      dev_idx(dev_idx_),
+      layer_begin(layer_begin_),
+      layer_end(layer_end_),
+      qc(q.get_context(), dev, make_qprops()),
       tgraphs(std::make_unique<TrunkGraphs>()) {
     trunk_graph_on = std::getenv("NCSY_NO_TRUNK_GRAPH") == nullptr;
 }
@@ -138,6 +161,11 @@ void Engine::gguf_stage_expert_host(int ei, uint8_t* dst) const {
 
 void Engine::load(const Opts& op) {
     o = op;
+    dev_idx = op.dev_idx;
+    if (op.layer_begin != 0 || op.layer_end >= 0) {
+        layer_begin = op.layer_begin;
+        layer_end = op.layer_end;
+    }
     CH = o.chunk;
     // Open pack via ncx::Pack when --idx is not given (supports both .strata v3.1 and GGUF GSQ-RCO!)
     if (o.idx.empty()) {
@@ -440,8 +468,15 @@ void Engine::load(const Opts& op) {
 
     // Honest VRAM-aware chunk auto-sizing before state+scratch allocation so 512K fits 12 GB B580 and 1M fits 32 GB B70!
     {
+        int owned_dsa = 0;
+        for (size_t bi = 0; bi < lids.size(); ++bi) {
+            if (!owns_layer_idx(static_cast<int>(bi))) continue;
+            const int lid = lids[bi];
+            if (has("layers." + std::to_string(lid) + ".attention.wq.weight") && !is_gdp_layer(lid)) ++owned_dsa;
+        }
+        const int eff_par = std::max(1, std::min(o.parallel, kMaxParallel));
         const int kv_init_cells = kv_stream_on ? kv_resident_cells : (kv_grow_on ? kv_grow_init_cells : o.max_ctx);
-        const double kv_gib = static_cast<double>(n_dsa) * static_cast<double>(kv_init_cells) * (256 + 256 + 128) * 2.0 / 1073741824.0;
+        const double kv_gib = static_cast<double>(eff_par) * static_cast<double>(owned_dsa) * static_cast<double>(kv_init_cells) * (256 + 256 + 128) * 2.0 / 1073741824.0;
         const double fg0 = (o.vram_gib > 0) ? std::min(free_gib(), o.vram_gib - tracked_bytes / 1073741824.0) : free_gib();
         const double avail_after_kv = fg0 - kv_gib - o.reserve_gib;
         while (CH > 128 && (0.38 + 0.62 * (CH / 1024.0)) > std::max(0.55, avail_after_kv - 0.25)) {
@@ -467,17 +502,17 @@ void Engine::load(const Opts& op) {
     }
     scratch_bytes = maxbody;
     for (int i = 0; i < kScratch; ++i) scratch[i] = dalloc<uint8_t>(scratch_bytes);
-    for (int i = 0; i < kScratch; ++i) pin[i] = static_cast<uint8_t*>(sycl::malloc_host(scratch_bytes, q));
+    for (int i = 0; i < kScratch; ++i) pin[i] = halloc<uint8_t>(scratch_bytes);
     const size_t ch_host = static_cast<size_t>(std::max(CH, 4096));
     const size_t tiles_cap_host = 2 * (ch_host * 10 / 8 + 1100);
     tiles_cap = 2 * (static_cast<size_t>(CH) * 10 / 8 + 1100);
     tiles_d = dalloc<Tile>(tiles_cap);
     for (int r = 0; r < kPfring; ++r) {
-        tiles_ring_h[r] = static_cast<Tile*>(sycl::malloc_host(tiles_cap_host * sizeof(Tile), q));
-        rows_ring_h[r] = static_cast<int32_t*>(sycl::malloc_host(ch_host * 10 * sizeof(int32_t), q));
-        pos_ring_h[r] = static_cast<int32_t*>(sycl::malloc_host(ch_host * 10 * sizeof(int32_t), q));
-        rf1_ring_pf_h[r] = static_cast<uint8_t*>(sycl::malloc_host(ch_host * 10, q));
-        rf2_ring_pf_h[r] = static_cast<uint8_t*>(sycl::malloc_host(ch_host * 10, q));
+        tiles_ring_h[r] = halloc<Tile>(tiles_cap_host);
+        rows_ring_h[r] = halloc<int32_t>(ch_host * 10);
+        pos_ring_h[r] = halloc<int32_t>(ch_host * 10);
+        rf1_ring_pf_h[r] = halloc<uint8_t>(ch_host * 10);
+        rf2_ring_pf_h[r] = halloc<uint8_t>(ch_host * 10);
     }
     y1 = dalloc<float>(static_cast<size_t>(CH) * 10 * 4096);
     xall = dalloc<float>(static_cast<size_t>(CH) * 10 * 768);
@@ -530,26 +565,30 @@ void Engine::load(const Opts& op) {
     rf2_d = dalloc<uint8_t>(static_cast<size_t>(CH) * 10);
     pool = new Pool(std::max(2u, std::min(16u, std::thread::hardware_concurrency() / 2)));
     items_d = dalloc<MultiItem>(160);
-    items_h = static_cast<MultiItem*>(sycl::malloc_host(160 * sizeof(MultiItem), q));
+    items_h = halloc<MultiItem>(160);
     bitems_d = dalloc<BatchMultiItem>(160);
-    bitems_h = static_cast<BatchMultiItem*>(sycl::malloc_host(160 * sizeof(BatchMultiItem), q));
+    bitems_h = halloc<BatchMultiItem>(160);
     d_nuniq = dalloc<int32_t>(1);
     xin10 = dalloc<float>(80 * 768);
     h10 = dalloc<float>(80 * 4096);
     xsc = dalloc<float>(8 * D);
-    idx_h = static_cast<int32_t*>(sycl::malloc_host(ch_host * 10 * sizeof(int32_t), q));
-    zin_h = static_cast<float*>(sycl::malloc_host(8 * 768 * sizeof(float), q));
+    idx_h = halloc<int32_t>(ch_host * 10);
+    zin_h = halloc<float>(8 * 768);
     for (int r = 0; r < kVring; ++r) {
-        items_ring_h[r] = static_cast<MultiItem*>(sycl::malloc_host(20 * sizeof(MultiItem), q));
-        bitems_ring_h[r] = static_cast<BatchMultiItem*>(sycl::malloc_host(160 * sizeof(BatchMultiItem), q));
-        rf1_ring_h[r] = static_cast<uint8_t*>(sycl::malloc_host(80, q));
-        rf2_ring_h[r] = static_cast<uint8_t*>(sycl::malloc_host(80, q));
-        eo_cpu_ring_h[r] = static_cast<float*>(sycl::malloc_host(32 * 768 * sizeof(float), q));
+        items_ring_h[r] = halloc<MultiItem>(20);
+        bitems_ring_h[r] = halloc<BatchMultiItem>(160);
+        rf1_ring_h[r] = halloc<uint8_t>(80);
+        rf2_ring_h[r] = halloc<uint8_t>(80);
+        eo_cpu_ring_h[r] = halloc<float>(32 * 768);
     }
-    am_h = static_cast<int32_t*>(sycl::malloc_host(16 * sizeof(int32_t), q));
-    ed_upd_h = static_cast<ExpDev*>(sycl::malloc_host(8 * sizeof(ExpDev), q));
+    am_h = halloc<int32_t>(16);
+    ed_upd_h = halloc<ExpDev>(2 * kPromoPin);
     cpu_moe = new CpuMoePool(has_e8p ? tens.at("sq.e8p_tables").host : nullptr);
     dyn_cache = std::getenv("NCSY_NO_DYN_CACHE") == nullptr;
+    if (const char* e = std::getenv("NCSY_ADAPTIVE_CACHE")) adaptive_cache = std::atoi(e) != 0;
+    if (const char* e = std::getenv("NCSY_HEAT_HALF")) heat_half = std::max(16.0, std::atof(e));
+    if (const char* e = std::getenv("NCSY_PROMO_STEP")) promo_step = std::max(0, std::min(static_cast<int>(kPromoPin), std::atoi(e)));
+    if (const char* e = std::getenv("NCSY_PROMO_BULK")) promo_bulk = std::max(0, std::atoi(e));
     if (!o.dmtp5.empty()) {
         bool mtp_ok = false;
         std::string mtp_err;
@@ -581,6 +620,7 @@ void Engine::load(const Opts& op) {
         for (auto& e : ents) if (e.flags != 3) uniform_flags = false;
     }
     std::fprintf(stderr, "[ncsy] expert flags uniform (%s): %d\n", is_gguf ? "GGUF unrotated" : "FWHT on w1 and w2", uniform_flags ? 1 : 0);
+    if (o.parallel > 1) alloc_extra_slots();
     double fg = free_gib();
     double budget = fg > 0 ? fg - o.reserve_gib : 20.0;
     if (o.pool_gib >= 0) budget = std::min(budget, o.pool_gib);
@@ -706,28 +746,48 @@ void Engine::load(const Opts& op) {
         const size_t hot_bud = (bud > pp_arena_bytes) ? (bud - pp_arena_bytes) : 0;
         const size_t chunk_sz = 64u << 20;
         uint8_t* cur_chunk = nullptr;
-        size_t used = 0, cap = 0;
+        size_t used = 0, cap = 0, chunk_alloc_bytes = 0;
         size_t pp_used = 0;
         bool in_pp_tail = false;
         std::vector<int> vram_list;
         vram_list.reserve(ents.size());
         for (int i : order) {
+            if (layer_end >= 0) {
+                const int slot = i / 512;
+                bool owned = true;
+                if (slot >= 0 && slot < static_cast<int>(moe_lids.size())) {
+                    const int mlid = moe_lids[slot];
+                    owned = false;
+                    for (size_t bi = 0; bi < lids.size(); ++bi) {
+                        if (lids[bi] == mlid) { owned = owns_layer_idx(static_cast<int>(bi)); break; }
+                    }
+                }
+                if (!owned) continue;
+            }
             const size_t bb = gpu_slab_bytes(i);
             const size_t abb = (bb + 15) & ~static_cast<size_t>(15);
             uint8_t* dst = nullptr;
-            if (!in_pp_tail && pool_bytes + abb <= hot_bud) {
+            if (!in_pp_tail) {
                 if (!cur_chunk || used + abb > cap) {
-                    const size_t rem_bud = (hot_bud > pool_bytes) ? (hot_bud - pool_bytes) : 0;
-                    size_t req = std::max(abb, std::min(chunk_sz, rem_bud));
+                    // Issue #12329: budget against actual allocated chunk bytes (not sum of packed slabs)
+                    // so per-chunk tail slack never overshoots hot_bud / --vram-gib.
+                    const size_t rem_bud = (hot_bud > chunk_alloc_bytes) ? (hot_bud - chunk_alloc_bytes) : 0;
                     cur_chunk = nullptr;
-                    while (req >= abb) {
-                        try { cur_chunk = dalloc<uint8_t>(req); cap = req; used = 0; break; } catch (...) {
-                            if (req == abb) break;
-                            req = std::max(abb, req / 2);
+                    if (rem_bud >= abb) {
+                        size_t req = std::min(chunk_sz, rem_bud);
+                        while (req >= abb) {
+                            try { cur_chunk = dalloc<uint8_t>(req); cap = req; used = 0; break; } catch (...) {
+                                if (req == abb) break;
+                                req = std::max(abb, req / 2);
+                            }
                         }
                     }
-                    if (cur_chunk) exp_pool_chunks.push_back(ExpPoolChunk{cur_chunk, cap, false, {}});
-                    if (!cur_chunk) in_pp_tail = true;
+                    if (cur_chunk) {
+                        chunk_alloc_bytes += cap;
+                        exp_pool_chunks.push_back(ExpPoolChunk{cur_chunk, cap, false, {}});
+                    } else {
+                        in_pp_tail = true;
+                    }
                 }
                 if (cur_chunk && used + abb <= cap) {
                     dst = cur_chunk + used;

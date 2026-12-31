@@ -1,0 +1,30 @@
+# rollback.txt - точки и процедура отката мержа v0.2.47 (снято 2026-12-31)
+# Меры:
+#   git tag --list "pre-*"
+#   git rev-parse --short pre-03bfd7fa6^{commit}
+#   git branch --list sync/upstream-03bfd7fa6 -v
+
+Точки отката, созданные до merge-коммита:
+  pre-03bfd7fa6 -> de6e712b98017d9c3d74db673fe1ec31ca0a160c (наш main до мержа, аннотированный тег;
+     `git rev-parse --short pre-03bfd7fa6` даёт sha tag-объекта 3de88c6ab, коммит - через ^{commit})
+  sync/upstream-03bfd7fa6 - кандидатная ветка сохраняется после мержа и не перезаписывается
+  прежние точки: pre-7db-2026-12-10, pre-upstream-3c18849d1-2026-12-09 и др. (полный список -
+  E:/tmp/snap-03bfd-facts.txt секция 1)
+
+Процедура отката (по порядку, каждая команда проверяема):
+1. Откат main на baseline: `git -C C:/Projects/Strata-3060Ti/engine checkout main` затем
+   `git reset --hard pre-03bfd7fa6`. Перевод main на кандидата делается только `--ff-only`,
+   поэтому откат - это обычный reset, без force-push и без потери объектов.
+2. Волна пост-мерж (regen MIGRATION-MANIFEST.json, LAYOUT.md, вынос регионов) откатывается
+   `git revert` по каждому волновому коммиту: волна разбита по правилу «одно решение матрицы -
+   один коммит», поэтому откат точечный, а не сброс всего дерева.
+3. Если откатывается одно решение матрицы, а не мерж целиком: `git revert <commitRef темы>` -
+   commitRef задан в matrix[].commitRef для каждой из 19 тем.
+4. Контроль после отката: `python tools/check --only cuda-compile` (тот же гейт, что собран на
+   кандидате) и `python tools/check_isa_guard.py unittest` (14/14, combo-isa-guard.txt).
+
+Целостность при откате:
+  ни один из наших коммитов не теряется - baseline de6e712b9 достижим из кандидата по первому
+  родителю merge-коммита; история апстрима (195 коммитов) остаётся во втором родителе и в ветке
+  sync. Никаких деструктивных операций (filter-branch, reset --hard в чужих worktree, удаление тегов)
+  мерж не требует.

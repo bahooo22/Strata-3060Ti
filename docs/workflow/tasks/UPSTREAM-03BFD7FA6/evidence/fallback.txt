@@ -1,0 +1,41 @@
+# fallback.txt - пути отступления кандидата sync/upstream-03bfd7fa6 (снято 2026-12-31)
+# Меры:
+#   git grep -I -l -e <токен> -- engine/src            (дерево кандидата)
+#   строки прогона nc_unit_test кандидата (tests.txt, GPU RTX 3060 Ti, sm_86)
+
+1. cuBLAS-слой принят из апстрима и не получил нового способа выключения:
+   cublasLtMatmul - 12 файлов (glimmer_ada_sm89.cuh, glimmer_engine.cu, glimmer_mxfp8_prefill.cuh,
+   glimmer_nvfp4_prefill.cuh, glimmer_tc16.cuh и др.); токены STRATA_NO_CUBLAS / no_cublas /
+   cublas_fallback - 0 файлов ни в ours, ни в кандидате. Значит переключение cuBLAS -> собственный
+   GEMM остаётся прежним (geometry/CMake-выбор), мерж его не перемаршрутизовал.
+
+2. CPU-путь даёт те же результаты, что GPU (побитовые и косинусные эталоны кандидата):
+   tests.txt:15 "MXFP4 CPU(AVX2) vs GPU(CUDA): cos=1.0000000 max_abs=0.023438"
+   tests.txt:16 "Grouped 5-tok GPU(0B-smem uint4) vs CPU MXFP4: cos=1.0000000 max_abs=0.712891"
+   tests.txt:36 "Grouped 5-tok AVX2 MXFP4 vs single-tok: rel=2.97e-06"
+   tests.txt:37 "CPU Q8 grouped M=1..5 exact, FP32 relative L2 0.008958"
+   tests.txt:39-41 "CUDA S4_K / S3_K / S2_K (fwht64+DP4A) vs CPU sk_codecs: cos=1.0000000"
+   tests.txt:94 "IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06"
+
+3. MTP и спекулятивный путь замкнуты на всех глубинах черновика:
+   tests.txt:76-79 "MTP speculative sampling, draft chains depth 0..3 (1000000 x 3 tokens):
+   TV 0.00193/0.00189/0.00162/0.00185, accept 0.0/38.6/22.9/16.4%: OK" - depth 0 (полный
+   отказ от черновика) остаётся рабочим fallback-режимом;
+   tests.txt:84 "MTP / lookup drafts clamped to one verify chunk (11 cases incl. --chunk 1): OK";
+   tests.txt:85 "MTP rollback copy kernel (4 descriptors incl. misaligned/odd size, accepted 0..5): OK";
+   tests.txt:88 "GDP halo capture-safe sizing & small-tile isolation (#11047): OK".
+
+4. Холодный KV / SSD и нехватка VRAM:
+   tests.txt:96 "E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96
+   pread_runs=6 (16x coalesced)";
+   tests.txt:66 "Elastic CUDA VMM (dev=0, gran=2 MiB): borrow, return & reserve-floor borrow OK";
+   tests.txt:11 "Live freeze, budget, eviction, D2D slab, delayed H2D, decay exact=1".
+
+5. Лестница архитектур sm120 -> sm86 сохранена в nemochonk: регион run_dsa находится в
+   ncx/ncx_main_forward.cuh и ncx/ncx_main_layers.cuh (git grep -l -I run_dsa -- engine/src/nemochonk),
+   тело перенесено в части без изменений (manual-nemochonk.md, presence-checks.txt),
+   тест k_gdp_recurrence_block (#11642) на sm_86 проходит (tests.txt:95).
+
+6. Граница: сборка с выключенным CUDA (CPU-only) и HIP/SYCL-пути на кандидате не собирались -
+   тулчейнов на стенде нет (см. backends.txt). Хост-отступление (node/Python-слой) покрыто
+   прогонами из regression.txt.

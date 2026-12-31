@@ -234,12 +234,32 @@
             const bool sm120_disabled = sm120_env_s && std::atoi(sm120_env_s) == 0;
             static const int zs_env = std::getenv("NCX_W2_COLSKIP") ? std::atoi(std::getenv("NCX_W2_COLSKIP")) : 1;
             const size_t n_moe_l_chk = pack.moe_ids.size();
+            std::vector<uint8_t> v3_l_ok(n_moe_l_chk, 0);
+            int v3_n_ok = 0;
+            bool v3_ready = false;
+            if (!sm120_disabled && sm120_v3_routed_on && n_moe_l_chk > 0) {
+                for (size_t ms = 0; ms < n_moe_l_chk; ++ms) {
+                    const int c1 = pack.experts[ms * NEXP].c1;
+                    const int c2 = pack.experts[ms * NEXP].c2;
+                    if (!ncx::sm120::v3_supports_iq_code(c1) || !ncx::sm120::v3_supports_iq_code(c2)) continue;
+                    bool same = true;
+                    for (int e = 1; e < NEXP; ++e) {
+                        if (pack.experts[ms * NEXP + (size_t)e].c1 != c1 ||
+                            pack.experts[ms * NEXP + (size_t)e].c2 != c2) { same = false; break; }
+                    }
+                    if (same) {
+                        v3_l_ok[ms] = 1;
+                        ++v3_n_ok;
+                    }
+                }
+                v3_ready = (v3_n_ok > 0);
+            }
             std::vector<uint8_t> sm120_l_ok(n_moe_l_chk, 0);
             int sm120_n_ok = 0;
             uint64_t zs_est_bytes = 0;
             int zs_est_layers = 0;
             bool sm120_ready = false;
-            if (!sm120_disabled && arch.sm >= 120 && n_moe_l_chk > 0 && ncx::sm120::init(0)) {
+            if (!v3_ready && !sm120_disabled && arch.sm >= 120 && n_moe_l_chk > 0 && ncx::sm120::init(0)) {
                 for (size_t ms = 0; ms < n_moe_l_chk; ++ms) {
                     const int c1 = pack.experts[ms * NEXP].c1;
                     const int c2 = pack.experts[ms * NEXP].c2;
@@ -276,9 +296,10 @@
                 r4_w2off[i] = b1;
                 r4_total += (uint64_t)b1 + (uint64_t)b2;
             }
-            // Prefer sm120a Wave-2 + Task 19 zero-skip when all layers are sm120-capable (or when 100% R4 doesn't fit, e.g. 32 GB RTX 5090).
+            // Prefer sm120a Wave-3 xl ActQ16 (0 extra VRAM) or Wave-2 + Task 19 zero-skip when all layers are capable.
+            const bool v3_all_layers = v3_ready && ((size_t)v3_n_ok == n_moe_l_chk);
             const bool sm120_all_layers = sm120_ready && ((size_t)sm120_n_ok == n_moe_l_chk);
-            const bool full_r4 = !sm120_all_layers && r4_exp_env && any_r4 && (r4_total + (2ull << 30) <= avail);
+            const bool full_r4 = !v3_all_layers && !sm120_all_layers && r4_exp_env && any_r4 && (r4_total + (2ull << 30) <= avail);
             if (full_r4) {
                 planned_bytes = used_now + r4_total;
                 d_sec4 = dalloc<uint8_t>((size_t)r4_total, &bytes_experts);
@@ -326,17 +347,19 @@
                 std::fprintf(stderr, "[ncx] experts: FULL (100%% R4), %.2f GiB in VRAM, %.1fs\n", bytes_experts / 1073741824.0, now_s() - t0);
                 return;
             }
-            planned_bytes = used_now + n4;
-            d_sec4 = dalloc<uint8_t>((size_t)n4, &bytes_experts);
-            // Pack all GGUF experts sequentially into d_sec4 using parallel threads + pinned staging.
-            // If Blackwell sm_120a + surplus VRAM fits P24/Task 19 column-ordered W2 zero-skip, allocate per-MoE-layer
-            // split buffers (< 1 GiB each, safe under Windows WDDM 36 GB cap) and repack W2 in parallel during load!
+            // Pack all GGUF experts sequentially into d_sec4 (16-byte aligned + 16-byte tail slack for Wave-3 direct loads)
+            // using parallel threads + pinned staging.
             std::vector<uint64_t> dst_off(total_experts, 0);
             uint64_t cur = 0;
             for (size_t i = 0; i < total_experts; ++i) {
+                cur = (cur + 15ull) & ~15ull;
                 dst_off[i] = cur;
                 cur += pack.experts[i].bytes;
             }
+            const uint64_t sec4_bytes = cur + 16ull;
+            planned_bytes = used_now + sec4_bytes;
+            d_sec4 = dalloc<uint8_t>((size_t)sec4_bytes, &bytes_experts);
+            CK(cudaMemset(d_sec4 + cur, 0, 16u));
             bool use_zs = false;
             const size_t n_moe_l = pack.moe_ids.size();
             std::vector<size_t> zs_stride(n_moe_l, 0);
@@ -417,6 +440,24 @@
             for (auto& x : th) x.join();
             for (size_t i = 0; i < total_experts; ++i) tab[i].base = d_sec4 + dst_off[i];
             h_tab_raw = tab;
+            if (v3_ready) {
+                std::vector<const uint8_t*> h_w1(total_experts), h_w2(total_experts);
+                for (size_t i = 0; i < total_experts; ++i) {
+                    h_w1[i] = d_sec4 + dst_off[i];
+                    h_w2[i] = d_sec4 + dst_off[i] + pack.experts[i].w2off;
+                }
+                d_sm120_w1_ptrs = dalloc<const uint8_t*>(total_experts);
+                d_sm120_w2_ptrs = dalloc<const uint8_t*>(total_experts);
+                CK(cudaMemcpy(d_sm120_w1_ptrs, h_w1.data(), total_experts * sizeof(const uint8_t*), cudaMemcpyHostToDevice));
+                CK(cudaMemcpy(d_sm120_w2_ptrs, h_w2.data(), total_experts * sizeof(const uint8_t*), cudaMemcpyHostToDevice));
+                sm120_v3_layer_ok = std::move(v3_l_ok);
+                d_exp = dalloc<ncx::ExpDesc>(tab.size());
+                CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
+                ncx::set_iq_dedup(false);
+                std::fprintf(stderr, "[ncx] experts: FULL + sm120a Wave-3 xl (%d/%zu layers, 0 extra VRAM), %.2f GiB in VRAM, %.1fs\n",
+                             v3_n_ok, n_moe_l, bytes_experts / 1073741824.0, now_s() - t0);
+                return;
+            }
             if (sm120_ready) {
                 std::vector<const uint8_t*> h_w1(total_experts), h_w2(total_experts);
                 for (size_t i = 0; i < total_experts; ++i) {
@@ -617,14 +658,17 @@
     // physical handles directly into KvArena via take_chunk() / give_chunk() (--kv-grow) with zero driver churn.
 #if defined(STRATA_USE_HIP)
     const size_t pool_chunk_hint = 64ull << 20;
+    const bool want_pool_vmm = kv_elastic;
 #else
     const size_t pool_chunk_hint = 16ull << 20;
+    const bool want_pool_vmm = kv_elastic || vision_ondemand_gpu;
 #endif
-    const size_t kv_fine_tail = kv_elastic ? std::min<size_t>(pool_bytes, kv_arena.reserved_bytes() + ((size_t)128 << 20)) : 0;
+    const size_t vis_fine_tail = vision_ondemand_gpu ? (size_t)(3072ull << 20) : 0;
+    const size_t kv_fine_tail = std::min<size_t>(pool_bytes, std::max(kv_elastic ? (kv_arena.reserved_bytes() + ((size_t)128 << 20)) : (size_t)0, vis_fine_tail));
     for (int attempt = 0; attempt < 8; ++attempt) {
         const int neq = (int)std::min<size_t>(total_experts, pool_bytes / tier.slot_bytes);
         if (neq < MIN_POOL_SLOTS) { std::fprintf(stderr, "[ncx] VRAM budget too small for the expert pool (%d slots; minimum %d)\n", neq, MIN_POOL_SLOTS); std::exit(6); }
-        if (kv_elastic && pool_arena.init(0, pool_bytes, pool_chunk_hint, std::min(pool_bytes, kv_fine_tail))) {
+        if (want_pool_vmm && pool_arena.init(0, pool_bytes, pool_chunk_hint, std::min(pool_bytes, kv_fine_tail))) {
             pool_elastic = true;
             tier.d_pool = pool_arena.base();
             pool_bytes = pool_arena.mapped_bytes();
@@ -849,8 +893,9 @@
             h_zf.assign(cpu_t * LAT, 0.f);
             h_ycpu.assign(cpu_t * TOPK * LAT, 0.f);
             // P13 (#11142): pin h_lat and h_ycpu on BOTH CUDA and HIP so async D2H/H2D never stalls the host thread.
-            (void)cudaHostRegister(h_lat.data(), h_lat.size() * 2, cudaHostRegisterPortable);
-            (void)cudaHostRegister(h_ycpu.data(), h_ycpu.size() * 4, cudaHostRegisterPortable);
+            h_lat_registered = (cudaHostRegister(h_lat.data(), h_lat.size() * 2, cudaHostRegisterPortable) == cudaSuccess);
+            h_ycpu_registered = (cudaHostRegister(h_ycpu.data(), h_ycpu.size() * 4, cudaHostRegisterPortable) == cudaSuccess);
+            if (!h_lat_registered || !h_ycpu_registered) (void)cudaGetLastError();
             d_ycpu = dalloc<float>(cpu_t * TOPK * LAT);
             d_cpidx = dalloc<int>(cpu_t * TOPK);
             if (cpu_mapped) {

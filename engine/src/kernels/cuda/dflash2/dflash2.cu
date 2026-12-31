@@ -59,6 +59,7 @@ namespace {
 #include "dflash2_api_gemm.cuh"
 #include "dflash2_api_quant_select.cuh"
 #include "dflash2_tree16.cuh"
+#include "dflash2_tree16_calibrated.cuh"
 #include "dflash2_api_tree16.cuh"
 #include "dflash2_sparse_pool.cuh"
 #include "dflash2_api_sparse.cuh"

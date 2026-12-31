@@ -1,0 +1,38 @@
+# correctness.txt - численная корректность кандидата sync/upstream-03bfd7fa6
+# Стенд: 1x RTX 3060 Ti (sm_86), CUDA 13.3, сборка tools/check --only cuda-compile (rc=0, 1927 c).
+# Прогон: engine/build/check-merge03bfd/build-cuda-compile/bin/nc_unit_test - 85 строк PASS/CHECK,
+#   0 FAIL, rc=0, единственный [SKIP] - Peer Direct Signal MXFP4 (нужно >=2 GPU). Полная сводка tests.txt.
+# 1) GPU против CPU-эталона (тот же алгоритм на хосте) - не "код похож", а сравнение выходов:
+#    MXFP4 CPU(AVX2) vs GPU(CUDA): cos=1.0000000 max_abs=0.023438
+#    Grouped 5-tok GPU(0B-smem uint4) vs CPU MXFP4: cos=1.0000000 max_abs=0.712891 (низкий формат, косинус 1)
+#    GDP Householder=3 recurrence GPU vs CPU ref: max_abs=0.000000
+#    CUDA S4_K/S3_K/S2_K (fwht64+DP4A) vs CPU sk_codecs: cos=1.0000000 max_abs=8e-06/3e-06/1e-06
+#    K-Quant Q2_K..Q8_0 (9 профилей, M=1/4/6/16): min_cos от 0.9999827 до 0.9999914
+#    IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+# 2) Побитовая детерминированность (то, что мерж мог сломать порядком fmaf):
+#    k_gdp_recurrence_block (#11642) 8-tok Gram parity: max_o=1.526e-05 max_s=3.725e-08
+#    GDP warp128x8 MTP+ssm_hist+hh_outer (T=4,H=24): max_o=0.000000 max_s=2.24e-08 max_hist=2.61e-08
+#    NCV1 orthogonal projection and scaling: max_abs=5.9604645e-08
+#    Fused Q8_1 epilogues (7 kernels vs standalone): 0 byte diff
+#    MQA-16 Shared-KV (kv=64/1024): cos=0.9999986/0.9999987, q8_byte_diff=0
+# 3) Семантика спекулятивного декодирования (MTP) после мержа:
+#    one step, 33 case x 400000 draws: max TV 0.00312 против plain sampling 0.00325
+#    draft chains depth 0/1/2/3, 1e6 x 3 tokens: TV 0.00193/0.00189/0.00162/0.00185, accept 0.0/38.6/22.9/16.4%
+#    drafts clamped to one verify chunk (11 кейсов, включая --chunk 1): OK
+#    MTP rollback copy kernel (4 дескриптора, misaligned/odd, accepted 0..5): OK
+# 4) Маршрут/иерархия专家 после приёма апстримных дельт:
+#    Parallel MoE router (score bias и logit bias): id_mismatch=0 max_w_diff=5.96e-08
+#    Router Top-K (-inf/NaN, E=256): oob=0 dup=0 nonfin=0
+#    DSA Lightning Indexer top-2048 over 2500 tokens: bad=0; 256K radix Top-2048 over 65536: bad=0
+#    DSA Indexer WMMA TC (T=256, kv=32768, K=2048): mismatch=0
+#    E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6
+# 5) Стык с апстримом по трём комбинациям (implementationCombinations.txt):
+#    ncx: upstream-only 73/73, ours-only не собирается (C3861, ours-test-defect.txt), гибрид 85/85
+#    native-control: kv_policy во всех трёх (ctl_lines 2722/2618/2725), поведение ours-фичи сохранено
+#    check_isa_guard: 14/14 и 10/10 в гибриде (union object_source + sk_codecs-тира)
+# 6) CLI-контракт (cli-surface.txt): --help 315/315 строк без содержательных различий,
+#    --version 0.1.97 -> 0.1.99 (два апстримных релиза), битая модель - rc=2 у обоих, 316 строк, diff 0.
+# 7) НЕ ПРОВЕРЕНО (граница стенда): модельных весов на машине нет (C:/m, C:/Strata/models,
+#    C:/d/models отсутствуют; pruned_test.gguf = 251 Б), поэтому нет parity ответов на живом чате,
+#    MMLU/KAT-перегона и ttft-профиля. Это условие приёмки post-merge (regression.txt п.5),
+#    а не утверждение о корректности кандидата.

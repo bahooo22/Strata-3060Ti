@@ -1,0 +1,19 @@
+# combo-ncx-ours-test.txt
+# команда: git archive de6e712b9 -> E:/tmp/combo2/ours-only; cmd //c E:\tmp\combo2\combo2_ncx.bat ours-only nc_unit_test
+# источник: E:\tmp\combo2\ours-nc_unit_test.log
+# строк PASS: 0
+# итог: ninja: build stopped: subcommand failed. | BUILD_FAILED ours-only nc_unit_test
+
+-- strata-nemochonk: CUDA 13.3.33 using CMAKE_CUDA_ARCHITECTURES = 86
+-- Configuring done (0.9s)
+-- Generating done (0.0s)
+-- Build files have been written to: E:/tmp/combo2/ours-only/build
+ninja: Entering directory `E:\tmp\combo2\ours-only\build'
+[1/2] Building CXX object CMakeFiles\nc_unit_test.dir\tests\unit_test.cpp.obj
+FAILED: [code=2] CMakeFiles/nc_unit_test.dir/tests/unit_test.cpp.obj 
+"F:\Program Files\Microsoft Visual Studio\18\Professional\VC\Tools\MSVC\14.51.36231\bin\Hostx64\x64\cl.exe"  /nologo /TP  -IE:\tmp\combo2\ours-only\engine\src\nemochonk -IE:\tmp\combo2\ours-only\engine\include -IE:\tmp\combo2\ours-only\engine -external:I"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\include" -external:I"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\include\cccl" -external:W0 /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -std:c++20 -MD /showIncludes /FoCMakeFiles\nc_unit_test.dir\tests\unit_test.cpp.obj /FdCMakeFiles\nc_unit_test.dir\ /FS -c E:\tmp\combo2\ours-only\engine\src\nemochonk\tests\unit_test.cpp
+E:\tmp\combo2\ours-only\engine\src\nemochonk\tests\unit_test_split_serve.cuh(758): error C3861: test_gdp_recurrence_block_11642: идентификатор не найден
+E:\tmp\combo2\ours-only\engine\src\nemochonk\tests\unit_test_split_serve.cuh(758): warning C4805: '&=': небезопасное сочетание типов 'bool' и '<ошибка>' в работе
+E:\tmp\combo2\ours-only\engine\src\nemochonk\tests\unit_test_split_serve.cuh(758): warning C4805: '&': небезопасное сочетание типов 'bool' и '<ошибка>' в работе
+ninja: build stopped: subcommand failed.
+BUILD_FAILED ours-only nc_unit_test 

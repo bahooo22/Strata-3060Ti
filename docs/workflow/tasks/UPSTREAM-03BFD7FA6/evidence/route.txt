@@ -1,0 +1,36 @@
+# route.txt - фактический маршрут кандидата sync/upstream-03bfd7fa6 (снято 2026-12-31)
+# Меры:
+#   git grep -I -c -e <токен> <ref> -- engine/src        (refs: de6e712b9=ours, 03bfd7fa6=upstream, без ref=дерево кандидата)
+#   git diff de6e712b9 -- <файл> | grep -cE "^[+-].*(getenv|_putenv_s|STRATA_)"
+#   python: множества имён getenv("...") в ours/upstream/кандидате по трём точкам маршрута
+# Полный снимок: E:/tmp/snap-03bfd-facts.txt (секции 4-6)
+
+1. Ни один наш переключатель маршрута не потерян (кандидат ⊇ ours):
+   engine/src/program/generate.cpp        ours=37 upstream=38 кандидат=40 env-имён, потеряно из ours: НЕТ
+   engine/src/prefill/prefill.cpp         ours=160 upstream=161 кандидат=161 env-имён, потеряно из ours: НЕТ
+   engine/src/q4lite/q4_arch_switches.hpp ours=0 upstream=0 кандидат=0 (monomoe-слой читается иначе, см. п.2)
+
+2. Наши слой-фичи живы в дереве кандидата:
+   STRATA_Q4_MONOMOE   ours: 2 файла (kernels/cuda/q4s/q4s_swapab.cuh:4, q4lite/q4_arch_switches.hpp:5)
+                       upstream: ОТСУТСТВУЕТ; кандидат: те же 2 файла - наш путь сохранён целиком.
+   STRATA_RTX30_Q4     ours: 16 файлов; upstream: 17; кандидат: 17 (наш слой + апстримный spec/ubtree_test.cpp).
+   CUDA_MODULE_LOADING ours: 8 файлов, в q36_engine.cu два места (:6020 setenv(...,"EAGER",0),
+                       :6026 _putenv_s при отсутствии переменной окружения); upstream: в q36_engine.cu одно
+                       место; кандидат: два - наш tier-reset (main de6e712b9, PR апстрима #12532) сохранён.
+   STRATA_MTP          ours/upstream/кандидат: по 12 файлов. STRATA_SSD: по 1 (program/generate.cpp:8).
+
+3. Дефолтный маршрут strata.exe апстримом не переопределён: движок Nemochonk приехал отдельными
+   бинарными целями (strata-nemochonk, nc_unit_test) и новыми каталогами (engine/src/nemochonk/ncx,
+   ncsy - 87 путей в merge-delta), env-токенов STRATA_NCX / STRATA_NEMOCHONK / STRATA_DYNK /
+   STRATA_XTRUNC / STRATA_VBUDGET нет ни в ours, ни в upstream, ни в кандидате - то есть приём
+   nemochonk не включает и не выключает путь основного движка.
+
+4. Конфигурация сборки идентична ours: git diff de6e712b9 -- engine/CMakePresets.json пуст,
+   preset cuda-compile = STRATA_ENABLE_CUDA ON, STRATA_NATIVE_EXPERTS ON, STRATA_Q6K_EXPERTS ON,
+   STRATA_BUILD_HY4_FLASH ON, CMAKE_CUDA_ARCHITECTURES 86-real;89-real;89-virtual.
+
+5. Поведенческие точки маршрута подтверждены прогоном кандидата (tests.txt):
+   "--peer-auto link decision (better / keep / thresholds / invalid / swap guard): OK",
+   "Serve GEN hold=N:ID parse and draft cap: OK", "MTP / lookup drafts clamped to one verify chunk
+   (11 cases incl. --chunk 1): OK", "Prefix split boundary (reasoning=none / low, turn 1-2): OK",
+   "HTTP image routing on reasoning=none & cached prefix (#11017): OK".

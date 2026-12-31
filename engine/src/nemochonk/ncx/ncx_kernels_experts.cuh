@@ -294,6 +294,23 @@ __global__ void k_expert_combine(const float* __restrict__ y, const float* __res
     }
 }
 
+#if defined(STRATA_USE_HIP)
+__global__ void k_expert_combine_hip_3x(const float* __restrict__ y, const float* __restrict__ wts, int K10,
+                                        __nv_bfloat16* __restrict__ out) {
+    const int t = blockIdx.y;
+    const int j = blockIdx.x * 256 + threadIdx.x;
+    if (j >= 768) return;
+    float acc = 0.f;
+    #pragma unroll
+    for (int k = 0; k < 10; ++k) {
+        if (k >= K10) break;
+        const float w = wts[t * K10 + k];
+        if (w != 0.f) acc = fmaf(y[((size_t)t * K10 + k) * 768 + j], w, acc);
+    }
+    out[(size_t)t * 768 + j] = __float2bfloat16_rn(acc);
+}
+#endif
+
 __global__ void k_expert_combine_f64(const float* __restrict__ y, const float* __restrict__ wts, int K10,
                                      __nv_bfloat16* __restrict__ out) {
     const int t = blockIdx.x;
@@ -372,6 +389,7 @@ void set_grouped_f16(bool) {}
 static bool launch_expert_pairs_grouped_h(const ExpDesc*, const int*, const int*, int, int, float, const uint8_t*, ExpertScratch&, cudaStream_t) { return false; }
 #else
 #include "ncx_oldtc_experts.cuh"  // sp-pp-old: FP16 wmma variant for sm_70 / sm_75
+#include "ncx_s60_decode.cuh"     // FP16 HFMA2 experts for sm_60 decode
 void set_grouped_f16(bool on) { g_grouped_h_on = on ? 1 : 0; }
 #endif
 int g_w1r = 4, g_w2p = 4;  // launch shapes from the arch table (ncx_arch.hpp)
@@ -444,6 +462,13 @@ bool launch_colw2_hip(int code, const ExpDesc* tab, const uint8_t* const* colw2_
 void set_iq_dedup(bool on) { iqexp::g_iq_dedup_default = on ? 1 : 0; }
 void prealloc_verify_scratch() { (void)iqexp::ensure_vbuf(); }
 #endif
+bool reserve_expert_verify() {
+#if defined(STRATA_USE_HIP)
+    return true;
+#else
+    return iqexp::ensure_vbuf() != nullptr;
+#endif
+}
 
 // Dedicated cleanroom GSQ-RCO IQ* / Q4_K / Q8_0 FP32 fallback (used only when sc.aq == nullptr or NCX_IQ_FP32=1)
 __global__ void k_expert_iq_w1(const ExpDesc* __restrict__ tab, const int* __restrict__ ids, const int* __restrict__ pl,
@@ -567,6 +592,9 @@ void launch_expert_pairs(const ExpDesc* tab, const int* d_ids, const int* d_pair
         if (g_probe) g_probe("x_w2");
         return;
     }
+#if !defined(STRATA_USE_HIP)
+    if (launch_expert_pairs_f16(tab, d_ids, d_pairs, np, K10, clamp_scale, e8p, sc, st)) return;
+#endif
     if (g_expert_mode != 2) {
         for (int p0 = 0; p0 < np; p0 += 65535) {
             const int chunk = std::min(65535, np - p0);
@@ -611,7 +639,7 @@ void launch_expert_combine(const float* y, const float* wts, int T, int K10, __n
     if (T > 8) k_expert_combine_f64<<<T, 256, 0, st>>>(y, wts, K10, z_out);
     else       k_expert_combine<<<T, 256, 0, st>>>(y, wts, K10, z_out);
 #else
-    k_expert_combine<<<T, 256, 0, st>>>(y, wts, K10, z_out);
+    k_expert_combine_hip_3x<<<dim3(3, T), 256, 0, st>>>(y, wts, K10, z_out);
 #endif
     if (g_probe) g_probe("x_combine");
 }
@@ -622,6 +650,15 @@ void launch_expert_combine_accum(const ExpDesc* tab, const int32_t* ids, const f
 void launch_expert_combine_accum_f64(const ExpDesc* tab, const int32_t* ids, const float* y, const float* wts, int T, int K10,
                                      double* z_acc, bool first_group, cudaStream_t st) {
     k_expert_combine_accum_f64<<<T, 256, 0, st>>>(tab, ids, y, wts, K10, z_acc, first_group ? 1 : 0);
+}
+bool launch_gemv_iq_argmax_hip(int code, const uint8_t* raw, const __nv_bfloat16* x, int M, int N, int K,
+                               float* scratch_f32, int32_t* out_id, float* out_val, cudaStream_t st) {
+#if defined(STRATA_USE_HIP)
+    return hipiq::launch_gemv_iq_argmax_hip(code, raw, x, M, N, K, scratch_f32, out_id, out_val, st);
+#else
+    (void)code; (void)raw; (void)x; (void)M; (void)N; (void)K; (void)scratch_f32; (void)out_id; (void)out_val; (void)st;
+    return false;
+#endif
 }
 void launch_f32_to_bf16(const float* src, __nv_bfloat16* dst, size_t n, cudaStream_t st) {
     const unsigned blocks = (unsigned)std::min<size_t>((n + 255) / 256, 65535);

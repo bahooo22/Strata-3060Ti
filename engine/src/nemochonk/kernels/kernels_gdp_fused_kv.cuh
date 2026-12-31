@@ -94,12 +94,12 @@ __global__ void __launch_bounds__(256) k_gdp_t1_fused(
             const uint2 kb = reinterpret_cast<const uint2*>(s_k + hh * 128)[lane];
             const float2 k01 = nc_bf162_to_f32x2_dev(kb.x);
             const float2 k23 = nc_bf162_to_f32x2_dev(kb.y);
-            const float ksq = warp_reduce_sum(k01.x * k01.x + k01.y * k01.y + k23.x * k23.x + k23.y * k23.y);
+            const float ksq = warp_reduce_sum(fmaf(k23.y, k23.y, fmaf(k23.x, k23.x, fmaf(k01.y, k01.y, k01.x * k01.x))));
             const float kinv = rsqrtf(ksq + 1e-6f);
             const float kx = k01.x * kinv, ky = k01.y * kinv, kz = k23.x * kinv, kw = k23.y * kinv;
             float kv[RPW];
             #pragma unroll
-            for (int r = 0; r < RPW; ++r) kv[r] = s[r].x * kx + s[r].y * ky + s[r].z * kz + s[r].w * kw;
+            for (int r = 0; r < RPW; ++r) kv[r] = fmaf(s[r].w, kw, fmaf(s[r].z, kz, fmaf(s[r].y, ky, s[r].x * kx)));
             mega_reduce8(kv);
             const float beta_f = d_sigmoid(beta_raw_f[hh]);
             #pragma unroll
@@ -115,12 +115,12 @@ __global__ void __launch_bounds__(256) k_gdp_t1_fused(
         const uint2 qb = reinterpret_cast<const uint2*>(s_q)[lane];
         const float2 q01 = nc_bf162_to_f32x2_dev(qb.x);
         const float2 q23 = nc_bf162_to_f32x2_dev(qb.y);
-        const float qsq = warp_reduce_sum(q01.x * q01.x + q01.y * q01.y + q23.x * q23.x + q23.y * q23.y);
+        const float qsq = warp_reduce_sum(fmaf(q23.y, q23.y, fmaf(q23.x, q23.x, fmaf(q01.y, q01.y, q01.x * q01.x))));
         const float qinv = rsqrtf(qsq + 1e-6f) * q_scale;
         const float qx = q01.x * qinv, qy = q01.y * qinv, qz = q23.x * qinv, qw = q23.y * qinv;
         float o[RPW];
         #pragma unroll
-        for (int r = 0; r < RPW; ++r) o[r] = s[r].x * qx + s[r].y * qy + s[r].z * qz + s[r].w * qw;
+        for (int r = 0; r < RPW; ++r) o[r] = fmaf(s[r].w, qw, fmaf(s[r].z, qz, fmaf(s[r].y, qy, s[r].x * qx)));
         mega_reduce8(o);
         if (lane == 0) {
             #pragma unroll
@@ -139,7 +139,7 @@ __global__ void __launch_bounds__(256) k_gdp_t1_fused(
     }
     __syncthreads();
     if (tid < DV) {
-        const float inv_rms = rsqrtf((s_w[0] + s_w[1]) / (float)DV + eps);
+        const float inv_rms = rsqrtf(fmaf(s_w[0] + s_w[1], 1.0f / (float)DV, eps));
         out[(int64_t)h * DV + tid] = nc_f32_to_bf16_dev(g * inv_rms * onw_t);
     }
 }

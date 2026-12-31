@@ -1,0 +1,59 @@
+# presence of the upstream hunk markers and of our own fork deltas in the candidate tree
+# worktree sync/upstream-03bfd7fa6, taken 2026-12-31 after every conflict was resolved
+# a marker is either an upstream symbol that had to survive the split-layout move, or our delta that had to survive the move to upstream
+
+OK      1x  df2_build_prob_lattice_kernel                         engine/src/kernels/cuda/dflash2/dflash2_tree16_calibrated.cuh
+OK      1x  df2_select_tree16_from_lattice_kernel                 engine/src/kernels/cuda/dflash2/dflash2_tree16_calibrated.cuh
+OK      3x  df2_cal_dot8                                          engine/src/kernels/cuda/dflash2/dflash2_tree16_calibrated.cuh
+OK      1x  void df2_select_tree16_calibrated                     engine/src/kernels/cuda/dflash2/dflash2_api_tree16.cuh
+OK      1x  native_expert_null_hits_take                          engine/src/kernels/cuda/iq/iq_kernels.cu
+OK      1x  native_expert_null_hits_mapped                        engine/src/kernels/cuda/iq/iq_kernels.cu
+OK      4x  g_decode_null_expert_mapped                           engine/src/kernels/cuda/iq/iq_kernels.cu
+OK      1x  __builtin_expect(blob == nullptr, 0)                  engine/src/kernels/cuda/iq/i8_expert_tiles.cuh
+OK      1x  __builtin_expect(blob == nullptr, 0)                  engine/src/kernels/cuda/iq/i8_expert_bp.cuh
+OK      3x  w2_bitonic_sort_u32_cuda                              engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh
+OK      5x  prompt_attn_i8v3_q4_kernel                            engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh
+OK      1x  q4_i8v3_enabled                                       engine/src/kernels/cuda/qsa/qsa_prompt_attn_api.cuh
+OK      2x  M >= 1 && M <= 16 && K <= 12288                       engine/src/nemochonk/ncx/ncx_kernels.cu
+OK      2x  k_kv_hot_forget                                       engine/src/nemochonk/ncx/ncx_kernels.cu
+OK      1x  launch_kv_hot_scatter_staged                          engine/src/nemochonk/ncx/ncx_kernels.cu
+OK      2x  NCX_TOPK_MB                                           engine/src/nemochonk/ncx/ncx_main_layers.cuh
+OK      1x  dyn_tile = std::min(dyn_tile, 8)                      engine/src/nemochonk/ncx/ncx_main_layers.cuh
+OK      2x  use_tc_mqa                                            engine/src/nemochonk/ncx/ncx_main_forward.cuh
+OK      2x  GgufKind                                              engine/src/nemochonk/ncx/ncx_pack.hpp
+OK      1x  pread_experts_batch                                   engine/src/nemochonk/ncx/ncx_pack.hpp
+OK      1x  open_part                                             engine/src/nemochonk/ncx/ncx_pack.hpp
+OK      1x  // ncx: ncx_pack.hpp                                  engine/src/nemochonk/ncx/ncx_pack.hpp
+OK      2x  namespace plain                                       engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp
+OK      2x  namespace vnni                                        engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp
+OK      1x  rows_dot_q_avxvnni                                    engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp
+OK      1x  // ncx: ncx_cpu_expert_avx2q.cpp                      engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp
+OK      6x  warp_reduce_sum(fmaf                                  engine/src/nemochonk/kernels/kernels_gdp_conv.cuh
+OK      1x  test_gdp_recurrence_block_11642                       engine/src/nemochonk/tests/unit_test_kv_ssd.cuh
+OK      1x  test_kv_ssd_spill_e12                                 engine/src/nemochonk/tests/unit_test_kv_ssd.cuh
+OK      1x  #include "unit_test_kv_ssd.cuh"                       engine/src/nemochonk/tests/unit_test.cpp
+OK      1x  sample_one_at                                         engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+OK      3x  PinnedStageBuf                                        engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+OK      1x  prefill_dual_pipelined                                engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+OK      1x  #include "ncsy_serve_dual.cuh"                        engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+OK      1x  #include "ncsy_serve_multi.cuh"                       engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+OK      1x  run_serve_dual                                        engine/src/nemochonk/sycl/ncsy/ncsy_serve.hpp
+OK      1x  run_serve_multi                                       engine/src/nemochonk/sycl/ncsy/ncsy_serve.hpp
+OK      1x  struct SlotState                                      engine/src/nemochonk/sycl/ncsy/ncsy_engine.hpp
+OK      1x  heat_init                                             engine/src/nemochonk/sycl/ncsy/ncsy_engine.hpp
+OK      1x  forward_stage0_multi                                  engine/src/nemochonk/sycl/ncsy/ncsy_engine.hpp
+OK      1x  exp_off[e + 1] = exp_off[e]                           engine/src/nemochonk/sycl/ncsy/ncsy_moe.cpp
+OK      2x  byexp_flat[                                           engine/src/nemochonk/sycl/ncsy/ncsy_moe.cpp
+OK      1x  option(NCSY_DG2                                       engine/src/nemochonk/sycl/ncsy/CMakeLists.txt
+OK      2x  kvPolicyDtype                                         app/host/server/native-control.mjs
+OK      2x  saveRunSettings                                       app/host/server/native-control.mjs
+OK      5x  unwrapConversionDir                                   app/host/server/native-control.mjs
+OK      3x  dropOrphanedRunConfig                                 app/host/server/native-control.mjs
+OK      1x  def object_source                                     tools/check_isa_guard.py
+OK      2x  sk_codecs_avx512.cpp                                  tools/check_isa_guard.py
+OK      1x  ncx_cpu_expert_avx2q.cpp                              tools/check_isa_guard.py
+OK      1x  quantize_q8_1_g64                                     tools/check_isa_guard.py
+OK      1x  project(strata VERSION 0.1.99                         engine/CMakeLists.txt
+OK      3x  STRATA_BUILD_NEMOTRON                                 engine/CMakeLists.txt
+
+missing markers: 0

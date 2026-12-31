@@ -1,0 +1,34 @@
+# backends.txt - бэкэнды кандидата sync/upstream-03bfd7fa6 (снято 2026-12-31)
+# Меры:
+#   git diff --cached --numstat de6e712b9 -- <зона>   (ours -> кандидат: что тронул мерж)
+#   git diff --numstat 03bfd7fa6 -- <зона>            (кандидат -> upstream: чем мы отличаемся)
+#   command -v hipcc / clang++ / opt                  (наличие тулчейнов на стенде)
+# Полный снимок: E:/tmp/snap-03bfd-facts.txt секции 3, 5
+
+CUDA (целевое железо RTX 3060 Ti, sm_86):
+  собран: python tools/check --only cuda-compile -> passed, 0 failed, 1927 s (build.txt,
+          evidence/cuda-compile.log, check-cuda-merge.json); strata.exe 325967360 Б.
+  прогнан: nc_unit_test.exe 85 строк PASS / 0 FAIL / rc=0 (tests.txt),
+          standalone nemochonk во всех трёх реализациях (combo-ncx.txt).
+  цели: CMAKE_CUDA_ARCHITECTURES = 86-real;89-real;89-virtual (cuda-compile.log:38).
+
+Metal: мерж принял 19 путей (engine/metal, в том числе kernels/gemv.metal 31/3).
+  Кандидат против upstream: 0 отличающихся путей - то есть metal-зона принята побитово из
+  апстрима, нашей дельты в ней нет, и относительная регрессия в ней невозможна по построению.
+  Компиляция не проверялась: на стенде нет macOS/Xcode (target metal недоступен).
+
+SYCL: мерж принял 20 путей (engine/sycl, в том числе CMakeLists.txt 46/34).
+  Кандидат против upstream: ровно 1 отличающийся путь - engine/sycl/src/kernels/cuda/kv_q8.dp.cpp
+  (+6/-3), наша дельта; остальные 19 побитово равны апстриму.
+  Компиляция не проверялась: command -v clang++ -> MISSING, command -v opt -> MISSING
+  (oneAPI/LLVM на стенде нет), SYCL-цели в preset cuda-compile выключены.
+
+HIP: мерж не тронул ни одного пути (engine/src/hip, engine/hip, engine/src/kernels/hip -> 0 путей
+  ours -> кандидат). hipcc отсутствует (command -v hipcc -> MISSING).
+  В дереве кандидата HIP-файлы присутствуют как пассивные (engine/src/nemochonk/ncx/ncx_elastic_hip.hpp,
+  hy4_graph.hip.h, ink_hip_backend.hip.cpp) и мержем не правились.
+
+Вывод: единственная сборка, которая проверяется на целевом железе, - CUDA sm_86, и она собрана и
+прогнана. Не-CUDA бэкэнды приняты как апстримные файлы без нашей дельты (metal) либо с одной
+известной дельтой (sycl/kv_q8.dp.cpp); их компиляция вне возможностей стенда и перенесена в
+условия приёмки (см. merge-plan acceptance.notes).

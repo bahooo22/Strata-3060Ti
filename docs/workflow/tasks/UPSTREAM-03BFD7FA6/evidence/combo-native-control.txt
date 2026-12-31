@@ -1,0 +1,26 @@
+Комбинированные прогоны зоны native-control (W10 S1-KV kv_policy vs апстримный withKv).
+Метод: три изолированных дерева E:/tmp/combo-mjs/{upstream-only,ours-only,hybrid}; в каждом
+app/host/{server,tests} целиком, а native-control.mjs / native-settings.mjs /
+native-settings-file.test.mjs / fixapp-0217-settings-keep-drafting.test.mjs /
+helpers/native-fixture.mjs взяты из refs: upstream-only=upstream/main, ours-only=HEAD
+(pre-merge), hybrid=рабочее дерево кандидата. Прогоны node:test через Node 24 (node_repl
+t.run, дочерние процессы). Скрипты: combo_mjs_prep.py, combo_mjs_probe.py.
+
+Счётчики вхождений (git show | grep -c):
+  upstream-only: ctl_lines=2722 kv_policy=0 withKv=2   native-settings kv_policy=0
+  ours-only:     ctl_lines=2618 kv_policy=14 withKv=0  native-settings kv_policy=3
+  hybrid:        ctl_lines=2725 kv_policy=14 withKv=2  native-settings kv_policy=3
+
+Тесты (top-level pass/total):
+  upstream-only: native-settings-file=4/4  fixapp-0217-settings-keep-drafting=2/2
+  ours-only:     native-settings-file=4/4  fixapp-0217-settings-keep-drafting=2/2
+  hybrid:        native-settings-file=4/4  fixapp-0217-settings-keep-drafting=2/2
+
+Проба поведения kv_policy (zz-kv-policy-probe.test.mjs, конфиг {dtype:'q8_0',above:'refuse'}):
+  upstream-only: show=<no-field> fp16=throw:Unknown native setting: kv_policy null=throw:Unknown native setting: kv_policy
+  ours-only:     show=int8 fp16={"dtype":"fp16","above":"refuse"} null={"above":"refuse"}
+  hybrid:        show=int8 fp16={"dtype":"fp16","above":"refuse"} null={"above":"refuse"}
+
+Вывод: апстрим не знает поля kv_policy (его withKv — слой CLI-флага), наша дельта — слой
+dtype в config-объекте; гибрид сохраняет поведение нашей фичи бит-в-бит и не ломает
+апстримские тесты. Решение: hybrid, граница — значения NATIVE_FIELDS/patch-ключи.

@@ -1,0 +1,14 @@
+[
+ {
+  "step": "cuda-compile",
+  "status": "passed",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "seconds": 1927.0,
+  "reason": "",
+  "failures": [],
+  "skips": {},
+  "log": "C:\\Projects\\Strata-3060Ti\\tmp\\wt-merge-03bfd\\engine\\build\\check-merge03bfd\\cuda-compile.log"
+ }
+]

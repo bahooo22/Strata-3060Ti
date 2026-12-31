@@ -1,0 +1,14 @@
+# ours-test-defect.txt - доказательство, что определение test_gdp_recurrence_block_11642 отсутствует в nemochonk на de6e712b9 и существует на 03bfd7fa6
+
+--- git grep -n gdp_recurrence_block de6e712b9 -- engine/src/nemochonk
+de6e712b9:engine/src/nemochonk/kernels/kernels_gdp_conv.cuh:346:__global__ void __launch_bounds__(128, 2) k_gdp_recurrence_block(
+de6e712b9:engine/src/nemochonk/kernels/kernels_gdp_conv.cuh:547:        k_gdp_recurrence_block<<<grid, 128, 0, stream>>>(
+de6e712b9:engine/src/nemochonk/tests/unit_test_split_serve.cuh:758:    ok &= test_gdp_recurrence_block_11642();
+--- git grep -n gdp_recurrence_block 03bfd7fa6 -- engine/src/nemochonk
+03bfd7fa6:engine/src/nemochonk/nc_kernels.cu:1789:__global__ void __launch_bounds__(128, 2) k_gdp_recurrence_block(
+03bfd7fa6:engine/src/nemochonk/nc_kernels.cu:1989:        k_gdp_recurrence_block<<<grid, 128, 0, stream>>>(
+03bfd7fa6:engine/src/nemochonk/nc_unit_test.cpp:3158:static bool test_gdp_recurrence_block_11642() {
+03bfd7fa6:engine/src/nemochonk/nc_unit_test.cpp:3159:    // Issue #11642: verify cleanroom 8-token blocked Gram-coupled k_gdp_recurrence_block
+03bfd7fa6:engine/src/nemochonk/nc_unit_test.cpp:3241:            // GPU blocked recurrence (k_gdp_recurrence_block dispatched by nc_gdp_recurrence for T >= 8)
+03bfd7fa6:engine/src/nemochonk/nc_unit_test.cpp:3281:    std::printf("[%s] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=%.3e max_s=%.3e\n",
+03bfd7fa6:engine/src/nemochonk/nc_unit_test.cpp:3422:    ok &= test_gdp_recurrence_block_11642();

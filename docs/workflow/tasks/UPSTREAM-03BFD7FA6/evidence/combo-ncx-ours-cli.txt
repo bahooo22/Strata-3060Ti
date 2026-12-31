@@ -1,0 +1,400 @@
+# combo-ncx-ours-cli.txt
+# команда: git archive de6e712b9 -> E:/tmp/combo2/ours-only; cmd //c E:\tmp\combo2\combo2_ncx.bat ours-only strata-nemochonk
+# источник: E:\tmp\combo2\ours-cli.log
+# строк PASS: 0
+# итог: BUILD_OK ours-only strata-nemochonk
+
+-- The CXX compiler identification is MSVC 19.51.36260.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: F:/Program Files/Microsoft Visual Studio/18/Professional/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- The CUDA compiler identification is NVIDIA 13.3.33 with host compiler MSVC 19.51.36260.0
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/bin/nvcc.exe - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Found CUDAToolkit: C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/include;C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/include/cccl (found version "13.3.33")
+-- strata-nemochonk: CUDA 13.3.33 using CMAKE_CUDA_ARCHITECTURES = 86
+-- The C compiler identification is MSVC 19.51.36260.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: F:/Program Files/Microsoft Visual Studio/18/Professional/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (15.0s)
+-- Generating done (2.6s)
+-- Build files have been written to: E:/tmp/combo2/ours-only/build
+ninja: Entering directory `E:\tmp\combo2\ours-only\build'
+[1/12] Building CXX object CMakeFiles\nemochonk_core.dir\E_\tmp\combo2\ours-only\engine\src\quant\sk_codecs_base.cpp.obj
+[2/12] Building CXX object CMakeFiles\nemochonk_core.dir\E_\tmp\combo2\ours-only\engine\src\quant\x86\sk_codecs_avx2.cpp.obj
+[3/12] Building CXX object CMakeFiles\nemochonk_core.dir\cpu_mxfp4\sk_dispatch.cpp.obj
+[4/12] Building CXX object CMakeFiles\nemochonk_core.dir\cpu_mxfp4\cpu_mxfp4_avx2.cpp.obj
+[5/12] Building CXX object CMakeFiles\nemochonk_core.dir\cpu_mxfp4\cpu_mxfp4.cpp.obj
+[6/12] Building CXX object CMakeFiles\nemochonk_core.dir\E_\tmp\combo2\ours-only\engine\src\spec\suffix_drafter.cpp.obj
+[7/12] Building CXX object CMakeFiles\strata-nemochonk.dir\cli\main.cpp.obj
+[8/12] Building CUDA object CMakeFiles\nemochonk_core.dir\kernels\kquant_kernels.cu.obj
+kquant_kernels.cu
+tmpxft_00000bd0_00000000-7_kquant_kernels.cudafe1.cpp
+[9/12] Building CUDA object CMakeFiles\nemochonk_core.dir\kernels\kernels.cu.obj
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=1, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=1, O=__nv_bfloat16]" at line 322
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=1, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=1, O=__nv_bfloat16]" at line 322
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=2, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=2, O=__nv_bfloat16]" at line 323
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=2, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=2, O=__nv_bfloat16]" at line 323
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=3, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=3, O=__nv_bfloat16]" at line 324
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=3, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=3, O=__nv_bfloat16]" at line 324
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=4, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=4, O=__nv_bfloat16]" at line 325
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=4, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=__nv_bfloat16]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=4, O=__nv_bfloat16]" at line 325
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=__nv_bfloat16]" at line 353 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=1, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=1, O=float]" at line 322
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=1, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=1, O=float]" at line 322
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=2, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=2, O=float]" at line 323
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=2, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=2, O=float]" at line 323
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=3, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=3, O=float]" at line 324
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=3, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=3, O=float]" at line 324
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(221): warning #177-D: variable "pack" was declared but never referenced
+      __declspec(__shared__) Block pack[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=4, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=4, O=float]" at line 325
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\q8_smallk_sm86.cuh(222): warning #177-D: variable "ds" was declared but never referenced
+      __declspec(__shared__) float ds[T * 12];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::dense::shortk<T,L,CS,Fuse,P,W,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::A8, W, O *, float) [with T=4, L=4, CS=true, Fuse=false, P=strata::nemochonk::sm86::dense::Pack4, W=strata::nemochonk::sm86::dense::W8, O=float]" at line 268
+            instantiation of "void strata::nemochonk::sm86::dense::q8_select<T,O>(const strata::nemochonk::sm86::dense::B *, strata::nemochonk::sm86::dense::W8, int8_t *, O *, int, int, float, cudaStream_t, __nv_bool) [with T=4, O=float]" at line 325
+            instantiation of "__nv_bool strata::nemochonk::sm86::nc_q8_smallk_sm86(const __nv_bfloat16 *, const Weight &, O *, int, cudaStream_t, __nv_bool) [with Weight=strata::nemochonk::NcLinearWeight, O=float]" at line 473 of E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\kernels_fp8.cuh
+
+kernels.cu
+tmpxft_00003ab0_00000000-7_kernels.cudafe1.cpp
+[10/12] Building CUDA object CMakeFiles\nemochonk_core.dir\engine\engine.cu.obj
+E:/tmp/combo2/ours-only/engine\third_party/stb/stb_image.h(4276): warning #550-D: variable "old_limit" was set but never used
+     unsigned int cur, limit, old_limit;
+                              ^
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+E:/tmp/combo2/ours-only/engine\third_party/stb/stb_image.h(5185): warning #550-D: variable "idata_limit_old" was set but never used
+                 stbi__uint32 idata_limit_old = idata_limit;
+                              ^
+
+E:/tmp/combo2/ours-only/engine\third_party/stb/stb_image.h(6972): warning #550-D: variable "out_size" was set but never used
+        int out_size = 0;
+            ^
+
+E:/tmp/combo2/ours-only/engine\third_party/stb/stb_image.h(6973): warning #550-D: variable "delays_size" was set but never used
+        int delays_size = 0;
+            ^
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=false, Int8=false, M=1, Grouped=false]" at line 211
+            instantiation of "void strata::nemochonk::sm86::mx::gemv<Down,Int8,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, const int *) [with Down=false, Int8=false, M=1]" at line 358
+            instantiation of "void strata::nemochonk::sm86::mx::vecpair<Q,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, int, float, cudaStream_t, const int *) [with Q=false, M=1]" at line 376
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=true, Int8=false, M=1, Grouped=false]" at line 211
+            instantiation of "void strata::nemochonk::sm86::mx::gemv<Down,Int8,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, const int *) [with Down=true, Int8=false, M=1]" at line 360
+            instantiation of "void strata::nemochonk::sm86::mx::vecpair<Q,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, int, float, cudaStream_t, const int *) [with Q=false, M=1]" at line 376
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=false, Int8=false, M=4, Grouped=false]" at line 211
+            instantiation of "void strata::nemochonk::sm86::mx::gemv<Down,Int8,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, const int *) [with Down=false, Int8=false, M=4]" at line 358
+            instantiation of "void strata::nemochonk::sm86::mx::vecpair<Q,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, int, float, cudaStream_t, const int *) [with Q=false, M=4]" at line 381
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=true, Int8=false, M=4, Grouped=false]" at line 211
+            instantiation of "void strata::nemochonk::sm86::mx::gemv<Down,Int8,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, const int *) [with Down=true, Int8=false, M=4]" at line 360
+            instantiation of "void strata::nemochonk::sm86::mx::vecpair<Q,M>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, int, float, cudaStream_t, const int *) [with Q=false, M=4]" at line 381
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=false, Int8=false, M=4, Grouped=true]" at line 220
+            instantiation of "void strata::nemochonk::sm86::mx::grouped<Down>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float) [with Down=false]" at line 387
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(150): warning #177-D: variable "vals" was declared but never referenced
+          int vals[8];
+              ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::mx::vector<Down,Int8,M,Grouped>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const strata::nemochonk::sm86::mx::Tile &, const float *, strata::nemochonk::sm86::mx::Work, int, float, int, int, const strata::nemochonk::sm86::mx::Q8 *, const float *, const int *, int) [with Down=true, Int8=false, M=4, Grouped=true]" at line 220
+            instantiation of "void strata::nemochonk::sm86::mx::grouped<Down>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float) [with Down=true]" at line 388
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(256): warning #177-D: variable "p" was declared but never referenced
+      const B *p = x + (Down ? token : token / 10) * K;
+               ^
+          detected during instantiation of "void strata::nemochonk::sm86::mx::tc<Down,Int8>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int) [with Down=false, Int8=true]" at line 392
+
+E:\tmp\combo2\ours-only\engine\src\nemochonk\kernels\mxfp4_tc_sm86.cuh(256): warning #177-D: variable "p" was declared but never referenced
+      const B *p = x + (Down ? token : token / 10) * K;
+               ^
+          detected during instantiation of "void strata::nemochonk::sm86::mx::tc<Down,Int8>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const float *, strata::nemochonk::sm86::mx::Work, int, float, int) [with Down=true, Int8=true]" at line 394
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(82): warning #177-D: variable "mask" was declared but never referenced
+      unsigned long long mask = 0;
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=true, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=true, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=true, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(82): warning #177-D: variable "mask" was declared but never referenced
+      unsigned long long mask = 0;
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=true, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=true, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=true, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 206
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(82): warning #177-D: variable "mask" was declared but never referenced
+      unsigned long long mask = 0;
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=false, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=false, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=false, Stream=true, Lanes=8, M=1, Fuse=false, Local=false, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(82): warning #177-D: variable "mask" was declared but never referenced
+      unsigned long long mask = 0;
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=false, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=false, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=false, Stream=true, Lanes=16, M=1, Fuse=false, Local=false, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=1, Q=false, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=false, Separate=false, Mode=0]" at line 208
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=true, Stream=true, Lanes=8, M=4, Fuse=false, Local=true, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 211
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=true, Stream=true, Lanes=8, M=4, Fuse=false, Local=true, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 211
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=true, Stream=true, Lanes=16, M=4, Fuse=false, Local=true, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 211
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=true, Stream=true, Lanes=16, M=4, Fuse=false, Local=true, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=true, Stream=true, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 211
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=false, Stream=false, Lanes=8, M=4, Fuse=false, Local=true, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=false, Stream=false, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 213
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=false, Q=false, Stream=false, Lanes=8, M=4, Fuse=false, Local=true, Mode=0]" at line 181
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=false, Stream=false, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 213
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(105): warning #177-D: variable "factor" was declared but never referenced
+      float sum[M] = {}, factor[M] = {};
+                         ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=false, Stream=false, Lanes=16, M=4, Fuse=false, Local=true, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=false, Stream=false, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 213
+
+E:/tmp/combo2/ours-only/engine/src/nemochonk\kernels/mxfp4_decode_sm86.cuh(130): warning #550-D: variable "parts" was set but never used
+      __declspec(__shared__) float parts[10];
+                                   ^
+          detected during:
+            instantiation of "void strata::nemochonk::sm86::decode::op<Down,Q,Stream,Lanes,M,Fuse,Local,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, int, float) [with Down=true, Q=false, Stream=false, Lanes=16, M=4, Fuse=false, Local=true, Mode=0]" at line 188
+            instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=false, Stream=false, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 213
+
+engine.cu
+tmpxft_00003238_00000000-7_engine.cudafe1.cpp
+[11/12] Linking CXX static library nemochonk_core.lib
+[12/12] Linking CXX executable strata-nemochonk.exe
+BUILD_OK ours-only strata-nemochonk 

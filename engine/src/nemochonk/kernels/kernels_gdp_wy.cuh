@@ -514,7 +514,7 @@ __global__ void k_gdp_o_norm_gated(const __nv_bfloat16* __restrict__ x,
     float sq = warp_reduce_sum(g * g);
     if ((tid & 31) == 0) s_w[tid >> 5] = sq;
     __syncthreads();
-    float inv_rms = rsqrtf((s_w[0] + s_w[1]) / (float)dv + eps);
+    float inv_rms = rsqrtf(dv == 64 ? fmaf(s_w[0] + s_w[1], 1.0f / 64.0f, eps) : ((s_w[0] + s_w[1]) / (float)dv + eps));
     float wt = nc_bf16_to_f32_dev(w[(int64_t)h * dv + tid]);
     __nv_bfloat16 ob = nc_f32_to_bf16_dev(g * inv_rms * wt);
     out[idx] = ob;

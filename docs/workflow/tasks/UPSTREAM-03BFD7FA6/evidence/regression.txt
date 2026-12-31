@@ -1,0 +1,39 @@
+# regression.txt - регрессионный контур кандидата sync/upstream-03bfd7fa6
+# 1) Регрессия сборки в ours-ветке (не мержем вызвана, мержем устранена):
+#    ours-only компонуется, но nc_unit_test падает на C3861 - unit_test_split_serve.cuh:758
+#    вызывает test_gdp_recurrence_block_11642, определения которого в ours нет; апстрим привёз
+#    определение в tests/unit_test_core.cuh. Подтверждено diff'ом и прогонами (ours-test-defect.txt).
+#    Гибрид: 85 PASS / 0 FAIL - дефект закрыт, причём новой частью tests/unit_test_mqa_tc.cuh
+#    (граница склейки 05/06), а не правкой теста.
+# 2) Регрессия хост-тестов: node:test native-settings-file 4/4 и fixapp-0217 2/2 в upstream-only,
+#    ours-only и hybrid; python tools/check_isa_guard.py unittest 14/14 и 10/10 в гибриде.
+#    Поведение kv_policy (наша фича) в гибриде совпадает с ours-only: show=int8,
+#    fp16={"dtype":"fp16","above":"refuse"}, null={"above":"refuse"} (combo-native-control.txt).
+# 3) Регрессия CLI-поверхности и binary-целей (cli-surface.txt, target-cubins.txt):
+#    --help: изменённых содержательных строк 0 (315 -> 315);
+#    --version: 0.1.97 -> 0.1.99 - ровно два апстримных релиза, наших правок в версии нет;
+#    отказ на битом GGUF: rc=2 у обоих, вывод 316 строк, побитовый diff 0;
+#    состав целей: 106 cubin sm_86 + 106 cubin sm_89 + 106 PTX sm_89 в ours и в кандидате (разница 0).
+# 4) Регрессия маршрута (route.txt): ни один ours env-переключатель не потерян -
+#    generate.cpp 37 -> 40, prefill.cpp 160 -> 161, потерянных токенов 0;
+#    STRATA_Q4_MONOMOE сохранён в ours-составе (2 файла), STRATA_RTX30_Q4 16 -> 17,
+#    обе точки tier-reset в q36_engine.cu (:6020 setenv, :6026 _putenv_s) на месте.
+# 5) Регрессия бэкэндов (backends.txt): metal побитово равен апстриму (0 отличающихся путей),
+#    sycl отличается ровно одной нашей правкой (kv_q8.dp.cpp +6/-3), hip не тронут (0 путей).
+# 6) НЕ СНЯТО и вынесено условием приёмки:
+#    - паритет ответов 4096/32768 против бинарника до мержа и MMLU/KAT - нет весов на стенде;
+#    - ttft/токены-в-секунду - тот же лимит;
+#    - полные наборы хост-прогонов: tools/check --only py-tests упёрся в 3600 s на 57%,
+#      --only py-tools в 1200 s на 62%, host-test изначально NOT RUN (node v24.23.0 лежит вне PATH:
+#      C:\Users\eXample\AppData\Local\Programs\nodejs); npm ci дал RC=0, но полный прогон
+#      793 файлов node:test не даёт итога и за 470 s. Вместо полного прогона сняты направленные
+#      наборы, каждым - двумя деревьями: 17 python-контрактов по темам (3 failed / 187 passed,
+#      те же 3 в ours), 62 файла terminal/tests по токенам тем (1 failed / 1026 passed, падение
+#      воспроизведено в ours), 27 файлов app/host/tests, затронутых дифом (21 совпадает или у
+#      кандидата лучше). Все цифры и разбор - host-ps-encoding.txt;
+#    - custom-command-tools::«umlauts arrive whole» падает только в кандидате, причина разобрана:
+#      апстрим #12270 убрал UTF8-преамбулу и перевёл PowerShell 5.1 на OEM-развёртку, а стенд
+#      живёт на CP866 (chcp=866, [Console]::OutputEncoding=cp866), где умлаутов нет физически:
+#      чистый powershell печатает папку 'Kästé' как 'Kaste'. Тема host-ps-encoding-oem принята
+#      как upstream, регрессией не считается;
+#    - live-smoke нативной панели (app/desktop) - требует установленного приложения, пост-мерж шаг.

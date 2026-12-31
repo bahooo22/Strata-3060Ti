@@ -1,6 +1,24 @@
 // ncx: ncx_main_forward.cuh - part 09 of the ncx_main split. Engine::forward, logits, top64, parse_ids, cmd_info, cmd_s5check
     static const bool mqa_wr = !std::getenv("NCX_MQA_WR") || std::atoi(std::getenv("NCX_MQA_WR")) != 0;
-    if (!(mqa_wr && kv_type == NcKvType::BF16 && T > 8 && ncx::launch_mqa_prefill_whole_row(d_dsa_q, (const bf16*)d.kc, (const bf16*)d.vc, sparse, DSA_TOPK, d_dsa_o, p0, T, ATT_HEADS, nc_device_sm_version(0), st))) {
+    if (record_hist && T > 8) {
+        // E9: wide verify windows tile MQA in <= 8-token chunks so split-K reduction stays 0-ULP identical to T = 1.
+        const bool use_tc_mqa = nc_device_sm_version(0) >= 80;
+        for (int t0 = 0; t0 < T; t0 += 8) {
+            const int tb = std::min(8, T - t0);
+            const size_t need_split_slots = (size_t)tb * 32;
+            if (!d_split_o || !d_split_ml || need_split_slots > split_slots_cap) {
+                std::fprintf(stderr, "[ncx] FATAL: MQA wide-verify split scratch insufficient (tb=%d, cap=%zu)\n", tb, split_slots_cap);
+                std::exit(2);
+            }
+            nc_mqa_attention(d_dsa_q + (size_t)t0 * ATT_HEADS * ATT_HD,
+                             d.kc, d.vc,
+                             sparse ? sparse + (size_t)t0 * DSA_TOPK : nullptr,
+                             DSA_TOPK,
+                             d_dsa_o + (size_t)t0 * ATT_HEADS * ATT_HD,
+                             d_split_o, d_split_ml, p0 + t0, tb, ATT_HEADS, ATT_HD, st, nullptr,
+                             kv_type, use_tc_mqa);
+        }
+    } else if (!(mqa_wr && kv_type == NcKvType::BF16 && T > 8 && ncx::launch_mqa_prefill_whole_row(d_dsa_q, (const bf16*)d.kc, (const bf16*)d.vc, sparse, DSA_TOPK, d_dsa_o, p0, T, ATT_HEADS, nc_device_sm_version(0), st))) {
         const size_t need_split_slots = (T <= 8) ? (size_t)T * 32 : ((T <= 16 && p0 + T >= 512) ? (size_t)T * 4 : (size_t)T);
         if (!d_split_o || !d_split_ml || need_split_slots > split_slots_cap) {
             std::fprintf(stderr, "[ncx] FATAL: MQA fallback split scratch insufficient (T=%d, p0=%d, pp_on=%d, need=%zu, cap=%zu, ptrs=%p/%p)\n",
@@ -17,8 +35,8 @@
 }
 
 void Engine::forward(const int* ids, int T) {
-    if (pp_on && T <= 8) pp_end();  // decode steps / verify windows run on the captured graphs of the small scratch
-    if (T <= 8 && (d_tmp_kv_k || d_tmp_kv_ik)) {
+    if (pp_on && (T <= 8 || record_hist)) pp_end();  // decode steps / verify windows run on the captured graphs of the small scratch
+    if ((T <= 8 || record_hist) && (d_tmp_kv_k || d_tmp_kv_ik)) {
         CK(cudaStreamSynchronize(st));
         release_tmp_kv_mirror();
     }
@@ -111,10 +129,11 @@ void Engine::forward(const int* ids, int T) {
         tl_rec[li] = 1;
     };
     auto moe_tail = [&](Layer& l, bool fr_) {
-        if (fr_) nc_rmsnorm_up_fused(d_zroute, l.latent_norm, l.up, d_routed_out, H, EPS, st);
+        if (fr_ && l.up) nc_rmsnorm_up_fused(d_zroute, l.latent_norm, l.up, d_routed_out, H, EPS, st);
         else if (!(dbgp & 16)) {
             nc_rmsnorm_bf16(d_zroute, l.latent_norm, d_znorm, T, LAT, EPS, st);
-            bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
+            if (l.up_q.is_iq()) qlin(l.up_q, d_znorm, T, d_routed_out);
+            else bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
         }
     };
     const bool direct_pin_ok = tier.direct_pin && T <= 8 && !pp_on && !peer && taps_dir.empty() && !sub_cb;
@@ -133,7 +152,7 @@ void Engine::forward(const int* ids, int T) {
         // nc-fastmtp: the routed experts read the PRE-mixer residual (ShortcutMoE), so a decode window runs the mixer on a second stream
         // beside the router / host id round trip / experts / up projection (BW-big entry of the arch table; NCX_OVERLAP=0 turns it off)
         const bool ov = l.ffn == 2 && l.mixer && acfg.shortcut_overlap && st2 && T <= 8 && !prof && !sub_cb && !peer && ((!tier.full && !direct_pin_ok && !sm120_overlap_ok) || overlap_in_graphs);
-        const bool defer_pool = l.ffn == 2 && !tier.full && !direct_pin_ok && !sm120_overlap_ok && pool_overlap && !ov && (T <= 8 || (pp_defer && pp_cls_ok("NCX_PP_DEFER") && (std::getenv("NCX_PP_DEFER") || (double)arch.vram_bytes >= 7.5 * 1073741824.0))) && taps_dir.empty() && !sub_cb && !peer;
+        const bool defer_pool = l.ffn == 2 && !tier.full && !direct_pin_ok && !sm120_overlap_ok && pool_overlap && !ov && (T <= 8 || (!record_hist && pp_defer && pp_cls_ok("NCX_PP_DEFER") && (std::getenv("NCX_PP_DEFER") || (double)arch.vram_bytes >= 7.5 * 1073741824.0))) && taps_dir.empty() && !sub_cb && !peer;
         const bool near_res_p16 = !tier.full && !direct_pin_ok && !sm120_overlap_ok && tier.nhot_active > 0 && !pack.experts.empty() &&
                                   ((double)tier.nhot_active / (double)pack.experts.size() >= 0.98);
         const bool spec_active = spec_env_set ? spec_on : near_res_p16;
@@ -198,7 +217,7 @@ void Engine::forward(const int* ids, int T) {
             const bool layer_ov = sm120_overlap_ok && ncx::sm120::overlap_supports_layer(l.moe_slot);
             pmark("pre");
             fr = fuse_decode_ok(T) && !(dbgp & 16);
-            if (fr) {  // wide read + norm + router GEMV + down GEMV in one launch (T == 1)
+            if (fr && l.down) {  // wide read + norm + router GEMV + down GEMV in one launch (T == 1)
                 if (ov) { CK(cudaEventRecord(ev_fork, st)); tl(l, 0); }
                 nc_route_down_fused(d_streams, l.sc_read, l.sc_norm, l.gate, l.down, d_router, d_latent, NEXP, LAT, EPS, st);
                 if (ov) {
@@ -231,7 +250,8 @@ void Engine::forward(const int* ids, int T) {
                 CK(cudaEventRecord(ev_da, st));
                 std::swap(st, st3);
                 CK(cudaStreamWaitEvent(st, ev_da, 0));
-                bf16_linear(d_shortcut, l.down, d_latent, T, LAT, H);
+                if (l.down_q.is_iq()) qlin(l.down_q, d_shortcut, T, d_latent);
+                else bf16_linear(d_shortcut, l.down, d_latent, T, LAT, H);
                 CK(cudaEventRecord(ev_db, st));
                 std::swap(st, st3);
             }
@@ -255,7 +275,10 @@ void Engine::forward(const int* ids, int T) {
             pmark("moe_router");
             if (sub_cb) { sub_cb("shortcut", d_shortcut, (size_t)T * H * 2); sub_cb("router_f32", d_router, (size_t)T * NEXP * 4); sub_cb("topk_ids", d_topk_ids, (size_t)T * TOPK * 4); sub_cb("topk_wts", d_topk_wts, (size_t)T * TOPK * 4); }
             if (dpar) CK(cudaStreamWaitEvent(st, ev_db, 0));
-            else if (!fr && !(dbgp & 16)) bf16_linear(d_shortcut, l.down, d_latent, T, LAT, H);
+            else if (!fr && !(dbgp & 16)) {
+                if (l.down_q.is_iq()) qlin(l.down_q, d_shortcut, T, d_latent);
+                else bf16_linear(d_shortcut, l.down, d_latent, T, LAT, H);
+            }
             if (peer) {
                 peer->dispatch(l.moe_slot, T, d_topk_ids, d_topk_wts, d_latent, CLAMP, st);  // GPU1 starts now, finish() below joins it
                 if (!tier.full) run_moe_pool(l, T);
@@ -270,13 +293,22 @@ void Engine::forward(const int* ids, int T) {
                 static const int dbg_skip = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;  // timing probes only (wrong tokens): 1 = no routed experts, 2 = no LM head
                 if (!(dbg_skip & 1)) {
 #if defined(STRATA_USE_HIP)
-                if (pack.is_gguf) {
+                if (pack.iq_experts()) {
                     const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
                     ncx::set_gguf_iq_layer_codes(dm.c1, dm.c2, hip_colw2_layer_ptrs(l.moe_slot));
                 }
 #endif
                 bool ran_sm120 = false;
-                if (tier.full && sm120_iq_on && T <= 8 && d_sm120_w1_ptrs && d_sm120_w2_ptrs &&
+                if (tier.full && sm120_v3_routed_on && (T <= 8 || (record_hist && T <= HIST_SLOTS)) && d_sm120_w1_ptrs && d_sm120_w2_ptrs &&
+                    (size_t)l.moe_slot < sm120_v3_layer_ok.size() && sm120_v3_layer_ok[(size_t)l.moe_slot]) {
+                    const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
+                    ran_sm120 = ncx::sm120::v3_launch_routed_experts(
+                        dm.c1, dm.c2,
+                        d_sm120_w1_ptrs + (size_t)l.moe_slot * NEXP,
+                        d_sm120_w2_ptrs + (size_t)l.moe_slot * NEXP,
+                        d_topk_ids, d_topk_wts, d_latent, T, CLAMP, d_zroute, st);
+                }
+                if (!ran_sm120 && tier.full && sm120_iq_on && T <= 8 && d_sm120_w1_ptrs && d_sm120_w2_ptrs &&
                     (size_t)l.moe_slot < sm120_layer_ok.size() && sm120_layer_ok[(size_t)l.moe_slot]) {
                     const auto& dm = h_tab_meta[(size_t)l.moe_slot * NEXP];
                     const bool layer_zs = sm120_zs_on && (size_t)l.moe_slot < sm120_zs_layer.size() && sm120_zs_layer[(size_t)l.moe_slot];
@@ -287,8 +319,21 @@ void Engine::forward(const int* ids, int T) {
                         layer_zs, d_topk_ids, d_topk_wts, d_latent, T, d_zroute, st);
                 }
                 if (!ran_sm120) {
-                    ncx::launch_routed_experts(d_exp + (size_t)l.moe_slot * NEXP, d_topk_ids, d_topk_wts, d_latent, T, TOPK, CLAMP, d_e8p, xs,
-                                               d_zroute, st);
+                    if (record_hist && T > 8) {
+                        // E9: wide verify chunks non-v3 routed experts in <= 8-token slices for 0-ULP parity with T = 1.
+                        for (int t0 = 0; t0 < T; t0 += 8) {
+                            const int tb = std::min(8, T - t0);
+                            ncx::launch_routed_experts(d_exp + (size_t)l.moe_slot * NEXP,
+                                                       d_topk_ids + (size_t)t0 * TOPK,
+                                                       d_topk_wts + (size_t)t0 * TOPK,
+                                                       d_latent + (size_t)t0 * LAT,
+                                                       tb, TOPK, CLAMP, d_e8p, xs,
+                                                       d_zroute + (size_t)t0 * LAT, st);
+                        }
+                    } else {
+                        ncx::launch_routed_experts(d_exp + (size_t)l.moe_slot * NEXP, d_topk_ids, d_topk_wts, d_latent, T, TOPK, CLAMP, d_e8p, xs,
+                                                   d_zroute, st);
+                    }
                 }
                 }
             } else if (defer_pool) {
@@ -337,7 +382,7 @@ void Engine::forward(const int* ids, int T) {
         if (l.ffn == 1) {
             if (!ffn_in_ready) nc_wide_read_rmsnorm(d_streams, l.f_read, l.ffn_norm, d_ffn_in, T, H, R, EPS, st, pack.is_gguf, nullptr);
             qlin(l.d_w1, d_ffn_in, T, d_dense_inter);
-            const bool fuse_dact = (T <= 8 && !l.d_w2.bf && !sub_cb);
+            const bool fuse_dact = ((T <= 8 || record_hist) && !l.d_w2.bf && !sub_cb);
             if (!fuse_dact) nc_clamped_relu2_inplace(d_dense_inter, (int64_t)T * 12288, CLAMP, st);
             if (use_wstep) {
                 if (fuse_dact) qlin_act(l.d_w2, d_dense_inter, T, d_ffn_out);
@@ -365,13 +410,15 @@ void Engine::forward(const int* ids, int T) {
                 hts(5);
                 pmark("moe_experts");
                 nc_rmsnorm_bf16(d_zroute, l.latent_norm, d_znorm, T, LAT, EPS, st);
-                bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
+                if (l.up_q.is_iq()) qlin(l.up_q, d_znorm, T, d_routed_out);
+                else bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
                 pmark("moe_norm_up");
             }
             if (peer) {
                 peer->finish(l.moe_slot, T, d_topk_ids, d_topk_wts, xs, d_zroute, st);
                 nc_rmsnorm_bf16(d_zroute, l.latent_norm, d_znorm, T, LAT, EPS, st);
-                bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
+                if (l.up_q.is_iq()) qlin(l.up_q, d_znorm, T, d_routed_out);
+                else bf16_linear(d_znorm, l.up, d_routed_out, T, H, LAT);
                 if (sub_cb && peer_pool) {
                     sub_cb("latent", d_latent, (size_t)T * LAT * 2);
                     sub_cb("zroute", d_zroute, (size_t)T * LAT * 2);
@@ -392,9 +439,9 @@ void Engine::forward(const int* ids, int T) {
         if (ov) tl(l, 3);
         if (pfw) pf_pending = true;
     };
-    // T <= graph_max_t decode in FULL, direct-mapped pinned RAM, or Task 15 OverlappedMoe mode: position-independent runs
-    // of layers (everything except DSA layers, whose kernels take KV position) are captured once as graphs and replayed.
-    const bool graphs = use_graph && acfg.graphs && T <= acfg.graph_max_t && (tier.full || direct_pin_ok || sm120_overlap_ok) && (!peer || peer->use_direct(T)) && taps_dir.empty() && !prof;
+    // T <= graph_max_t decode (and E9 wide verify checkpoints T = 16, 24, 32) in FULL, direct-mapped pinned RAM, or Task 15 OverlappedMoe mode:
+    // position-independent runs of layers (everything except DSA layers, whose kernels take KV position) are captured once as graphs and replayed.
+    const bool graphs = use_graph && acfg.graphs && (T <= acfg.graph_max_t || (record_hist && (T == 16 || T == 24 || T == 32))) && (tier.full || direct_pin_ok || sm120_overlap_ok) && (!peer || peer->use_direct(T)) && taps_dir.empty() && !prof;
     auto layer_graph_ok = [&](const Layer& ly) -> bool {
         if (ly.mixer == 2) return false;
         if (tier.full || direct_pin_ok) return true;
@@ -405,7 +452,7 @@ void Engine::forward(const int* ids, int T) {
         if (graphs && layer_graph_ok(L[(size_t)i])) {
             int j = i;
             while (j < nl && layer_graph_ok(L[(size_t)j])) ++j;
-            const uint64_t key = (((uint64_t)i * 1000 + (uint64_t)j) * 64 + (uint64_t)T * 2 + (record_hist ? 1u : 0u)) | (sm120_overlap_ok ? (1ull << 61) : 0ull);
+            const uint64_t key = (((uint64_t)i * 1000 + (uint64_t)j) * 128 + (uint64_t)T * 2 + (record_hist ? 1u : 0u)) | (sm120_overlap_ok ? (1ull << 61) : 0ull);
             cudaGraphExec_t ge = nullptr;
             for (auto& g : seg_graphs) if (g.first == key) ge = g.second;
             if (!ge) {
@@ -447,7 +494,8 @@ void Engine::forward(const int* ids, int T) {
                 }
                 bf16_linear(d_shortcut, dl.gate, d_router, T, NEXP, H);
                 nc_moe_router_topk(d_router, dl.router_bias, d_topk_ids, d_topk_wts, T, NEXP, TOPK, ROUTED_SCALE, true, st);
-                bf16_linear(d_shortcut, dl.down, d_latent, T, LAT, H);
+                if (dl.down_q.is_iq()) qlin(dl.down_q, d_shortcut, T, d_latent);
+                else bf16_linear(d_shortcut, dl.down, d_latent, T, LAT, H);
                 static const int dbg_skip = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;
                 if (!(dbg_skip & 1)) {
                     if (pack.is_gguf) {
@@ -572,6 +620,35 @@ void Engine::logits(int row0, int n) {
     static const int dbg_skip = std::getenv("NCX_DBG_SKIP") ? std::atoi(std::getenv("NCX_DBG_SKIP")) : 0;
     if ((dbg_skip & 2) && n == 1) return;
     qlin_f32(lm_head, d_final_h + (size_t)row0 * H, n, d_logits);
+}
+void Engine::logits_argmax(int row0, int n, int* out) {
+    if (!d_amax_id) { d_amax_id = dalloc<int32_t>(64); d_amax_val = dalloc<float>(64); }
+#if !defined(STRATA_USE_HIP)
+    const int chunk_cap = (lm_head.is_iq() && !lm_head.bf) ? std::max(1, std::min(logit_rows, 16)) : std::max(1, std::min(logit_rows, 8));
+#else
+    const int chunk_cap = std::max(1, std::min(logit_rows, 8));
+#endif
+    for (int o = 0; o < n; o += chunk_cap) {
+        const int m = std::min(chunk_cap, n - o);
+#if defined(STRATA_USE_HIP)
+        if (lm_head.is_iq() && m >= 1 && m <= 8 &&
+            ncx::launch_gemv_iq_argmax_hip(lm_head.code, lm_head.raw, d_final_h + (size_t)(row0 + o) * H, m, lm_head.N, lm_head.K, d_logits, d_amax_id, d_amax_val, st)) {
+            int32_t r[8] = {};
+            CK(cudaMemcpyAsync(r, d_amax_id, (size_t)m * 4, cudaMemcpyDeviceToHost, st));
+            CK(cudaStreamSynchronize(st));
+            for (int i = 0; i < m; ++i) out[o + i] = (int)r[i];
+            continue;
+        }
+#elif !defined(STRATA_USE_HIP)
+        if (lm_head.is_iq() && !lm_head.bf && m > 8) {
+            ncx::launch_gemv_iq_f32(lm_head.code, lm_head.raw, d_final_h + (size_t)(row0 + o) * H, m, lm_head.N, lm_head.K, d_logits, st);
+            argmax_rows(m, out + o);
+            continue;
+        }
+#endif
+        logits(row0 + o, m);
+        argmax_rows(m, out + o);
+    }
 }
 
 #include "ncx_dmtp.inc"

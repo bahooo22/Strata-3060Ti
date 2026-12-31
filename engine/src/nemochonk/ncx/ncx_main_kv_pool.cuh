@@ -17,24 +17,167 @@
                 const double win_pin_cap = avail_gib >= 36.0 ? 22.0 : 14.0;
                 if (ram_budget_gib > win_pin_cap) ram_budget_gib = win_pin_cap;
             }
-#elif defined(STRATA_USE_HIP)
-            // Linux AMDGPU/TTM limits total pinned GTT pages via /sys/module/ttm/parameters/pages_limit (4 KiB pages).
-            // Cap auto pinned RAM to 85% of that limit so hipHostMalloc never stalls on Linux AMD hosts (overflow uses pageable RAM).
-            {
-                std::ifstream tf("/sys/module/ttm/parameters/pages_limit");
-                uint64_t pages = 0;
-                if (tf >> pages && pages > 0 && pages < (1ull << 48)) {
-                    const double ttm_cap_gib = 0.85 * (double)pages * 4096.0 / 1073741824.0;
-                    if (ram_budget_gib > ttm_cap_gib) {
-                        std::fprintf(stderr, "[ncx] Linux HIP TTM pages_limit: capping auto pinned RAM %.2f -> %.2f GiB\n", ram_budget_gib, ttm_cap_gib);
-                        ram_budget_gib = ttm_cap_gib;
-                    }
-                }
-            }
 #endif
         }
+#if defined(STRATA_USE_HIP) && defined(__linux__)
+        // Linux AMDGPU/TTM limits total pinned GTT/userptr pages via /sys/module/ttm/parameters/pages_limit (4 KiB pages).
+        // Enforce 85% ceiling (reserving full streamed-KV host headroom when kv_stream_on) for both auto and explicit
+        // --ram-gib so pinned experts + lazy host KV never oversubscribe TTM (#12264, #11606); overflow stays in pageable RAM.
+        const char* no_ttm_env = std::getenv("NCX_NO_TTM_CAP");
+        const bool no_ttm_cap = no_ttm_env != nullptr && no_ttm_env[0] != '\0' &&
+            std::strcmp(no_ttm_env, "0") != 0 &&
+            std::strcmp(no_ttm_env, "false") != 0 &&
+            std::strcmp(no_ttm_env, "FALSE") != 0 &&
+            std::strcmp(no_ttm_env, "False") != 0;
+        if (ram_budget_gib > 0.0 && !no_ttm_cap) {
+            std::ifstream tf("/sys/module/ttm/parameters/pages_limit");
+            uint64_t pages = 0;
+            if (tf >> pages && pages > 0 && pages < (1ull << 48)) {
+                const double kv_headroom_gib = kv_stream_on
+                    ? (8.0 * (double)max_ctx * (2.0 * (double)nc_kv_row_bytes(ATT_HD, kv_type) + 256.0) / 1073741824.0)
+                    : 0.0;
+                const double ttm_cap_gib = std::max(0.0, 0.85 * (double)pages * 4096.0 / 1073741824.0 - kv_headroom_gib);
+                if (ram_budget_gib > ttm_cap_gib) {
+                    std::fprintf(stderr, "[ncx] Linux HIP TTM pages_limit: capping pinned RAM %.2f -> %.2f GiB (kv headroom %.2f GiB; overflow -> pageable RAM)\n",
+                                 ram_budget_gib, ttm_cap_gib, kv_headroom_gib);
+                    ram_budget_gib = ttm_cap_gib;
+                }
+            }
+        }
+#endif
         uint64_t budget = (uint64_t)(ram_budget_gib * 1073741824.0);
         if (budget > 0) {
+#if defined(STRATA_USE_HIP)
+            const int pin_chunk_mb = std::getenv("NCX_PIN_CHUNK_MB") ? std::atoi(std::getenv("NCX_PIN_CHUNK_MB")) : (acfg.direct_pin ? 0 : 256);
+            if (pin_chunk_mb > 0 && !acfg.direct_pin) {
+                // Pipelined 256 MiB pinned-arena alloc + file-offset-sorted O_DIRECT read:
+                // avoids monolithic ~20 GiB page-compaction spikes and overlaps hipHostMalloc with NVMe I/O.
+                std::vector<int> pinned;
+                pinned.reserve(total_experts);
+                uint64_t sel_bytes = 0;
+                for (int g : ram_order) {
+                    const uint32_t b = pack.experts[(size_t)g].bytes;
+                    if (sel_bytes + b > budget) break;
+                    pinned.push_back(g);
+                    sel_bytes += b;
+                }
+                std::sort(pinned.begin(), pinned.end(), [&](int a, int b) {
+                    return pack.experts[(size_t)a].off < pack.experts[(size_t)b].off;
+                });
+                struct PinChunk {
+                    std::vector<int> ids;
+                    std::vector<int64_t> offs;
+                    uint64_t bytes = 0;
+                    uint8_t* ptr = nullptr;
+                    bool alloc_ok = false;
+                };
+                const uint64_t chunk_cap = (uint64_t)pin_chunk_mb << 20;
+                std::vector<PinChunk> chunks;
+                for (int g : pinned) {
+                    const uint32_t b = pack.experts[(size_t)g].bytes;
+                    if (chunks.empty() || chunks.back().bytes + b > chunk_cap) chunks.emplace_back();
+                    auto& ch = chunks.back();
+                    ch.ids.push_back(g);
+                    ch.offs.push_back((int64_t)ch.bytes);
+                    ch.bytes += b;
+                }
+                const size_t nch = chunks.size();
+                std::mutex qmu;
+                std::condition_variable qcv;
+                size_t alloc_done = 0;
+                size_t read_done = 0;
+                bool alloc_stop = false;
+                std::thread alloc_th([&]() {
+                    for (size_t ci = 0; ci < nch; ++ci) {
+                        {
+                            std::unique_lock<std::mutex> lk(qmu);
+                            qcv.wait(lk, [&]() { return alloc_stop || (ci - read_done) < 3; });
+                            if (alloc_stop) break;
+                        }
+                        uint8_t* p = nullptr;
+                        cudaError_t rc = cudaHostAlloc((void**)&p, (size_t)chunks[ci].bytes, cudaHostAllocMapped);
+                        if (rc != cudaSuccess) {
+                            (void)cudaGetLastError();
+                            p = nullptr;
+                            rc = cudaMallocHost(&p, (size_t)chunks[ci].bytes);
+                        }
+                        if (rc != cudaSuccess || !p) {
+                            if (p) { (void)cudaFreeHost(p); p = nullptr; }
+                            (void)cudaGetLastError();
+                            std::lock_guard<std::mutex> lk(qmu);
+                            chunks[ci].alloc_ok = false;
+                            alloc_done = ci + 1;
+                            alloc_stop = true;
+                            qcv.notify_all();
+                            break;
+                        }
+                        {
+                            std::lock_guard<std::mutex> lk(qmu);
+                            chunks[ci].ptr = p;
+                            chunks[ci].alloc_ok = true;
+                            alloc_done = ci + 1;
+                        }
+                        qcv.notify_all();
+                    }
+                    std::lock_guard<std::mutex> lk(qmu);
+                    alloc_done = nch;
+                    qcv.notify_all();
+                });
+                std::vector<int64_t> local_off(total_experts, -1);
+                tier.pin_ptrs.assign(total_experts, nullptr);
+                tier.pin_off.assign(total_experts, -1);
+                tier.pin_arenas.reserve(nch);
+                uint64_t total_ok_bytes = 0;
+                bool all_read_ok = true;
+                for (size_t ci = 0; ci < nch; ++ci) {
+                    {
+                        std::unique_lock<std::mutex> lk(qmu);
+                        qcv.wait(lk, [&]() { return alloc_done > ci; });
+                    }
+                    if (!chunks[ci].alloc_ok || !chunks[ci].ptr) break;
+                    auto& ch = chunks[ci];
+                    for (size_t j = 0; j < ch.ids.size(); ++j) local_off[(size_t)ch.ids[j]] = ch.offs[j];
+                    const bool rok = pack.pread_experts_batch(ch.ids, ch.ptr, local_off);
+                    for (int g : ch.ids) local_off[(size_t)g] = -1;
+                    if (!rok) {
+                        all_read_ok = false;
+                        (void)cudaFreeHost(ch.ptr);
+                        ch.ptr = nullptr;
+                        std::lock_guard<std::mutex> lk(qmu);
+                        alloc_stop = true;
+                        qcv.notify_all();
+                        break;
+                    }
+                    tier.pin_arenas.push_back(ch.ptr);
+                    for (size_t j = 0; j < ch.ids.size(); ++j) {
+                        const int g = ch.ids[j];
+                        tier.pin_ptrs[(size_t)g] = ch.ptr + ch.offs[j];
+                        tier.pin_off[(size_t)g] = 0;
+                    }
+                    total_ok_bytes += ch.bytes;
+                    {
+                        std::lock_guard<std::mutex> lk(qmu);
+                        read_done = ci + 1;
+                    }
+                    qcv.notify_all();
+                }
+                {
+                    std::lock_guard<std::mutex> lk(qmu);
+                    alloc_stop = true;
+                }
+                qcv.notify_all();
+                alloc_th.join();
+                tier.pin_bytes = total_ok_bytes;
+                tier.h_pin = nullptr;
+                tier.d_pin_dev = nullptr;
+                const double t_done = now_s();
+                std::fprintf(stderr, "[ncx] pinned RAM tier: %.2f GiB pipelined (%zu x %d MiB arenas) in %.1fs (%.2f GB/s)%s\n",
+                             total_ok_bytes / 1073741824.0, tier.pin_arenas.size(), pin_chunk_mb, t_done - t0,
+                             (t_done > t0) ? (double)total_ok_bytes / ((t_done - t0) * 1e9) : 0.0,
+                             all_read_ok ? "" : " [partial]");
+            } else
+#endif
+            {
             // Back off cleanly if cudaHostAlloc / cudaMallocHost fails at the initial budget (e.g. OS pin ceiling / RLIMIT_MEMLOCK).
             uint8_t* pin = nullptr;
             bool pin_mapped = false;
@@ -110,6 +253,7 @@
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -222,7 +366,7 @@
                     for (int k = 0; k < NJ; ++k) {
                         const int g = pick[(size_t)((rep * NJ + k) % (int)pick.size())];
                         ncx::NcxCpuExpertJob j;
-                        j.slab = tier.h_pin + tier.pin_off[(size_t)g];
+                        j.slab = tier.pin_host_ptr(g);
                         j.w2off = h_tab_meta[(size_t)g].w2off;
                         j.c1 = h_tab_meta[(size_t)g].c1;
                         j.c2 = h_tab_meta[(size_t)g].c2;
@@ -282,8 +426,21 @@
     }
     const int hot_slots = tier.nhot;
     const int n_seed = std::min(hot_slots, (int)order.size());
+#if !defined(STRATA_USE_HIP)
+    // read the experts of the VRAM pool ahead of their copies, not one at a time
+    const bool seed_parallel = pp_readahead && n_seed > 1;
+    if (seed_parallel) {
+        std::vector<int> seed_slots((size_t)n_seed);
+        for (int s = 0; s < n_seed; ++s) seed_slots[(size_t)s] = s;
+        pp_read_pool.reset(new PPReadPool(Tier::NSTAGE));
+        fetch_prefill_readahead_gs(order.data(), seed_slots.data(), n_seed, st);
+        pp_read_pool.reset();  // prefill creates its own, smaller pool
+    }
+#else
+    const bool seed_parallel = false;
+#endif
     for (int s = 0; s < n_seed; ++s) {
-        fetch_expert(order[(size_t)s], s);
+        if (!seed_parallel) fetch_expert(order[(size_t)s], s);
         tier.res[(size_t)order[(size_t)s]] = s;
         tier.slot_g[(size_t)s] = order[(size_t)s];
         // P13: rank-ordered seed age so coldest seeded slots are evicted first instead of tying with slot 0 (hottest).
@@ -460,7 +617,7 @@
                  now_s() - t0);
 }
 
-void Engine::shrink_hot_pool_for_kv(size_t want_free) {
+void Engine::shrink_hot_pool_for_kv(size_t want_free, const char* reason) {
     if (!pool_elastic || tier.nhot_active <= 0) return;
     CK(cudaStreamSynchronize(st));
     if (st2) CK(cudaStreamSynchronize(st2));
@@ -507,14 +664,16 @@ void Engine::shrink_hot_pool_for_kv(size_t want_free) {
         CK(cudaStreamSynchronize(st));
     }
     if (nh < old_nhot) {
-        std::fprintf(stderr, "[kv] elastic pool shrink: hot slots %d -> %d (freed %.3f GiB VRAM for KV growth)\n",
-                     old_nhot, nh, freed / 1073741824.0);
+        std::fprintf(stderr, "[kv] elastic pool shrink: hot slots %d -> %d (freed %.3f GiB VRAM for %s)\n",
+                     old_nhot, nh, freed / 1073741824.0, reason ? reason : "KV growth");
     }
 }
 
-void Engine::restore_hot_pool_after_kv() {
+void Engine::restore_hot_pool_after_kv(size_t target_bytes) {
     if (!pool_elastic || tier.nhot_active >= tier.nhot) return;
-    const size_t mapped = pool_arena.grow_to(pool_arena.reserved_bytes());
+    const size_t goal = target_bytes > 0 ? std::min(target_bytes, pool_arena.reserved_bytes()) : pool_arena.reserved_bytes();
+    if (goal <= pool_arena.mapped_bytes()) return;
+    const size_t mapped = pool_arena.grow_to(goal);
     int nh = tier.nhot_active;
     while (nh < tier.nhot && tier.slot_off[(size_t)nh] + tier.slot_cap[(size_t)nh] <= mapped) ++nh;
     if (nh > tier.nhot_active) {
@@ -525,6 +684,228 @@ void Engine::restore_hot_pool_after_kv() {
     }
 }
 
+bool Engine::vision_borrow_vram(size_t want_bytes, void** out_ptr, size_t* out_bytes) {
+    if (out_ptr) *out_ptr = nullptr;
+    if (out_bytes) *out_bytes = 0;
+    if (arch.integrated || want_bytes == 0) return false;
+    size_t fb = 0, tb = 0;
+    ncx_mem_info(&fb, &tb);
+    if (fb >= want_bytes + (192ull << 20)) return false;
+    if (tier.full || !tier.d_pool || tier.nhot_active <= 0) return false;
+    if (pp_on) pp_end();
+    CK(cudaStreamSynchronize(st));
+    if (st2) CK(cudaStreamSynchronize(st2));
+    if (st3) CK(cudaStreamSynchronize(st3));
+    if (stc) CK(cudaStreamSynchronize(stc));
+    std::fill(promo_pending.begin(), promo_pending.end(), 0);
+    vis_ev.clear();
+    const int old_nhot = tier.nhot_active;
+    const size_t tail_end = tier.slot_off[(size_t)old_nhot - 1] + tier.slot_cap[(size_t)old_nhot - 1];
+    const int min_keep = std::min(old_nhot, 2);
+    int nh = old_nhot;
+    size_t borrow_lo = tail_end;
+    while (nh > min_keep) {
+        --nh;
+        const int g = tier.slot_g[(size_t)nh];
+        if (g >= 0) {
+            vis_ev.push_back(VisEvict{nh, g, tier.last[(size_t)nh]});
+            tier.res[(size_t)g] = -1;
+            tier.slot_g[(size_t)nh] = -1;
+            tier.last[(size_t)nh] = 0;
+            tab_dirty[(size_t)(g / NEXP)] = 1;
+        }
+        borrow_lo = tier.slot_off[(size_t)nh];
+        if (tail_end > borrow_lo && tail_end - borrow_lo >= want_bytes + 256u) break;
+    }
+    if (tail_end <= borrow_lo || tail_end - borrow_lo < want_bytes + 256u) {
+        while (nh > 0 && (tail_end <= borrow_lo || tail_end - borrow_lo < want_bytes + 256u)) {
+            --nh;
+            const int g = tier.slot_g[(size_t)nh];
+            if (g >= 0) {
+                vis_ev.push_back(VisEvict{nh, g, tier.last[(size_t)nh]});
+                tier.res[(size_t)g] = -1;
+                tier.slot_g[(size_t)nh] = -1;
+                tier.last[(size_t)nh] = 0;
+                tab_dirty[(size_t)(g / NEXP)] = 1;
+            }
+            borrow_lo = tier.slot_off[(size_t)nh];
+        }
+    }
+    if (nh >= old_nhot || tail_end <= borrow_lo) {
+        vis_ev.clear();
+        return false;
+    }
+    vis_old_nhot = old_nhot;
+    tier.nhot_active = nh;
+    vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
+    if (d_tab_all) {
+        for (size_t sl = 0; sl < tab_dirty.size(); ++sl)
+            if (tab_dirty[sl]) tab_flush((int)sl);
+        CK(cudaStreamSynchronize(st));
+    }
+    if (sm120_overlap_on) sm120_overlap_dirty = true;
+    const uintptr_t raw_p = reinterpret_cast<uintptr_t>(tier.d_pool + borrow_lo);
+    const uintptr_t aligned_p = (raw_p + 255u) & ~static_cast<uintptr_t>(255u);
+    const uintptr_t end_p = reinterpret_cast<uintptr_t>(tier.d_pool + tail_end);
+    const size_t avail = (end_p > aligned_p) ? static_cast<size_t>(end_p - aligned_p) : 0;
+    if (out_ptr) *out_ptr = reinterpret_cast<void*>(aligned_p);
+    if (out_bytes) *out_bytes = avail;
+    std::fprintf(stderr, "[ncx] elastic vision in-place borrow: hot slots %d -> %d (lent %.0f MiB of expert pool, 0 VMM churn)\n",
+                 old_nhot, nh, avail / 1048576.0);
+    return true;
+}
+
+void Engine::vision_restore_vram() {
+    if (vis_old_nhot <= tier.nhot_active && vis_ev.empty()) return;
+    const double t0 = now_s();
+    const int before = tier.nhot_active;
+    if (vis_old_nhot > tier.nhot_active) tier.nhot_active = std::min(vis_old_nhot, tier.nhot);
+    std::vector<int> r_gs, r_slots;
+    r_gs.reserve(vis_ev.size());
+    r_slots.reserve(vis_ev.size());
+    for (const VisEvict& v : vis_ev) {
+        if (v.slot >= 0 && v.slot < tier.nhot_active && v.g >= 0) {
+            tier.res[(size_t)v.g] = v.slot;
+            tier.slot_g[(size_t)v.slot] = v.g;
+            tier.last[(size_t)v.slot] = v.last;
+            tab_dirty[(size_t)(v.g / NEXP)] = 1;
+            r_gs.push_back(v.g);
+            r_slots.push_back(v.slot);
+        }
+    }
+    const size_t fb = tier.fetch_bytes;
+    if (!r_gs.empty()) {
+        fetch_experts_batch(r_gs.data(), r_slots.data(), (int)r_gs.size(), stc);
+        CK(cudaEventRecord(ev_copy, stc));
+        CK(cudaStreamWaitEvent(st, ev_copy, 0));
+        CK(cudaStreamSynchronize(stc));
+    }
+    tier.fetch_bytes = fb;
+    if (d_tab_all) {
+        for (size_t sl = 0; sl < tab_dirty.size(); ++sl)
+            if (tab_dirty[sl]) tab_flush((int)sl);
+        CK(cudaStreamSynchronize(st));
+    }
+    vlru.rebuild(tier.nhot_active, tier.slot_cap, tier.slot_g, tier.last);
+    if (sm120_overlap_on) sm120_overlap_dirty = true;
+    const size_t n_restored = r_gs.size();
+    vis_ev.clear();
+    vis_old_nhot = 0;
+    std::fprintf(stderr, "[ncx] elastic vision restore: hot slots %d -> %d (re-seeded %zu experts from Host RAM in %.1f ms)\n",
+                 before, tier.nhot_active, n_restored, (now_s() - t0) * 1000.0);
+}
+
+bool Engine::encode_image_elastic(NcxVision& vis, const float* chw, int h, int w, std::vector<uint16_t>& out, int& gh, int& gw,
+                                  std::string& err, const std::function<bool()>& cancel_fn, VisionElasticScope* batch_scope) {
+    if (!vis.on_gpu()) {
+        return vis.encode(chw, h, w, out, gh, gw, err, cancel_fn);
+    }
+    VisionElasticScope local_scope(*this, vis);
+    VisionElasticScope& sc = batch_scope ? *batch_scope : local_scope;
+    const bool ondemand = vis.is_ondemand_gpu() && !vis.is_warm_keep();
+    if (!sc.entered) {
+        sc.entered = true;
+        sc.prev_mapped = pool_elastic ? pool_arena.mapped_bytes() : 0;
+        sc.borrowed_inplace = false;
+        sc.borrowed_vmm = false;
+    }
+
+    const size_t est_w = (ondemand && vis.vram_bytes() == 0) ? vis.estimated_weight_bytes() : 0;
+    const size_t need_act = vis.scratch_bytes_for(h, w);
+    const size_t held_act = vis.scratch_bytes_held();
+    const size_t margin = ondemand ? (256ull << 20) : (128ull << 20);
+    const size_t need_extra = est_w + (need_act > held_act ? (need_act - held_act) : 0);
+
+    if (need_extra > 0) {
+        if (held_act > 0 && need_act > held_act) vis.release_scratch();
+        size_t fb = 0, tb = 0;
+        ncx_mem_info(&fb, &tb);
+        if (fb < need_extra + margin) {
+            // Prefer zero-VMM-churn in-place expert-pool tail borrow when weights aren't loaded yet
+            // (works on BOTH CUDA and non-VMM AMD HIP, and re-seeds evicted tail experts from Host RAM on restore).
+            if (ondemand && vis.vram_bytes() == 0 && !sc.borrowed_inplace && !sc.borrowed_vmm && !tier.full && tier.d_pool && tier.nhot_active > 0) {
+                void* vis_arena_ptr = nullptr;
+                size_t vis_arena_bytes = 0;
+                const size_t want_arena = vis.estimated_weight_bytes() + std::max(need_act, (size_t)(512ull << 20));
+                if (vision_borrow_vram(want_arena, &vis_arena_ptr, &vis_arena_bytes) && vis_arena_ptr && vis_arena_bytes > 0) {
+                    vis.set_borrow_arena(vis_arena_ptr, vis_arena_bytes);
+                    sc.borrowed_inplace = true;
+                }
+            }
+            if (!sc.borrowed_inplace && pool_elastic && !pp_on) {
+                shrink_hot_pool_for_kv(need_extra + margin - fb, ondemand ? "Dynamic Elastic GPU vision" : "GPU vision");
+                if (pool_arena.mapped_bytes() < sc.prev_mapped) sc.borrowed_vmm = true;
+            }
+        }
+    }
+
+    if (ondemand && vis.vram_bytes() == 0) {
+        if (!vis.ensure_gpu_loaded(err)) {
+            const bool oom = err.find("out of memory") != std::string::npos;
+            if (sc.borrowed_inplace) {
+                vis.unload_gpu();
+                vision_restore_vram();
+                sc.borrowed_inplace = false;
+            }
+            if (oom && pool_elastic && !pp_on) {
+                size_t fb = 0, tb = 0;
+                ncx_mem_info(&fb, &tb);
+                const size_t want_w = vis.estimated_weight_bytes() + (512ull << 20);
+                const size_t before = pool_arena.mapped_bytes();
+                shrink_hot_pool_for_kv(fb < want_w ? (want_w - fb) : (512ull << 20), "Dynamic Elastic GPU vision weights retry");
+                if (pool_arena.mapped_bytes() < sc.prev_mapped) sc.borrowed_vmm = true;
+                if (pool_arena.mapped_bytes() < before) {
+                    err.clear();
+                    (void)vis.ensure_gpu_loaded(err);
+                }
+            }
+            if (vis.vram_bytes() == 0) {
+                const bool no_cpu_fb = std::getenv("NCX_VISION_NO_CPU_FALLBACK") && std::atoi(std::getenv("NCX_VISION_NO_CPU_FALLBACK")) != 0;
+                vis.unload_gpu();
+                if (sc.borrowed_vmm) {
+                    restore_hot_pool_after_kv(sc.prev_mapped);
+                    sc.borrowed_vmm = false;
+                }
+                if (!no_cpu_fb) {
+                    std::fprintf(stderr, "[ncx] Dynamic Elastic GPU vision could not fit (%s); using CPU fallback (70%% cap) for %dx%d\n",
+                                 err.c_str(), w, h);
+                    std::string cerr;
+                    const bool ok = vis.encode_cpu_fallback(chw, h, w, out, gh, gw, cerr, cancel_fn);
+                    if (!ok) err = cerr;
+                    else err.clear();
+                    return ok;
+                }
+                return false;
+            }
+        }
+    }
+
+    if (vis.encode(chw, h, w, out, gh, gw, err, cancel_fn)) {
+        const size_t cur_v = vis.vram_bytes();
+        if (cur_v > sc.peak_vram_bytes) sc.peak_vram_bytes = cur_v;
+        return true;
+    }
+
+    if (err != "cancelled" && err.find("out of memory") != std::string::npos && pool_elastic && !pp_on && !sc.borrowed_inplace) {
+        vis.release_scratch();
+        size_t fb = 0, tb = 0;
+        ncx_mem_info(&fb, &tb);
+        const size_t extra = (need_act > 0 ? need_act : (512ull << 20)) + (256ull << 20);
+        const size_t want = fb < extra ? (extra - fb) : (256ull << 20);
+        const size_t before_retry = pool_arena.mapped_bytes();
+        shrink_hot_pool_for_kv(want, "Dynamic Elastic GPU vision retry");
+        if (pool_arena.mapped_bytes() < sc.prev_mapped) sc.borrowed_vmm = true;
+        if (pool_arena.mapped_bytes() < before_retry) {
+            err.clear();
+            if (vis.encode(chw, h, w, out, gh, gw, err, cancel_fn)) {
+                const size_t cur_v = vis.vram_bytes();
+                if (cur_v > sc.peak_vram_bytes) sc.peak_vram_bytes = cur_v;
+                return true;
+            }
+        }
+    }
+    return false;
+}
 bool Engine::ensure_kv_for(int tokens) {
     if (!kv_elastic) return true;
     // Small margin covers split-KV / indexer tile alignment past the last valid position without overshooting max_ctx.

@@ -1,0 +1,59 @@
+# merge delta vs our main (HEAD до merge-коммита), CR-insensitive
+  полная дельта: 792 files changed, 127554 insertions(+), 6269 deletions(-)
+  код без каталога задачи: 749 files changed, 119340 insertions(+), 6269 deletions(-)
+  каталог задачи (evidence + merge-plan): 43 files changed, 8214 insertions(+), 0 deletions(-)
+  снято: git diff --cached --numstat de6e712b9 -- (2026-12-31, пересъёмка перед merge-коммитом,
+         после добавления benchmarksResources.txt, host-ps-encoding.txt, темы host-ps-encoding-oem
+         и финальной сборки merge-plan.json; скрипт пересъёмки - redelta_03bfd.py)
+
+# by area (пути / +строк / -строк)
+   156 путей  +  64371  -    54  engine/include
+   228 путей  +  30797  -  2363  engine/src
+    43 путей  +   8214  -     0  docs/workflow
+   115 путей  +   6741  -  1362  app/host
+    44 путей  +   4534  -   329  terminal/serve
+    32 путей  +   2198  -   179  terminal/tests
+    14 путей  +   2190  -   170  app/desktop
+    20 путей  +   1895  -    82  engine/sycl
+    19 путей  +   1182  -    31  engine/metal
+    20 путей  +   1085  -   289  terminal/strata_control
+    14 путей  +    904  -    26  engine/tests
+     1 путей  +    872  -   865  tools/hip_spill_baseline.json
+    15 путей  +    810  -    26  tools/packaging
+    26 путей  +    689  -   119  terminal/tools
+     1 путей  +    404  -    87  terminal/setup.py
+     9 путей  +    288  -   109  terminal/strata_cli
+     1 путей  +    113  -   113  docs/data
+     2 путей  +     69  -     7  tools/docker
+     2 путей  +     55  -     8  tools/release_grid
+     1 путей  +     36  -     9  tools/check_isa_guard.py
+     1 путей  +     30  -     0  tools/test_check_isa_guard.py
+     1 путей  +     14  -     2  START-HERE.bat
+     3 путей  +     12  -     1  engine/cmake
+     1 путей  +     11  -     0  docs/NEMOCHONK.md
+     1 путей  +      7  -     6  docs/BATCHING.md
+     7 путей  +      7  -     7  docs/lang
+     1 путей  +      4  -     4  docs/INSTALL.md
+     1 путей  +      3  -     3  docs/AI_REFERENCE.md
+     1 путей  +      3  -     3  docs/AI_SETUP.md
+     1 путей  +      2  -     2  AGENTS.md
+     1 путей  +      2  -     2  docs/AMD_HIP.md
+     1 путей  +      2  -     2  docs/CAPABILITIES.md
+     1 путей  +      2  -     2  docs/STRIX_HALO.md
+     1 путей  +      1  -     1  README.md
+     1 путей  +      1  -     0  docs/DETAILS.md
+     1 путей  +      1  -     1  docs/MEDIA_KIT.md
+     1 путей  +      1  -     1  docs/README.md
+     1 путей  +      1  -     1  docs/SOURCE_INSTALL.md
+     1 путей  +      1  -     1  docs/TROUBLESHOOTING.md
+     1 путей  +      1  -     1  engine/CMakeLists.txt
+     1 путей  +      1  -     1  tools/test_check_msvc_env.py
+
+# engine by zone
+   156 путей  +  64371  engine/include
+   228 путей  +  30797  engine/src
+    20 путей  +   1895  engine/sycl
+    19 путей  +   1182  engine/metal
+    14 путей  +    904  engine/tests
+     3 путей  +     12  engine/cmake
+     1 путей  +      1  engine/CMakeLists.txt

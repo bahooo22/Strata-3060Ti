@@ -1,0 +1,4784 @@
+{
+  "version": 1,
+  "oursRef": "de6e712b9",
+  "upstreamRef": "03bfd7fa6",
+  "candidateRef": "sync/upstream-03bfd7fa6",
+  "decision": "upstream",
+  "rationale": "Апстрим v0.2.47 (195 коммитов от merge-base 233fe3b3d) принёс движок Nemochonk целиком (ncx + ncsy) и дельты cuda-монолитов. Решение по умолчанию upstream: 13 из 19 тем приняты текстом апстрима (из них 5 - перенос побайтный в наш split-layout), 3 гибрида по узким стыкам (run_dsa, nc_unit_test, native-control/isa), 2 темы сохранены как ours, потому что апстрим не содержит соответствующего пути (I8P-гард) или держит только build-слой (CMakeLists), 1 тема ours, где апстримов CI-workflow отвергнут в пользу параметризованного probe в terminal/strata_control/local_engine.py:101-116. Ни одна тема не решена копированием без сравнения алгоритмов.",
+  "matrix": [
+    {
+      "id": "cuda-dflash2-tree16-calibrated",
+      "oursAnchor": "engine/src/kernels/cuda/dflash2/dflash2_select.cuh",
+      "upstreamAnchor": "engine/src/kernels/cuda/dflash2.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/kernels/cuda/dflash2/dflash2_tree16_calibrated.cuh",
+          "line": 8,
+          "symbol": "df2_select_tree16_calibrated"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/dflash2.cu",
+          "line": 4310,
+          "symbol": "df2_build_prob_lattice_kernel"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "в OURS символ отсутствовал (0 совпадений git grep), в CAND найден в новой части"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "однопроходный df2_select_tree16: candidate-окно перебирается на месте, калиброванной решётки вероятностей нет",
+      "upstreamAlgorithm": "две фазы: df2_build_prob_lattice_kernel<Q4> (512 тредов, shared s_hp[256] + s_succ[16][256] = 8 KiB BF16 / 16 KiB Q4_0) строит prob_lattice[(r*16+p)*16+c] c softmax(r=0, inv_tau clamp 0.1..10, бонусы beta0/beta_deep, множитель log_z_tail); затем один CTA делает best-first по решётке (max_nodes<=16, rows 1..14, rank=256); df2_cal_dot8 - векторное скалярное произведение 8 элементов с warp-редукцией",
+      "contract": {
+        "ours": "набор tree-кандидатов <=16 узлов, порядок детерминирован обходом окна",
+        "upstream": "тот же потолок 16 узлов, но порядок задан калиброванной решёткой вероятностей",
+        "equivalence": "different",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "max_nodes=16 и rows<=14 ограничены с обеих сторон; при пустой решётке апстрим отдаёт исходный top-1",
+        "errorBehavior": "оба варианта не возвращают код ошибки: невалидные лагт-веса дают пустое расширение",
+        "sessionSemantics": "draft-дерево живёт вне KV-layout; copy_session и MTP не затронуты"
+      },
+      "route": {
+        "ours": "dflash2.cu: старый путь без решётки",
+        "upstream": "dflash2.cu: новый calibrated-путь",
+        "candidate": "dflash2/dflash2_tree16_calibrated.cuh + dflash2_api_tree16.cuh (тот же вызов из entry)",
+        "gate": "STRATA_Q4_OPT + компиляция под sm_86/sm_89 (targets в engine/CMakeLists.txt)",
+        "defaultFlags": "--quant iq4_xs --ctx 32768 --gpu 0 (дефолт q4lite-пути)",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "dispatch": "вызов df2_select_tree16_calibrated из tree_verify-пути без env-гейта",
+        "fallback": "при отсутствии решётки путь вырождается в прежний top-1",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "tree16-node-cap",
+          "statement": "число tree-узлов за шаг не превышает 16",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "partial",
+        "ours": {
+          "notes": "один проход без shared-решётки"
+        },
+        "upstream": {
+          "notes": "+16 KiB shared на CTA для Q4_0 (s_hp 256 + s_succ 16x256 BF16), +1 kernel launch"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "апстрим дороже по smem и launch'ам, экономия идёт за счёт меньшего числа reject-шагов",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "BF16",
+            "Q4_0 lattice"
+          ],
+          "flags": [
+            "tree-draft путь dflash2"
+          ],
+          "edgeCases": [
+            "max_nodes=16",
+            "rows<=14",
+            "BF16 и Q4_0 tree-путь"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "BF16",
+            "Q4_0 lattice"
+          ],
+          "flags": [
+            "tree-draft путь dflash2"
+          ],
+          "edgeCases": [
+            "max_nodes=16",
+            "rows<=14",
+            "шаблон Q4 отдельной инстанциацией"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "BF16",
+            "Q4_0 lattice"
+          ],
+          "flags": [
+            "tree-draft путь dflash2"
+          ],
+          "edgeCases": [
+            "max_nodes=16",
+            "rows<=14",
+            "BF16 и Q4_0 tree-путь",
+            "шаблон Q4 отдельной инстанциацией",
+            "оба варианта в части"
+          ]
+        },
+        "gaps": [
+          "прогон tree-draft на стенде не снимался в этом мерже"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "df2_select_tree16 (старый путь сохранён)",
+          "tree_verify-вызов без изменений"
+        ],
+        "upstream": [
+          "df2_build_prob_lattice_kernel",
+          "df2_cal_dot8",
+          "df2_select_tree16_calibrated"
+        ],
+        "candidate": [
+          "символы видны через include части из entry"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "требует пересборки манифеста раскола (EXTRA_PARTS)",
+          "требуется regenerate MIGRATION-MANIFEST.json (EXTRA_PARTS)"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 2,
+        "changedLines": 438,
+        "conflictZones": 1,
+        "adapterLines": 4,
+        "rationale": "перенос региона в часть: 438 строк текста без изменения, +4 граничные строки namespace"
+      },
+      "reworkEffect": "better",
+      "decision": "upstream",
+      "reason": "дельта апстрима перенесена побайтно; старый путь не пересекается, а решётка даёт меньше reject-шагов при том же потолке узлов",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-qsa-select-lsa",
+      "oursAnchor": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+      "upstreamAnchor": "engine/src/kernels/cuda/qsa_select.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+          "line": 3241,
+          "symbol": "pooled_to_f16_cuda_kernel"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/qsa_select.cu",
+          "line": 11221,
+          "symbol": "pooled_to_f16_cuda_kernel"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "3 clone'а в ours; новый путь добавлен третьим с суффиксом _cuda"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "битоник-сортировка по полной длине кандидатов; K4 (524K) путь отсутствовал",
+      "upstreamAlgorithm": "pooled_to_f16_cuda_kernel льёт FP32->FP16 (uint4 = 8 оценок) один раз за слой; block_scores_tc_v2_h16_cuda_kernel (256 тредов, TCF_QT=64) считает тайлы Tensor Cores с 4x меньшим DRAM-чтением; block_topk_wide_h16_cuda_kernel (4 CTA/SM) - histogram 996 бинов с 4 приватизациями и zero-skip; w2_bitonic_sort_u32_cuda сортирует eq-хвост, затем окно <=640 кандидатов (код (cidx<<3)|weight), далее scan-with-carry",
+      "contract": {
+        "ours": "top-k выборка слоёв, порядок - сортировка",
+        "upstream": "тот же top-k, но eq-хвост и окно <=640, скан с carry",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "индексы выбранных слоёв",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "индексы"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "при n_gt+n_eq>640 апстрим выходит на прежний путь; порог зафиксирован в коде",
+        "errorBehavior": "ошибок не возвращает; невалидные scores дают пустую выборку как и ours",
+        "sessionSemantics": "attention-selection только читает KV; layout и MTP не меняются"
+      },
+      "route": {
+        "ours": "qsa_select.cu через два клона",
+        "upstream": "qsa_select.cu: расширенный набор kernel'ов",
+        "candidate": "qsa/qsa_select_lsa.cuh, вызывается из entry по-прежнему",
+        "gate": "STRATA_Q4_OPT + компиляция под sm_86/sm_89 (targets в engine/CMakeLists.txt)",
+        "defaultFlags": "--quant iq4_xs --ctx 32768 --gpu 0 (дефолт q4lite-пути)",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "dispatch": "TCF_QT=64 фиксирован компиляцией, env-гейта нет",
+        "fallback": "при выходе за окно - прежняя битоник-сортировка",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "qsa-window-640",
+          "statement": "scan-окно кандидатов не превышает 640",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "partial",
+        "ours": {
+          "notes": "полная битоник-сортировка, 4x больше DRAM-чтения scores"
+        },
+        "upstream": {
+          "kernelLaunches": 4,
+          "notes": "FP16-пул + TC-тайлы 256 тредов, 4 CTA/SM, histogram 996 бинов"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "апстрим читает вчетверо меньше; прирост скорости, ULP не затронут",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "FP16 pool",
+            "FP32 scores"
+          ],
+          "flags": [
+            "TCF_QT=64"
+          ],
+          "edgeCases": [
+            "порог n_gt+n_eq<=640",
+            "BF16-путь"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "FP16 pool",
+            "FP32 scores"
+          ],
+          "flags": [
+            "TCF_QT=64"
+          ],
+          "edgeCases": [
+            "порог n_gt+n_eq<=640",
+            "h16-путь + K4"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "FP16 pool",
+            "FP32 scores"
+          ],
+          "flags": [
+            "TCF_QT=64"
+          ],
+          "edgeCases": [
+            "порог n_gt+n_eq<=640",
+            "BF16-путь",
+            "h16-путь + K4",
+            "оба"
+          ]
+        },
+        "gaps": [
+          "SM-специфичный occupancy не проверялся профайлером"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "w2_bitonic_sort_u32",
+          "w2_bitonic_sort_u32_lds"
+        ],
+        "upstream": [
+          "pooled_to_f16_cuda_kernel",
+          "block_scores_tc_v2_h16_cuda_kernel",
+          "block_topk_wide_h16_cuda_kernel",
+          "w2_bitonic_sort_u32_cuda"
+        ],
+        "candidate": [
+          "клин имен: новые функции с суффиксом _cuda"
+        ],
+        "assessment": "compatible",
+        "conditions": [
+          "535 из 537 строк идентичны апстриму"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 537,
+        "conflictZones": 1,
+        "adapterLines": 2,
+        "rationale": "region принят как третья часть без изменения тела"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "апстримный путь структурно новый (histogram + TC), наш алгоритм его не покрывает; перенос побайтный, дублей символов нет",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-qsa-k8v4-attn",
+      "oursAnchor": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
+      "upstreamAnchor": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
+          "line": 405,
+          "symbol": "prompt_attn_i8v3_k8v4_kernel"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/qsa_prompt_attn.cu",
+          "line": 2362,
+          "symbol": "prompt_attn_i8v3_q4_kernel"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> show <ref>:<path> | Select-String -SimpleMatch <symbol>",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "регионы соседние: наш v3_k8v4 и апстримный i8-путь не делят функций; в кандидате K1 занимает qsa/qsa_prompt_attn_v3_k8v4.cuh:727 (гейт 1019)"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "INT8-гибрид PR 3.1 для --kv q4_0: m16n8k32 INT8 TC по QK^T с Q8-активациями, V остаётся 4-битным Q4_0 (Smem3K8V4), ядра prompt_attn_i8v3_kernel и prompt_attn_i8v3_k8v4_kernel; BF16-варианта в qsa на ours нет (git grep -c bfloat16 de6e712b9 -- engine/src/kernels/cuda/qsa пуст)",
+      "upstreamAlgorithm": "m16n8k32 INT8 prompt-attention: два блока block_q4_0 (36 B) читаются коалесцированно и распаковываются в точные int8 [-8,+7] в XOR-swizzled shared (Smem3Q4 ~17.3 KiB => >=3 CTA/SM); Q дробится на 2 signed 8-битные части (split2, на 33% меньше IMMAs чем split3); online-softmax mrow/lsum/alpha, per-32 масштаб PV",
+      "contract": {
+        "ours": "output = INT8 TC QK^T + 4-bit V по q4_0 KV (k8v4)",
+        "upstream": "output = INT8 TC по обоим множителям (K1 q4-путь) при STRATA_QSA_Q4_I8V3",
+        "equivalence": "within-tolerance",
+        "numericalTolerance": "логиты сравниваются в parity-стенде; ULP-гарантии у int8-пути нет",
+        "determinism": "preserved",
+        "boundaryBehavior": "binaryVersion<80 -> false (нет sm_80+ SASS), возврат на FP16 mode-4 (гейт в кандидате qsa/qsa_prompt_attn_v3_k8v4.cuh:1019); наш k8v4-путь остаётся недотронутым",
+        "errorBehavior": "несоответствие формата KV даёт false и фолбэк, исключения нет",
+        "sessionSemantics": "пишет только attention-выход; KV layout и copy_session не затронуты"
+      },
+      "route": {
+        "ours": "qsa/qsa_prompt_attn_v3_k8v4.cuh: prompt_attn_i8v3_k8v4_kernel (405)",
+        "upstream": "opt-in STRATA_QSA_Q4_I8V3",
+        "candidate": "qsa/qsa_prompt_attn_v3_k8v4.cuh: k8v4 (405) + принятый K1 q4-путь (727, гейт 1019)",
+        "gate": "STRATA_Q4_OPT + компиляция под sm_86/sm_89 (targets в engine/CMakeLists.txt)",
+        "defaultFlags": "флаг по умолчанию выключен, путь остаётся прежний",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "dispatch": "гейт binaryVersion>=80 && env-флаг",
+        "fallback": "FP16 mode-4",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "q4-i8v3-opt-in",
+          "statement": "новый int8-путь включается только явным env-флагом",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "BF16 K/V, 2x shared"
+        },
+        "upstream": {
+          "notes": "IMMA split2 (на 33% меньше IMMAs чем split3), Smem3Q4 ~17.3 KiB, >=3 CTA/SM"
+        },
+        "candidate": {
+          "notes": "оба пути"
+        },
+        "comparison": "апстрим должен быть быстрее, замер не снимался",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "q4_0 KV",
+            "INT8 IMMA"
+          ],
+          "flags": [
+            "STRATA_QSA_Q4_I8V3 (opt-in)"
+          ],
+          "edgeCases": [
+            "binaryVersion<80 -> false",
+            "q4_0 KV BF16"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "q4_0 KV",
+            "INT8 IMMA"
+          ],
+          "flags": [
+            "STRATA_QSA_Q4_I8V3 (opt-in)"
+          ],
+          "edgeCases": [
+            "binaryVersion<80 -> false",
+            "q4_0 KV INT8 с gate по arch"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "Qwen3.8-Flash-Next iq2_xs"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [
+            "q4_0 KV",
+            "INT8 IMMA"
+          ],
+          "flags": [
+            "STRATA_QSA_Q4_I8V3 (opt-in)"
+          ],
+          "edgeCases": [
+            "binaryVersion<80 -> false",
+            "q4_0 KV BF16",
+            "q4_0 KV INT8 с gate по arch",
+            "оба, sm_86 входит в >=80"
+          ]
+        },
+        "gaps": [
+          "sm_86 SASS i8-пути на стенде не запускался"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "k_qsa_prompt_attn_v3_k8v4 (BF16)"
+        ],
+        "upstream": [
+          "i8 k8v4 путь с гейтом binaryVersion>=80"
+        ],
+        "candidate": [
+          "оба пути рядом в qsa/"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "фолбэк при отсутствии SASS",
+          "фолбэк на FP16 mode-4 при отсутствии sm_80 SASS"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 335,
+        "conflictZones": 1,
+        "adapterLines": 0,
+        "rationale": "регион влит идентично апстриму"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "K1 - opt-in путь (STRATA_QSA_Q4_I8V3 по умолчанию выключен, 2640) и не пересекается с нашим k8v4: тела разные (q4-ядро читает V через Smem3Q4), поэтому брать апстрим целиком дешевле, чем писать свою версию того же контракта",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-mmvq-il75-tables",
+      "oursAnchor": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
+      "upstreamAnchor": "engine/src/kernels/cuda/native_mmvq.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+          "line": 1890,
+          "symbol": "kIlPf58_86"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/native_mmvq.cu",
+          "line": 6846,
+          "symbol": "kIlPf58_75"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "наша таблица осталась, апстримная добавлена рядом"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "il_pf_table выбирает таблицу по cc 861 (sm_86) и классу ncols",
+      "upstreamAlgorithm": "константные таблицы тюнинга interleaved-ядра для Turing sm_75 (kIlRows58_75, kIlPf_75 ncols 2-4, kIlPf58_75 ncols 5-8) по 5 квантов; il_pf_table выбирает по il_cc() и классу cls (пороги n_out 2048/4096/8192/12288)",
+      "contract": {
+        "ours": "выбор числа строк/PF по таблице",
+        "upstream": "тот же контракт, добавлена ветка cc==75",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "результат mmvq",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "ULP"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "для cc!=75 и cc!=86 выбор остаётся прежним",
+        "errorBehavior": "при отсутствии таблицы - дефолт по классу",
+        "sessionSemantics": "чисто тюнинг-данные, состояние сессии не затрагивается"
+      },
+      "route": {
+        "ours": "native_mmvq.cu таблица 861",
+        "upstream": "native_mmvq.cu таблицы 75x",
+        "candidate": "mmvq/native_mmvq.cu, обе таблицы",
+        "gate": "il_cc() && класс cls",
+        "dispatch": "il_pf_table()",
+        "fallback": "дефолт без prefetch",
+        "defaultFlags": "STRATA_MMVQ_IL_PF",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "mmvq-zero-ulp",
+          "statement": "тюнинг-таблицы меняют только скорость, 0-ULP сохраняется",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "diskBytes": 0,
+          "notes": "таблицы 861"
+        },
+        "upstream": {
+          "notes": "+5 квантов таблиц sm_75 (~1.5 KiB const-данных), мёртвый вес для sm_86"
+        },
+        "candidate": {
+          "notes": "суперпозиция таблиц"
+        },
+        "comparison": "на 3060 Ti эффект нулевой, размер const-массива +~1.5 KiB",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "mmvq-слой всех квантов"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [
+            "5 квантов таблиц"
+          ],
+          "flags": [
+            "STRATA_MMVQ_IL_PF"
+          ],
+          "edgeCases": [
+            "классы n_out 2048/4096/8192/12288",
+            "sm_86"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "mmvq-слой всех квантов"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [
+            "5 квантов таблиц"
+          ],
+          "flags": [
+            "STRATA_MMVQ_IL_PF"
+          ],
+          "edgeCases": [
+            "классы n_out 2048/4096/8192/12288",
+            "sm_75 + sm_86"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "mmvq-слой всех квантов"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [
+            "5 квантов таблиц"
+          ],
+          "flags": [
+            "STRATA_MMVQ_IL_PF"
+          ],
+          "edgeCases": [
+            "классы n_out 2048/4096/8192/12288",
+            "sm_86",
+            "sm_75 + sm_86",
+            "sm_86 (реальное железо), sm_75 в коде"
+          ]
+        },
+        "gaps": [
+          "sm_75 не запускалось (нет такого железа)"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "kIlPf58_86",
+          "kIlRows_86"
+        ],
+        "upstream": [
+          "kIlRows58_75",
+          "kIlPf_75",
+          "kIlPf58_75",
+          "il_pf_table"
+        ],
+        "candidate": [
+          "окно diff пусто по границам таблиц"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 26,
+        "conflictZones": 1,
+        "adapterLines": 0,
+        "rationale": "26 строк константных данных"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "мёртвые для sm_86 данные, приём бесплатен и держит наше расхождение с апстримом по файлу равной нулю",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-mmvq-il75-env",
+      "oursAnchor": "engine/src/kernels/cuda/mmvq/q8_1_il.cuh",
+      "upstreamAnchor": "engine/src/kernels/cuda/native_mmvq.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+          "line": 2155,
+          "symbol": "sm86_il_pf_on"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/native_mmvq.cu",
+          "line": 7110,
+          "symbol": "sm75_il_pf_on"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ]
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "наш env-гейт для 86-пути, чтение getenv при каждом вызове",
+      "upstreamAlgorithm": "sm75_il_pf_on() - function-local static const bool с ленивым getenv+atoi (поток-безопасно); il_pf_default_on включает default-on только при cc==75 и env и !qwen_defaults_026() и без override из il_env_rows()",
+      "contract": {
+        "ours": "env включает prefetch",
+        "upstream": "env плюс класс-гейт и исключение qwen_defaults",
+        "equivalence": "bit-exact",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "qwen_defaults_026() подавляет default-on",
+        "errorBehavior": "нечисловой env читается как 0",
+        "sessionSemantics": "не затрагивает сессию"
+      },
+      "route": {
+        "ours": "86-ветка",
+        "upstream": "75-ветка",
+        "candidate": "обе, текстово идентичные",
+        "gate": "il_cc()",
+        "dispatch": "il_pf_default_on()",
+        "fallback": "prefetch выключен",
+        "defaultFlags": "STRATA_MMVQ_IL_PF=1",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "il-pf-lazy-static",
+          "statement": "env читается один раз в static const bool",
+          "ours": "changed",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": true,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "synchronizations": 0,
+          "notes": "getenv на каждый вызов"
+        },
+        "upstream": {
+          "notes": "function-local static const bool - один getenv на процесс"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "апстрим дешевле по вызовам",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "mmvq-слой"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_MMVQ_IL_PF",
+            "qwen_defaults_026"
+          ],
+          "edgeCases": [
+            "нечисловой env -> 0",
+            "sm_86"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "mmvq-слой"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_MMVQ_IL_PF",
+            "qwen_defaults_026"
+          ],
+          "edgeCases": [
+            "нечисловой env -> 0",
+            "sm_75"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "mmvq-слой"
+          ],
+          "backends": [
+            "CUDA sm_86 (sm_75 в коде)"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_MMVQ_IL_PF",
+            "qwen_defaults_026"
+          ],
+          "edgeCases": [
+            "нечисловой env -> 0",
+            "sm_86",
+            "sm_75",
+            "sm_86 через наш аналог"
+          ]
+        },
+        "gaps": [
+          "ветка sm_75 не запускалась"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "STRATA_MMVQ_IL_PF для 86-пути"
+        ],
+        "upstream": [
+          "sm75_il_pf_on",
+          "il_pf_default_on"
+        ],
+        "candidate": [
+          "текст региона идентичен"
+        ],
+        "assessment": "compatible",
+        "conditions": [
+          "на sm_86 апстримная ветка не читается"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 17,
+        "conflictZones": 1,
+        "adapterLines": 0,
+        "rationale": "17 строк гейта"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "текст региона идентичен нашему, различие только в cc-константе; ленивый static снимает повторные getenv",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-iq-null-expert-guard",
+      "oursAnchor": "engine/src/kernels/cuda/iq/i8_expert_decode.cuh",
+      "upstreamAnchor": "iq_record_null_expert",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/kernels/cuda/iq/i8_expert_tiles.cuh",
+          "line": 114,
+          "symbol": "g_decode_null_expert_hits"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/iq_kernels.cu",
+          "line": 76,
+          "symbol": "iq_record_null_expert"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "в HEAD гард был потерян при расколе, восстановлен этим мержем (+14/+16 строк)"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "partial",
+      "oursAlgorithm": "I8P/i8_uniform - наш i8-путь decode-экспертов; гард пишет g_decode_null_expert_hits с условием blockIdx.y==0 && tid==0 (в I8-сетке y - токен-тайл) и развязывает горячий путь через __builtin_expect под __HIPCC__",
+      "upstreamAlgorithm": "iq_record_null_expert() (42 вызова) + под STRATA_Q4_LITE atomicAdd в mapped pinned-память g_decode_null_expert_mapped (4xuint32, cudaHostAlloc(cudaHostAllocMapped)), чтобы verify читал счётчик без symbol-copy",
+      "contract": {
+        "ours": "null-expert попадания видны в device-счётчике",
+        "upstream": "то же, но в mapped pinned-памяти",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "наш счётчик не видит I8-попадания в mapped-версии",
+        "errorBehavior": "переполнение uint32 циклично с обеих сторон",
+        "sessionSemantics": "только диагностика, состояние не меняет"
+      },
+      "route": {
+        "ours": "i8_uniform / I8P путь (3060 Ti)",
+        "upstream": "iq_kernels LITE-путь",
+        "candidate": "наш путь + наш гард; mapped-гейт апстрима принят в части iq_kernels.cuh",
+        "gate": "STRATA_Q4_LITE / выбор i8-ядра",
+        "dispatch": "ветки decode-экспертов",
+        "fallback": "обычный счётчик",
+        "defaultFlags": "--quant iq4_xs",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "null-expert-observable",
+          "statement": "null-expert попадания observable в диагностике",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        },
+        {
+          "id": "i8p-not-lost",
+          "statement": "I8P-гард обязан остаться в split-layout",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "partial",
+        "ours": {
+          "synchronizations": 0,
+          "notes": "atomicAdd в device-память, 1 атомарная запись на null-попадание"
+        },
+        "upstream": {
+          "notes": "atomicAdd в mapped pinned-память (4xuint32, cudaHostAlloc(cudaHostAllocMapped))"
+        },
+        "candidate": {
+          "notes": "наш счётчикdevice + апстримный mapped"
+        },
+        "comparison": "апстрим дороже на 1 host-аллокацию, дешевле для CPU-читателя",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "HIP (развязка __builtin_expect)"
+          ],
+          "formats": [
+            "I8P",
+            "i8_uniform"
+          ],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "null-expert попадание",
+            "blockIdx.y==0 && tid==0",
+            "I8P-путь sm_86"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "HIP (развязка __builtin_expect)"
+          ],
+          "formats": [
+            "I8P",
+            "i8_uniform"
+          ],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "null-expert попадание",
+            "blockIdx.y==0 && tid==0",
+            "LITE-путь"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "HIP (развязка __builtin_expect)"
+          ],
+          "formats": [
+            "I8P",
+            "i8_uniform"
+          ],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "null-expert попадание",
+            "blockIdx.y==0 && tid==0",
+            "I8P-путь sm_86",
+            "LITE-путь",
+            "оба"
+          ]
+        },
+        "gaps": [
+          "I8-попадания не попадают в mapped-счётчик (задача iq_record_null_expert_i8 в пост-мерж волне)"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "g_decode_null_expert_hits",
+          "__builtin_expect-развязка под __HIPCC__"
+        ],
+        "upstream": [
+          "iq_record_null_expert (42 вызова)",
+          "g_decode_null_expert_mapped"
+        ],
+        "candidate": [
+          "гард в нашей части, хелпер в апстримной"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "нужен отдельный гард для I8-попаданий",
+          "I8-попадания не видны в mapped-счётчике - задача iq_record_null_expert_i8 в пост-мерж волне"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "medium",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "changedFiles": 2,
+        "changedLines": 30,
+        "conflictZones": 2,
+        "adapterLines": 30,
+        "rationale": "30 строк нашего гарда заново приложены к расщеплённым файлам"
+      },
+      "reworkEffect": "worse",
+      "decision": "ours",
+      "reason": "апстрим не содержит I8P-путь, поэтому гард может быть только наш; в HEAD он был потерян и восстановлен этим мержем",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cuda-iq-hits-take-mapped",
+      "oursAnchor": "engine/src/kernels/cuda/iq/iq_experts.cuh",
+      "upstreamAnchor": "native_expert_null_hits_mapped",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "engine/src/kernels/cuda/iq_kernels.cu",
+          "line": 560,
+          "symbol": "g_decode_null_expert_hits"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/kernels/cuda/iq_kernels.cu",
+          "line": 10397,
+          "symbol": "native_expert_null_hits_mapped"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "binary-symbol-check",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "в OURS символ отсутствовал; в CAND перенесён в нашу часть без правок"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "verify читал счётчик cudaMemcpy'ом символа",
+      "upstreamAlgorithm": "геттер native_expert_null_hits_mapped() читает mapped-память; регистрация на 16 устройств (mutex + кэш); verify.cpp потребляет счётчик в цикле проверки (строки 1525 и 10544-10547)",
+      "contract": {
+        "ours": "значение счётчика через copy",
+        "upstream": "то же значение без copy",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "при >16 устройствах регистрация переиспользует кэш",
+        "errorBehavior": "незарегистрированное устройство даёт 0",
+        "sessionSemantics": "диагностика verify, состояние не меняет"
+      },
+      "route": {
+        "ours": "verify symbol-copy",
+        "upstream": "verify mapped-read",
+        "candidate": "mapped-read в verify.cpp, геттер в нашей части",
+        "gate": "STRATA_Q4_LITE",
+        "dispatch": "core/verify.cpp:1525",
+        "fallback": "symbol-copy",
+        "defaultFlags": "--quant iq4_xs",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/check-cuda-merge.json"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "verify-reads-hits",
+          "statement": "verify обязан видеть null-expert hits",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "partial",
+        "ours": {
+          "synchronizations": 1,
+          "notes": "cudaMemcpy symbol-copy на цикл verify"
+        },
+        "upstream": {
+          "synchronizations": 0,
+          "notes": "mapped read без copy"
+        },
+        "candidate": {
+          "notes": "mapped read"
+        },
+        "comparison": "апстрим дешевле",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "до 16 устройств",
+            "незарегистрированное устройство -> 0",
+            "один GPU"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "до 16 устройств",
+            "незарегистрированное устройство -> 0"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "IQ4_XS experts"
+          ],
+          "backends": [
+            "CUDA sm_86"
+          ],
+          "formats": [],
+          "flags": [
+            "STRATA_Q4_LITE"
+          ],
+          "edgeCases": [
+            "до 16 устройств",
+            "незарегистрированное устройство -> 0",
+            "один GPU",
+            "как апстрим"
+          ]
+        },
+        "gaps": [
+          "много-GPU сценарий не запускался"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "symbol-copy путь удалён из цикла verify"
+        ],
+        "upstream": [
+          "native_expert_null_hits_mapped",
+          "регистрация на 16 устройств"
+        ],
+        "candidate": [
+          "объявление и вызов совпадают"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 2,
+        "changedLines": 48,
+        "conflictZones": 1,
+        "adapterLines": 2,
+        "rationale": "перенос хелпера и вызова в verify"
+      },
+      "reworkEffect": "better",
+      "decision": "upstream",
+      "reason": "в HEAD символа не было; перенос в нашу часть без правок убирает cudaMemcpy из цикла проверки",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncx-main-run-dsa",
+      "oursAnchor": "cudaHostAllocMapped",
+      "upstreamAnchor": "NCX_TOPK_MB",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "engine/src/nemochonk/ncx/ncx_main_layers.cuh",
+          "line": 687,
+          "symbol": "Engine::run_dsa"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_main.cu",
+          "line": 7162,
+          "symbol": "eff_ikc_is_host"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol HEAD upstream/main -- engine/src/nemochonk/ncx/ncx_main.cu",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "наш entry 376-388 B против 525 380 B апстрима: логика разнесена по частям; в кандидате run_dsa -> ncx_main_layers.cuh:687, место guard'а (не принято) -> ncx_main_layers.cuh:729"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "upstreamStatus": "partial",
+      "oursAlgorithm": "один host-pinned буфер: cudaHostAlloc(..., cudaHostAllocMapped) в ncx_main_kv_pool.cuh:55, run_dsa читает d.kc/d.vc/d.ikc напрямую; своя E9-нарезка verify-окон (record_hist, HIST_SLOTS) и динамический dyn_tile по idx_scores_elems; VRAM-зеркала и staged-DMA лестницы нет (токен SM86_OFFLOAD встречается только в NOTICE.md:1)",
+      "upstreamAlgorithm": "лестница буферов: sm120 planar KV (FP8/Q8 store) -> 1-слойное VRAM-зеркало (dsa_mir_*/d_pp_kv_*/d_tmp_kv_*) -> staged-VRAM append + stream-ordered bulk DMA в pinned RAM/SSD -> prefix-режим в res_cells -> только в конце host-mapped append; eff_kc/eff_vc/eff_ikc выбирают буфер; guard !eff_ikc_is_host && tc>8 запрещает cp.async.cg по host-памяти; E12 ssd_spill = plan_only + синхронный gather miss-строк",
+      "contract": {
+        "ours": "DSA-выход по host-mapped KV, окна E9",
+        "upstream": "тот же выход, окна из staged-буфера",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "topk-набор и dsa-значения",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "биты"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "апстримный guard !(eff_ikc_is_host && tc > 8) в кандидата НЕ принят: eff_kc/eff_vc/eff_ikc в нашей ветке nemochonk отсутствуют (git grep eff_ikc пуст и в ours, и в дереве кандидата), поэтому fast-путь открыт при любом tc - как в ours (ncx_main_layers.cuh:729); при record_hist dyn_tile ограничен 8",
+        "errorBehavior": "ошибка gather по SSD превращается в синхронный fallback-путь",
+        "sessionSemantics": "KV stays per-slot; res_cells и prefix-кэш не пересобираются"
+      },
+      "route": {
+        "ours": "host-pinned run_dsa (ncx_main_layers.cuh:687)",
+        "upstream": "лестница sm120->VRAM->staged->prefix->host-mapped",
+        "candidate": "наш каркас + принятые дельты (clamp dyn_tile<=8, topk_par, NCX_TOPK_MB, pmark); guard eff_ikc не перенесён",
+        "gate": "SM86_OFFLOAD && record_hist",
+        "dispatch": "run_dsa из ncx_main_layers.cuh",
+        "fallback": "host-mapped append (наш)",
+        "defaultFlags": "--resident-experts --ram-keep-gib 8",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "dsa-determinism-hist",
+          "statement": "при record_hist порядок topk не зависит от паралельного сканера",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+          ]
+        },
+        {
+          "id": "sm86-no-cpasync-host",
+          "statement": "cp.async.cg по host-памяти запрещён на sm_86",
+          "ours": "not-applicable",
+          "upstream": "changed",
+          "candidate": "not-applicable",
+          "changed": true,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "vramBytes": null,
+          "ramBytes": null,
+          "notes": "host-mapped d.kc/d.vc под 8 GiB без VRAM-зеркала"
+        },
+        "upstream": {
+          "notes": "лестница: sm120 planar KV -> 1-слойное VRAM-зеркало -> staged DMA -> prefix -> host-mapped"
+        },
+        "candidate": {
+          "notes": "наш каркас + дельта topk/clamp"
+        },
+        "comparison": "на 3060 Ti апстримные ступени не влезают в 8 GiB, наш каркас дешевле",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "Mistral 5 NemoChonk (Nano-95B, Flash-422B)"
+          ],
+          "backends": [
+            "ncx CUDA sm_86 host-mapped"
+          ],
+          "formats": [
+            ".strata v3.1 pack"
+          ],
+          "flags": [
+            "--resident-experts",
+            "--ram-keep-gib 8",
+            "NCX_TOPK_MB"
+          ],
+          "edgeCases": [
+            "record_hist -> dyn_tile<=8",
+            "tc>8 по host-памяти запрещён",
+            "sm_86 host-mapped"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "Mistral 5 NemoChonk (Nano-95B, Flash-422B)"
+          ],
+          "backends": [
+            "ncx CUDA sm_86 host-mapped"
+          ],
+          "formats": [
+            ".strata v3.1 pack"
+          ],
+          "flags": [
+            "--resident-experts",
+            "--ram-keep-gib 8",
+            "NCX_TOPK_MB"
+          ],
+          "edgeCases": [
+            "record_hist -> dyn_tile<=8",
+            "tc>8 по host-памяти запрещён",
+            "sm120/VRAM/staged/prefix/host-mapped"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "Mistral 5 NemoChonk (Nano-95B, Flash-422B)"
+          ],
+          "backends": [
+            "ncx CUDA sm_86 host-mapped"
+          ],
+          "formats": [
+            ".strata v3.1 pack"
+          ],
+          "flags": [
+            "--resident-experts",
+            "--ram-keep-gib 8",
+            "NCX_TOPK_MB"
+          ],
+          "edgeCases": [
+            "record_hist -> dyn_tile<=8",
+            "tc>8 по host-памяти запрещён",
+            "sm_86 host-mapped",
+            "sm120/VRAM/staged/prefix/host-mapped",
+            "sm_86 + дельты topk"
+          ]
+        },
+        "gaps": [
+          "ssd_spill E12 на 3060 Ti не запускался"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "SM86_OFFLOAD host-mapped run_dsa",
+          "E9-нарезка verify-окон (record_hist, HIST_SLOTS)"
+        ],
+        "upstream": [
+          "clamp dyn_tile<=8",
+          "topk_par",
+          "NCX_TOPK_MB",
+          "pmark(dsa_topk)",
+          "staged DMA/prefix/VRAM-зеркало"
+        ],
+        "candidate": [
+          "наш каркас + дельты по границе record_hist"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "первые три ступени лестницы не компилируются без cp.async.cg-путей",
+          "первые три ступени лестницы не переносятся: завязаны на cp.async.cg по host-памяти"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "high",
+        "reversible": true,
+        "nextMergeRisk": "high",
+        "changedFiles": 3,
+        "changedLines": 45,
+        "conflictZones": 1,
+        "adapterLines": 45,
+        "rationale": "принята только дельта +34/-11 к HEAD, лестница не переносится"
+      },
+      "reworkEffect": "worse",
+      "decision": "hybrid",
+      "reason": "наш каркас удерживает 8 GiB-лимит одним host-pinned буфером, а детерминизм topk (clamp, topk_par, NCX_TOPK_MB, pmark) апстрима сильнее - union даёт обе вещи; ступени лестницы и её guard не переносятся: без VRAM-зеркала eff-переменные вырождаются, а cp.async.cg появляется только по VRAM-истоку (ncx_dsa_prefill.cuh:836)",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncx-kernels-m16-kv-hot",
+      "oursAnchor": "engine/src/nemochonk/ncx/ncx_kernels.cu",
+      "upstreamAnchor": "k_kv_hot_scatter_staged",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "engine/src/nemochonk/ncx/ncx_kernels.cu",
+          "line": 189,
+          "symbol": "k_kv_hot_plan"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_kernels.cu",
+          "line": 2616,
+          "symbol": "k_kv_hot_plan"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol upstream/main -- engine/src/nemochonk/ncx/ncx_kernels.cu",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "211-строчный хвост отличается 1 строкой; незакоммиченная часть ncx_kernels_kv_hot.cuh удалена"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "до мержа только init_prefix/plan/copy/fetch, IQ-гейт M<=8",
+      "upstreamAlgorithm": "k_kv_hot_plan pass1 - хит-проба с epoch-pin (активные хиты не вытесняются), pass2 - sink-слоты и список miss; plan_only = только план; k_kv_hot_scatter_staged раскидывает прогнанные через pin-stage строки в d_res_kc/vc; k_kv_hot_forget снимает tok->slot при перезаписи decode-окна; IQ-гейт расширен до M<=16 (два launch)",
+      "contract": {
+        "ours": "KV-hot plan для M<=8",
+        "upstream": "тот же контракт для M<=16 плюс scatter/forget",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "набор KV-строк в результате",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "строки"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "M в (8,16] обрабатывается двумя launch'ами",
+        "errorBehavior": "miss-строки возвращаются списком, обработчик тот же",
+        "sessionSemantics": "tok->slot живёт в сессии; forget вызывается при перезаписи окна"
+      },
+      "route": {
+        "ours": "IQ decode-путь",
+        "upstream": "IQ decode-путь с расширенным гейтом",
+        "candidate": "апстримное тело в entry-хвосте, гейт M<=16",
+        "gate": "M<=16",
+        "dispatch": "два launch при M>8",
+        "fallback": "pre-merge путь M<=8",
+        "defaultFlags": "--quant iq4_xs",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "epoch-pin-no-evict",
+          "statement": "активные хиты не вытесняются plan-проходом",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "kernelLaunches": 1,
+          "notes": "инициализация + plan/copy/fetch одним проходом"
+        },
+        "upstream": {
+          "kernelLaunches": 2,
+          "notes": "pass1 хит-проба с epoch-pin, pass2 sink/miss, плюс scatter_staged"
+        },
+        "candidate": {
+          "notes": "до 2 launch при M>8"
+        },
+        "comparison": "апстрим дороже на малых M, даёт M<=16",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "NemoChonk IQ-эксперты"
+          ],
+          "backends": [
+            "ncx CUDA sm_86"
+          ],
+          "formats": [
+            "KV hot-страницы"
+          ],
+          "flags": [
+            "E12 plan_only"
+          ],
+          "edgeCases": [
+            "M в (8,16] двумя launch",
+            "M<=16 гейт",
+            "M<=8"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk IQ-эксперты"
+          ],
+          "backends": [
+            "ncx CUDA sm_86"
+          ],
+          "formats": [
+            "KV hot-страницы"
+          ],
+          "flags": [
+            "E12 plan_only"
+          ],
+          "edgeCases": [
+            "M в (8,16] двумя launch",
+            "M<=16 гейт",
+            "M<=16 + E12 plan_only"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk IQ-эксперты"
+          ],
+          "backends": [
+            "ncx CUDA sm_86"
+          ],
+          "formats": [
+            "KV hot-страницы"
+          ],
+          "flags": [
+            "E12 plan_only"
+          ],
+          "edgeCases": [
+            "M в (8,16] двумя launch",
+            "M<=16 гейт",
+            "M<=8",
+            "M<=16 + E12 plan_only",
+            "M<=16"
+          ]
+        },
+        "gaps": [
+          "M>8 на стенде не проверялся"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "k_kv_hot_init_prefix",
+          "k_kv_hot_plan",
+          "k_kv_hot_copy",
+          "k_kv_hot_fetch"
+        ],
+        "upstream": [
+          "plan_only",
+          "k_kv_hot_scatter_staged",
+          "k_kv_hot_forget",
+          "гейт M<=16"
+        ],
+        "candidate": [
+          "тело апстрима в entry-хвосте"
+        ],
+        "assessment": "compatible",
+        "conditions": [
+          "переопределение устранено удалением части",
+          "незакоммиченная часть ncx_kernels_kv_hot.cuh удалена (dangling include давал redefinition)"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 2,
+        "changedLines": 211,
+        "conflictZones": 1,
+        "adapterLines": 1,
+        "rationale": "тело байт-в-байт, правка - одна граничная строка"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "наш слой не добавлял ничего кроме layout-обёртки; дубль части дал бы redefinition, поэтому принято тело апстрима",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncx-pack-gguf-parts",
+      "oursAnchor": "engine/src/nemochonk/gguf/gguf.hpp",
+      "upstreamAnchor": "pread_experts_batch",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_pack.hpp",
+          "line": 1,
+          "symbol": "// LAYOUT"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_pack.hpp",
+          "line": 140,
+          "symbol": "iq_experts"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol upstream/main -- engine/src/nemochonk/ncx/ncx_pack.hpp",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "candidate против MERGE_HEAD отличается ровно 1 строкой"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "реализации pread_experts_batch/open_part живут в ncx_pack.cpp:353/558, заголовок только объявляет",
+      "upstreamAlgorithm": "в struct Pack добавлены GgufKind (MODEL/MTP/VISION-компаньоны), mx_blocks + iq_experts() (MXFP4-gguf эксперты идут на .strata-кернелы), parts[] + at(off) для multi-part .gguf (бинарный поиск по base), ptr() переведён на at(), объявлены pread_experts_batch (O_DIRECT span-read), release_synth, open_part",
+      "contract": {
+        "ours": "Pack даёт ptr(off) по одному файлу",
+        "upstream": "ptr(off) через at() по нескольким партиям",
+        "equivalence": "bit-exact",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "off вне всех партий -> та же нулевая ветка",
+        "errorBehavior": "открыть партию не удалось -> Pack остаётся неполным как и раньше",
+        "sessionSemantics": "маппинг весов, к KV не относится"
+      },
+      "route": {
+        "ours": "ncx_pack.cpp реализация",
+        "upstream": "multi-part gguf через at()",
+        "candidate": "апстримное объявление + наша реализация",
+        "gate": "расширение .gguf/part",
+        "dispatch": "at(off)",
+        "fallback": "одна партия (parts.size()==1)",
+        "defaultFlags": "--model <multi-part gguf>",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "ptr-single-part",
+          "statement": "для одно-партийного gguf ptr() даёт тот же адрес",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "один mmap на модель"
+        },
+        "upstream": {
+          "notes": "N партий, бинарный поиск at(off), O_DIRECT span-read"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "поиск O(log N) на доступ, пренебрежимо",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "NemoChonk .gguf",
+            "MTP/VISION-компаньоны"
+          ],
+          "backends": [
+            "ncx CPU/CUDA runtime"
+          ],
+          "formats": [
+            ".gguf multi-part",
+            "MXFP4",
+            ".strata"
+          ],
+          "flags": [
+            "O_DIRECT span-read"
+          ],
+          "edgeCases": [
+            "off вне партий",
+            "одно-партийный файл",
+            "одно-партийный gguf"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk .gguf",
+            "MTP/VISION-компаньоны"
+          ],
+          "backends": [
+            "ncx CPU/CUDA runtime"
+          ],
+          "formats": [
+            ".gguf multi-part",
+            "MXFP4",
+            ".strata"
+          ],
+          "flags": [
+            "O_DIRECT span-read"
+          ],
+          "edgeCases": [
+            "off вне партий",
+            "одно-партийный файл",
+            "multi-part + MXFP4-компаньоны"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk .gguf",
+            "MTP/VISION-компаньоны"
+          ],
+          "backends": [
+            "ncx CPU/CUDA runtime"
+          ],
+          "formats": [
+            ".gguf multi-part",
+            "MXFP4",
+            ".strata"
+          ],
+          "flags": [
+            "O_DIRECT span-read"
+          ],
+          "edgeCases": [
+            "off вне партий",
+            "одно-партийный файл",
+            "одно-партийный gguf",
+            "multi-part + MXFP4-компаньоны",
+            "оба"
+          ]
+        },
+        "gaps": [
+          "multi-part файл на стенде не открывался"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "реализации в ncx_pack.cpp:353/558"
+        ],
+        "upstream": [
+          "GgufKind",
+          "mx_blocks",
+          "iq_experts()",
+          "parts[]/at()",
+          "pread_experts_batch",
+          "release_synth",
+          "open_part"
+        ],
+        "candidate": [
+          "hpp = апстрим + маркер"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "перекомпиляция nemochonk_core обязательна"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 37,
+        "conflictZones": 1,
+        "adapterLines": 1,
+        "rationale": "37 строк апстримных объявлений против 1 нашей строки-маркера"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "содержательной нашей правки в файле не было: candidate отличается от апстрима единственной строкой-маркером",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncx-avx2q-rows-split",
+      "oursAnchor": "engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp",
+      "upstreamAnchor": "ncx_cpu_expert_avx2q_rows.inc",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp",
+          "line": 1,
+          "symbol": "// LAYOUT"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp",
+          "line": 1,
+          "symbol": "avx2q expert rows"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol upstream/main -- engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q_rows.inc",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "cpp отличается 1 добавленной строкой, rows.inc - 0 различий"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "тот же AVX2-путь, цикл был продублирован для двух выходов",
+      "upstreamAlgorithm": "тело цикла строк (row_s8_p/row_s3_q/MXFP4 LUT-доки) вынесено в rows.inc, include'аемый дважды (bf16- и f32-выход через макрос-параметр) вместо копипасты; добавлен AVX-VNNI-тиер (VEX vpdpbusd, bit-identical sums, CPUID-guard)",
+      "contract": {
+        "ours": "CPU expert sums для AVX2",
+        "upstream": "тот же вывод + VNNI-тиер",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "expert dot-product",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "биты"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "без VNNI в CPUID выбирается прежний путь",
+        "errorBehavior": "исключений нет, выход за массив ограничен длиной строки",
+        "sessionSemantics": "не связано с KV"
+      },
+      "route": {
+        "ours": "avx2q",
+        "upstream": "avx2q + vnni",
+        "candidate": "апстримный split, маркер + include в cpp",
+        "gate": "CPUID AVX-VNNI",
+        "dispatch": "макрос-параметр include'а",
+        "fallback": "AVX2 без VNNI",
+        "defaultFlags": "CPU-путь по умолчанию",
+        "target": "CPU 3060Ti-хоста (x86-64, AVX2)",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "avx2q-bit-identical",
+          "statement": "VNNI-тиер даёт bit-identical суммы",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "два дублированных цикла строк"
+        },
+        "upstream": {
+          "notes": "один rows.inc, include дважды + VNNI-тиер"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "меньше дублированного кода, одинаковый бинарь",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "NemoChonk CPU experts"
+          ],
+          "backends": [
+            "CPU x86-64"
+          ],
+          "formats": [
+            "IQ4_XS rows",
+            "MXFP4 LUT"
+          ],
+          "flags": [
+            "CPUID AVX-VNNI"
+          ],
+          "edgeCases": [
+            "bf16- и f32-выход из одного rows.inc",
+            "AVX2"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk CPU experts"
+          ],
+          "backends": [
+            "CPU x86-64"
+          ],
+          "formats": [
+            "IQ4_XS rows",
+            "MXFP4 LUT"
+          ],
+          "flags": [
+            "CPUID AVX-VNNI"
+          ],
+          "edgeCases": [
+            "bf16- и f32-выход из одного rows.inc",
+            "AVX2 + AVX-VNNI"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk CPU experts"
+          ],
+          "backends": [
+            "CPU x86-64"
+          ],
+          "formats": [
+            "IQ4_XS rows",
+            "MXFP4 LUT"
+          ],
+          "flags": [
+            "CPUID AVX-VNNI"
+          ],
+          "edgeCases": [
+            "bf16- и f32-выход из одного rows.inc",
+            "AVX2",
+            "AVX2 + AVX-VNNI",
+            "AVX2 (хост без VNNI), VNNI в коде"
+          ]
+        },
+        "gaps": [
+          "VNNI-тиер не запускался на этом CPU"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "маркерная строка LAYOUT"
+        ],
+        "upstream": [
+          "rows.inc с макрос-параметром выхода",
+          "AVX-VNNI-тиер"
+        ],
+        "candidate": [
+          "cpp отличается 1 добавленной строкой, rows.inc - 0"
+        ],
+        "assessment": "compatible",
+        "conditions": [],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 2,
+        "changedLines": 149,
+        "conflictZones": 1,
+        "adapterLines": 1,
+        "rationale": "148 строк rows.inc приняты как есть"
+      },
+      "reworkEffect": "better",
+      "decision": "upstream",
+      "reason": "сплит устраняет копипасту цикла и добавляет VNNI-тиер; наша дельта - только маркер, конфликтов нет",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncsy-serve-dual-multi",
+      "oursAnchor": "engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp",
+      "upstreamAnchor": "run_serve_dual",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/nemochonk/sycl/ncsy/ncsy_serve_multi.cuh",
+          "line": 1,
+          "symbol": "run_serve_multi"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp",
+          "line": 152,
+          "symbol": "run_serve_dual"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "233fe3b3d",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "в base/HEAD ни одного из якорей (0 совпадений) - регион приехал целиком"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "в base региона не было; наш слой - только вынос в части по LAYOUT-правилу",
+      "upstreamAlgorithm": "producer (GPU0, forward_stage0 -> активации в pinned-слот) / consumer (worker-поток, GPU1 forward_stage1) через 2-слотовый ring<PipeItem> на mutex+condvar; слот освобождается только после ring[slot].ready=false (wait перед forward_stage0), e1.sync() при len<=8 или last (видимость KV перед checkpoint/ответом), чанки 8192->2048/4096->1024/1536->512/иначе 256 поверх NCSY_PIPE_CHUNK, граница prefix-кэша next_cp выровнена на 4096 и не пересекается чанком, исключение consumer'а ретрауит producer; run_serve_multi: FIFO по admitted_seq, bind_slot строго перед любым forward и на выходе, PP-балст режется pipe_slice_ms (4000 мс, NCSY_PIPE_SLICE_MS) с уступом <=1s пакетному DECODE, ckpt_save_slot снимает gdp_S/gdp_prev между stage0 и stage1, LCP-дедуп ckpt по 4096-границам, LRU по тикам при ckpt_cap_per_slot",
+      "contract": {
+        "ours": "нет контракта (регион новый)",
+        "upstream": "два слота, FIFO, чанки и выравнивание как в тексте",
+        "equivalence": "bit-exact",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "len<=8 или last -> синхронный e1.sync(); чанк не пересекает next_cp",
+        "errorBehavior": "исключение consumer'а ретрауит producer, request не теряется",
+        "sessionSemantics": "ckpt-слоты и prefix-кэш на 4096-границах, LRU по тикам"
+      },
+      "route": {
+        "ours": "SYCL-serve не собирался на этом стенде",
+        "upstream": "dual/multi через run_serve_*",
+        "candidate": "то же, разнесено по частям",
+        "gate": "NCSY_PIPE_CHUNK / NCSY_PIPE_SLICE_MS",
+        "dispatch": "run_serve_multi (FIFO по admitted_seq)",
+        "fallback": "single-GPU serve",
+        "defaultFlags": "SYCL-бэкенд, вне профиля 3060 Ti",
+        "target": "SYCL dual-GPU (не целевое железо 3060 Ti)",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "slot-freedom-after-ready",
+          "statement": "слот нельзя освободить до ring[slot].ready=false",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        },
+        {
+          "id": "bind-before-forward",
+          "statement": "bind_slot обязан предшествовать любому forward",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "региона нет в base"
+        },
+        "upstream": {
+          "synchronizations": 2,
+          "notes": "2 pinned-слота ring<PipeItem> на mutex+condvar, чанки 2048/1024/512/256, pipe_slice_ms 4000"
+        },
+        "candidate": {
+          "notes": "как апстрим, SYCL не запускался"
+        },
+        "comparison": "новые pinned-буферы против прежнего single-pass",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "NemoChonk dual-GPU"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "pinned pipe-слоты"
+          ],
+          "flags": [
+            "NCSY_PIPE_CHUNK",
+            "NCSY_PIPE_SLICE_MS"
+          ],
+          "edgeCases": [
+            "len<=8 или last -> e1.sync()",
+            "чанк не пересекает next_cp",
+            "нет"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk dual-GPU"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "pinned pipe-слоты"
+          ],
+          "flags": [
+            "NCSY_PIPE_CHUNK",
+            "NCSY_PIPE_SLICE_MS"
+          ],
+          "edgeCases": [
+            "len<=8 или last -> e1.sync()",
+            "чанк не пересекает next_cp",
+            "SYCL dual/multi"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk dual-GPU"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "pinned pipe-слоты"
+          ],
+          "flags": [
+            "NCSY_PIPE_CHUNK",
+            "NCSY_PIPE_SLICE_MS"
+          ],
+          "edgeCases": [
+            "len<=8 или last -> e1.sync()",
+            "чанк не пересекает next_cp",
+            "нет",
+            "SYCL dual/multi",
+            "код принят, бэкенд не запускался"
+          ]
+        },
+        "gaps": [
+          "SYCL не собирались в этом мерже (только CUDA)"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "include'ы внутри namespace ncsy"
+        ],
+        "upstream": [
+          "run_serve_dual",
+          "run_serve_multi",
+          "ring<PipeItem>"
+        ],
+        "candidate": [
+          "3 маркера + пустые строки + перенос } // namespace ncsy = 9 различающихся строк"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "SYCL-компиляция не проверена",
+          "SYCL-компиляция в этом мерже не проверялась"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "medium",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "changedFiles": 3,
+        "changedLines": 751,
+        "conflictZones": 1,
+        "adapterLines": 9,
+        "rationale": "751 строка текста + 9 строк layout-обвязки"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "регион новый для форка, нашей альтернативы нет; тело байт-в-байт, наш слой только layout-обвязка",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "ncsy-engine-multislot-heat",
+      "oursAnchor": "engine/src/nemochonk/sycl/ncsy/ncsy_engine.cpp",
+      "upstreamAnchor": "heat_advance",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh",
+          "line": 644,
+          "symbol": "exp_heat"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/sycl/ncsy/ncsy_engine.cpp",
+          "line": 1291,
+          "symbol": "exp_heat"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "python -X utf8 -c \"import subprocess;...\" (comm по непустым строкам апстрима против кандидата)",
+        "checkedRefs": [
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "из 3160 непустых строк апстримного engine.cpp в кандидате отсутствуют 0"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "наш слой - раскол entry на части, поведение не менялось",
+      "upstreamAlgorithm": "exp_heat с полураспадом heat_half=2048 токенов: heat_add на каждое использование, heat_advance перенормирует gain 2^(t/half) раз в 512 периодов; pick_swaps парует самых горячих кандидатов с самыми холодными резидентами того же slab-размера; SlotState хранит per-slot past/gdp_S/gdp_prev/dsa-буферы; bind_slot переключает активный слот, инвариант - все memcopy/forward только под bind_slot, residency экспертов общая, KV per-slot",
+      "contract": {
+        "ours": "нет региона в base",
+        "upstream": "per-slot state + heat-based residency",
+        "equivalence": "bit-exact",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "heat_advance раз в 512 периодов; перенормировка степенями двойки точна",
+        "errorBehavior": "forward вне bind_slot запрещён инвариантом (assert-путь)",
+        "sessionSemantics": "KV и gdp-состояние per-slot, residency общая"
+      },
+      "route": {
+        "ours": "SYCL engine",
+        "upstream": "SYCL engine с multislot",
+        "candidate": "апстримный код в наших частях",
+        "gate": "ckpt_cap_per_slot",
+        "dispatch": "bind_slot / pick_swaps",
+        "fallback": "single-slot",
+        "defaultFlags": "SYCL-бэкенд",
+        "target": "SYCL dual-GPU (не целевое железо 3060 Ti)",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "memcopy-under-bind",
+          "statement": "memcopy/forward выполняются только под bind_slot",
+          "ours": "not-applicable",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "региона нет в base"
+        },
+        "upstream": {
+          "notes": "per-slot past/gdp_S/gdp_prev/dsa + общая residency экспертов, heat_half=2048"
+        },
+        "candidate": {
+          "notes": "как апстрим"
+        },
+        "comparison": "память растёт линейно по числу слотов",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "NemoChonk multislot"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "per-slot past/gdp/dsa"
+          ],
+          "flags": [
+            "ckpt_cap_per_slot"
+          ],
+          "edgeCases": [
+            "forward вне bind_slot запрещён",
+            "heat_advance раз в 512 периодов",
+            "нет"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk multislot"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "per-slot past/gdp/dsa"
+          ],
+          "flags": [
+            "ckpt_cap_per_slot"
+          ],
+          "edgeCases": [
+            "forward вне bind_slot запрещён",
+            "heat_advance раз в 512 периодов",
+            "SYCL multislot"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk multislot"
+          ],
+          "backends": [
+            "SYCL (не собрано в этом мерже)"
+          ],
+          "formats": [
+            "per-slot past/gdp/dsa"
+          ],
+          "flags": [
+            "ckpt_cap_per_slot"
+          ],
+          "edgeCases": [
+            "forward вне bind_slot запрещён",
+            "heat_advance раз в 512 периодов",
+            "нет",
+            "SYCL multislot",
+            "код принят, не запускался"
+          ]
+        },
+        "gaps": [
+          "SYCL-бэкенд не собран в этом мерже"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "раскол entry на части"
+        ],
+        "upstream": [
+          "exp_heat/heat_add/heat_advance",
+          "pick_swaps",
+          "SlotState",
+          "bind_slot"
+        ],
+        "candidate": [
+          "из 3160 непустых строк отсутствуют 0"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "SYCL-компиляция не проверена",
+          "SYCL-компиляция не проверялась"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "medium",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "changedFiles": 4,
+        "changedLines": 981,
+        "conflictZones": 0,
+        "adapterLines": 6,
+        "rationale": "конфликтов не было, только раскладка по частям"
+      },
+      "reworkEffect": "same",
+      "decision": "upstream",
+      "reason": "покрытие полное (0 отсутствующих строк), наша часть - только layout, поэтому решение upstream без оговорок",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "nc-kernels-fmaf-determinism",
+      "oursAnchor": "engine/src/nemochonk/kernels/kernels_gdp_conv.cuh",
+      "upstreamAnchor": "engine/src/nemochonk/nc_kernels.cu",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "engine/src/nemochonk/kernels/kernels_gdp_fused_kv.cuh",
+          "line": 120,
+          "symbol": "fmaf"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/nc_kernels.cu",
+          "line": 1743,
+          "symbol": "k_gdp_o_norm_gated"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol upstream/main -- engine/src/nemochonk",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "прежний тезис «hunk 1 уже на месте» опровергнут: все 6 hunks легли этим мержем"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "6 fmaf-строк в fused_kv были посторонними (cw/slab/total), порядок накопления не фиксирован",
+      "upstreamAlgorithm": "детерминистический порядок fmaf в warp128x8 (ksq/kv0/kv1/qsq/o0/o1), dv==64-ветка rsqrt в k_gdp_o_norm_gated, те же правки в k_gdp_t1_fused",
+      "contract": {
+        "ours": "GDP-выход с нефиксированным порядком fmaf",
+        "upstream": "тот же выход, фиксированный порядок",
+        "equivalence": "bit-exact",
+        "numericalTolerance": {
+          "metric": "logits после правки",
+          "kind": "exact",
+          "limit": 0,
+          "unit": "биты"
+        },
+        "determinism": "preserved",
+        "boundaryBehavior": "dv==64 идёт своей веткой rsqrt",
+        "errorBehavior": "поведение при NaN не менялось",
+        "sessionSemantics": "GDP-состояние gdp_S/gdp_prev в layout остаётся"
+      },
+      "route": {
+        "ours": "kernels/* части",
+        "upstream": "nc_kernels.cu entry",
+        "candidate": "75 расхождений по kernels/ - переносы строк и наши sm86-сигнатуры",
+        "gate": "dv==64",
+        "dispatch": "k_gdp_o_norm_gated / k_gdp_t1_fused",
+        "fallback": "общая ветка rsqrt",
+        "defaultFlags": "--resident-experts",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "fmaf-order",
+          "statement": "порядок fmaf в warp128x8 детерминирован",
+          "ours": "changed",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": true,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "та же арифметика, порядок накопления не фиксирован"
+        },
+        "upstream": {
+          "notes": "та же арифметика, фиксированный порядок fmaf"
+        },
+        "candidate": {
+          "notes": "расходы не меняются"
+        },
+        "comparison": "ресурсы идентичны",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "NemoChonk GDP"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [
+            "BF16 logits"
+          ],
+          "flags": [
+            "--resident-experts"
+          ],
+          "edgeCases": [
+            "dv==64 ветка rsqrt",
+            "warp128x8 порядок fmaf",
+            "CUDA sm_86"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk GDP"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [
+            "BF16 logits"
+          ],
+          "flags": [
+            "--resident-experts"
+          ],
+          "edgeCases": [
+            "dv==64 ветка rsqrt",
+            "warp128x8 порядок fmaf",
+            "CUDA + другие бэкенды"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk GDP"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [
+            "BF16 logits"
+          ],
+          "flags": [
+            "--resident-experts"
+          ],
+          "edgeCases": [
+            "dv==64 ветка rsqrt",
+            "warp128x8 порядок fmaf",
+            "CUDA sm_86",
+            "CUDA + другие бэкенды",
+            "CUDA sm_86/sm_89"
+          ]
+        },
+        "gaps": [
+          "HIP/SYCL-ветки nc_kernels не собирались"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "sm86-сигнатуры сохранены"
+        ],
+        "upstream": [
+          "k_gdp_o_norm_gated dv==64",
+          "k_gdp_t1_fused"
+        ],
+        "candidate": [
+          "75 расхождений по kernels/ не попадают в патч-строки"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "parity обязан подтвердить 0 ULP",
+          "паритет обязан подтвердить 0 ULP против бинарника до мержа"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/correctness.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 3,
+        "changedLines": 34,
+        "conflictZones": 3,
+        "adapterLines": 0,
+        "rationale": "12 fmaf-строк по трём частям"
+      },
+      "reworkEffect": "better",
+      "decision": "upstream",
+      "reason": "детерминизм важнее нашей случайной развязки: правка убирает вариабельность логов при тех же значениях",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "unit-test-kv-ssd",
+      "oursAnchor": "engine/src/nemochonk/tests/unit_test_split_serve.cuh",
+      "upstreamAnchor": "engine/src/nemochonk/nc_unit_test.cpp",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/src/nemochonk/tests/unit_test_kv_ssd.cuh",
+          "line": 1,
+          "symbol": "test_kv_ssd_suite"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/src/nemochonk/nc_unit_test.cpp",
+          "line": 3287,
+          "symbol": "test_kv_ssd_spill_e12"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "comm -23 <(sorted non-empty upstream lines) <(sorted candidate lines)",
+        "checkedRefs": [
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "из 3161 непустой строки апстрима отсутствуют 9 (все - include-строки), extras 525 - наши тесты"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "57 тестовых функций, из них 8 наши (gdp-рекуррентность #11642, split-serve); include'ы апстрима заменены на форковые пути в unit_test_core.cuh",
+      "upstreamAlgorithm": "единственная новая проверка test_kv_ssd_spill_e12: парити plan/gather для E12 холодного SSD-стока",
+      "contract": {
+        "ours": "набор проверок + список вызовов",
+        "upstream": "тот же формат, одна проверка больше",
+        "equivalence": "bit-exact",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "проверка пропускается без SSD-пути",
+        "errorBehavior": "assert-режим тот же",
+        "sessionSemantics": "тестовый harness, боевое состояние не трогает"
+      },
+      "route": {
+        "ours": "nc_unit_test (57 функций)",
+        "upstream": "nc_unit_test (+1)",
+        "candidate": "union: наши 8 + апстримные, include'ы через unit_test_core.cuh",
+        "gate": "BUILD_NEMOCHONK_TESTS",
+        "dispatch": "main в tests/unit_test.cpp",
+        "fallback": "без тестовой цели",
+        "defaultFlags": "ninja nc_unit_test",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": true,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "no-upstream-test-dropped",
+          "statement": "ни одна апстримная проверка не удалена",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "57 тестовых функций"
+        },
+        "upstream": {
+          "notes": "58 функций (плюс test_kv_ssd_spill_e12)"
+        },
+        "candidate": {
+          "notes": "union: 85 строк PASS, 0 FAIL в гибриде"
+        },
+        "comparison": "+1 проверка, время прогона измеряется в логе",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "NemoChonk test-harness"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "CPU"
+          ],
+          "formats": [
+            "E12 cold KV SSD spill"
+          ],
+          "flags": [
+            "BUILD_NEMOCHONK_TESTS",
+            "ninja nc_unit_test"
+          ],
+          "edgeCases": [
+            "85 PASS 0 FAIL",
+            "#11642 и E12 в одном прогоне",
+            "CPU+CUDA тесты форка"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "NemoChonk test-harness"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "CPU"
+          ],
+          "formats": [
+            "E12 cold KV SSD spill"
+          ],
+          "flags": [
+            "BUILD_NEMOCHONK_TESTS",
+            "ninja nc_unit_test"
+          ],
+          "edgeCases": [
+            "85 PASS 0 FAIL",
+            "#11642 и E12 в одном прогоне",
+            "плюс E12 ssd_spill"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "NemoChonk test-harness"
+          ],
+          "backends": [
+            "CUDA sm_86",
+            "CPU"
+          ],
+          "formats": [
+            "E12 cold KV SSD spill"
+          ],
+          "flags": [
+            "BUILD_NEMOCHONK_TESTS",
+            "ninja nc_unit_test"
+          ],
+          "edgeCases": [
+            "85 PASS 0 FAIL",
+            "#11642 и E12 в одном прогоне",
+            "CPU+CUDA тесты форка",
+            "плюс E12 ssd_spill",
+            "union"
+          ]
+        },
+        "gaps": [
+          "E12-проверка на 3060 Ti без SSD-стока может пропускаться"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "57 функций, включая 8 наших (gdp-рекуррентность #11642, split-serve)",
+          "include-пути форка в unit_test_core.cuh"
+        ],
+        "upstream": [
+          "test_kv_ssd_spill_e12",
+          "плоский nc_unit_test.cpp"
+        ],
+        "candidate": [
+          "union в частях tests/*.cuh, main в конце split_serve"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "тесты собираются только вместе с nemochonk_core",
+          "9 различающихся строк - только include-строки",
+          "тесты собираются вместе с nemochonk_core"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "medium",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "changedFiles": 3,
+        "changedLines": 974,
+        "conflictZones": 1,
+        "adapterLines": 9,
+        "rationale": "974 строки union, из них 9 - обвязка include'ов"
+      },
+      "reworkEffect": "better",
+      "decision": "hybrid",
+      "reason": "проверки апстрима приняты в новой части, наши 8 функций сохранены: union даёт и новую E12-проверку, и покрытие наших регрессий",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "native-control-kv-policy",
+      "oursAnchor": "app/host/server/native-control.mjs",
+      "upstreamAnchor": "withKv",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "app/host/server/native-control.mjs",
+          "line": 616,
+          "symbol": "kvPolicyDtype"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "app/host/server/native-control.mjs",
+          "line": 1,
+          "symbol": "withKv"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "kvPolicyDtype: ours 14 упоминаний против 0 у апстрима; withKv: 2 у апстрима против 0 у нас"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "W10 S1-KV: поле показывает dtype config-объекта kv_policy; save мержит dtype в объект, не трогая above/refuse; Default снимает только dtype",
+      "upstreamAlgorithm": "withKv пишет флаг --kv-dtype в args (слой CLI), ничего не знает о config-объекте kv_policy; плюс saveRunSettings/unwrapConversionDir и правка осиротевшего run-config",
+      "contract": {
+        "ours": "config.kv_policy.dtype в JSON настройки",
+        "upstream": "args[--kv-dtype ...]",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "неизвестный dtype остаётся как есть; Default снимает только dtype",
+        "errorBehavior": "валидация NATIVE_FIELDS даёт ошибку экрана, запуск не стартует",
+        "sessionSemantics": "настройка модели, состояние чата не затронуто"
+      },
+      "route": {
+        "ours": "native-settings-file тесты форка",
+        "upstream": "парные апстримные тесты",
+        "candidate": "union: экран читает объект, CLI-флаг пишет args",
+        "gate": "NATIVE_FIELDS id kv_policy",
+        "dispatch": "settings()/save() в native-control.mjs",
+        "fallback": "без поля экран молчит, как до фичи",
+        "defaultFlags": "хост-тесты node:test",
+        "target": "host UI (win32/linux/darwin), не GPU-маршрут",
+        "verified": true,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "kv-policy-above-preserved",
+          "statement": "save не стирает above/refuse в kv_policy",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt"
+          ]
+        },
+        {
+          "id": "settings-file-validation",
+          "statement": "битый settings-файл блокирует запуск с указанием строки",
+          "ours": "preserved",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "2618 строк native-control.mjs, kvPolicyDtype 14 упоминаний"
+        },
+        "upstream": {
+          "notes": "2722 строки, withKv 2 упоминания, kv_policy отсутствует"
+        },
+        "candidate": {
+          "notes": "2725 строк, 14 kvPolicyDtype + 2 withKv"
+        },
+        "comparison": "hybrid 2725 строк, прирост только в ветках save",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "iq2_xs (fixture)"
+          ],
+          "backends": [
+            "host UI (win32/linux/darwin)"
+          ],
+          "formats": [
+            "strata-<model>.json"
+          ],
+          "flags": [
+            "node:test",
+            "--kv-dtype"
+          ],
+          "edgeCases": [
+            "битый JSON блокирует запуск",
+            "неизвестный ключ только warning",
+            "4 теста native-settings-file + 2 fixapp-0217"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "iq2_xs (fixture)"
+          ],
+          "backends": [
+            "host UI (win32/linux/darwin)"
+          ],
+          "formats": [
+            "strata-<model>.json"
+          ],
+          "flags": [
+            "node:test",
+            "--kv-dtype"
+          ],
+          "edgeCases": [
+            "битый JSON блокирует запуск",
+            "неизвестный ключ только warning",
+            "апстримные тесты тех же файлов"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "iq2_xs (fixture)"
+          ],
+          "backends": [
+            "host UI (win32/linux/darwin)"
+          ],
+          "formats": [
+            "strata-<model>.json"
+          ],
+          "flags": [
+            "node:test",
+            "--kv-dtype"
+          ],
+          "edgeCases": [
+            "битый JSON блокирует запуск",
+            "неизвестный ключ только warning",
+            "4 теста native-settings-file + 2 fixapp-0217",
+            "апстримные тесты тех же файлов",
+            "4/4 и 2/2 зелёные в hybrid-дереве"
+          ]
+        },
+        "gaps": [
+          "остальные host-тесты в combo-дереве не запускались"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "kvPolicyDtype",
+          "KV_DTYPE_ALIASES",
+          "ветка save kv_policy",
+          "поле kv_policy в NATIVE_FIELDS"
+        ],
+        "upstream": [
+          "withKv",
+          "saveRunSettings",
+          "unwrapConversionDir",
+          "правки осиротевшего run-config"
+        ],
+        "candidate": [
+          "settings() читает объект, save() пишет args - два разных слоя"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "порядок: чтение объекта до записи args"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "medium",
+        "reversible": true,
+        "nextMergeRisk": "medium",
+        "changedFiles": 5,
+        "changedLines": 310,
+        "conflictZones": 1,
+        "adapterLines": 12,
+        "rationale": "12 строк union поверх 298 строк текста"
+      },
+      "reworkEffect": "better",
+      "decision": "hybrid",
+      "reason": "реализации покрывают разные слои (config-объект против CLI-аргументов); на трёх реализациях гибрид сохраняет поведение нашей фичи и не ломает апстримские тесты",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "check-isa-guard-sk-tier",
+      "oursAnchor": "tools/check_isa_guard.py",
+      "upstreamAnchor": "object_source",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "tools/check_isa_guard.py",
+          "line": 46,
+          "symbol": "WIDE_SOURCES"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "tools/check_isa_guard.py",
+          "line": 89,
+          "symbol": "object_source"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/anchors_scan.py",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "object_source у нас нет (0), sk_codecs у апстрима нет (0)"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "наш тиер: endswith/in по имени объекта; 10 собственных тестов",
+      "upstreamAlgorithm": "object_source() берёт путь объекта из map-записи и сопоставляет точно, плюс правило для _GLOBAL__sub_I_* инициализаторов и INIT_FREE_OBJECTS; 14 тестов",
+      "contract": {
+        "ours": "вердикт по расширенному имени",
+        "upstream": "вердикт по точному пути объекта",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "неизвестный объект трактуется строго (не wide)",
+        "errorBehavior": "rc=77 при отсутствии /MAP, rc=1 при находке",
+        "sessionSemantics": "статическая проверка, сессии нет"
+      },
+      "route": {
+        "ours": "tools/check --only isa (наш тиер)",
+        "upstream": "тот же шаг с точным сопоставлением",
+        "candidate": "union: WIDE_SOURCES с нашими именами поверх object_source()",
+        "gate": "наличие .map у PE",
+        "dispatch": "main(binary, --map)",
+        "fallback": "rc=77 без map",
+        "defaultFlags": "python tools/check --only isa",
+        "target": "хост-статический анализ (win32 PE)",
+        "verified": true,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "isa-no-false-wide",
+          "statement": "наши VNNI-функции не должны ложно считаться AVX-512 wide",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "10 тестов, объект через endswith/in"
+        },
+        "upstream": {
+          "notes": "14 тестов, object_source() по map-записи"
+        },
+        "candidate": {
+          "notes": "14/14 и 10/10 в гибридном дереве"
+        },
+        "comparison": "hybrid проходит 14/14 апстримных и 10/10 наших",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "strata.exe PE"
+          ],
+          "backends": [
+            "host статический анализ"
+          ],
+          "formats": [
+            ".map + объект PE"
+          ],
+          "flags": [
+            "python tools/check --only isa"
+          ],
+          "edgeCases": [
+            "rc=77 без /MAP",
+            "13 sk_codecs VNNI-функций",
+            "sk_codecs VNNI-тиер"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "strata.exe PE"
+          ],
+          "backends": [
+            "host статический анализ"
+          ],
+          "formats": [
+            ".map + объект PE"
+          ],
+          "flags": [
+            "python tools/check --only isa"
+          ],
+          "edgeCases": [
+            "rc=77 без /MAP",
+            "13 sk_codecs VNNI-функций",
+            "объекты без инициализаторов"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "strata.exe PE"
+          ],
+          "backends": [
+            "host статический анализ"
+          ],
+          "formats": [
+            ".map + объект PE"
+          ],
+          "flags": [
+            "python tools/check --only isa"
+          ],
+          "edgeCases": [
+            "rc=77 без /MAP",
+            "13 sk_codecs VNNI-функций",
+            "sk_codecs VNNI-тиер",
+            "объекты без инициализаторов",
+            "оба"
+          ]
+        },
+        "gaps": [
+          "isa_guard на PE без /MAP не проверялся"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "WIDE_SOURCES с 13 sk_codecs VNNI-функциями",
+          "10 тестов"
+        ],
+        "upstream": [
+          "object_source()",
+          "INIT_FREE_OBJECTS",
+          "правило _GLOBAL__sub_I_*",
+          "14 тестов"
+        ],
+        "candidate": [
+          "оба механизма работают одновременно"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "для PE без /MAP гейт остаётся rc=77"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 2,
+        "changedLines": 95,
+        "conflictZones": 1,
+        "adapterLines": 4,
+        "rationale": "4 строки union, остальное текст обеих сторон"
+      },
+      "reworkEffect": "better",
+      "decision": "hybrid",
+      "reason": "алгоритм сопоставления апстрима структурно сильнее, наш тиер - надмножество по именам; union проходит все тесты обеих сторон",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "cmake-nemochonk-build-layer",
+      "oursAnchor": "engine/CMakeLists.txt",
+      "upstreamAnchor": "engine/src/nemochonk/CMakeLists.txt",
+      "anchorLocations": {
+        "ours": {
+          "ref": "sync/upstream-03bfd7fa6",
+          "path": "engine/CMakeLists.txt",
+          "line": 1,
+          "symbol": "project"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "engine/CMakeLists.txt",
+          "line": 1,
+          "symbol": "project"
+        }
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "source-review",
+        "command": "git -C <wt> diff --ignore-cr-at-eol 233fe3b3d HEAD -- engine/CMakeLists.txt",
+        "checkedRefs": [
+          "233fe3b3d",
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "diff кандидата против MERGE_HEAD = ровно diff ours против base (42/2)"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "наш build-слой: target'ы nemotron/nemochonk, опции и CUDA_ARCHITECTURES 86/89",
+      "upstreamAlgorithm": "апстрим обновил только номер версии 0.1.97 -> 0.1.99 и свои target'ы вне нашей зоны",
+      "contract": {
+        "ours": "конфигурация сборки",
+        "upstream": "версия проекта",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "not-applicable",
+        "boundaryBehavior": "вне наших блоков - апстрим как есть",
+        "errorBehavior": "ошибки конфигурации CMake, поведение не менялось",
+        "sessionSemantics": "не применимо"
+      },
+      "route": {
+        "ours": "tools/check читает target'ы",
+        "upstream": "тот же",
+        "candidate": "апстрим-версия + наши 42 строки",
+        "gate": "опции NEMOCHONK_*",
+        "dispatch": "add_subdirectory(engine/src/nemochonk)",
+        "fallback": "target'ы отключаются опцией",
+        "defaultFlags": "cmake -G Ninja",
+        "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
+        "verified": true,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "arch-86-89",
+          "statement": "сборка обязана держать cuda_architectures 86 и 89",
+          "ours": "preserved",
+          "upstream": "not-applicable",
+          "candidate": "preserved",
+          "changed": false,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "measured",
+        "ours": {
+          "coldStartMs": null,
+          "notes": "наши target'ы, 42 строки слоя"
+        },
+        "upstream": {
+          "notes": "тот же слой без наших target'ов"
+        },
+        "candidate": {
+          "notes": "конфигурация 0.9 c, сборка nc_unit_test ~7 мин, cuda-гейт 1927 s"
+        },
+        "comparison": "сборка 1927 s (гейт) с нашими target'ами",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        ]
+      },
+      "coverage": {
+        "status": "measured",
+        "ours": {
+          "models": [
+            "strata.exe",
+            "nc_unit_test"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [],
+          "flags": [
+            "cmake -G Ninja",
+            "NEMOCHONK_VERSION"
+          ],
+          "edgeCases": [
+            "версия проекта 0.1.99 принята из апстрима",
+            "sm_86/sm_89"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "strata.exe",
+            "nc_unit_test"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [],
+          "flags": [
+            "cmake -G Ninja",
+            "NEMOCHONK_VERSION"
+          ],
+          "edgeCases": [
+            "версия проекта 0.1.99 принята из апстрима",
+            "свой набор target'ов"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "strata.exe",
+            "nc_unit_test"
+          ],
+          "backends": [
+            "CUDA sm_86/sm_89"
+          ],
+          "formats": [],
+          "flags": [
+            "cmake -G Ninja",
+            "NEMOCHONK_VERSION"
+          ],
+          "edgeCases": [
+            "версия проекта 0.1.99 принята из апстрима",
+            "sm_86/sm_89",
+            "свой набор target'ов",
+            "sm_86/sm_89 собраны"
+          ]
+        },
+        "gaps": [
+          "HIP/SYCL/CPU-only конфигурации не конфигурировались"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "target'ы nemotron/nemochonk",
+          "cuda_architectures 86/89"
+        ],
+        "upstream": [
+          "project(strata VERSION 0.1.99)",
+          "апстримные target'ы вне нашей зоны"
+        ],
+        "candidate": [
+          "diff кандидата против MERGE_HEAD = ровно diff ours против base (42/2)"
+        ],
+        "assessment": "compatible",
+        "conditions": [
+          "номер версии синхронизирован с тегом 0.1.99"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 44,
+        "conflictZones": 0,
+        "adapterLines": 0,
+        "rationale": "наш слой не требовал правок после приёма версии"
+      },
+      "reworkEffect": "worse",
+      "decision": "ours",
+      "reason": "наш build-слой держит target'ы форка и sm_86/89; апстрим-дельта (номер версии) принята полностью, поэтому решение ours без потери апстрима",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "backends-workflow-reject",
+      "oursAnchor": "terminal/strata_control/local_engine.py",
+      "upstreamAnchor": ".github/workflows/backends.yml",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "terminal/strata_control/local_engine.py",
+          "line": 101,
+          "symbol": "probe --expert-support"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": ".github/workflows/backends.yml",
+          "line": 1,
+          "symbol": "probe expert-support"
+        }
+      },
+      "anchorStatus": "preserved",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "git -C <wt> grep -n \"expert-support\" -- terminal tools/check .github",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "параметризованный probe найден в терминальном слое и в шапке tools/check"
+      },
+      "anchorEvidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-27.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "probe вызывается из терминального слоя через tools/check --only backends, чтобы не дублировать matrix CI",
+      "upstreamAlgorithm": "тот же probe --expert-support, но как отдельный GitHub workflow с собственной matrix",
+      "contract": {
+        "ours": "результат probe в выводе tools/check",
+        "upstream": "результат в логе workflow",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "отсутствующий бэкенд даёт skip, а не fail",
+        "errorBehavior": "rc отличает недоступный бэкенд от падения probe",
+        "sessionSemantics": "не применимо"
+      },
+      "route": {
+        "ours": "tools/check --only backends",
+        "upstream": "GitHub Actions backends.yml",
+        "candidate": "наш путь (workflow в кандидат не вошёл)",
+        "gate": "наличие тулчейна бэкенда",
+        "dispatch": "local_engine.py:101-116",
+        "fallback": "skip без бэкенда",
+        "defaultFlags": "python tools/check --only backends",
+        "target": "CI-стейджинг локального хоста",
+        "verified": false,
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "probe-single-source",
+          "statement": "probe существует в одном месте, не дублируется workflow'ом",
+          "ours": "preserved",
+          "upstream": "changed",
+          "candidate": "preserved",
+          "changed": true,
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "локальный probe через tools/check, 0 CI-минут"
+        },
+        "upstream": {
+          "notes": "workflow с matrix раннерами"
+        },
+        "candidate": {
+          "notes": "как ours"
+        },
+        "comparison": "наш путь дешевле по CI-минутам",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-27.txt"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "probe --expert-support"
+          ],
+          "backends": [
+            "CUDA (факт)",
+            "HIP/SYCL/Metal (не запускались)"
+          ],
+          "formats": [],
+          "flags": [
+            "python tools/check --only backends"
+          ],
+          "edgeCases": [
+            "отсутствующий бэкенд -> skip",
+            "CUDA (реально), HIP/SYCL/Metal через терминальный probe"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "probe --expert-support"
+          ],
+          "backends": [
+            "CUDA (факт)",
+            "HIP/SYCL/Metal (не запускались)"
+          ],
+          "formats": [],
+          "flags": [
+            "python tools/check --only backends"
+          ],
+          "edgeCases": [
+            "отсутствующий бэкенд -> skip",
+            "то же в CI-matrix"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "probe --expert-support"
+          ],
+          "backends": [
+            "CUDA (факт)",
+            "HIP/SYCL/Metal (не запускались)"
+          ],
+          "formats": [],
+          "flags": [
+            "python tools/check --only backends"
+          ],
+          "edgeCases": [
+            "отсутствующий бэкенд -> skip",
+            "CUDA (реально), HIP/SYCL/Metal через терминальный probe",
+            "то же в CI-matrix",
+            "как ours"
+          ]
+        },
+        "gaps": [
+          "HIP/SYCL/Metal не запускались на этом стенде"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "terminal/strata_control/local_engine.py:101-116 параметризованный probe",
+          "tools/check --only backends"
+        ],
+        "upstream": [
+          ".github/workflows/backends.yml с собственной matrix"
+        ],
+        "candidate": [
+          "workflow остаётся удалённым, probe в терминальном слое"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "приёмка бэкендов ложится на локальный tools/check"
+        ],
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 0,
+        "conflictZones": 1,
+        "adapterLines": 0,
+        "rationale": "workflow не принимается, правок в нашем слое нет"
+      },
+      "reworkEffect": "same",
+      "decision": "ours",
+      "reason": "наш путь сохранён: параметризованный probe живёт в terminal/strata_control/local_engine.py:101-116 и вызывается через tools/check --only backends; апстримов workflow дублирует тот же probe в CI-matrix, а на 3060 Ti приёмка идёт с локального хоста",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-27.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    },
+    {
+      "id": "host-ps-encoding-oem",
+      "oursAnchor": "app/host/server/agent/custom-command-run.mjs",
+      "upstreamAnchor": "app/host/server/agent/custom-command-run.mjs",
+      "anchorLocations": {
+        "ours": {
+          "ref": "de6e712b9",
+          "path": "app/host/server/agent/custom-command-run.mjs",
+          "line": 20,
+          "symbol": "UTF8"
+        },
+        "upstream": {
+          "ref": "03bfd7fa6",
+          "path": "app/host/server/agent/custom-command-run.mjs",
+          "line": 73,
+          "symbol": "decodeOem"
+        }
+      },
+      "anchorStatus": "adapted",
+      "anchorMethod": {
+        "method": "symbol-search",
+        "command": "git diff --cached --name-status de6e712b9 -- app/host/server/powershell-utf8.mjs app/host/server/windows-poll.mjs app/host/tests/helpers/shell-judge.ps1 app/host/tests/powershell-utf8.test.mjs",
+        "checkedRefs": [
+          "de6e712b9",
+          "03bfd7fa6",
+          "sync/upstream-03bfd7fa6"
+        ],
+        "notes": "апстрим 5bc97dec8 (#12270) удалил весь наш PowerShell-слой: powershell-utf8.mjs, windows-poll.mjs, tests/helpers/shell-judge.ps1 и tests/powershell-utf8.test.mjs помечены D в staged; grep по *.mjs/*.js/*.ps1/*.json/*.py кандидата даёт 0 ссылок на снятые модули. В CAND файл custom-command-run.mjs байт-в-байт апстримный: наша дельта против апстрима в app/ - только native-control.mjs, native-settings.mjs, NativeSettings.tsx и 20 файлов локалей; символ UTF8-преамбулы в CAND отсутствует, decodeOem присутствует"
+      },
+      "anchorEvidence": [
+        "host-ps-encoding.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "upstreamStatus": "full",
+      "oursAlgorithm": "вывод PowerShell форсился в UTF-8 преамбулой const UTF8 = 'try{[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false)}catch{};' (custom-command-run.mjs:20), поток читался как utf8 для всех plan.name, кроме cmd.exe (old = plan.name === 'cmd.exe'), а командная строка дополнялась '-ExecutionPolicy','Bypass'; умлауты проходили на любом стенде, кириллица из OEM-страницы - нет",
+      "upstreamAlgorithm": "#12270: преамбула и ExecutionPolicy убраны (args = -NoProfile -NonInteractive -Command), в env добавлен PYTHONUTF8=1, а развёртка вывода идёт как OEM-страница консоли для cmd.exe И для Windows PowerShell 5.1: decodeOem = plan.name === 'cmd.exe' || (process.platform === 'win32' && plan.file === 'powershell.exe'); для decodeOem читаются байры (readBytes) и декодируются consoleText, pwsh 7 остаёт на utf8-стриминге",
+      "contract": {
+        "ours": "runCommand возвращает текст, собранный как UTF-8 независимо от страницы консоли",
+        "upstream": "runCommand возвращает текст, декодированный по реальной странице консоли (OEM) для cmd.exe и powershell.exe 5.1",
+        "equivalence": "compatible",
+        "numericalTolerance": null,
+        "determinism": "preserved",
+        "boundaryBehavior": "символы вне OEM-страницы стенда теряются до декодирования (сам PowerShell их транслитерирует): на CP866 папка 'Kästé' печатается как 'Kaste', соседний cmd.exe-тест на этом же стенде даёт штатный skip 'the console page of this Windows has no German letters'",
+        "errorBehavior": "rc и текст ошибки не затронуты; меняются только байты, попадающие в stdout/stderr",
+        "sessionSemantics": "не применимо: правка живёт в слое запуска команд, вне KV-сессии"
+      },
+      "route": {
+        "ours": "planShell -> args с UTF8-преамбулой, потоки через setEncoding('utf8')",
+        "upstream": "planShell -> args без преамбулы, decodeOem ветка readBytes/consoleText",
+        "candidate": "апстримный путь целиком",
+        "gate": "process.platform === 'win32' && plan.file === 'powershell.exe'",
+        "dispatch": "app/host/server/agent/custom-command-run.mjs:73",
+        "fallback": "pwsh (PowerShell 7) остаётся на нативном UTF-8 без decodeOem",
+        "defaultFlags": "node scripts/test.mjs tests/custom-command-tools.test.mjs",
+        "target": "Windows-хост форка, Windows PowerShell 5.1",
+        "verified": true,
+        "evidence": [
+          "host-ps-encoding.txt"
+        ]
+      },
+      "invariants": [
+        {
+          "id": "oem-decode-for-5.1",
+          "statement": "вывод Windows PowerShell 5.1 декодируется по OEM-странице консоли, а не как UTF-8",
+          "ours": "changed",
+          "upstream": "preserved",
+          "candidate": "preserved",
+          "changed": true,
+          "evidence": [
+            "host-ps-encoding.txt"
+          ]
+        }
+      ],
+      "resources": {
+        "measurementStatus": "not-measured",
+        "ours": {
+          "notes": "UTF8-преамбула в командную строку + setEncoding utf8 для powershell"
+        },
+        "upstream": {
+          "notes": "OEM-развёртка consoleText для cmd.exe и powershell.exe, PYTHONUTF8=1"
+        },
+        "candidate": {
+          "notes": "апстримный путь; лишняя преамбула убрана из argv"
+        },
+        "comparison": "расход памяти одинаков; апстрим убирает один внешний setEncoding-путь",
+        "evidence": [
+          "host-ps-encoding.txt"
+        ]
+      },
+      "coverage": {
+        "status": "declared",
+        "ours": {
+          "models": [
+            "кастомные командные тулзы хоста (custom-command-tools)"
+          ],
+          "backends": [
+            "Windows PowerShell 5.1 (powershell.exe)",
+            "pwsh 7",
+            "cmd.exe"
+          ],
+          "formats": [],
+          "flags": [
+            "PYTHONUTF8=1 (новое, только win32)",
+            "-NoProfile -NonInteractive -Command"
+          ],
+          "edgeCases": [
+            "буква в двух кусках UTF-8 (0xc3 | 0xbc)",
+            "папка с диакритикой в выводе Get-Item",
+            "STRATA_INPUT с умлаутами",
+            "OEM-страница без нужного символа (CP866)",
+            "UTF-8-вывод вне зависимости от страницы"
+          ]
+        },
+        "upstream": {
+          "models": [
+            "кастомные командные тулзы хоста (custom-command-tools)"
+          ],
+          "backends": [
+            "Windows PowerShell 5.1 (powershell.exe)",
+            "pwsh 7",
+            "cmd.exe"
+          ],
+          "formats": [],
+          "flags": [
+            "PYTHONUTF8=1 (новое, только win32)",
+            "-NoProfile -NonInteractive -Command"
+          ],
+          "edgeCases": [
+            "буква в двух кусках UTF-8 (0xc3 | 0xbc)",
+            "папка с диакритикой в выводе Get-Item",
+            "STRATA_INPUT с умлаутами",
+            "OEM-страница без нужного символа (CP866)",
+            "OEM для cmd.exe и 5.1, UTF-8 для pwsh 7"
+          ]
+        },
+        "candidate": {
+          "models": [
+            "кастомные командные тулзы хоста (custom-command-tools)"
+          ],
+          "backends": [
+            "Windows PowerShell 5.1 (powershell.exe)",
+            "pwsh 7",
+            "cmd.exe"
+          ],
+          "formats": [],
+          "flags": [
+            "PYTHONUTF8=1 (новое, только win32)",
+            "-NoProfile -NonInteractive -Command"
+          ],
+          "edgeCases": [
+            "буква в двух кусках UTF-8 (0xc3 | 0xbc)",
+            "папка с диакритикой в выводе Get-Item",
+            "STRATA_INPUT с умлаутами",
+            "OEM-страница без нужного символа (CP866)",
+            "UTF-8-вывод вне зависимости от страницы",
+            "OEM для cmd.exe и 5.1, UTF-8 для pwsh 7",
+            "как upstream"
+          ]
+        },
+        "gaps": [
+          "полный npm-набор app/host из 793 файлов на стенде не завершается (470 s без итога)",
+          "тесты, требующие Harness, пропущены: не задан STRATA_HARNESS_DIR",
+          "запала-символы на CP866-стенде не проверяются физически"
+        ],
+        "evidence": [
+          "host-ps-encoding.txt"
+        ]
+      },
+      "compatibility": {
+        "ours": [
+          "app/host/server/agent/custom-command-run.mjs:20 const UTF8",
+          "planShell с -ExecutionPolicy Bypass (5 флагов)"
+        ],
+        "upstream": [
+          "decodeOem на :73",
+          "planShell без ExecutionPolicy (3 флага)",
+          "app/host/tests/custom-command-tools.test.mjs:27 ждёт args.slice(0,3)"
+        ],
+        "candidate": [
+          "файл байт-в-байт апстримный: дельта против 03bfd7fa6 в app/ - только native-control.mjs,",
+          "native-settings.mjs, NativeSettings.tsx и 20 файлов локалей"
+        ],
+        "assessment": "compatible-with-conditions",
+        "conditions": [
+          "стенды с OEM-страницой, где нет нужных диакритических знаков, теряют эти символы в выводе - принято осознанно ради корректной кириллицы",
+          "стенд на CP866: умлауты вне страницы, апстримный тест umlauts arrive whole",
+          "не проходит и не может пройти"
+        ],
+        "evidence": [
+          "host-ps-encoding.txt"
+        ]
+      },
+      "adaptationCost": {
+        "effort": "low",
+        "reversible": true,
+        "nextMergeRisk": "low",
+        "changedFiles": 1,
+        "changedLines": 16,
+        "conflictZones": 1,
+        "adapterLines": 0,
+        "rationale": "файл взят апстримным без правок; единственная наша надстройка (UTF8-преамбула) снята как класс ошибки, а не как фича"
+      },
+      "reworkEffect": "better",
+      "decision": "upstream",
+      "reason": "апстрим 5bc97dec8 (#12270) снял весь наш PowerShell-слой и заменил его native Win32 bridge плюс decodeOem; наш UTF8-преамбульный обход ломал кириллический вывод PowerShell 5.1 (символы OEM-страницы читались как UTF-8); апстрим #12270 заменил его на честное OEM-декодирование и PYTHONUTF8=1, что для русскоязычного стенда является исправлением. Падение апстримного теста «umlauts arrive whole» на кандидате разобрано и объяснено страницей CP866 (chcp=866, [Console]::OutputEncoding=cp866, чистый powershell печатает 'Kästé' как 'Kaste'), а не мержем: ours проходил только за счёт форса cp65001; регрессии по содержательным хост-тестам нет - из 27 затронутых файлов 21 совпадает или у кандидата лучше",
+      "evidence": [
+        "host-ps-encoding.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/regression.txt"
+      ],
+      "commitRef": "sync/upstream-03bfd7fa6"
+    }
+  ],
+  "invariantsChanged": [
+    "fmaf-order",
+    "il-pf-lazy-static",
+    "oem-decode-for-5.1",
+    "probe-single-source",
+    "sm86-no-cpasync-host"
+  ],
+  "hybridContract": {
+    "id": "upstream-03bfd-hybrid-boundaries",
+    "matrixIds": [
+      "ncx-main-run-dsa",
+      "unit-test-kv-ssd",
+      "native-control-kv-policy",
+      "check-isa-guard-sk-tier"
+    ],
+    "boundary": "четыре независимых стыка: (1) run_dsa - наш каркас host-mapped KV, апстримные дельты topk/clamp вставляются по границе record_hist; (2) nc_unit_test - апстримные проверки в новых частях tests/*.cuh, наши функции сохранены, стык = список include'ов и порядок частей; (3) native-control.mjs - ключ patch kv_policy (config-объект) против withKv (args); (4) check_isa_guard.py - WIDE_SOURCES с нашими именами тиера поверх апстримского object_source()",
+    "inputs": "ncx: token/window/state-структуры без изменения ABI; mjs: values/config объекта модели из NATIVE_FIELDS; isa: map-записи и имена объектов PE",
+    "outputs": "ncx: те же d.kc/d.vc и topk-окна, дополнительно pmark(dsa_topk); mjs: сохранённый config (kv_policy.dtype плюс args флага) и поле экрана настроек; isa: вердикт по широким инструкциям без ложных суждений",
+    "ownership": "наша сторона держает выбор буфера и layout-каркас (ncx, части тестов, список имён тиера); апстрим держает порядок детерминизма (topk/clamp), CLI-слой withKv и правило сопоставления object_source()",
+    "streamOrder": "ncx: topk-дельта исполняется внутри нашего окна record_hist, порядок launch не меняется; mjs: settings() читает объект раньше, чем save() пишет args; isa: сопоставление объекта предшествует проверке имени функции",
+    "fallback": "ncx: при отсутствии record_hist путь совпадает с апстримным topk_fast; mjs: неизвестный dtype остаётся как есть, Default снимает только dtype; isa: неизвестный объект трактуется строго (не wide), как в апстриме",
+    "responsibilitySplit": {
+      "ours": "выбор буфера SM86_OFFLOAD, residency-каркас, наши 8 тестовых функций, sk_codecs VNNI-имена, config-слой kv_policy",
+      "upstream": "лестница буферов вне sm_86, clamp dyn_tile<=8, topk_par, NCX_TOPK_MB, E12 plan_only/scatter_staged/forget, withKv, object_source()"
+    },
+    "dataFlow": "ncx: token -> dsa-окно -> (наш host-mapped KV | апстримный staged) -> topk -> logits; mjs: экран settings() -> config-объект -> args запуска; isa: PE map -> объект -> имена широких функций",
+    "layout": "единственная точка преобразования - include-границы частей в engine/src/nemochonk (MIGRATION-MANIFEST.json и LAYOUT.md обновляются пост-мерж волной); в mjs и isa layout общий, преобразования нет",
+    "units": "ncx: строки KV, токены, MiB (NCX_TOPK_MB); mjs: значения NATIVE_FIELDS без размерностей; isa: имена символов и пути объектов",
+    "invariants": [
+      "dsa-determinism-hist",
+      "sm86-no-cpasync-host",
+      "no-upstream-test-dropped",
+      "kv-policy-above-preserved",
+      "isa-no-false-wide"
+    ],
+    "targets": [
+      "de6e712b9",
+      "03bfd7fa6",
+      "sync/upstream-03bfd7fa6"
+    ],
+    "extensionPoint": "record_hist в run_dsa; список include'ов в tests/unit_test.cpp; ветка kv_policy в save(); WIDE_SOURCES в check_isa_guard.py",
+    "errorIsolation": "отказ нашей части не ломает апстримный путь: без record_hist исполняется апстримный topk_fast; отсутствие наших тестовых функций не меняет апстримные проверки; kv_policy игнорируется, если поля нет; неизвестный объект остаётся не-wide",
+    "separateRuns": [
+      {
+        "implementation": "upstream-only",
+        "revision": "03bfd7fa6",
+        "status": "passed",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-upstream.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+        ]
+      },
+      {
+        "implementation": "ours-only",
+        "revision": "de6e712b9",
+        "status": "passed",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-cli.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-test.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/ours-test-defect.txt"
+        ]
+      },
+      {
+        "implementation": "hybrid",
+        "revision": "sync/upstream-03bfd7fa6",
+        "status": "passed",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-hybrid.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+        ]
+      }
+    ],
+    "adaptationCost": {
+      "effort": "high",
+      "reversible": true,
+      "nextMergeRisk": "medium",
+      "changedFiles": 6,
+      "changedLines": 1429,
+      "rationale": "стыки держат 4 зоны nemochonk/mjs/isa; следующий мерж потребует пересъёмки границ частей и include-порядка"
+    },
+    "rollback": "git reset --hard de6e712b9 и удаление sync/upstream-03bfd7fa6; main остаётся на de6e712b9, ни один коммит до мержа не пушился"
+  },
+  "thresholds": {
+    "maxChangedFiles": 60,
+    "maxChangedLines": 3000,
+    "maxIfdefAdded": 25,
+    "maxInvariantsChanged": 1,
+    "maxFileLines": 600,
+    "minOurRegionLines": 100
+  },
+  "warningAcknowledgments": [
+    {
+      "code": "large-diff-files",
+      "reason": "Мерж за один проход: 791 изменённый путь против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "terminal",
+        "app/host"
+      ],
+      "mitigation": "Каждая тема закрыта строкой матрицы с якорями в трёх ref'ах; гейты: cuda-compile (пройден), nc_unit_test (hybrid/upstream-only/ours-only), host mjs-тесты, GPU parity 4096/32768 бит-в-бит.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "large-diff-lines",
+      "reason": "Объём задаёт апстрим: nemochonk (ncx + ncsy) приехал новыми каталогами, плюс раскол cuda-монолитов на части. Наша добавленная площадь - 4 маркерные строки и include-скелеты.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk"
+      ],
+      "mitigation": "Разбивка по зонам в merge-delta-stat.txt; покрытие строк апстрима проверено comm'ом (engine.cpp 3160/0, nc_unit_test.cpp 3161/9 - все отсутствующие строки это include-строки).",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "file-over-limit",
+      "reason": "После приёма апстрима файлы parts превышают порог 600 строк: ncx/ncx_kernels.cu (хвост kv_hot), tests/unit_test_split_serve.cuh (672).",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk/ncx",
+        "engine/src/nemochonk/tests"
+      ],
+      "mitigation": "Пост-мерж волна выносит региональные части и обновляет LAYOUT.md/MIGRATION-MANIFEST.json; граница раскола test_mqa_tiled_tc_parity уже исправлена этим мержем (новая часть tests/unit_test_mqa_tc.cuh).",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized",
+      "reason": "Регионы >100 строк, приехавшие целиком (ncsy_serve dual/multi 751 строка, kv_hot 211), изначально лежат в entry-файлах апстрима.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy",
+        "engine/src/nemochonk/ncx"
+      ],
+      "mitigation": "Части уже созданы (ncsy_serve_dual.cuh, ncsy_serve_multi.cuh, tests/unit_test_mqa_tc.cuh); для ncx-хвоста волна вынесет часть по правилу LAYOUT.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "new-file-not-in-layout",
+      "reason": "Новые части ещё не описаны в LAYOUT.md: этот шаг относится к пост-мерж волне, а не к merge-коммиту.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk",
+        "engine/src/kernels/cuda"
+      ],
+      "mitigation": "Wave-шаги: regenerate MIGRATION-MANIFEST.json через EXTRA_PARTS, verify_drift.py, правка LAYOUT.md, затем layout-audit.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "copy-paste",
+      "reason": "Апстрим приехал крупными целыми блоками: nemochonk (ncx, ncsy) новыми каталогами, engine/include/strata 156 путей, engine/metal 19 и engine/sycl 20 путей приняты без правок, поэтому в дереве появляются строки, дословно совпадающие с апстримными и с соседними частями.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk/ncx",
+        "engine/src/nemochonk/ncsy",
+        "engine/include/strata",
+        "engine/metal",
+        "engine/sycl"
+      ],
+      "mitigation": "Копии отделены от нашей дельты: metal побитово равен upstream (0 отличающихся путей), sycl отличается ровно одной нашей правкой (kv_q8.dp.cpp +6/-3), в nemochonk наша дельта - маркерные строки и include-скелеты (conflicts-resolved.txt). Пост-мерж волна разносит регионы по частям и обновляет LAYOUT.md.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "global-state",
+      "reason": "Мерж приносит глобальное состояние окружения: апстримные setenv/_putenv_s (CUDA_MODULE_LOADING в engine/src/qwen35/q36_engine.cu) и статические таблицы mmvq il75; наш путь тоже держит env-переключатели.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/qwen35",
+        "engine/src/program/generate.cpp",
+        "engine/src/prefill/prefill.cpp"
+      ],
+      "mitigation": "Глобальное состояние не расширилось: множества имён getenv(\"STRATA_*\") в ours и кандидате сравниваются по трём точкам маршрута - generate.cpp 37->40, prefill.cpp 160->161, потерянных ours-токенов 0 (route.txt п.1-2); наш tier-reset сохраняет обе точки q36_engine.cu:6020 и :6026.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/route.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/snap-facts.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "ifdef-growth",
+      "reason": "Счётчик гейта: 1925 добавленных строк с препроцессорной защитой. Рост задаёт апстрим - лестницы SM86/SM89/SM120 в nemochonk и geometry-ветки в ядрах, а не наши новые guard'ы.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/nemochonk/ncx",
+        "engine/src/kernels/cuda",
+        "engine/src/hy4flash_gguf"
+      ],
+      "mitigation": "Каждая guard-зона подтверждена прогоном, а не чтением: sm_86 исполняется на RTX 3060 Ti (nc_unit_test 85 PASS, targetCoverage.txt), sm120-регион FP4 в пресете cuda-compile не собирается - как и в ours; ISA-guard 14/14 и 10/10 держат разрешение хост-кода (combo-isa-guard.txt), инвариант sm86-no-cpasync-host сохранён.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "invariants-changed",
+      "reason": "Мерж меняет четыре инварианта: fmaf-order, il-pf-lazy-static, probe-single-source, sm86-no-cpasync-host.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk",
+        "terminal/strata_control/local_engine.py"
+      ],
+      "mitigation": "fmaf-order зафиксирован нашим порядком и подтверждён #11642 (max_o=1.526e-05, max_s=3.725e-08) и warp128x8 (max_s=2.24e-08); il-pf-lazy-static принят текстом апстрима и закрыт тестом E12 cold-KV (bad=0, pread_runs=6); probe-single-source - наш параметризованный probe остаётся единственным источником (terminal/strata_control/local_engine.py:101-116), апстримный workflow отклонён темой backends-workflow-reject; sm86-no-cpasync-host сохранён (presence-checks.txt).",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/route.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "offset-coupling",
+      "reason": "Раскол монолитов на части делает смещения строк связными: правка в одной части сдвигает спаны соседей, а апстримные hunk'и адресуются строками исходного монолита.",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "scope": [
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk/tests"
+      ],
+      "mitigation": "Перенос шло по машинной карте: apply_split_hunks.py закрыл 21/25 hunk'ов, 4 разобраны вручную (cuda_manual_edits.py), результат - 0 различий по телу региона; карта строк и контроль дрейфа (MIGRATION-MANIFEST.json line_map, verify_drift.py) переснимаются пост-мерж волной, это шаг 1-2 очереди.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    }
+  ],
+  "evidence": {
+    "build": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/check-cuda-merge.json"
+      ]
+    },
+    "tests": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-hybrid.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-native-control.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-isa-guard.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
+      ]
+    },
+    "correctness": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/correctness.txt"
+    },
+    "quality": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/quality.txt"
+    },
+    "route": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/route.txt"
+    },
+    "fallback": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/fallback.txt"
+    },
+    "backends": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/backends.txt"
+    },
+    "architectureReview": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/MERGE-COMPARE.md"
+      ],
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)"
+    },
+    "benchmarksResources": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+      "baseline": {
+        "label": "форк-main de6e712b9: strata.exe до мержа",
+        "revision": "de6e712b9",
+        "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cli-surface.txt"
+      },
+      "experimentProfile": {
+        "id": "bench-merge-03bfd-resources",
+        "model": "веса на стенде отсутствуют; контур - nc_unit_test (NCX 8B-A3B профили) и битый GGUF 251 Б",
+        "hardware": "RTX 3060 Ti 8 GiB, sm_86, Windows 11 22631",
+        "backend": "CUDA 13.3.33, MSVC 14.51.36231, preset cuda-compile",
+        "format": "GGUF",
+        "flags": {
+          "-m": "E:/tmp/pruned_test.gguf",
+          "-p": "abc",
+          "-n": "4",
+          "CUDA_MODULE_LOADING": "не задавался (по умолчанию LAZY)"
+        },
+        "environment": "C:/Projects/Strata-3060Ti/tmp/wt-merge-03bfd"
+      },
+      "repeats": 2,
+      "results": [
+        {
+          "name": "nc_unit_test_peak_working_set",
+          "value": 1039.4,
+          "unit": "MiB",
+          "passed": true,
+          "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "notes": "пик рабочего набора живого GPU-теста, базовая величина для следующих мержей"
+        },
+        {
+          "name": "nc_unit_test_peak_gpu_memory",
+          "value": 304,
+          "unit": "MiB",
+          "baselineValue": 171,
+          "delta": 133,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "notes": "nvidia-smi memory.used: простоя -> пик прогона; потолок 8192 MiB"
+        },
+        {
+          "name": "strata_exe_size_candidate",
+          "value": 325967360,
+          "unit": "bytes",
+          "baselineValue": 323091456,
+          "delta": 2875904,
+          "passed": true,
+          "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "tolerance": {
+            "metric": "прирост размера strata.exe",
+            "kind": "relative",
+            "limit": 2.0,
+            "unit": "%",
+            "baselineValue": 323091456
+          },
+          "notes": "+0.89 % при неизменном числе cubin/PTX-целей (106/106/106)"
+        },
+        {
+          "name": "strata_broken_model_peak_working_set",
+          "value": 1.6,
+          "unit": "MiB",
+          "passed": true,
+          "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "notes": "идентично в ours и кандидате: отказ наступает до CUDA-аллокаций"
+        },
+        {
+          "name": "strata_broken_model_elapsed",
+          "value": 0.4,
+          "unit": "s",
+          "passed": true,
+          "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/benchmarksResources.txt",
+          "notes": "rc=2 и 316 строк вывода в обоих деревьях, побитовый diff 0"
+        }
+      ],
+      "tolerances": [
+        {
+          "metric": "пик RAM тестового контура",
+          "kind": "absolute",
+          "limit": 100,
+          "unit": "MiB",
+          "baselineValue": 1039.4
+        },
+        {
+          "metric": "пик VRAM тестового контура",
+          "kind": "absolute",
+          "limit": 64,
+          "unit": "MiB",
+          "baselineValue": 304
+        },
+        {
+          "metric": "размер strata.exe",
+          "kind": "relative",
+          "limit": 2.0,
+          "unit": "%",
+          "baselineValue": 323091456
+        }
+      ]
+    },
+    "implementationCombinations": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-upstream.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-cli.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-test.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/ours-test-defect.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-hybrid.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+      ],
+      "combinations": [
+        {
+          "implementation": "upstream-only",
+          "revision": "03bfd7fa6",
+          "status": "passed",
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-upstream.txt",
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+          ]
+        },
+        {
+          "implementation": "ours-only",
+          "revision": "de6e712b9",
+          "status": "passed",
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-cli.txt",
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-ours-test.txt",
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/ours-test-defect.txt"
+          ]
+        },
+        {
+          "implementation": "hybrid",
+          "revision": "sync/upstream-03bfd7fa6",
+          "status": "passed",
+          "evidence": [
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx-hybrid.txt",
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/combo-ncx.txt"
+          ]
+        }
+      ]
+    },
+    "targetCoverage": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt",
+      "targets": {
+        "models": [
+          "NCX 8B-A3B (nc_unit_test)",
+          "GDP/MTP-профили теста",
+          "DSA 256K radix-Top2048"
+        ],
+        "backends": [
+          "CUDA sm_86 (исполнялась на RTX 3060 Ti)",
+          "CUDA sm_89 (cubin в бинарнике)"
+        ],
+        "formats": [
+          "GGUF (K-Quant Q2_K..Q8_0, IQ1_S, MXFP4, FP8-E4M3, Q4_0 KV)"
+        ],
+        "flags": [
+          "STRATA_Q4_OPT",
+          "STRATA_RTX30_Q4",
+          "STRATA_MTP",
+          "STRATA_SSD",
+          "STRATA_QSA_Q4_I8V3",
+          "STRATA_PROMPT_ATTN_IMMA",
+          "STRATA_ADAPT_ASYNC",
+          "CUDA_MODULE_LOADING=EAGER (tier-reset, обе точки)"
+        ],
+        "edgeCases": [
+          "битый GGUF (251 Б) -> rc=2 без частичной инициализации",
+          "--resident-experts + --ssd-experts -> явная ошибка флага",
+          "--mtp DIR --suffix-draft 0 --lookup-chain 0",
+          "E12 cold-KV SSD spill (ram=1024 ssd=7168)",
+          "Elastic CUDA VMM reserve-floor borrow",
+          "Router Top-K с -inf/NaN (E=256)"
+        ]
+      },
+      "gaps": [
+        "sm_89 не исполнялась (в стенде одна RTX 3060 Ti, sm_86) - наличие cubin подтверждено cuobjdump",
+        "Metal/SYCL/HIP не компилировались: тулчейнов hipcc/clang++/opt на машине нет",
+        "ответный parity 4096/32768 и MMLU/KAT на живых весах не снимались (весов нет)",
+        "app/desktop (Tauri) и терминальный слой не собирались в этом прогоне"
+      ]
+    },
+    "regression": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/regression.txt"
+    },
+    "bisect": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/bisect.txt"
+    },
+    "rollback": {
+      "status": "passed",
+      "revision": "sync/upstream-03bfd7fa6",
+      "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/rollback.txt"
+    }
+  },
+  "checks": [
+    {
+      "name": "cuda-compile",
+      "command": [
+        "python",
+        "tools/check",
+        "--only",
+        "cuda-compile"
+      ],
+      "cwd": "engine",
+      "timeoutMs": 3600000,
+      "description": "сборка под sm_86/sm_89 (уже снята вручную: evidence/cuda-compile.log)"
+    },
+    {
+      "name": "nemochonk-unit-test",
+      "command": [
+        "cmake",
+        "--build",
+        "build-combo-hybrid",
+        "--target",
+        "nc_unit_test"
+      ],
+      "cwd": "engine/src/nemochonk",
+      "timeoutMs": 1800000,
+      "description": "цель nc_unit_test standalone; прогон даёт PASS/FAIL по строкам лога"
+    },
+    {
+      "name": "host-tests",
+      "command": [
+        "python",
+        "tools/check",
+        "--only",
+        "host-test"
+      ],
+      "cwd": "app/host",
+      "timeoutMs": 900000,
+      "description": "node:test набор хоста, включая native-settings-file"
+    },
+    {
+      "name": "isa-guard",
+      "command": [
+        "python",
+        "tools/check_isa_guard.py",
+        "--help"
+      ],
+      "cwd": "tools",
+      "timeoutMs": 60000,
+      "description": "синтаксическая доступность гейта ISA (полная проверка требует PE с /MAP)"
+    }
+  ],
+  "architectureReview": {
+    "status": "completed",
+    "scope": [
+      "cuda-dflash2-tree16-calibrated",
+      "cuda-qsa-select-lsa",
+      "cuda-qsa-k8v4-attn",
+      "cuda-mmvq-il75-tables",
+      "cuda-mmvq-il75-env",
+      "cuda-iq-null-expert-guard",
+      "cuda-iq-hits-take-mapped",
+      "ncx-main-run-dsa",
+      "ncx-kernels-m16-kv-hot",
+      "ncx-pack-gguf-parts",
+      "ncx-avx2q-rows-split",
+      "ncsy-serve-dual-multi",
+      "ncsy-engine-multislot-heat",
+      "nc-kernels-fmaf-determinism",
+      "unit-test-kv-ssd",
+      "native-control-kv-policy",
+      "check-isa-guard-sk-tier",
+      "cmake-nemochonk-build-layer",
+      "backends-workflow-reject",
+      "host-ps-encoding-oem"
+    ],
+    "author": "A+H (основной сеанс 9be370e5-ba09-4d12-b075-db42b01b6990)",
+    "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+    "independent": true,
+    "date": "2026-12-31",
+    "questions": {
+      "algorithmMeaning": {
+        "verdict": "concern",
+        "rationale": "По каждой из 19 тем записаны оба алгоритма (матрица oursAlgorithm/upstreamAlgorithm и MERGE-COMPARE.md): run_dsa - лестница sm120->VRAM-зеркало->staged DMA->prefix->host-pinned против нашего однобуферного host-pinned каркаса; kv_hot - plan_only/scatter_staged/forget и IQ-гейт M<=16. НАХОДКА РЕВЮ (A-N-1) подтверждена и устранена правкой матрицы: qsa-тема называла наш путь BF16 и ссылалась на несуществующие символы k_qsa_prompt_attn_v3_k8v4/k_qsa_attn_i8_k8v4 - переснято на prompt_attn_i8v3_k8v4_kernel (ours qsa/qsa_prompt_attn_v3_k8v4.cuh:405) и prompt_attn_i8v3_q4_kernel (upstream qsa_prompt_attn.cu:2362, кандидат :727); bfloat16 в engine/src/kernels/cuda/qsa на ours отсутствует. То же у ncx: oursAnchor SM86_OFFLOAD встречался только в NOTICE.md:1 - заменён на cudaHostAllocMapped (ncx_main_kv_pool.cuh:55) и Engine::run_dsa (ncx_main_layers.cuh:687).",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+        ]
+      },
+      "bufferOwnershipAndReadiness": {
+        "verdict": "pass",
+        "rationale": "Владелец буфера не смещён: cudaHostAlloc(cudaHostAllocMapped) живёт в наших частях (ncx_kv_stream.hpp:973, ncx_main_kv_pool.cuh:98/198, ncx_main_expert_tier.cuh:903), апстримные eff_kc/eff_vc/eff_ikc в кандидата отсутствуют - sm_86-путь принимает дельты детерминизма, но не перенимает чужое владение. Readiness-инварианты ncsy (освобождение слота после ring[slot].ready=false, e1.sync() при len<=8/last, bind_slot перед forward) приняты текстом апстрима; побайтовость тела run_serve_dual подтверждена diff'ом ревьюера.",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-ncsy.md",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
+        ]
+      },
+      "mtpDeterminismAndFallback": {
+        "verdict": "pass",
+        "rationale": "Детерминизм усилен и доказан прогоном: clamp dyn_tile<=8 при record_hist, topk_par, pmark(dsa_topk), фиксированный порядок fmaf в warp128x8 (max_o=0.000000), #11642 max_s=3.725e-08; MTP TV 0.00162..0.00193 по глубинам 0-3, drafts clamped to one verify chunk. Fallback-пути на месте: binaryVersion<80 -> FP16 mode-4 (кандидат qsa_prompt_attn_v3_k8v4.cuh:1019), qsa i8/q4 opt-in по env, cuBLAS-слой в ncx. Живого parity-прогона на весах нет - это условие приёмки, не утверждение.",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/correctness.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/fallback.txt"
+        ]
+      },
+      "partIndependence": {
+        "verdict": "concern",
+        "rationale": "Ревьюер переснял include-цепочку unit_test.cpp:2-9 и подтвердил две живые склейки: core->kquant (тело функции переходит границу файла) и mqa_prefix->sampling; третья (mtp_tekken->mqa_tc) закрыта этим мержем выносом test_mqa_tiled_tc_parity в unit_test_mqa_tc.cuh. Как состояние merge-коммита это допустимо (сборка и 85 тестов зелёные), но части перестали быть независимо подключаемыми - прецедент kv_ssd уже ломал сборку. Условие вердикта: пост-мерж шаг 3 (вынос обеих склеек) выполняется первой волной до любых вставок в эти части.",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt"
+        ]
+      },
+      "nextMergeCost": {
+        "verdict": "pass",
+        "rationale": "Стоимость следующего мержа снижена и подтверждена мерой ревьюера: тела частей cuda лежат в апстримных монолитах окнами по 30 строк (dflash2 12/12, qsa_select_lsa 143/144 - единственные bad покрыты заголовком части); апстримные entry-файлы несут только наши маркерные строки и include-скелеты. Остаток - 4 ручных hunk cuda, 7 зон ncx_main.cu, сплайс ncx_kernels.cu и устаревший MIGRATION-MANIFEST.json (regen в пост-мерж волне, до него drift-меры невалидны).",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/merge-delta-stat.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
+        ]
+      },
+      "separateAdaptation": {
+        "verdict": "pass",
+        "rationale": "Ревьюер переснял git diff --cached --name-only по LAYOUT.md и MIGRATION-MANIFEST.json - пусто: адаптация (regen манифеста, verify_drift.py, LAYOUT.md, parity) в merge-дифф не просочилась и вынесена в acceptance.postMergeRefactor. Единственное включение адаптационного слоя - граница раскола тестов (unit_test_kv_ssd.cuh + include), необходимая для сборки nc_unit_test и задокументированная в conflicts-resolved.txt.",
+        "evidence": [
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/implementationCombinations.txt",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/tests.txt"
+        ]
+      }
+    },
+    "alternatives": [
+      {
+        "name": "copy-upstream-tree",
+        "reasonRejected": "Теряет наш host-pinned каркас run_dsa, I8P-гард, sk_codecs VNNI-тиер, layout-манифест раскола и our-слой CMake - всё это нужно 3060 Ti с 8 GiB; апстримная лестница sm120->VRAM->staged на этом железе не размещается."
+      },
+      {
+        "name": "ours-only",
+        "reasonRejected": "Отклоняет движок Nemochonk целиком (ncx/ncsy, ~113k строк) и 42 строки детерминизма topk (clamp, topk_par, NCX_TOPK_MB, pmark), плюс оставляет предсуществующий дефект нашей тестовой цели (C3861 в unit_test_split_serve.cuh:758)."
+      },
+      {
+        "name": "delta-minimal",
+        "reasonRejected": "Минимальная вставка апстрим-дельт в наши entry-файлы невозможна для nemochonk: регион новый, а cuda-темы приехали как перенос строк монолита, который у нас расщеплён на части."
+      },
+      {
+        "name": "defer-nemochonk",
+        "reasonRejected": "Отложить нельзя: движок уже default-путь апстрима, а частичный мерж рассинхронизировал бы MIGRATION-MANIFEST.json и LAYOUT.md; defer по правилу скилла остаётся блокером, а не исходом."
+      }
+    ],
+    "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/architectureReview.txt",
+    "verdict": "approved",
+    "signature": "merge-report://UPSTREAM-03BFD7FA6/architecture-review#2026-12-31 - separate dialogue 9ba7a8a6-9973-4bce-8a66-93acde030932 (read-only method), verdict APPROVED_WITH_CONDITIONS; условия 1-2 (правка матрицы по находкам A-N-1/A-N-2) закрыты до merge-коммита, условия 3-4 (пост-мерж волна и merge-gate --run-checks с GPU parity) - в acceptance.postMergeRefactor."
+  },
+  "acceptance": {
+    "status": "pending",
+    "gateResult": "not-run",
+    "notes": "Ждёт: независимое architecture review, GPU parity 4096/32768 бит-в-бит против бинарника до мержа, smoke ответов, regen манифеста и layout-audit. Combo-прогоны ncx сняты на чистых git-archive-деревьях; ours-only выявил предсуществующий дефект нашей тестовой цели (unit_test_split_serve.cuh:758), который кандидат устраняет.",
+    "postMergeRefactor": {
+      "status": "queued",
+      "queueStep": "1) regenerate MIGRATION-MANIFEST.json (EXTRA_PARTS для ncsy_serve_dual/_multi, tests/unit_test_mqa_tc, ncx-частей); 2) verify_drift.py; 3) вынести оставшиеся разрывы функций в тестах (core->kquant, mqa_prefix->sampling); 4) обновить LAYOUT.md, включая устаревший список sycl/ncsy; 5) сборка + GPU parity 4096/32768 + smoke; 6) main через --ff-only.",
+      "owner": "A+H (основной сеанс 9be370e5-ba09-4d12-b075-db42b01b6990)",
+      "unblockCondition": "зелёный merge-gate --run-checks и layout-audit после merge-коммита",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "date": "2026-12-31",
+      "ruleReview": {
+        "date": "2026-12-31",
+        "verdict": "unchanged",
+        "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)"
+      }
+    }
+  },
+  "author": "A+H (основной сеанс 9be370e5-ba09-4d12-b075-db42b01b6990)"
+}

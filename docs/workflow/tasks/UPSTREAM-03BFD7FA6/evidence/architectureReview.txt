@@ -1,0 +1,188 @@
+architectureReview.txt - независимое architecture review мерж-кандидата sync/upstream-03bfd7fa6
+Дата: 2026-12-31
+Задача: UPSTREAM-03BFD7FA6 (v0.2.45 -> v0.2.47, +195 коммитов), гейт strata-merge-policy
+Независимость: автор кандидата - сеанс 9be370e5-ba09-4d12-b075-db42b01b6990 (A+H, основной диалог);
+ревьюер - сеанс 9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца).
+Метод: только чтение (git grep/show/ls-tree/merge-base, diff по телам, чтение матрицы и evidence);
+сборка и тесты не перезапускались, HEAD не двигался; пересъёмка якорей своими командами на refs
+de6e712b9 (ours), 03bfd7fa6 (upstream) и на дереве кандидата в C:/Projects/Strata-3060Ti/tmp/wt-merge-03bfd.
+
+СОСТОЯНИЕ ДЕРЕВА (переснято)
+- HEAD worktree = de6e712b9, merge разрешён и staged, merge-коммита нет; unmerged путей 0;
+  diff3/<<<<<<< маркеров в коде кандидата 0 (6 файлов с маркерами - предсуществующие фикстуры
+  тестов и старые PATCH.diff: tool-result-view.test.mjs diff-vs-de9=0, merge_gate/selftest.py
+  diff-vs-de9=0, в engine/src маркеров нет).
+- merge-base(de6e712b9, 03bfd7fa6) = 233fe3b3d - подтверждено.
+- Staged: 747 путей, +119237/-6168 (git diff --cached --shortstat). ВНИМАНИЕ: evidence/
+  merge-delta-stat.txt зафиксировал 747 путей, +118480/-5411; расхождение +757/-757 при том же
+  числе путей - часть файлов (AGENTS.md, README.md, package*.json и т.п.) доснималась после лога.
+  Переснять merge-delta-stat.txt перед merge-коммитом (находка A-N-2).
+
+ВОПРОС 1. algorithmMeaning - concern (частично)
+Выборочно пересняты 5 тем.
+- cuda-dflash2-tree16-calibrated (upstream): ОБОИХ алгоритмов описание верно. Апстрим:
+  df2_build_prob_lattice_kernel определён в 03bfd7fa6:engine/src/kernels/cuda/dflash2.cu:4337
+  (план цитирует 4310 - drift ~27 строк, строка 4310 в апстриме - конец предыдущего ядра);
+  df2_cal_dot8 и решётка подтверждены. Кандидат: часть dflash2_tree16_calibrated.cuh содержит
+  те же тела; окна по 30 строк побайтово лежат в апстримном монолите (ok=12, bad=1 - только
+  наш заголовок части на строке 0). Решение следует из различий (однопроходный перебор против
+  калиброванной решётки при потолке 16 узлов). Замечание: линейные якоря плана смещены.
+- cuda-qsa-k8v4-attn (upstream): ОПИСАНИЕ НЕВЕРНО в двух полях. (а) Оба имени символов в
+  anchorLocations вымышлены: `k_qsa_prompt_attn_v3_k8v4` нет ни в de6e712b9, ни в кандидате;
+  `k_qsa_attn_i8_k8v4` нет в 03bfd7fa6 (git grep -F по обоим refs - пусто). Реальные символы:
+  prompt_attn_i8v3_k8v4_kernel (03bfd7fa6:engine/src/kernels/cuda/qsa_prompt_attn.cu:2040,
+  PR 3.1) и prompt_attn_i8v3_q4_kernel (там же, блок K1 STRATA_QSA_Q4_I8V3 у Smem3Q4:2351;
+  в кандидате - qsa/qsa_prompt_attn_v3_k8v4.cuh:726). (б) oursAlgorithm "BF16 K/V attention
+  для --kv q4_0" не описывает наш путь: bfloat16 в engine/src/kernels/cuda/qsa на de6e712b9
+  отсутствует вообще (git grep пусто), наш k8v4 до мержа был тем же INT8-гибридом PR 3.1
+  (заголовок файла де9: "Smem3K8V4, the hybrid m16n8k32 INT8 TC + 4-bit Q4_0 V"). upstreamAlgorithm
+  (split2, XOR-swizzle, 17.3 KiB, >=3 CTA/SM) дословно подтверждён комментарием апстрима
+  2348-2351. Само решение (брать апстрим целиком) от этого не меняется, но запись матрицы
+  требует исправления (находка A-N-1).
+- cuda-mmvq-il75-tables (upstream): верно. kIlPf58_75 в 03bfd7fa6:engine/src/kernels/cuda/native_mmvq.cu:6864
+  (план: 6846 - drift), ветка выбора `cc == 75 ? kIlPf58_75 : cc == 861 ? kIlPf58_86 : ...` на 7140;
+  в кандидате - те же строки в mmvq/native_mmvq.cu:1908/2184 (план: ours 1890 - drift до 1845).
+  Мёртвые для sm_86 таблицы, бит-в-бит эквивалентность объявления подтверждается тождеством текста.
+- ncx-main-run-dsa (hybrid): оба алгоритма описаны верно (наш каркас host-mapped против лестницы
+  sm120->VRAM-зеркало->staged->prefix->host-mapped), НО boundaryBehavior контракта неверен для
+  кандидата: заявлено "tc>8 по host-памяти запрещён guard'ом", а в кандидате guard'а нет -
+  строка `const bool did_fast_idx = det_topk && idx_fast && ...` в
+  engine/src/nemochonk/ncx/ncx_main_layers.cuh:729 без условия `!(eff_ikc_is_host && tc > 8)`;
+  в апстриме оно на ncx_main.cu:7180/7186 (переснято). Де9 вёл себя так же (layers.cuh:713) -
+  то есть кодовой РЕГРЕССИИ нет, это неотобранная дельта апстрима, записанная в плане как
+  отобранная. Требует либо правки контракта (честь по факту), либо сознательного решения
+  брать guard (на 3060 Ti eff-ikc всегда host, guard вырубил бы fast-путь при tc>=32) (A-N-1).
+- ncsy-serve-dual-multi (upstream): верно, "тело байт-в-байт" подтверждено мерой: тело
+  run_serve_dual (172 строки, апстрим ncsy_serve.cpp:814 - план цитирует 152, drift) побайтово
+  равно телу в part ncsy_serve_dual.cuh (unified_diff = 0); тело run_serve_multi (571 строка)
+  побайтово присутствует в ncsy_serve_multi.cuh целиком. Читерский слой наш - только заголовок
+  части и обвязка include.
+
+ВОПРОС 2. bufferOwnershipAndReadiness - pass
+- Владелец буферов не смещён: cudaHostAlloc(cudaHostAllocMapped) живёт в наших частях
+  (ncx_kv_stream.hpp:973, ncx_main_kv_pool.cuh:98/198, ncx_main_expert_tier.cuh:903);
+  апстримная лестница eff_kc/eff_vc/eff_ikc в кандидата нет ни в одном файле nemochonk
+  (git grep пусто) - sm_86-путь принимает апстримные дельты детерминизма, но не перенимает
+  чужое владение буфером. Зеркала dsa_mir_/d_pp_kv_/d_tmp_kv_ существовали у нас и до мержа
+  (de6e712b9: ncx_main_engine_decl.cuh, ncx_main_kv_pool.cuh, ncx_main_prefill.cuh).
+- Readiness-инварианты ncsy приняты текстом апстрима без правок: проверка тела run_serve_dual
+  (вопрос 1) покрывает wait перед forward_stage0, e1.sync() при len<=8/last, bind_slot до
+  первого forward; в presence-checks.txt они перечислены и мой diff подтвердил побайтовость.
+- Оговорка: отсутствие guard'а eff_ikc_is_host (см. вопрос 1) означает, что cp.async.cg по
+  host-mapped IKC при tc>=32 остаётся разрешённым, как в де9. Это не нарушение владельца,
+  но риск производительности/семантики, который апстрим счёл достойным гейта; зафиксирован в A-N-1.
+
+ВОПРОС 3. mtpDeterminismAndFallback - pass (по коду; рантайм не перепроверялся)
+- Детерминизм в кандидате: clamp `if (record_hist && T > 8) dyn_tile = std::min(dyn_tile, 8);`
+  - ncx_main_layers.cuh:724; гейт topk_par `(T <= 8 || record_hist)` - там же (~737);
+  pmark("dsa_topk") присутствует; NCX_TOPK_MB - ncx_dsa_prefill.cuh:342-344 + ветка mb в
+  layers.cuh; k_gdp_recurrence_warp128x8 с фиксированным порядком - kernels/kernels_gdp_conv.cuh:241,
+  в тестах кандидата "GDP warp128x8 ... max_o=0.000000" (tests.txt).
+- Fallback-пути: `binaryVersion < 80 -> return false; // no sm_80+ SASS in this build: fall back
+  to the FP16 mode-4 kernel` - qsa/qsa_prompt_attn_v3_k8v4.cuh:1019-1021 (и аналог dflash2 в
+  dflash2_cuda_helpers.cuh:25); cuBLAS поднят в ncx (engine_decl 7 ссылок, load 4);
+  req_depth == 0 для MTP - engine_mtp_vision.cuh:98; sm120-путь гейтится рантайм-флагами
+  (ncx_main_common.cuh:508 sm120_ready), то есть лестница sm120->sm86 существует как ветвление
+  readiness, а не как eff-* (в кандидата eff-* нет, вопрос 2).
+- Честно plan'ом: correctness/route/fallback = not-run до merge-коммита; живого прогона
+  детерминизма я не делал (запрещено методом). Парити 4096/32768 остаётся условием приёмки.
+
+ВОПРОС 4. partIndependence - concern; ПРИТОМ как принятое состояние мержа, с условием
+- Фактические склейки пересняты по include-цепочке unit_test.cpp:2-9
+  (core, kquant, mqa_prefix, sampling, mtp_tekken, mqa_tc, kv_ssd, split_serve):
+  (1) core->kquant ЖИВАЯ: unit_test_core.cuh обрывается внутри тела (последняя строка - цикл
+  `for (int i = 0; i < T * L; ...)`), unit_test_kquant.cuh продолжает с `double rel = max_d / ...`;
+  (2) mqa_prefix->sampling ЖИВАЯ: prefix кончается `return false; }` внутри функции, sampling
+  продолжает `uint32_t kv_w = 0x12345678u ...`;
+  (3) mtp_tekken->mqa_tc ЗАКРЫТА в этом мерже: mtp_tekken кончается `return ok; }`, mqa_tc
+  начинается с whole-function заголовка "MQA tiled MMA TC prefill parity (whole function,
+  was cut between parts 05 and 06)" - это и есть вынос test_mqa_tiled_tc_parity, упомянутый
+  в rationale; kv_ssd->split_serve обе границы закрыты, конец split_serve - main целиком.
+- То есть утверждение плана о двух оставшихся склейках соответствует дереву; третья исправлена
+  в мерже (оправданно: без неё nc_unit_test не собирался - ours-test-defect.txt доказывает,
+  что определение test_gdp_recurrence_block_11642 отсутствовало у нас на de6e712b9:758 и
+  приехало апстримом).
+- Оценка: как состояние МЕРЖ-коммита допустимо (сборка и тесты зелёные на этом дереве,
+  дальнейшее дробление в рамках merge не даёт выигрыша), НО не безвредно: части перестали быть
+  независимо подключаемыми, инкремент правок внутри склеенных функций будет ломать сборку при
+  любом изменении порядка include (кейс kv_ssd уже это показал). Условие: шаг 3
+  acceptance.postMergeRefactor (вынести разрывы core->kquant, mqa_prefix->sampling) обязателен
+  первой же волной после merge-коммита, до вставки любых новых тестов в эти части; вносится
+  как условие вердикта, не как блокер мержа.
+
+ВОПРОС 5. nextMergeCost - pass
+- Побайтовая переносимость подтверждена мерой: тела частей cuda лежат в апстримных монолитах
+  окнами по 30 строк (dflash2: 12/12 окон, qsa_select_lsa: 143/144; единственные bad - окна,
+  покрытые нашим заголовком части). Апстримные entry-файлы в кандидате не несут нашей дельты,
+  кроме маркерных строк "// ncx:" (ncx_pack.hpp, avx2q - conflicts-resolved.txt) и include-скелетов.
+- Ручные сшивки, которые останутся: 4 ручных hunk cuda (cuda_manual_edits.py), 7 зон
+  ncx_main.cu, сплайс ncx_kernels.cu (entry наш + авто-мердж хвоста, дубль-часть удалена).
+  Это след split-layout (наша конвенция), а не апстрима; в следующем мерже они воспроизводятся
+  только если апстрим тронет те же тела - при побайтовых переносах вероятность мала.
+- MIGRATION-MANIFEST.json на момент мержа устарел (EXTRA_PARTS не покрывает ncsy_serve_dual/_multi,
+  unit_test_mqa_tc, ncx-части) - regen честно вынесен пост-мерж; до regen drift-меры невалидны.
+  Совокупно цена следующего мержа снижена относительно альтернатив (см. ниже).
+
+ВОПРОС 6. separateAdaptation - pass
+- `git diff --cached --name-only` по LAYOUT.md и MIGRATION-MANIFEST.json - пусто: адаптация
+  (regen манифеста, verify_drift.py, LAYOUT.md) в merge-дифф не просочилась; она вынесена в
+  acceptance.postMergeRefactor (шаги 1-6, владелец A+H, анблок - зелёный merge-gate --run-checks
+  и layout-audit).
+- Единственное включение "адаптационного" слоя в мерж - граница раскола тестов (новая часть
+  unit_test_kv_ssd.cuh + include). Это необходимо для сборки целевого nc_unit_test, задокументировано
+  в conflicts-resolved.txt и rationale separateAdaptation; смешением не считаю.
+
+ОТКАЗ ОТ АЛЬТЕРНАТИВ (сверка)
+- copy-upstream-tree (взять дерево апстрима целиком): отклонено правомерно -Destroy бы split-layout
+  конвенцию форка (LAYOUT.md, части, манифест), наши волны (SM86-каркас, qsa-части) физически живут
+  в расколе; потеряна 103-строки нашего run_dsa-каркаса под 8 GiB.
+- ours-only: отклонено правомерно - оставляет предсуществующий дефект нашей тестовой цели
+  (unit_test_split_serve.cuh:758 вызывает отсутствующее определение) и потерянные 42 строки
+  детерминизма апстрима (clamp, topk_par, MB-topk, pmark).
+- delta-minimal (только точечные дельты): противоречит природе 13 upstream-тем (регионы приехали
+  новыми каталогами/файлами; минимальная дельта = переписывание чужого текста своими руками).
+- defer-nemochonk: не применимо как отсрочка - nemochonk у нас уже был на де9 (327 файлов),
+  и отсрочка оставила бы дерево в частичном апстриме, что план прямо называет причиной одного прохода.
+
+backends-workflow-reject (дополнительная сверка)
+- Апстримный .github/workflows/backends.yml существует на 03bfd7fa6 (blob edfa020bb746);
+  кандидат сохраняет удаление (conflicts-resolved: DU -> kept deleted), в дереве файла нет.
+- Наш substituent подтверждён: terminal/strata_control/local_engine.py содержит
+  _STRATA_TIER_PROBE и _reads_strata() с вызовом `[exe, "--expert-support", probe]`
+  (строки ~101-116, переснято), т.е. тот же probe живёт в терминальном слое; tools/check
+  ссылается на backends.yml как на семантический источник гейта. Отклонение апстримного
+  workflow ПРАВОМЕРНО для форка, чья приёмка идёт с локального хоста 3060 Ti (CI-matrix
+  апстрима на этом железе всё равно не исполняется); остаток - вилка по CI-файлам,
+  воспроизводящаяся в каждом мерже как DU-конфликт одной темы. Матрица это честно фиксирует.
+
+ИТОГОВЫЙ ВЕРДИКТ: APPROVED_WITH_CONDITIONS
+Условия (все - правки документации плана/пост-мерж волна, коду кандидата блокирующих изменений не требуется):
+1. Исправить записи матрицы: cuda-qsa-k8v4-attn (реальные символы prompt_attn_i8v3_k8v4_kernel /
+   prompt_attn_i8v3_q4_kernel; oursAlgorithm - INT8-гибрид PR 3.1, не BF16) и ncx-main-run-dsa
+   (boundaryBehavior: guard eff_ikc_is_host в кандидата НЕТ, это неотобранная дельта апстрима;
+   либо явная запись отказа, либо отдельное решение о его приёме).
+2. Переснять evidence/merge-delta-stat.txt перед merge-коммитом: staged сейчас +119237/-6168
+   против записанных +118480/-5411 при том же числе путей 747; тело merge-коммита должно цитировать
+   свежие числа.
+3. Выполнить postMergeRefactor шаг 3 (вынос склеек core->kquant, mqa_prefix->sampling) первой
+   волной после merge-коммита, до любых вставок в эти тестовые части.
+4. Прогнать merge-gate --run-checks с HEAD=merge-коммит (он требует закоммиченного кандидата);
+   GPU parity 4096/32768 бит-в-бит против бинарника до мержа, regression и quality - обязательны
+   до INTEGRATION_APPROVED.
+Итоговое мнение: decision=upstream/hybrid по всем 19 темам из фактов различий следует;
+ни одна находка не опровергает перенесённые тела (побайтовость подтверждена мной мерой окон
+и diff'ом тел).
+
+ЧТО ОСТАЛОСЬ НЕПРОВЕРЕННЫМ
+- Рантайм: сборку/тесты/parity я не перезапускал (метод - только чтение); доверяю evidence
+  build.txt (cuda-compile passed, 1927 с, sm_86/sm_89), tests.txt (85 PASS / 0 FAIL,
+  node:test 4/4 и 2/2, isa 14/14+10/10), combo-*.txt по трём комбинациям ncx.
+- Численная эквивалентность qsa INT8-пути и run_dsa-выходов на живом стенде (ULP-гарантий у
+  int8-пути нет - это и есть контракт within-tolerance).
+- SYCL/Metal/HIP не собирались (на машине только CUDA); targetCoverage sm_89 полным прогоном
+  не подтверждена.
+- Эскалация расхождения схемы/гейта (author в корне плана против additionalProperties:false -
+  schema-gate-conflict.txt) остаётся долгом инструмента merge-policy, не кандидата.
+- Линейные якоря матрицы имеют drift (dflash2 4310->4337, ncsy 152->814, mmvq 1890->1845 и
+  6846->6864); символ-якоря qsa - вымышлены (A-N-1). Символьные якоря пересняты мной; линейные
+  не чинятся в этом ревью (не влияет на решение тем).

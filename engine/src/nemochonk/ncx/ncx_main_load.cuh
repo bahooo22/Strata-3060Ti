@@ -54,9 +54,30 @@
     }
     // y[M,N] (float) = W x[M,K]
     void qlin_f32(const QLin& w, const bf16* x, int M, float* y) {
+        if (record_hist && M > 8) {
+#if !defined(STRATA_USE_HIP)
+            if (w.is_iq() && !w.bf) {
+                for (int r0 = 0; r0 < M; r0 += 16) {
+                    const int mm = std::min(16, M - r0);
+                    ncx::launch_gemv_iq_f32(w.code, w.raw, x + (size_t)r0 * w.K, mm, w.N, w.K, y + (size_t)r0 * w.N, st);
+                }
+                return;
+            }
+#endif
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                qlin_f32(w, x + (size_t)r0 * w.K, mm, y + (size_t)r0 * w.N);
+            }
+            return;
+        }
         if (w.bf) { bf16_linear(x, w.bf, y, M, w.N, w.K); return; }
         if (w.is_iq()) {
-            if (M <= 8) { ncx::launch_gemv_iq_f32(w.code, w.raw, x, M, w.N, w.K, y, st); return; }
+            if (M <= 8) {
+                if (sm120_v3_trunk_on &&
+                    ncx::sm120::v3_launch_iq_single_f32(w.code, w.raw, x, M, w.N, w.K, y, st)) return;
+                ncx::launch_gemv_iq_f32(w.code, w.raw, x, M, w.N, w.K, y, st);
+                return;
+            }
             constexpr int NCH = 32768;
             if (!d_lm_scratch) {
                 if (cudaMalloc(&d_lm_scratch, (size_t)NCH * w.K * 2) != cudaSuccess ||
@@ -247,7 +268,8 @@
         p.kv_max = kv_full_bytes / GIB;
         if (kv_stream_on) {
             // Only the compact VRAM resident cells + tiny one-layer staging pool (if kv_host_dma) live in VRAM!
-            const double res_kv_bytes = (double)ndsa * (double)kv_resident_cells * (2.0 * (double)kv_rb + (double)IDX_HD * 2.0);
+            const double res_kv_bytes = (double)ndsa * ((double)kv_resident_cells * 2.0 * (double)kv_rb +
+                                                         (double)(ncx::KvStreamLayer::idx_vram_on() ? max_ctx : kv_resident_cells) * (double)IDX_HD * 2.0);
             const double stg_bytes = kv_host_dma ? ((double)std::max(Tmax, pp_max) * (2.0 * (double)kv_rb + (double)IDX_HD * 2.0)) : 0.0;
             state += res_kv_bytes + stg_bytes;
         } else if (!elastic_plan) {
@@ -309,6 +331,7 @@
     bool cpu_experts_on = true;  // false = pool misses are fetched and computed on the GPU only
     bool spec_allow_cpu_experts() const {
         if (const char* v = std::getenv("NCX_SPEC_CPU")) return std::atoi(v) != 0;
+        if (acfg.spec_cpu_experts && cpool && cpu_calib && cpu_max_pinned > 0) return true;
         // Enable CPU miss compute during spec2/serve when PCIe H2D is slow OR the user explicitly requested CPU experts (#10586)
         // (on fast-PCIe cards with auto policy, GPU-only verify is +30% faster and 100% bit-exact).
         if (!cpool || (cpu_max_pinned <= 0 && cpu_max_pageable <= 0)) return false;
@@ -385,6 +408,7 @@
     ncx::MtpProxyResult mtp_draft_step(const int* tok_or_null, int cell_pos, int step_kind);
     void mtp_forward(const int* tok, const bf16* hidden, int N, const bf16* slot_off, bool commit);
     void argmax_rows(int n, int* out);
+    void logits_argmax(int row0, int n, int* out);
     int spec_generate(const std::vector<int>& prompt, int max_new, std::vector<int>& out, bool use_spec);
 
     bool load(const std::string& path, int ctx, int tmax);
@@ -412,6 +436,17 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     CK(cudaSetDevice(0));
 #if !defined(STRATA_USE_HIP)
     sm120_ready = ncx::sm120::init(0);
+    sm120_v3_ready = ncx::sm120::v3_init(0);
+    if (sm120_v3_ready) {
+        const char* v3r = std::getenv("NCX_SM120_V3_ROUTED");
+        const char* v3t = std::getenv("NCX_SM120_V3_TRUNK");
+        sm120_v3_routed_on = !v3r || std::atoi(v3r) != 0;
+        // Measured on RTX 5090 (GSQ-RCO-IQ2_S): R4 trunk + fused gdp6_on beats iqd/iqm trunk by +23.5% (221 vs 179 tok/s)
+        // and preserves M=1 vs M=2..8 bit-exact speculative parity (3/3 vs 0/3); keep v3_trunk opt-in only.
+        sm120_v3_trunk_on = v3t && std::atoi(v3t) != 0;
+        std::fprintf(stderr, "[ncx-sm120-v3] ACTIVE_FEATURES routed=%s trunk=%s\n",
+                     sm120_v3_routed_on ? "ON" : "off", sm120_v3_trunk_on ? "ON" : "off");
+    }
 #endif
     {
         size_t fb_init = 0, tb_init = 0;
@@ -429,7 +464,9 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
             std::fprintf(stderr, "[ncx] --kv fp8 requires Blackwell sm_120a; falling back to Q8_0 KV\n");
             kv_type = NcKvType::Q8_0;
         }
-        const uint64_t host_pin_cap = ncx::kv_host_pin_ceiling_bytes();
+        const uint64_t os_host_pin_cap = ncx::kv_host_pin_ceiling_bytes();
+        const uint64_t cap_ovr = ncx::kv_ssd_spill_cap_override_bytes();
+        const uint64_t host_pin_cap = (cap_ovr > 0 && (os_host_pin_cap == 0 || cap_ovr < os_host_pin_cap)) ? cap_ovr : os_host_pin_cap;
         const size_t kv_rb_init = nc_kv_row_bytes(ATT_HD, kv_type);
         const ncx::KvStreamDecision ksd = ncx::kv_stream_plan(eff_budget_gib, ctx, kv_rb_init, 8, is_uma != 0, host_pin_cap,
                                                               kv_resident_arg, kv_grow_arg);
@@ -439,19 +476,32 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
                 kv_type = NcKvType::Q8_0;
             }
             kv_stream_on = true;
+            kv_ssd_spill_on = ksd.ssd_spill;
             kv_resident_cells = ksd.resident_cells;
+            kv_ram_cells = ksd.ram_cells;
 #if defined(STRATA_USE_HIP)
             kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/false);
 #else
             kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/true);
 #endif
-            std::fprintf(stderr,
-                         "[ncx] streamed DSA KV ON (%s): full %d cells in pinned host RAM (%.2f GiB max, lazy=%s, pin cap %.2f GiB) + "
-                         "%d VRAM hot-page cells (%.1f MiB), bulk prompt DMA %s, kv=%s\n",
-                         ksd.reason, ctx, ksd.full_host_bytes / 1073741824.0,
-                         ncx::kv_host_lazy_on() ? "ON" : "off", host_pin_cap / 1073741824.0,
-                         kv_resident_cells, ksd.vram_res_bytes / 1048576.0, kv_host_dma ? "ON" : "off",
-                         nc_kv_type_name(kv_type));
+            if (kv_ssd_spill_on) {
+                std::fprintf(stderr,
+                             "[ncx] E12 DSA cold-KV SSD spill ON (%s): VRAM hot-ring=%d cells (%.1f MiB), Host RAM=%d cells (%.1f MiB, pin cap %.2f GiB), "
+                             "SSD cold tier=%d cells (%.2f GiB max, selective top-K reads), kv=%s\n",
+                             ksd.reason, kv_resident_cells, ksd.vram_res_bytes / 1048576.0,
+                             kv_ram_cells, ksd.ram_host_bytes / 1048576.0, host_pin_cap / 1073741824.0,
+                             ctx - kv_ram_cells, ksd.ssd_max_bytes / 1073741824.0, nc_kv_type_name(kv_type));
+            } else {
+                std::fprintf(stderr,
+                             "[ncx] streamed DSA KV ON (%s): full %d cells in pinned host RAM (%.2f GiB max, lazy=%s, pin cap %.2f GiB) + "
+                             "%d VRAM hot-page cells (%.1f MiB), bulk prompt DMA %s, kv=%s\n",
+                             ksd.reason, ctx, ksd.full_host_bytes / 1073741824.0,
+                             ncx::kv_host_lazy_on() ? "ON" : "off", host_pin_cap / 1073741824.0,
+                             kv_resident_cells, ksd.vram_res_bytes / 1048576.0, kv_host_dma ? "ON" : "off",
+                             nc_kv_type_name(kv_type));
+            }
+            if (ncx::KvStreamLayer::idx_vram_on())
+                std::fprintf(stderr, "[ncx] streamed DSA KV: indexer keys of all %d cells in VRAM (%.1f MiB)\n", ctx, 8.0 * ctx * 256.0 / 1048576.0);
         } else if (kv_grow_arg > 0 || (kv_grow_arg != 0 && want_elastic_kv_budget(eff_budget_gib, ctx, is_uma != 0))) {
             kv_elastic = kv_arena.init(0, (size_t)ctx);
             std::fprintf(stderr, "[ncx] elastic KV (--kv-grow) %s (granule %.1f MiB, ctx=%d, kv=%s%s%s)\n",
@@ -466,7 +516,9 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
             const char* idx120 = std::getenv("NCX_SM120_IDX");
             const char* sg120 = std::getenv("NCX_SM120_IQ_SINGLE");
             const char* pf120 = std::getenv("NCX_SM120_PREFILL");
-            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && (!kv120 || std::atoi(kv120) != 0)));
+            // Q8_0 planar KV is opt-in (NCX_SM120_KV=1): RTX 5060 Ti silicon showed T==1 launch_gqa vs T>1 scalar prefill
+            // broke DMTP-5 parity (0/2) and regressed -6.5%..-13.2% vs unified exact Q8_0 KV; FP8 KV still uses planar.
+            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && kv120 && std::atoi(kv120) != 0));
             sm120_idx_on = !kv_stream_on && (idx120 && std::atoi(idx120) != 0);
             sm120_iq_single_on = (sg120 && std::atoi(sg120) != 0);
             sm120_prefill_on = (pf120 && std::atoi(pf120) != 0);
@@ -474,6 +526,11 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
     }
     if (!pack.open(path, err)) {
         std::fprintf(stderr, "open %s: %s\n", path.c_str(), err.c_str());
+        return false;
+    }
+    if (pack.is_gguf && pack.gguf_kind != ncx::Pack::GGUF_MODEL) {
+        std::fprintf(stderr, "%s is a companion file (%s), not a model: give it with %s\n", path.c_str(),
+                     pack.gguf_kind == ncx::Pack::GGUF_MTP ? "MTP draft layer" : "vision projector", pack.gguf_kind == ncx::Pack::GGUF_MTP ? "--dmtp5" : "--vision");
         return false;
     }
     if (!pack.have_e8p && !pack.is_gguf) {
@@ -507,7 +564,11 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
             if (!std::getenv("NCX_PP_DEFER") && hip_pp_ok) pp_defer = true;
 #endif
             ncx::set_grouped_dp4a(arch.sm >= 61 ? acfg.grouped_dp4a : 0);
-            ncx::set_grouped_prefill(acfg.grouped_prefill); ncx::set_bw_experts(acfg.bw_experts); ncx::set_grouped_f16(acfg.grouped_f16); ncx::set_grouped_i8(acfg.grouped_i8); ncx::arch_print(arch, acfg); arch_ready = true;
+            ncx::set_grouped_prefill(acfg.grouped_prefill); ncx::set_bw_experts(acfg.bw_experts);
+#if !defined(STRATA_USE_HIP)
+            ncx::set_expert_f16(acfg.expert_f16 && arch.cls == ncx::ArchClass::PASCAL_SM60);
+#endif
+            ncx::set_grouped_f16(acfg.grouped_f16); ncx::set_grouped_i8(acfg.grouped_i8); ncx::arch_print(arch, acfg); arch_ready = true;
             overlap_in_graphs = std::getenv("NCX_OVERLAP_GRAPH") ? std::atoi(std::getenv("NCX_OVERLAP_GRAPH")) != 0 : acfg.shortcut_overlap;
             ncpdl::g_on = (arch.sm >= 90 && !(std::getenv("NCX_PDL") && std::atoi(std::getenv("NCX_PDL")) == 0)) ? 1 : 0; }
 #if defined(STRATA_USE_HIP)
@@ -556,11 +617,53 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
                 p = plan(plan_base_gib, vram_cap_gib);
             }
         }
+        // Guard FULL mode + elastic long-context KV: non-shrinkable FULL expert allocation cannot shed VRAM to KvArena,
+        // so when FULL + DMTP + full max_ctx KV exceeds budget (e.g., IQ2_XXS @ 512K on 32 GB RTX 5090), auto-engage
+        // streamed --kv-resident (preserving FULL VRAM experts & short-chat speed) or fall back to shrinkable VMM POOL.
+        if (p.full && kv_elastic && !kv_stream_on && !arch.integrated && peer_dev < 0 &&
+            (p.total + p.kv_max + acfg.reserve_gib > p.budget)) {
+            bool switched_to_stream = false;
+            if (kv_resident_arg < 0 && kv_grow_arg <= 0) {
+                const uint64_t os_pin = ncx::kv_host_pin_ceiling_bytes();
+                const uint64_t ovr_pin = ncx::kv_ssd_spill_cap_override_bytes();
+                const uint64_t eff_pin = (ovr_pin > 0 && (os_pin == 0 || ovr_pin < os_pin)) ? ovr_pin : os_pin;
+                const size_t kv_rb_cur = nc_kv_row_bytes(ATT_HD, kv_type == NcKvType::FP8 ? NcKvType::Q8_0 : kv_type);
+                const int want_res_cells = (p.budget <= 12.5) ? 8192 : 16384;
+                const ncx::KvStreamDecision ksd_full = ncx::kv_stream_plan(p.budget, max_ctx, kv_rb_cur, 8, false, eff_pin,
+                                                                           want_res_cells, 0);
+                if (ksd_full.enabled) {
+                    if (kv_type == NcKvType::FP8) kv_type = NcKvType::Q8_0;
+                    kv_arena.release_all();
+                    kv_elastic = false;
+                    kv_stream_on = true;
+                    kv_ssd_spill_on = ksd_full.ssd_spill;
+                    kv_resident_cells = ksd_full.resident_cells;
+                    kv_ram_cells = ksd_full.ram_cells;
+#if defined(STRATA_USE_HIP)
+                    kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/false);
+#else
+                    kv_host_dma = ncx::kv_host_dma_on(std::getenv("NCX_KV_HOST_DMA"), /*backend_default=*/true);
+#endif
+                    p = plan(plan_base_gib, vram_cap_gib);
+                    switched_to_stream = true;
+                    std::fprintf(stderr,
+                                 "[ncx] FULL+long-ctx: auto-engaged --kv-resident %d (used+kv %.2f > budget %.2f GiB; full %d cells in pinned RAM%s, kv=%s)\n",
+                                 kv_resident_cells, p.total + p.kv_max, p.budget, max_ctx,
+                                 kv_ssd_spill_on ? "+SSD" : "", nc_kv_type_name(kv_type));
+                }
+            }
+            if (!switched_to_stream) {
+                force_pool_for_elastic_kv = true;
+                std::fprintf(stderr,
+                             "[ncx] FULL+long-ctx: switching experts to shrinkable elastic VMM POOL (used+kv %.2f > budget %.2f GiB)\n",
+                             p.total + p.kv_max, p.budget);
+            }
+        }
         if (sm120_ready) {
-            // Recompute sm120_kv_planar AFTER tight-VRAM auto-stepdown may have switched kv_type (BF16 -> Q8_0 -> Q4_0),
-            // BEFORE KV allocation, so Blackwell planar Q8_0 KV activates automatically with 0 env vars (P0-2 fix).
+            // Recompute sm120_kv_planar AFTER tight-VRAM auto-stepdown / FULL+long-ctx kv_stream adjustments.
+            // Q8_0 planar KV remains opt-in (NCX_SM120_KV=1) for 100% lossless DMTP-5 parity and faster RTX 5060 Ti decode.
             const char* kv120 = std::getenv("NCX_SM120_KV");
-            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && (!kv120 || std::atoi(kv120) != 0)));
+            sm120_kv_planar = !kv_stream_on && (kv_type == NcKvType::FP8 || (kv_type == NcKvType::Q8_0 && kv120 && std::atoi(kv120) != 0));
             std::fprintf(stderr, "[ncx-sm120] ACTIVE_FEATURES arch=sm_120 planar_kv=%s(%s) idx_fp16=%s iq_single=%s prefill=%s\n",
                          sm120_kv_planar ? "ON" : "off", nc_kv_type_name(kv_type),
                          sm120_idx_on ? "ON" : "off",
@@ -615,8 +718,8 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
         ncx_mem_info(&fb, &tb);
         used0 = tb - fb;  // CUDA context + cuBLAS handle
     }
-    ncx::set_gguf_iq_experts(pack.is_gguf);
-    if (pack.is_gguf && !std::getenv("NCX_W2P")) {
+    ncx::set_gguf_iq_experts(pack.iq_experts());
+    if (pack.iq_experts() && !std::getenv("NCX_W2P")) {
         // Measured across BW_BIG (5090), BW_SMALL (5060 Ti), ADA (4090), AMPERE (3090/3060), TURING (2080 Ti), VOLTA (V100):
         // W2P=2 wins for raw IQ experts (more CTAs/SM for LUT latency hiding); FULL 100% R4 overrides to W2P=4 in setup_experts().
         ncx::set_expert_shapes(acfg.w1_rows_per_warp, 2, acfg.expert_int8 ? 1 : 0);

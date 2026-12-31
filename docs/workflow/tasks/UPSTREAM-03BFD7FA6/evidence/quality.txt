@@ -1,0 +1,31 @@
+# quality.txt - качество чисел кандидата sync/upstream-03bfd7fa6 (снято 2026-12-31)
+# Меры:
+#   git diff de6e712b9 -- engine/src/qwen35 | wc -l
+#   строки прогона nc_unit_test.exe кандидата (tests.txt), GPU RTX 3060 Ti
+#   ls C:/m C:/Strata/models C:/d/models (наличие весов на стенде)
+
+1. Мерж не тронул ни одной зоны, определяющей качество модели на нашем пути:
+   engine/src/qwen35 - 0 отличающихся путей между ours и кандидатом (q36-путь целиком наш);
+   weights/дефолты квантов не менялись - см. route.txt п.1-2 (ни один env-переключатель ours не
+   потерян, CUDA_MODULE_LOADING остался в двух местах q36_engine.cu:6020 и :6026).
+
+2. Абсолютные числовые эталоны кандидата на GPU (все - PASS, tests.txt):
+   K-Quant, девять профилей: min_cos >= 0.9999827 (Q3_K 0.9999900, Q4_0 0.9999907, Q4_1 0.9999831,
+   Q5_0 0.9999914, Q5_1 0.9999869, Q6_K 0.9999892, Q8_0 0.9999911, Q2_K 0.9999914, Q4_K 0.9999876);
+   GDP Householder=3 recurrence GPU vs CPU ref: max_abs=0.000000;
+   k_gdp_recurrence_block (#11642): max_o=1.526e-05, max_s=3.725e-08;
+   NCV1 orthogonal projection and scaling: max_abs=5.9604645e-08;
+   DSA KV quant parity: Q8_0 cos=0.999990, Q4_0 cos=0.997781 (sparse: 0.999990 / 0.997791);
+   MTP speculative sampling: TV <= 0.00193 по всем глубинам черновика 0..3 (plain 0.00325);
+   Router Top-K (-inf/NaN, E=256): oob=0 dup=0 nonfin=0; GPU Sampling V=262144: bad=0.
+
+3. Относительная корректность против апстрима подтверждается не бенчмарком задач, а встроенными
+   эталонами: GPU-ядра сверяются с CPU-референсом побитово или с cos=1.0000000
+   (fallback.txt п.2), fused Q8_1 epilogues - "0 byte diff" (tests.txt:54), MQA-16 Shared-KV -
+   "q8_byte_diff=0" (:55-56).
+
+4. Граница (что НЕ проверено на этом стенде): MMLU / KAT / HE+ перегон не запускался, потому что
+   модельные диски на машине отсутствуют - ls C:/m, C:/Strata/models, C:/d/models/qwen4-35b-a3b
+   дают "No such file or directory". Поэтому абсолютная оценка качества перенесена в
+   acceptance.postMergeRefactor (перегон на тех же весах, что и волна 2026-12-17 tg-regress), и в
+   отчёте приёмки она заявлена как непроверенная, а не как прошедшая.

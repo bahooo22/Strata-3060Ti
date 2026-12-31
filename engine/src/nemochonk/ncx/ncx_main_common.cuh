@@ -35,6 +35,7 @@
 #include <condition_variable>
 #include <deque>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <random>
@@ -219,7 +220,7 @@ static uint16_t f2bf(float f) {
 namespace {
 
 constexpr int H = 3072, R = 3, VOCAB = 262144, LAT = 768, IDIM = 4096, NEXP = 512, TOPK = 10;
-constexpr int HIST_SLOTS = 8;  // nc-fastmtp: verify windows of up to 8 rows
+constexpr int HIST_SLOTS = 32;  // E9: lossless speculative verify windows of up to 32 rows
 constexpr int GDP_HEADS = 24, GDP_QK = 128, GDP_V = 64, GDP_HH = 3;
 constexpr int DQ = GDP_HEADS * GDP_QK, DK = GDP_HEADS * GDP_HH * GDP_QK, DV = GDP_HEADS * GDP_HH * GDP_V, DG = GDP_HEADS * GDP_V;
 constexpr int DD = GDP_HEADS, DB = GDP_HEADS * GDP_HH;
@@ -253,12 +254,27 @@ static constexpr size_t gdp_history_bytes(size_t ngdp) {
 }
 // Auto-select MTP resident experts: full all-512 on >=22 GiB cards (24 GB 3090/4090, 32 GB 5090, 96 GB PRO 6000) for +45% acceptance;
 // Hot-64 on <=16 GiB tight-VRAM cards to protect the main model's expert pool. NCX_MTP_HOT_EXPERTS always overrides.
-static int default_mtp_hot_experts(double budget_gib) {
+// An mtp-*.gguf file has no routing prior to pick the hot ones by, so all of its experts are resident unless the variable says otherwise.
+static int default_mtp_hot_experts(double budget_gib, bool gguf) {
     if (const char* v = std::getenv("NCX_MTP_HOT_EXPERTS")) {
         const int n = std::atoi(v);
         return (n <= 0 || n >= NEXP) ? NEXP : n;
     }
-    return (budget_gib >= 22.0) ? NEXP : 64;
+    return (gguf || budget_gib >= 22.0) ? NEXP : 64;
+}
+static bool file_is_gguf(const std::string& path) {
+    char magic[4] = {};
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+        if (std::fread(magic, 1, 4, f) != 4) magic[0] = 0;
+        std::fclose(f);
+    }
+    return std::memcmp(magic, "GGUF", 4) == 0;
+}
+// VRAM of the draft layer: a DMTP5 pack holds most of its experts in 2 bits, an mtp-*.gguf file holds all of them in MXFP4
+static double mtp_plan_gib(double budget_gib, const std::string& path) {
+    const bool gguf = file_is_gguf(path);
+    const int hot = default_mtp_hot_experts(budget_gib, gguf);
+    return (hot > 0 && hot < NEXP) ? 0.36 : gguf ? 1.80 : 1.07;
 }
 
 // Per-layer non-uniform slot priority weights for the 28 MoE layers: layers 0..5 receive ~1.3-1.4x priority
@@ -342,6 +358,7 @@ struct Layer {
     bf16* gate = nullptr;
     float* router_bias = nullptr;
     bf16 *down = nullptr, *up = nullptr, *latent_norm = nullptr;
+    QLin down_q, up_q;
     QLin sh_w1, sh_w2;
 };
 
@@ -358,11 +375,17 @@ struct Tier {
     std::vector<int> res;         // global expert -> slot (-1 not resident)
     std::vector<uint64_t> last;   // slot -> last use clock
     uint64_t clock = 1;
-    uint8_t* h_pin = nullptr;     // pinned copy of the hottest slabs
+    uint8_t* h_pin = nullptr;     // pinned copy of the hottest slabs (legacy monolithic mode)
     uint8_t* d_pin_dev = nullptr; // device-mapped pointer to h_pin (zero-sync Tier-1 direct PCIe reads when direct_pin is active)
+    std::vector<uint8_t*> pin_arenas; // chunked pinned arenas (256 MiB each, pipelined alloc + O_DIRECT read)
+    std::vector<uint8_t*> pin_ptrs;   // global expert -> pinned host ptr (nullptr if not pinned)
     bool direct_pin = false;      // true when 100% of experts reside in VRAM hot slots + device-mapped pinned RAM (unlocks hipGraph!)
-    std::vector<int64_t> pin_off; // global expert -> offset in h_pin (-1 not pinned)
+    std::vector<int64_t> pin_off; // global expert -> offset in h_pin (-1 not pinned; 0 when using pin_ptrs)
     uint64_t pin_bytes = 0;
+    inline const uint8_t* pin_host_ptr(int g) const {
+        if (!pin_ptrs.empty()) return pin_ptrs[(size_t)g];
+        return (!pin_off.empty() && pin_off[(size_t)g] >= 0 && h_pin) ? (h_pin + pin_off[(size_t)g]) : nullptr;
+    }
     std::vector<uint8_t> h_pageable;   // stable ordinary-pageable slabs; never resized after setup or while CPU jobs can refer to them
     std::vector<int64_t> pageable_off; // global expert -> offset in h_pageable (-1 not pageable; empty when the tier is off or setup failed)
     uint64_t pageable_bytes = 0;
@@ -390,9 +413,9 @@ public:
         int home = 0, slot = 0, stage = 0;
         bool done = false, ok = false;
     };
-    PPReadPool() {
-        workers.reserve(4);
-        for (int i = 0; i < 4; ++i) workers.emplace_back([this] { run(); });
+    explicit PPReadPool(int n = 4) {
+        workers.reserve((size_t)n);
+        for (int i = 0; i < n; ++i) workers.emplace_back([this] { run(); });
     }
     ~PPReadPool() {
         { std::lock_guard<std::mutex> lock(mu); stopping = true; }
@@ -440,8 +463,10 @@ private:
 static bool parse_kv_type_str(const char* v, NcKvType& out) {
     if (!v || !*v) return false;
     if (std::strcmp(v, "bf16") == 0 || std::strcmp(v, "BF16") == 0) { out = NcKvType::BF16; return true; }
-    if (std::strcmp(v, "q8") == 0 || std::strcmp(v, "q8_0") == 0 || std::strcmp(v, "Q8_0") == 0) { out = NcKvType::Q8_0; return true; }
-    if (std::strcmp(v, "q4") == 0 || std::strcmp(v, "q4_0") == 0 || std::strcmp(v, "Q4_0") == 0) { out = NcKvType::Q4_0; return true; }
+    if (std::strcmp(v, "q8") == 0 || std::strcmp(v, "q8_0") == 0 || std::strcmp(v, "Q8_0") == 0 ||
+        std::strcmp(v, "int8") == 0 || std::strcmp(v, "INT8") == 0) { out = NcKvType::Q8_0; return true; }
+    if (std::strcmp(v, "q4") == 0 || std::strcmp(v, "q4_0") == 0 || std::strcmp(v, "Q4_0") == 0 ||
+        std::strcmp(v, "int4") == 0 || std::strcmp(v, "INT4") == 0) { out = NcKvType::Q4_0; return true; }
     if (std::strcmp(v, "fp8") == 0 || std::strcmp(v, "FP8") == 0 || std::strcmp(v, "e4m3") == 0) { out = NcKvType::FP8; return true; }
     return false;
 }
@@ -485,6 +510,7 @@ struct Engine {
                          (unsigned long long)sm120_planar_kv_store_hits,
                          (unsigned long long)sm120_planar_kv_attn_hits);
         }
+        if (sm120_v3_ready) ncx::sm120::v3_print_dispatch_summary();
         if (sm120_overlap_on) {
             ncx::sm120::overlap_destroy();
             sm120_overlap_on = false;
@@ -492,18 +518,41 @@ struct Engine {
         if (kv_stream_on) {
             release_tmp_kv_mirror();
             uint64_t tot_h = 0, tot_m = 0;
+            uint64_t ssd_w = 0, ssd_r = 0, ssd_calls = 0, ssd_full = 0;
+            size_t ssd_rb = 0;
             for (const auto& l : L) {
-                if (l.mixer != 2 || !l.dsa.kv_stream.hot_cache_ready) continue;
-                uint64_t h = 0, m = 0;
-                l.dsa.kv_stream.read_hot_stats(h, m);
-                tot_h += h;
-                tot_m += m;
+                if (l.mixer != 2) continue;
+                if (l.dsa.kv_stream.hot_cache_ready) {
+                    uint64_t h = 0, m = 0;
+                    l.dsa.kv_stream.read_hot_stats(h, m);
+                    tot_h += h;
+                    tot_m += m;
+                }
+                if (l.dsa.kv_stream.ssd_spill) {
+                    ssd_w += l.dsa.kv_stream.ssd_write_rows_cnt;
+                    ssd_r += l.dsa.kv_stream.ssd_read_rows_cnt;
+                    ssd_calls += l.dsa.kv_stream.ssd_read_calls_cnt;
+                    ssd_full += l.dsa.kv_stream.ssd_full_scan_rows_equiv;
+                    ssd_rb = l.dsa.kv_stream.kv_rb;
+                }
             }
             if (tot_h + tot_m > 0) {
                 std::fprintf(stderr, "[kv] hot-page VRAM cache stats: %llu hits, %llu misses (%.2f%% VRAM hit rate)\n",
                              (unsigned long long)tot_h, (unsigned long long)tot_m,
                              100.0 * (double)tot_h / (double)(tot_h + tot_m));
             }
+            if (kv_ssd_spill_on && (ssd_w > 0 || ssd_r > 0 || ssd_full > 0)) {
+                const double bytes_per_row = (double)(2u * ssd_rb);
+                const double w_mib = (double)ssd_w * bytes_per_row / 1048576.0;
+                const double r_mib = (double)ssd_r * bytes_per_row / 1048576.0;
+                const double f_mib = (double)ssd_full * bytes_per_row / 1048576.0;
+                const double red = (ssd_r > 0) ? ((double)ssd_full / (double)ssd_r) : (double)ssd_full;
+                std::fprintf(stderr,
+                             "[kv] E12_SSD_SPILL_STATS writes=%llu rows (%.1f MiB) selective_reads=%llu rows (%.1f MiB, %llu pread_runs) vs full_scan=%.1f MiB (%.1fx I/O reduction)\n",
+                             (unsigned long long)ssd_w, w_mib, (unsigned long long)ssd_r, r_mib,
+                             (unsigned long long)ssd_calls, f_mib, red);
+            }
+            kv_ssd_stage.release();
         }
 #if defined(STRATA_USE_HIP)
         ncx::hip_iq_dump_w2_zstat();
@@ -512,6 +561,22 @@ struct Engine {
         if (d_hip_colw2_ptrs) { (void)cudaFree(d_hip_colw2_ptrs); d_hip_colw2_ptrs = nullptr; }
 #endif
         if (arch_ready) (void)cudaDeviceSynchronize();
+        // Issue #11745: explicitly unregister pinned host vectors and release pinned host allocations before destruction.
+        if (h_lat_registered && !h_lat.empty()) {
+            (void)cudaHostUnregister(h_lat.data());
+            h_lat_registered = false;
+        }
+        if (h_ycpu_registered && !h_ycpu.empty()) {
+            (void)cudaHostUnregister(h_ycpu.data());
+            h_ycpu_registered = false;
+        }
+        if (h_ycpu_m) { (void)cudaFreeHost(h_ycpu_m); h_ycpu_m = nullptr; d_ycpu_m = nullptr; }
+        if (h_cpidx_m) { (void)cudaFreeHost(h_cpidx_m); h_cpidx_m = nullptr; d_cpidx_m = nullptr; }
+        if (h_emb_raw) { (void)cudaFreeHost(h_emb_raw); h_emb_raw = nullptr; }
+        if (tier.h_pin) { (void)cudaFreeHost(tier.h_pin); tier.h_pin = nullptr; tier.d_pin_dev = nullptr; }
+        for (uint8_t* pa : tier.pin_arenas) { if (pa) (void)cudaFreeHost(pa); }
+        tier.pin_arenas.clear();
+        if (tier.h_stage) { (void)cudaFreeHost(tier.h_stage); tier.h_stage = nullptr; }
     }
     ncx::Pack pack;
     ncx::Pack* P = &pack;  // pack the up_* loaders read from (swapped to the DMTP5 pack while it loads)
@@ -522,13 +587,17 @@ struct Engine {
     ncx::PoolArena pool_arena;  // VMM backing for tier.d_pool when kv_elastic is on: unmaps tail hot slots to feed long-ctx KV growth
     bool kv_elastic = false;
     bool pool_elastic = false;
+    bool force_pool_for_elastic_kv = false;  // FULL + elastic KV would overflow budget at full max_ctx -> use shrinkable VMM POOL
     int kv_resident_arg = -1;   // --kv-resident <cells>: -1=auto, 0=off, >0=VRAM resident cells
     int kv_grow_arg = -1;       // --kv-grow / --no-kv-grow: -1=auto, 0=off, 1=force on
     bool kv_stream_on = false;  // true when --kv-resident streamed host-pinned DSA KV is active
+    bool kv_ssd_spill_on = false; // E12: true when cold KV rows [kv_ram_cells, max_ctx) spill to SSD with selective DSA top-K reads
     int kv_resident_cells = 0;  // compact VRAM resident cell count when kv_stream_on is true
+    int kv_ram_cells = 0;       // pinned Host RAM cell count when kv_stream_on is true (== max_ctx unless kv_ssd_spill_on)
     bool kv_host_dma = false;   // bulk stream-ordered prompt DMA unstage (CUDA default ON, HIP opt-in via NCX_KV_HOST_DMA=1)
     size_t kv_stream_host_bytes = 0;
     ncx::KvStreamStage kv_stage;
+    ncx::KvSsdStage kv_ssd_stage;
     NcKvType kv_type = parse_kv_type();
     bool kv_pinned = (std::getenv("NCX_KV_TYPE") != nullptr && std::getenv("NCX_KV_TYPE")[0] != '\0');
     const char* kv_source = (std::getenv("NCX_KV_TYPE") != nullptr && std::getenv("NCX_KV_TYPE")[0] != '\0') ? "from NCX_KV_TYPE" : "default";
@@ -563,9 +632,13 @@ struct Engine {
     bool sm120_idx_on = false;      // Task 18: Blackwell exact FP16 top-k indexer (indexer_sm120.cuh)
     bool sm120_iq_single_on = false;// Task 13e: Blackwell single-matrix IQ trunk GEMV/GEMM (iq_single_sm120.cuh)
     bool sm120_prefill_on = false;  // Task 14b: Blackwell INT8 tensor-core quantized prefill GEMM (prefill_sm120.cuh)
+    bool sm120_v3_ready = false;    // Wave-3 isolated sm_120a decode TU (strictly desktop sm_120a; excludes GB10 & prompt_nemochonk)
+    bool sm120_v3_routed_on = false;// Wave-3 xl_sm120.cuh routed experts (ActQ16, IQ1_S..IQ4_XS, 0 extra VRAM)
+    bool sm120_v3_trunk_on = false; // Wave-3 iqd/iqm_sm120.cuh single-matrix IQ trunk + LM head (ActQ16)
     uint64_t sm120_planar_kv_store_hits = 0;
     uint64_t sm120_planar_kv_attn_hits = 0;
     std::vector<uint8_t> sm120_layer_ok;
+    std::vector<uint8_t> sm120_v3_layer_ok;
     std::vector<uint8_t> sm120_zs_layer;
     const uint8_t** d_sm120_w1_ptrs = nullptr;
     const uint8_t** d_sm120_w2_ptrs = nullptr;
@@ -575,7 +648,8 @@ struct Engine {
         const int need = std::min(max_ctx, tokens);
         bool need_grow = false;
         for (const auto& l : L) {
-            if (l.mixer == 2 && l.dsa.kv_stream.lazy_host && need > l.dsa.kv_stream.pinned_cells) {
+            if (l.mixer == 2 && l.dsa.kv_stream.lazy_host &&
+                (need > l.dsa.kv_stream.pinned_cells || l.dsa.kv_stream.flush_pending_)) {
                 need_grow = true;
                 break;
             }
@@ -589,12 +663,13 @@ struct Engine {
         if (st3) CK(cudaStreamSynchronize(st3));
         if (stc) CK(cudaStreamSynchronize(stc));
         bool grew = false;
+        bool need_flush = false;
         size_t total_pinned = 0;
         for (auto& l : L) {
             if (l.mixer != 2 || !l.dsa.kv_stream.lazy_host) continue;
             const int before = l.dsa.kv_stream.pinned_cells;
-            if (need > before) {
-                if (!l.dsa.kv_stream.ensure_host_pinned(need)) {
+            if (need > before || l.dsa.kv_stream.flush_pending_) {
+                if (!l.dsa.kv_stream.ensure_host_pinned(need, /*verify_uva=*/false, &need_flush)) {
                     std::fprintf(stderr, "[kv] lazy host KV pin failed at %d tokens\n", need);
                     if (fatal) std::exit(5);
                     return false;
@@ -602,6 +677,16 @@ struct Engine {
                 if (l.dsa.kv_stream.pinned_cells > before) grew = true;
             }
             total_pinned += l.dsa.kv_stream.pinned_host_bytes();
+        }
+        if (need_flush) {
+            if (!ncx::kv_hip_flush_tlb()) {
+                std::fprintf(stderr, "[kv] lazy host KV GPU TLB flush failed at %d tokens\n", need);
+                if (fatal) std::exit(5);
+                return false;
+            }
+            for (auto& l : L) {
+                if (l.mixer == 2 && l.dsa.kv_stream.lazy_host) l.dsa.kv_stream.mark_flushed();
+            }
         }
         if (grew) {
             kv_stream_host_bytes = total_pinned;

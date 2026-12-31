@@ -66,6 +66,41 @@
                 if (key == "MemAvailable:") avail_gib = static_cast<double>(val) / (1024.0 * 1024.0);
                 else if (key == "MemTotal:") total_ram_gib = static_cast<double>(val) / (1024.0 * 1024.0);
             }
+            // Issue #12329: respect Linux cgroup v1/v2 container memory limits (LXC/Docker) in expert host RAM budgeting.
+            auto read_u64 = [](const char* path, uint64_t& out) -> bool {
+                std::ifstream f(path);
+                std::string s;
+                if (!(f >> s) || s == "max") return false;
+                char* end = nullptr;
+                unsigned long long v = std::strtoull(s.c_str(), &end, 10);
+                if (!end || *end != '\0') return false;
+                out = static_cast<uint64_t>(v);
+                return true;
+            };
+            uint64_t lim = 0, cur = 0;
+            const bool cg_v2 = read_u64("/sys/fs/cgroup/memory.max", lim) && read_u64("/sys/fs/cgroup/memory.current", cur);
+            const bool cg_v1 = !cg_v2 && read_u64("/sys/fs/cgroup/memory/memory.limit_in_bytes", lim) &&
+                               read_u64("/sys/fs/cgroup/memory/memory.usage_in_bytes", cur);
+            if ((cg_v2 || cg_v1) && lim > 0 && lim < (1ull << 60)) {
+                uint64_t reclaimable = 0;
+                std::ifstream st(cg_v2 ? "/sys/fs/cgroup/memory.stat" : "/sys/fs/cgroup/memory/memory.stat");
+                std::string k;
+                uint64_t v = 0;
+                while (st >> k >> v) {
+                    if (cg_v2) {
+                        if (k == "inactive_file" || k == "file") reclaimable = std::max(reclaimable, v);
+                    } else {
+                        if (k == "total_cache" || k == "cache" || k == "total_inactive_file" || k == "inactive_file") {
+                            reclaimable = std::max(reclaimable, v);
+                        }
+                    }
+                }
+                const uint64_t eff_used = cur > reclaimable ? (cur - reclaimable) : 0;
+                const double cg_avail_gib = static_cast<double>(lim > eff_used ? (lim - eff_used) : 0) / 1073741824.0;
+                const double cg_tot_gib = static_cast<double>(lim) / 1073741824.0;
+                if (cg_avail_gib < avail_gib) avail_gib = cg_avail_gib;
+                if (cg_tot_gib < total_ram_gib) total_ram_gib = cg_tot_gib;
+            }
         }
 #endif
         std::fprintf(stderr, "[ncsy] host RAM available %.2f GiB of %.2f GiB\n", avail_gib, total_ram_gib);
@@ -122,6 +157,18 @@
             std::vector<std::pair<uint8_t*, int>> todo;
             for (; ord_pos < order.size(); ++ord_pos) {
                 const int i = order[ord_pos];
+                if (layer_end >= 0) {
+                    const int slot = i / 512;
+                    bool owned = true;
+                    if (slot >= 0 && slot < static_cast<int>(moe_lids.size())) {
+                        const int mlid = moe_lids[slot];
+                        owned = false;
+                        for (size_t bi = 0; bi < lids.size(); ++bi) {
+                            if (lids[bi] == mlid) { owned = owns_layer_idx(static_cast<int>(bi)); break; }
+                        }
+                    }
+                    if (!owned) continue;
+                }
                 const size_t bb = std::max<size_t>(ents[i].body_bytes, gpu_slab_bytes(i));
                 const size_t abb = (bb + 15) & ~static_cast<size_t>(15);
                 if (ram_bytes + abb > bud) break;
@@ -175,12 +222,23 @@
             check_read_fail("pageable");
             n_page = static_cast<int>(todo.size());
         }
-        if (pp_arena && pp_arena_bytes > 0) {
+        const bool shadow_all = is_gguf && adaptive_cache && dyn_cache && n_resident < static_cast<int>(ents.size());
+        if ((pp_arena && pp_arena_bytes > 0) || shadow_all) {
             const uint8_t* lo = pp_arena;
             const uint8_t* hi = pp_arena + pp_arena_bytes;
             std::vector<int> tail_exps;
             for (size_t i = 0; i < ents.size(); ++i) {
                 if (exp_dev[i] >= lo && exp_dev[i] < hi && !exp_host[i] && !exp_page[i]) tail_exps.push_back(static_cast<int>(i));
+            }
+            const size_t n_tail = tail_exps.size();
+            if (shadow_all) {
+                // GGUF: the adaptive cache may only evict experts that keep a RAM copy, so back the rest of VRAM too, coldest
+                // first, as far as the pinned budget goes.
+                std::vector<int> rest;
+                for (size_t i = 0; i < ents.size(); ++i)
+                    if (exp_dev[i] && !(exp_dev[i] >= lo && exp_dev[i] < hi) && !exp_host[i] && !exp_page[i]) rest.push_back(static_cast<int>(i));
+                std::stable_sort(rest.begin(), rest.end(), [&](int a, int b) { return density_cmp(b, a); });
+                tail_exps.insert(tail_exps.end(), rest.begin(), rest.end());
             }
             const size_t pin_bud = (pinned_budget > 0.1) ? static_cast<size_t>(pinned_budget * 1073741824.0) : 0;
             const size_t pg_bud = (page_budget > 0.1) ? static_cast<size_t>(page_budget * 1073741824.0) : 0;
@@ -215,12 +273,12 @@
                 check_read_fail("pinned shadow");
                 sh_pin = static_cast<int>(todo.size());
             }
-            if (pg_bud > page_bytes && tpos < tail_exps.size()) {
+            if (pg_bud > page_bytes && tpos < n_tail) {
                 const size_t chunk_sz = 64u << 20;
                 uint8_t* cur = nullptr;
                 size_t used = 0, cap = 0;
                 std::vector<std::pair<uint8_t*, int>> todo;
-                for (; tpos < tail_exps.size(); ++tpos) {
+                for (; tpos < n_tail; ++tpos) {
                     const int i = tail_exps[tpos];
                     const size_t bb = std::max<size_t>(ents[i].body_bytes, gpu_slab_bytes(i));
                     const size_t abb = (bb + 15) & ~static_cast<size_t>(15);
@@ -248,12 +306,19 @@
                 sh_pg = static_cast<int>(todo.size());
             }
             if (!tail_exps.empty()) {
-                std::fprintf(stderr, "[ncsy] [pp-pool] shadow-backed %d/%zu tail experts (%.2f GiB pinned, %.2f GiB pageable)\n",
+                std::fprintf(stderr, "[ncsy] [pp-pool] shadow-backed %d/%zu resident experts (%.2f GiB pinned, %.2f GiB pageable)\n",
                              sh_pin + sh_pg, tail_exps.size(), sh_pin_bytes / 1073741824.0, sh_pg_bytes / 1073741824.0);
             }
         }
     }
+    heat_init();
     const int n_file = static_cast<int>(ents.size()) - n_resident - n_ram - n_page;
+#if !defined(_WIN32)
+    // Issue #12329: drop clean mmap page cache after VRAM + RAM expert tiers are populated so containers do not OOM.
+    if (mf.p && mf.size > 0 && n_file == 0) {
+        (void)madvise(const_cast<uint8_t*>(mf.p), static_cast<size_t>(mf.size), MADV_DONTNEED);
+    }
+#endif
     std::fprintf(stderr, "[ncsy] 4-tier experts: VRAM %d (%.2f GiB) | pinned RAM %d (%.2f GiB) | pageable RAM %d (%.2f GiB) | file %d | total load %.1fs\n",
                  n_resident, pool_bytes / 1073741824.0, n_ram, ram_bytes / 1073741824.0, n_page, page_bytes / 1073741824.0, n_file, now_s() - t0);
     if (is_gguf) {
@@ -356,7 +421,9 @@
 
 void Engine::alloc_state() {
     int gi = 0, di = 0;
-    for (int lid : lids) {
+    for (size_t bi = 0; bi < lids.size(); ++bi) {
+        if (!owns_layer_idx(static_cast<int>(bi))) continue;
+        const int lid = lids[bi];
         const std::string pf = "layers." + std::to_string(lid) + ".";
         if (is_gdp_layer(lid)) gdp_idx[lid] = gi++;
         else if (has(pf + "attention.wq.weight")) dsa_idx[lid] = di++;
@@ -421,6 +488,17 @@ void Engine::alloc_state() {
         }
         kv_vram_bytes = static_cast<size_t>(di) * static_cast<size_t>(init_c) * kKvLayerRowBytes;
     }
+    slots.clear();
+    SlotState s0;
+    s0.past = 0;
+    s0.gdp_S = gdp_S;
+    s0.gdp_prev = gdp_prev;
+    s0.kc = kc;
+    s0.vc = vc;
+    s0.ikc = ikc;
+    slots.push_back(std::move(s0));
+    num_slots = 1;
+    bound_slot = 0;
     const size_t C = CH;
     st_a = dalloc<float>(C * 3 * D); st_b = dalloc<float>(C * 3 * D); st_m = dalloc<float>(C * 3 * D);
     xa = dalloc<float>(C * D); xb = dalloc<float>(C * D); xt = dalloc<float>(C * 4096);
@@ -436,7 +514,7 @@ void Engine::alloc_state() {
     emb = dalloc<float>(C * 3072); hfin = dalloc<float>(C * 3072);
     if (emb_row_bytes > 0) {
         emb_raw_d = dalloc<uint8_t>(C * emb_row_bytes);
-        emb_raw_h = static_cast<uint8_t*>(sycl::malloc_host(static_cast<size_t>(std::max(CH, 4096)) * emb_row_bytes, q));
+        emb_raw_h = halloc<uint8_t>(static_cast<size_t>(std::max(CH, 4096)) * emb_row_bytes);
     }
     logits = dalloc<float>(static_cast<size_t>(64) * V);
     ids_d = dalloc<int32_t>(C); idx_d = dalloc<int32_t>(C * 10); rows_d = dalloc<int32_t>(C * 10); pos_d = dalloc<int32_t>(C * 10);
@@ -479,11 +557,13 @@ void Engine::reset() {
     complete_active_promos();
     pending_promos.clear();
     past = 0;
+    if (!slots.empty()) slots[static_cast<size_t>(bound_slot)].past = 0;
     kv_stream_high = 0;
     mtp.reset_ring(0);
     for (auto p : gdp_S) q.memset(p, 0, 24 * 64 * 128 * 4);
     for (auto p : gdp_prev) q.memset(p, 0, 3 * 16896 * 4);
     q.wait();
+    qc.wait();
     if (kv_stream_on && kv_host_lazy && kv_stream_host_bytes > 0) {
         for (auto& ks : kv_stream) ks.free_host(q, &kv_stream_host_bytes);
     }
@@ -493,6 +573,97 @@ void Engine::reset() {
     for (int r = 0; r < kPfring; ++r) pf_ring_used[r] = false;
     pf_bank_used[0] = pf_bank_used[1] = false;
     pf_early_active = false;
+}
+
+void Engine::alloc_extra_slots() {
+    const int want = std::max(1, std::min(o.parallel, kMaxParallel));
+    if (want <= 1 || slots.empty()) return;
+    // Trunk SYCL command graphs bake slot-0 GDP device pointers; disable when >1 slot is active.
+    trunk_graph_on = false;
+    const size_t gi = slots[0].gdp_S.size();
+    const size_t di = slots[0].kc.size();
+    const size_t gdp_bytes = gi * (24ull * 64ull * 128ull + 3ull * 16896ull) * sizeof(float);
+    const size_t kv_bytes = di * static_cast<size_t>(o.max_ctx) * (256ull + 256ull + 128ull) * sizeof(uint16_t);
+    const size_t per_slot_bytes = gdp_bytes + kv_bytes;
+    const double per_slot_gib = static_cast<double>(per_slot_bytes) / 1073741824.0;
+    const size_t tracked0 = tracked_bytes;
+    int built = 1;
+    for (int s = 1; s < want; ++s) {
+        double fg = free_gib();
+        double avail = fg - o.reserve_gib - 0.25;
+        if (o.vram_gib > 0.0) avail = std::min(avail, o.vram_gib - tracked_bytes / 1073741824.0 - 0.25);
+        if (per_slot_gib > avail) {
+            std::fprintf(stderr, "[ncsy] --parallel %d: slot %d needs %.2f GiB (avail %.2f GiB); clamping to %d slot(s)\n",
+                         want, s, per_slot_gib, std::max(0.0, avail), built);
+            break;
+        }
+        SlotState st;
+        st.past = 0;
+        const size_t tracked_before = tracked_bytes;
+        try {
+            st.gdp_S.reserve(gi);
+            st.gdp_prev.reserve(gi);
+            for (size_t i = 0; i < gi; ++i) {
+                st.gdp_S.push_back(dalloc<float>(24 * 64 * 128));
+                st.gdp_prev.push_back(dalloc<float>(3 * 16896));
+            }
+            st.kc.reserve(di);
+            st.vc.reserve(di);
+            st.ikc.reserve(di);
+            for (size_t i = 0; i < di; ++i) {
+                st.kc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 256));
+                st.vc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 256));
+                st.ikc.push_back(dalloc<uint16_t>(static_cast<size_t>(o.max_ctx) * 128));
+            }
+            for (auto p : st.gdp_S) q.memset(p, 0, 24 * 64 * 128 * 4);
+            for (auto p : st.gdp_prev) q.memset(p, 0, 3 * 16896 * 4);
+            q.wait();
+            slots.push_back(std::move(st));
+            ++built;
+        } catch (const std::exception& ex) {
+            for (auto p : st.gdp_S) sycl::free(p, q);
+            for (auto p : st.gdp_prev) sycl::free(p, q);
+            for (auto p : st.kc) sycl::free(p, q);
+            for (auto p : st.vc) sycl::free(p, q);
+            for (auto p : st.ikc) sycl::free(p, q);
+            tracked_bytes = tracked_before;
+            std::fprintf(stderr, "[ncsy] --parallel %d: slot %d alloc failed (%s); clamping to %d slot(s)\n",
+                         want, s, ex.what(), built);
+            break;
+        }
+    }
+    num_slots = built;
+    const double extra_gib = static_cast<double>(tracked_bytes - tracked0) / 1073741824.0;
+    std::fprintf(stderr, "[ncsy] --parallel %d: %d/%d conversation slot(s) ready (%.2f GiB/slot, %.2f GiB extra VRAM)\n",
+                 want, num_slots, want, per_slot_gib, extra_gib);
+    if (num_slots < want) {
+        std::fprintf(stderr, "[ncsy] --parallel %d: reduce --ctx to fit more concurrent slots\n", want);
+    }
+}
+
+void Engine::bind_slot(int s) {
+    if (slots.empty() || s < 0 || s >= static_cast<int>(slots.size())) return;
+    if (bound_slot >= 0 && bound_slot < static_cast<int>(slots.size())) {
+        slots[static_cast<size_t>(bound_slot)].past = past;
+    }
+    bound_slot = s;
+    const SlotState& st = slots[static_cast<size_t>(s)];
+    past = st.past;
+    gdp_S = st.gdp_S;
+    gdp_prev = st.gdp_prev;
+    kc = st.kc;
+    vc = st.vc;
+    ikc = st.ikc;
+}
+
+void Engine::reset_slot(int s) {
+    if (slots.empty() || s < 0 || s >= static_cast<int>(slots.size())) return;
+    SlotState& st = slots[static_cast<size_t>(s)];
+    st.past = 0;
+    if (s == bound_slot) past = 0;
+    for (auto p : st.gdp_S) q.memset(p, 0, 24 * 64 * 128 * 4);
+    for (auto p : st.gdp_prev) q.memset(p, 0, 3 * 16896 * 4);
+    q.wait();
 }
 
 bool Engine::trim_one_expert_chunk() {
@@ -539,6 +710,8 @@ bool Engine::trim_one_expert_chunk() {
             async_ok = false;
             cpu_moe_on = true;
         } else if (async_ok && ed_d && !evicted_ids.empty()) {
+            std::vector<ExpDev> staged;
+            staged.reserve(evicted_ids.size());
             for (int id : evicted_ids) {
                 const ExpertEntry& e = ents[static_cast<size_t>(id)];
                 const size_t sl = static_cast<size_t>(id / 512);
@@ -550,7 +723,10 @@ bool Engine::trim_one_expert_chunk() {
                 d.rot1 = is_gguf ? 0 : (((e.flags & 1) && e.w1_code != C_MXFP4) ? 1 : 0);
                 d.rot2 = is_gguf ? 0 : (((e.flags & 2) && e.w2_code != C_MXFP4) ? 1 : 0);
                 d.vram = 0;
-                q.memcpy(ed_d + id, &d, sizeof(ExpDev));
+                staged.push_back(d);
+            }
+            for (size_t i = 0; i < evicted_ids.size(); ++i) {
+                q.memcpy(ed_d + evicted_ids[i], &staged[i], sizeof(ExpDev));
             }
             q.wait();
         }
@@ -569,6 +745,8 @@ void Engine::restore_trimmed_expert_chunks() {
     int n_chunks_restored = 0, n_exps_restored = 0;
     size_t bytes_restored = 0;
     bool any_still_trimmed = false;
+    std::vector<int> restored_ed_ids;
+    std::vector<ExpDev> restored_ed_staged;
     for (size_t ci = 0; ci < exp_pool_chunks.size(); ++ci) {
         ExpPoolChunk& c = exp_pool_chunks[ci];
         if (!c.trimmed) continue;
@@ -625,7 +803,8 @@ void Engine::restore_trimmed_expert_chunks() {
                     d.rot1 = is_gguf ? 0 : (((e.flags & 1) && e.w1_code != C_MXFP4) ? 1 : 0);
                     d.rot2 = is_gguf ? 0 : (((e.flags & 2) && e.w2_code != C_MXFP4) ? 1 : 0);
                     d.vram = 1;
-                    q.memcpy(ed_d + id, &d, sizeof(ExpDev));
+                    restored_ed_ids.push_back(id);
+                    restored_ed_staged.push_back(d);
                 }
             } else {
                 vs.owner = -1;
@@ -634,6 +813,9 @@ void Engine::restore_trimmed_expert_chunks() {
         c.saved_slots.clear();
     }
     if (n_chunks_restored > 0) {
+        for (size_t i = 0; i < restored_ed_ids.size(); ++i) {
+            q.memcpy(ed_d + restored_ed_ids[i], &restored_ed_staged[i], sizeof(ExpDev));
+        }
         q.wait();
         if (!any_still_trimmed && kv_grow_paused_async && ed_d) {
             bool all_backed = true;
@@ -771,6 +953,11 @@ bool Engine::kv_grow_ensure(int need_cells) {
         }
     }
     kv_cap_cells = target;
+    if (!slots.empty() && bound_slot >= 0 && bound_slot < static_cast<int>(slots.size())) {
+        slots[static_cast<size_t>(bound_slot)].kc = kc;
+        slots[static_cast<size_t>(bound_slot)].vc = vc;
+        slots[static_cast<size_t>(bound_slot)].ikc = ikc;
+    }
     std::fprintf(stderr, "[ncsy] [kv-grow] expanded VRAM DSA KV %d -> %d cells (%.1f MiB KV, tracked %.2f GiB)\n",
                  old_cap, kv_cap_cells, kv_vram_bytes / 1048576.0, tracked_bytes / 1073741824.0);
     return true;
@@ -819,6 +1006,11 @@ void Engine::kv_grow_shrink_reset() {
         shrink_one(ikc[i], kv_ik_cap[i], 128);
     }
     kv_cap_cells = init_c;
+    if (!slots.empty() && bound_slot >= 0 && bound_slot < static_cast<int>(slots.size())) {
+        slots[static_cast<size_t>(bound_slot)].kc = kc;
+        slots[static_cast<size_t>(bound_slot)].vc = vc;
+        slots[static_cast<size_t>(bound_slot)].ikc = ikc;
+    }
     std::fprintf(stderr, "[ncsy] [kv-grow] shrunk VRAM DSA KV %d -> %d cells on reset (%.1f MiB KV)\n",
                  old_cap, kv_cap_cells, kv_vram_bytes / 1048576.0);
     restore_trimmed_expert_chunks();

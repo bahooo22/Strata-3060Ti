@@ -1,0 +1,10 @@
+Комбинированные прогоны tools/check_isa_guard.py (14/10 unittest, без бинарника и GPU).
+Метод: E:/tmp/combo-isa/<variant>/{check_isa_guard.py,test_check_isa_guard.py}, ref: upstream-only=upstream/main, ours-only=HEAD, hybrid=кандидат; python -m unittest -v.
+Скрипт: combo_isa.py. Дата: 2026-12-31T04:54:13+03:00
+
+upstream-only: object_source()=есть, sk_codecs-тира=нет   -> Ran 14 tests OK rc=0
+ours-only:     object_source()=нет, sk_codecs-тира=есть   -> Ran 10 tests OK rc=0
+hybrid:        object_source()=есть, sk_codecs-тира=есть  -> Ran 14 tests OK rc=0
+
+Якоря в гибриде: строка 46 (комментарий тира sk_codecs_avx512.cpp), 51 ("vnni_kernels"), 55 ("sk_codecs_avx512.cpp" в WIDE_SOURCES), 89/107/159/225 (апстримский object_source).
+Вывод: апстримский object_source() структурно сильнее нашей endswith-проверки, наш AVX-512 VNNI-тиер - надмножество по именам; union проходит и апстримские (14), и наши тесты без изменений. Решение: hybrid.

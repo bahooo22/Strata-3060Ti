@@ -27,14 +27,18 @@
                 const size_t planar_code_bpt = ATT_HD;  // 256 bytes/tok (int8 or fp8)
                 const size_t planar_scale_bpt = (kv_type == NcKvType::FP8) ? sizeof(float) : (size_t)(ATT_HD / 32) * 2u;  // 4 or 16 B/tok
                 if (kv_stream_on) {
-                    if (!d.kv_stream.init(max_ctx, kv_resident_cells, kv_rb, &bytes_state, &kv_stream_host_bytes)) {
-                        // Graceful non-fatal fallback if host pinning fails mid-load
-                        std::fprintf(stderr, "[ncx] streamed DSA KV: host pin allocation failed; falling back to VRAM KV\n");
+                    if (!d.kv_stream.init(max_ctx, kv_resident_cells, kv_rb, &bytes_state, &kv_stream_host_bytes,
+                                          kv_ssd_spill_on ? kv_ram_cells : -1)) {
+                        // Graceful non-fatal fallback if host pinning or SSD spill init fails mid-load
+                        std::fprintf(stderr, "[ncx] streamed DSA KV: host/SSD allocation failed; falling back to VRAM KV\n");
                         for (auto& prev_l : L) if (prev_l.mixer == 2) prev_l.dsa.kv_stream.release();
                         kv_stream_on = false;
+                        kv_ssd_spill_on = false;
                         kv_resident_cells = 0;
+                        kv_ram_cells = 0;
                         kv_stream_host_bytes = 0;
                         kv_stage.release();
+                        kv_ssd_stage.release();
                         for (auto& prev_l : L) {
                             if (prev_l.mixer == 2) {
                                 prev_l.dsa.kc = kv_alloc_bytes((size_t)max_ctx * kv_rb, kv_rb, &bytes_state);
@@ -97,8 +101,19 @@
                 l.sc_norm = up_bf16(p + "shortcut_moe_pre_norm.weight", 1, H);
                 l.gate = up_bf16(p + "gate.weight", NEXP, H);
                 l.router_bias = up_f32(p + "router_biases", NEXP);
-                l.down = up_bf16(p + "routed_expert_down_proj.weight", LAT, H);
-                l.up = up_bf16(p + "routed_expert_up_proj.weight", H, LAT);
+#if defined(STRATA_USE_HIP)
+                static const bool latent_q8 = !std::getenv("NCX_LATENT_Q8") || std::atoi(std::getenv("NCX_LATENT_Q8")) != 0;
+                if (pack.is_gguf && latent_q8) {
+                    l.down_q = up_q(p + "routed_expert_down_proj.weight", LAT, H);
+                    l.up_q = up_q(p + "routed_expert_up_proj.weight", H, LAT);
+                    if (!l.down_q.is_iq()) l.down = l.down_q.bf;
+                    if (!l.up_q.is_iq()) l.up = l.up_q.bf;
+                } else
+#endif
+                {
+                    l.down = up_bf16(p + "routed_expert_down_proj.weight", LAT, H);
+                    l.up = up_bf16(p + "routed_expert_up_proj.weight", H, LAT);
+                }
                 l.latent_norm = tensor(p + "routed_expert_norm.weight") ? up_bf16(p + "routed_expert_norm.weight", 1, LAT) : ones768;
                 l.sh_w1 = up_q(p + "shared_experts.w1.weight", IDIM, H);
                 l.sh_w2 = up_q(p + "shared_experts.w2.weight", H, IDIM);
@@ -123,8 +138,10 @@
             if (l.ffn == 2) {
                 addq(l.sh_w1); addq(l.sh_w2);
                 l.pf.emplace_back(l.gate, (size_t)NEXP * H * 2);
-                l.pf.emplace_back(l.down, (size_t)LAT * H * 2);
-                l.pf.emplace_back(l.up, (size_t)H * LAT * 2);
+                if (l.down_q.is_iq()) addq(l.down_q);
+                else l.pf.emplace_back(l.down, (size_t)LAT * H * 2);
+                if (l.up_q.is_iq()) addq(l.up_q);
+                else l.pf.emplace_back(l.up, (size_t)H * LAT * 2);
             }
         }
         L.push_back(l);
@@ -133,6 +150,9 @@
         std::fprintf(stderr, "moe layer count mismatch: found %d, manifest says %d\n", moe_slot, (int)pack.moe_ids.size());
         return false;
     }
+    if (dense_staged || dense_fallback)
+        std::fprintf(stderr, "[ncx] dense upload: staged=%zu fallback=%zu peak_scratch=%zu bytes\n",
+                     dense_staged, dense_fallback, dense_peak);
     pack.release_sec1();
     double t1 = now_s();
     std::fprintf(stderr, "[ncx] trunk uploaded: %.2f GiB in %.1fs\n", bytes_trunk / 1073741824.0, t1 - t0);
@@ -168,11 +188,17 @@
         std::fprintf(stderr, "ncx: gdp halo alloc failed\n");
         std::abort();
     }
-    if (kv_stream_on && kv_host_dma) {
+    if (kv_stream_on && (kv_host_dma || kv_ssd_spill_on)) {
         const int stg_rows = std::max(Tmax, pp_max > 0 ? pp_max : Tmax);
         if (!kv_stage.init(stg_rows, nc_kv_row_bytes(ATT_HD, kv_type), &bytes_state)) {
             std::fprintf(stderr, "[ncx] streamed DSA KV: VRAM staging pool alloc failed; falling back to direct mapped stores\n");
             kv_host_dma = false;
+        }
+    }
+    if (kv_stream_on && kv_ssd_spill_on) {
+        if (!kv_ssd_stage.init(2048, nc_kv_row_bytes(ATT_HD, kv_type), &bytes_state, &kv_stream_host_bytes)) {
+            std::fprintf(stderr, "[ncx] FATAL: E12 SSD staging pool allocation failed\n");
+            return false;
         }
     }
     ncx::prealloc_verify_scratch();
@@ -180,7 +206,7 @@
     d_idx_scores = dalloc<float>(idx_scores_elems);
     idx_topk_scratch_words = std::max<size_t>((size_t)2052 + (size_t)max_ctx, (size_t)8 * (2048 + 8 + 2 * 256));
     d_idx_topk_scratch = dalloc<uint32_t>(idx_topk_scratch_words);
-    logit_rows = want_golden ? std::min(Tmax, 128) : 8;
+    logit_rows = want_golden ? std::min(Tmax, 128) : ((arch.vram_bytes >= (20ull << 30) && Tmax >= 16) ? 16 : 8);
     d_logits = dalloc<float>((size_t)logit_rows * VOCAB);
     d_xh = dalloc<float>((size_t)8 * 12288);
     wscratch_elems = std::max<size_t>(wscratch_elems, 1);
@@ -282,12 +308,12 @@ void Engine::alloc_row_scratch(size_t T) {
 #if !defined(STRATA_USE_HIP)
     static const bool iq_q8_env = !std::getenv("NCX_IQ_FP32") || std::atoi(std::getenv("NCX_IQ_FP32")) == 0;
     const bool skip_xs_ha = pp_aliasing && !f16tc && (
-        (pack.is_gguf && iq_q8_env) ||
-        (!pack.is_gguf && !no_grp_env && !acfg.grouped_dp4a && acfg.grouped_prefill && (i8_active || bw_active)));
+        (pack.iq_experts() && iq_q8_env) ||
+        (!pack.iq_experts() && !no_grp_env && !acfg.grouped_dp4a && acfg.grouped_prefill && (i8_active || bw_active)));
 #else
     const bool skip_xs_ha = false;
 #endif
-    const bool aq_two_plane = pack.is_gguf || (acfg.expert_i8 >= 2 || acfg.grouped_i8 >= 2 || acfg.grouped_dp4a >= 2 || acfg.bw_experts || std::getenv("NCX_BW") != nullptr);
+    const bool aq_two_plane = pack.iq_experts() || (acfg.expert_i8 >= 2 || acfg.grouped_i8 >= 2 || acfg.grouped_dp4a >= 2 || acfg.bw_experts || std::getenv("NCX_BW") != nullptr);
     const size_t aq_stride = aq_two_plane ? 8192u : 4096u;
     const bool alias_mix_exp = dmode != 0 && !f16tc && (pp_aliasing || !acfg.shortcut_overlap);
     size_t mix_ffn_base = 0, mix_ffn_end = 0;
@@ -412,6 +438,7 @@ void Engine::alloc_row_scratch(size_t T) {
 // Routed-expert storage: FULL (exact copy of Section 4 in VRAM) when the budget allows, else a POOL of uniform slots.
 // ---------------------------------------------------------------------------------------------
 void Engine::setup_experts() {
+    CK(ncx::reserve_expert_verify() ? cudaSuccess : cudaErrorMemoryAllocation);
     if (peer_dev >= 0) {
         setup_experts_peer();
         if (!peer_pool) return;
@@ -471,7 +498,7 @@ void Engine::setup_experts() {
     uint32_t max_slab = 0;
     for (auto& x : pack.experts) max_slab = std::max(max_slab, x.bytes);
     tier.slot_bytes = max_slab;
-    tier.full = !peer && (n4 + (64ull << 20) <= avail);
+    tier.full = !peer && !force_pool_for_elastic_kv && (n4 + (64ull << 20) <= avail);
     // the table of every slab
     std::vector<ncx::ExpDesc> tab(total_experts);
     auto fix_flags = [&](const ncx::Expert& x) {

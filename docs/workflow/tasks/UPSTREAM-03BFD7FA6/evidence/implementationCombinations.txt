@@ -1,0 +1,17 @@
+# implementationCombinations.txt - отдельные прогоны трёх реализаций гибрида ncx
+# Стенды: E:/tmp/combo2/{ours-only,upstream-only} - полные git archive деревья de6e712b9 и 03bfd7fa6;
+# гибрид - merge-worktree C:/Projects/Strata-3060Ti/tmp/wt-merge-03bfd (engine/build/check-merge03bfd).
+# Команда сборки (одинаковая для всех трёх):
+#   cmake -S engine/src/nemochonk -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+#         -DNEMOCHONK_VERSION=0.1.99 -DCMAKE_CUDA_ARCHITECTURES=86 && ninja nc_unit_test
+
+| реализация | revision | nc_unit_test | strata-nemochonk | артефакты |
+|---|---|---|---|---|
+| upstream-only | 03bfd7fa6 | PASS rc=0, 70 строк PASS (включая #11642 и E12) | BUILD_OK | combo-ncx-upstream.txt |
+| ours-only | de6e712b9 | BUILD_FAILED C3861 (unit_test_split_serve.cuh:758) - дефект нашей базы, внесён 1a4255f5c | BUILD_OK rc=0 | combo-ncx-ours-cli.txt, combo-ncx-ours-test.txt, ours-test-defect.txt |
+| hybrid | sync/upstream-03bfd7fa6 | PASS rc=0, 85 PASS / 0 FAIL | BUILD_OK rc=0 | combo-ncx-hybrid.txt |
+
+Вывод: гибрид даёт надстройку над обеими половинами - в нём одновременно живут апстримная E12-проверка
+и наш тест #11642, а CLI собирается против наших и апстримных заголовков без правок ABI.
+ours-only не проходит только из-за отсутствующего определения теста: кандидат его восстанавливает,
+поэтому дефект закрыт этим мержем и вынесен в очередь пост-мерж волны как отдельная запись.

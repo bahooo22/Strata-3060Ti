@@ -1,0 +1,18 @@
+
+# after resolution (2026-12-31):
+unmerged paths: 0
+tracked files carrying diff3/git conflict markers: 0
+
+# how each path was resolved
+DU .github/workflows/backends.yml            -> ours (kept deleted, commit dde1e40f6; the upstream probe delta lives in terminal/strata_control/local_engine.py)
+UU engine/src/kernels/cuda/{9 monoliths}     -> split-layout move: 21/25 hunks by apply_split_hunks.py, 4 manual (cuda_manual_edits.py)
+UU engine/src/nemochonk/nc_kernels.cu        -> moved into parts (4/5), hunk 1 verified already present
+UU engine/src/nemochonk/nc_unit_test.cpp     -> new part tests/unit_test_kv_ssd.cuh + include
+UU engine/src/nemochonk/ncx/ncx_main.cu      -> ours (entry skeleton; 84/91 hunks already landed in ncx_main_*.cuh, 7 manual closed by the zone-A report)
+UU engine/src/nemochonk/ncx/ncx_kernels.cu   -> manual splice: our entry + the auto-merged tail (M<=16, kv_hot); duplicate part ncx_kernels_kv_hot.cuh dropped
+UU engine/src/nemochonk/ncx/ncx_pack.hpp     -> hybrid: upstream body + our '// ncx:' marker line
+UU engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp -> hybrid: upstream *_rows.inc split + our marker line
+UU engine/src/nemochonk/sycl/ncsy/*          -> upstream body; serve dual/multi moved to two new parts and included inside namespace ncsy
+UU engine/CMakeLists.txt                     -> delta: our file, project version 0.1.97 -> 0.1.99
+UU app/host/server/native-control.mjs        -> hybrid: upstream body (saveRunSettings, unwrapConversionDir, orphaned run config) + our kv_policy field
+UU tools/check_isa_guard.py                  -> hybrid: upstream object_source() matching + our sk_codecs AVX-512 VNNI tier

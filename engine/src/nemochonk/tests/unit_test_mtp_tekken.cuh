@@ -580,11 +580,3 @@ static bool test_gdp_wy_prefill_parity() {
     return ok;
 }
 
-static bool test_mqa_tiled_tc_parity() {
-    int cc_major = 0;
-    cudaDeviceGetAttribute(&cc_major, cudaDevAttrComputeCapabilityMajor, 0);
-    if (cc_major < 8) {
-        std::printf("[PASS/CHECK] MQA Tiled MMA TC Prefill: skipped on sm_%d (< sm_80)\n", cc_major * 10);
-        return true;
-    }
-
