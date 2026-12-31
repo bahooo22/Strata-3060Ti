@@ -1,0 +1,47 @@
+post-merge wave gates (candidate 401cad698, base merge 5ec47337d, sync branch sync/upstream-03bfd7fa6)
+date: 2026-12-31
+
+1) reconstruct-byte-identical
+   command: python -X utf8 glm/2026-12-31_session/wave-03bfd/split_tests2.py
+   measure: concat(part bodies, first header line stripped) before vs after the move
+   result: OK  (197544 == 197544 bytes; byte offsets equal, canonical diff 0)
+   scope: unit_test_grouped_mxfp4.cuh (core:568-599 + kquant:2-49),
+          unit_test_elastic_vmm.cuh (mqa_prefix:561-600 + sampling:2-42)
+   note: measure is byte-level because these part files are CRLF in the worktree while repo
+         blobs are LF; a line-count-only measure reported false deltas of 2-4 lines.
+
+2) build of the touched backend
+   command: python -X utf8 glm/2026-12-31_session/merge-03bfd7fa6/gate_env_03bfd.py --cmd cmake --build . --target nc_unit_test
+   cwd: engine/build/check-merge03bfd/build-cuda-compile (Ninja, MSVC 14.51.36231, CUDA 13.3.33)
+   result: [5/6] Linking CXX static library nemochonk/nemochonk_core.lib
+           [6/6] Linking CXX executable nemochonk/nc_unit_test.exe - no new errors,
+           only the pre-existing #177-D / #550-D warnings in kernels/mxfp4_decode_sm86.cuh
+
+3) parity against the merge binary
+   merge binary kept as C:/Projects/Strata-3060Ti/tmp/nc_unit_test.merge.exe (HEAD 1c43fe0ef)
+   runs: ./nc_unit_test.exe and ./nc_unit_test.merge.exe through the same env wrapper
+   both: 83 [PASS/CHECK] + 1 [PASS] + 1 [SKIP], 0 [FAIL], 'ALL UNIT TESTS: PASS' (rc=0, ~12 s)
+   canonical diff (drop CWD line, [BENCH] lines, normalize N.Nms and (N.Nx)): 0 of 86 lines
+   raw logs: evidence/unit-test-wave-logs.txt
+
+4) layout-audit after the wave
+   plan scope: Scope: diff; candidate=401cad698ea8; base=de6e712b9801
+   plan scope: Thresholds: maxFileLines=600, minOurRegionLines=100
+   plan scope: Счётчики: {'file-over-limit': 85, 'new-file-not-in-layout': 0, 'region-oversized': 184}
+   nemochonk scope: Счётчики: {'file-over-limit': 59, 'new-file-not-in-layout': 0, 'region-oversized': 60}
+   new-file-not-in-layout dropped 5 -> 0 and 26 -> 0; the remaining counters are
+   pre-merge density of ncx/ncsy/qsa/iq, listed in queueStep of acceptance.postMergeRefactor.
+
+5) MIGRATION-MANIFEST.json regen + verify_drift.py
+   command: python -X utf8 glm/scripts/build_split_manifest.py <wt> engine/src/kernels/cuda/MIGRATION-MANIFEST.json <prev-copy>
+   result: MANIFEST OK: 13 features, 19 monoliths, 247 parts, 154 reanchored;
+           head_commit 286a41ea8 -> 401cad698, generated_utc 2026-12-31T11:00:44Z;
+           part set identical (0 added / 0 dropped), 6 parts re-anchored
+           (iq/i8_expert_base.cuh, i8_expert_decode.cuh, i8_expert_tiles.cuh,
+            i8_expert_launch.cuh, i8_expert_tail.cuh, iq_i8_sh9.cuh) - the merge touched them;
+           normalization_2026_12_19 note preserved.
+   verify_drift before regen: 176 ok / 71 drift / 247 parts
+   verify_drift after regen:  172 ok / 75 drift / 247 parts
+   reading: drift here means the part file was edited after its split commit (the merge did that);
+   per the manifest's reanchor_note such parts are reported, and their mono_spans stay valid for
+   the split-time blob - git log on the file is the next step before trusting a span.

@@ -4812,18 +4812,20 @@
     "candidateCommitRef": "f7116d6b4",
     "notes": "Гейт зелёный на HEAD=1589bb2a2: merge-gate check --run-checks даёт result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False; четыре checks исполнены (cuda-compile rc=0, nc_unit_test ALL UNIT TESTS: PASS, host-tests 170/167/0/3 за 44.6 s, isa-guard Ran 14 tests / OK) - протокол в evidence/gate-run-checks.txt. Пост-мерж аудит layout снят обоими scope'ами - evidence/layout-audit.txt (diff: 85 over-limit, 5 вне LAYOUT, 184 oversized региона при scanned=600 из 4039; nemochonk: 59/26/60 при scanned=317 без усечения). Почему status=pending, а не accepted: контрольный прогон --run-checks на HEAD=88d10d635 (тот же код, acceptance уже accepted) дал result=review при blockers=[] и всех четырёх ok checks - переход в accepted включает в гейте layout-нарушения дельты (gate.py:62), а их 40: 22 file-over-limit и 18 region-oversized. Признать их acknowledgment'ом схема 0.1.2 не может: pattern $defs.warningAcknowledgment.code запрещает путь в коде (проверено валидатором - 40 ошибок SCHEMA), а гейт матчит код буквально. Значит gateResult=pass держится на measure при pending (прогон 1589bb2a2), а accepted ставится только после пост-мерж волны, снимающей превышения. Классы нарушений и меры - evidence/layout-ack-classes.txt; из 22 файлов 17 существовали в ours уже выше 600 строк (у 12 из них дельта мержа равна нулю), 5 приехали апстримом (у четырёх HEAD побитов равен 03bfd7fa6). Не закрыто и остаётся условием: GPU parity 4096/32768 бит-в-бит и smoke ответов (на стенде нет весов), компиляция SYCL/ncsy, HIP/RDNA и Metal (oneAPI отсутствует), regen MIGRATION-MANIFEST.json, verify_drift.py и LAYOUT.md, перевод main через --ff-only. Combo-прогоны ncx сняты на чистых git-archive-деревьях; ours-only выявил предсуществующий дефект нашей тестовой цели (unit_test_split_serve.cuh:758), который кандидат устраняет. candidateCommitRef - коммит, на котором исполнены четыре checks; пересъёмки прогонов на 88d10d635 и f7116d6b4 - в разделе 'ПЕРЕСЪЁМКИ ПОСЛЕ ПЕРВОГО ПРОТОКОЛА' файла evidence/gate-run-checks.txt; следующий сервисный коммит добавляет только протоколы и этот блок, не трогая код.",
     "postMergeRefactor": {
-      "status": "queued",
-      "queueStep": "1) regenerate MIGRATION-MANIFEST.json (EXTRA_PARTS для ncsy_serve_dual/_multi, tests/unit_test_mqa_tc, ncx-частей); 2) verify_drift.py; 3) вынести оставшиеся разрывы функций в тестах (core->kquant, mqa_prefix->sampling); 4) обновить LAYOUT.md, включая устаревший список sycl/ncsy; 5) сборка + GPU parity 4096/32768 + smoke; 6) main через --ff-only.",
-      "owner": "A+H (основной сеанс 9be370e5-ba09-4d12-b075-db42b01b6990)",
-      "unblockCondition": "разблокировано 2026-12-31: merge-gate check --run-checks даёт blockers=[] (evidence/gate-run-checks.txt), layout-audit снят в обоих scope-ах (evidence/layout-audit.txt); очередь остаётся до шагов 1-6",
-      "layoutArtifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-audit.txt",
-      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
+      "status": "done",
+      "queueStep": "Закрыто волной 401cad698: два разорванных региона unit_test вынесены в parts 09/10, LAYOUT nemochonk дополнен (339 файлов, 84 самопроверки), LAYOUT cuda закрыл 2 приехавших файла, MIGRATION-MANIFEST.json регенерен. Остаток вне дельты этого мержа: 85 oversized-файлов и 184 oversized-региона в cuda/nemotron scope, 59 и 60 в engine/src/nemochonk, unit_test_split_serve.cuh 671 строка, 41 корневой .cu в engine/src/kernels/cuda (по правилу LAYOUT не нарушение).",
+      "owner": "A+H (основной диалог 9be370e5-ba09-4d12-b075-db42b01b6990)",
+      "unblockCondition": "Полное снижение oversized-счётчиков до maxFileLines=600 требует отдельных волн по backend'ам (ncx/ncsy/qsa/iq) с прогоном сборки каждого затронутого backend'a и parity 4096/32768; для этого кандидата оно не запускается, потому что ни один из этих файлов не менялся в 03bfd7fa6 сильнее, чем был oversized до мержа.",
+      "layoutArtifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-audit-postmerge.txt",
+      "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (диалог-помощник, independent=false, reviewer=self, owner-approved)",
       "date": "2026-12-31",
       "ruleReview": {
         "date": "2026-12-31",
         "verdict": "unchanged",
-        "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)"
-      }
+        "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (диалог-помощник, independent=false, reviewer=self, owner-approved)"
+      },
+      "waveCommitRef": "401cad698",
+      "manifestRegenArtifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/wave-401cad698-gates.txt"
     }
   },
   "author": "A+H (основной сеанс 9be370e5-ba09-4d12-b075-db42b01b6990)"

@@ -1,0 +1,138 @@
+LAYOUT AUDIT
+Scope: diff; candidate=401cad698ea8; base=de6e712b9801
+Thresholds: maxFileLines=600, minOurRegionLines=100
+Файлов в дереве: 4041; просвечено: 600; выборка усечена
+Счётчики: {'file-over-limit': 85, 'new-file-not-in-layout': 0, 'region-oversized': 184}
+  - engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: 4343 строк [over-limit]
+    регионы: 5–2110 guard, 431–603 guard, 2350–2539 guard, 2363–2537 guard, 2542–2732 guard, 2551–2730 guard, 2735–3239 guard, 2766–2914 guard, 3241–3737 guard, 3300–3410 guard
+  - engine/src/kernels/cuda/iq/iq_amd.cuh: 3241 строк [over-limit]
+    регионы: 5–1601 guard, 1904–2314 guard, 2316–3158 guard, 2714–2871 guard, 2883–3092 guard
+  - engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: 3221 строк [over-limit]
+    регионы: 1–2060 include-gap, 5–145 guard, 192–933 guard, 1094–1853 guard, 1877–1980 guard, 2062–3222 include-gap, 2361–2649 guard, 2651–3129 guard
+  - engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: 2899 строк [over-limit]
+    регионы: 20–2899 guard, 157–350 guard, 363–773 guard, 861–1053 guard, 1066–1227 guard, 1321–1508 guard, 1523–1726 guard, 1740–1903 guard, 2084–2339 guard, 2352–2571 guard
+  - engine/src/kernels/cuda/mmvq/native_mmvq.cu: 2438 строк [over-limit]
+    регионы: 106–966 include-gap, 1042–1238 include-gap, 1240–1398 include-gap, 1445–2438 include-gap, 1667–2436 guard
+  - engine/src/nemochonk/ncx/ncx_hip_iq.cuh: 2414 строк [over-limit]
+    регионы: 1–2049 include-gap, 20–2414 guard, 1622–1741 guard, 1749–1872 guard, 2051–2210 include-gap, 2212–2414 include-gap
+  - engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: 2192 строк [over-limit]
+    регионы: 12–2192 guard, 280–419 guard, 432–575 guard, 588–1162 guard, 1172–1272 guard
+  - engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: 2173 строк [over-limit]
+    регионы: 1–2033 include-gap, 345–551 guard, 607–776 guard, 778–1436 guard, 802–904 guard, 924–1070 guard, 1136–1239 guard, 1253–1434 guard, 1580–1988 guard, 1750–1865 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_iq_esimd.cpp: 1930 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: 1783 строк [over-limit]
+    регионы: 1–1359 include-gap, 284–1268 guard, 335–529 guard, 540–684 guard, 687–1020 guard, 696–879 guard, 887–1018 guard, 1031–1266 guard, 1362–1783 include-gap
+  - engine/src/nemochonk/ncx/ncx_sm120.cu: 1518 строк [over-limit]
+    регионы: 21–1518 include-gap
+  - engine/src/kernels/cuda/iq/iq_mmvq.cuh: 1488 строк [over-limit]
+  - engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: 1467 строк [over-limit]
+    регионы: 5–350 guard, 384–709 guard, 711–1046 guard, 730–996 guard, 1049–1465 guard, 1118–1418 guard
+  - engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: 1465 строк [over-limit]
+    регионы: 1–1461 include-gap, 5–1465 guard, 117–370 guard, 382–638 guard, 648–823 guard, 830–932 guard, 950–1064 guard, 1070–1199 guard, 1208–1336 guard
+  - engine/src/nemochonk/ncx/ncx_serve.inc: 1440 строк [over-limit]
+  - engine/src/kernels/cuda/iq/iq_kernels.cu: 1413 строк [over-limit]
+    регионы: 148–550 include-gap, 607–780 include-gap, 784–1358 include-gap, 947–1354 guard, 962–1085 guard, 1177–1284 guard
+  - engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: 1397 строк [over-limit]
+    регионы: 1–203 include-gap, 230–589 include-gap, 332–588 guard, 340–483 guard, 594–1397 include-gap, 638–889 guard, 1024–1140 guard, 1144–1355 guard
+  - engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh: 1371 строк [over-limit]
+    регионы: 1–987 include-gap, 16–476 guard, 585–695 guard, 707–841 guard, 850–985 guard, 989–1372 include-gap, 999–1165 guard, 1180–1370 guard
+  - engine/src/kernels/cuda/qsa/qsa_select_ward.cuh: 1357 строк [over-limit]
+    регионы: 474–1178 guard, 1181–1357 guard
+  - engine/src/nemochonk/ncx/ncx_pack.cpp: 1339 строк [over-limit]
+  - engine/src/kernels/cuda/qsa/native_qsa_indexer.cu: 1330 строк [over-limit]
+    регионы: 52–266 guard, 437–578 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_cpu_moe_avx2.cpp: 1327 строк [over-limit]
+    регионы: 462–1170 guard
+  - engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: 1325 строк [over-limit]
+    регионы: 50–179 guard
+  - engine/src/nemochonk/ncx/ncx_iq_experts.cuh: 1247 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh: 1238 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp: 1211 строк [over-limit]
+    регионы: 7–1211 include-gap
+  - engine/src/nemochonk/ncx/ncx_kv_stream.hpp: 1165 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp: 1143 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_mtp_kernels.hpp: 1124 строк [over-limit]
+  - engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh: 1081 строк [over-limit]
+    регионы: 5–433 guard, 643–907 guard, 677–879 guard
+  - engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc: 1075 строк [over-limit]
+    регионы: 208–359 guard, 393–547 guard, 850–958 guard, 966–1074 guard
+  - engine/src/nemochonk/ncx/ncx_mtp_kernels.cuh: 1069 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh: 1030 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: 1025 строк [over-limit]
+  - engine/src/kernels/cuda/iq/moe_sh9_q4.cuh: 1003 строк [over-limit]
+    регионы: 21–1003 guard, 56–310 guard, 326–544 guard, 603–819 guard, 838–998 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_main_benches.cuh: 996 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_iq_codec.cuh: 981 строк [over-limit]
+    регионы: 86–979 guard
+  - engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh: 931 строк [over-limit]
+    регионы: 4–534 guard
+  - engine/src/kernels/cuda/iq/moe_wmma_kq_exact_hip.cuh: 927 строк [over-limit]
+    регионы: 89–241 guard, 260–426 guard, 445–554 guard, 660–759 guard, 771–922 guard
+  - engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97_exact.cuh: 917 строк [over-limit]
+    регионы: 1–902 include-gap, 16–201 guard, 210–387 guard, 397–657 guard, 667–820 guard
+
+### scope: --directories engine/src/nemochonk
+
+LAYOUT AUDIT
+Scope: directories; candidate=401cad698ea8; base=нет
+Thresholds: maxFileLines=600, minOurRegionLines=100
+Файлов в дереве: 4041; просвечено: 319
+Счётчики: {'file-over-limit': 59, 'new-file-not-in-layout': 0, 'region-oversized': 60}
+  - engine/src/nemochonk/ncx/ncx_hip_iq.cuh: 2414 строк [over-limit]
+    регионы: 1–2049 include-gap, 20–2414 guard, 1622–1741 guard, 1749–1872 guard, 2051–2210 include-gap, 2212–2414 include-gap
+  - engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: 2173 строк [over-limit]
+    регионы: 1–2033 include-gap, 345–551 guard, 607–776 guard, 778–1436 guard, 802–904 guard, 924–1070 guard, 1136–1239 guard, 1253–1434 guard, 1580–1988 guard, 1750–1865 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_iq_esimd.cpp: 1930 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: 1783 строк [over-limit]
+    регионы: 1–1359 include-gap, 284–1268 guard, 335–529 guard, 540–684 guard, 687–1020 guard, 696–879 guard, 887–1018 guard, 1031–1266 guard, 1362–1783 include-gap
+  - engine/src/nemochonk/ncx/ncx_sm120.cu: 1518 строк [over-limit]
+    регионы: 21–1518 include-gap
+  - engine/src/nemochonk/ncx/ncx_serve.inc: 1440 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_pack.cpp: 1339 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_cpu_moe_avx2.cpp: 1327 строк [over-limit]
+    регионы: 462–1170 guard
+  - engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: 1325 строк [over-limit]
+    регионы: 50–179 guard
+  - engine/src/nemochonk/ncx/ncx_iq_experts.cuh: 1247 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh: 1238 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp: 1211 строк [over-limit]
+    регионы: 7–1211 include-gap
+  - engine/src/nemochonk/ncx/ncx_kv_stream.hpp: 1165 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp: 1143 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_mtp_kernels.hpp: 1124 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc: 1075 строк [over-limit]
+    регионы: 208–359 guard, 393–547 guard, 850–958 guard, 966–1074 guard
+  - engine/src/nemochonk/ncx/ncx_mtp_kernels.cuh: 1069 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh: 1030 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: 1025 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/ncsy_main_benches.cuh: 996 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_iq_codec.cuh: 981 строк [over-limit]
+    регионы: 86–979 guard
+  - engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh: 931 строк [over-limit]
+    регионы: 4–534 guard
+  - engine/src/nemochonk/ncx/ncx_gguf_prior.hpp: 917 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_vision.cu: 916 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_prefill.cuh: 892 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_common.cuh: 851 строк [over-limit]
+    регионы: 27–851 include-gap
+  - engine/src/nemochonk/ncx/ncx_peer.cu: 840 строк [over-limit]
+    регионы: 109–216 guard, 682–793 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp: 817 строк [over-limit]
+    регионы: 1–813 include-gap
+  - engine/src/nemochonk/ncx/ncx_spec2.inc: 810 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_hip_gemm.cuh: 808 строк [over-limit]
+    регионы: 154–310 guard, 323–468 guard, 481–587 guard, 600–710 guard
+  - engine/src/nemochonk/sycl/ncsy/ncsy_engine_gguf.cuh: 801 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_cpu_expert_test.cpp: 790 строк [over-limit]
+    регионы: 8–790 include-gap
+  - engine/src/nemochonk/sycl/ncsy/ncsy_iq.hpp: 777 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_load.cuh: 763 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_main_forward.cuh: 755 строк [over-limit]
+    регионы: 1–653 include-gap
+  - engine/src/nemochonk/ncx/ncx_main_layers.cuh: 755 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_qsub_trunk.cuh: 755 строк [over-limit]
+    регионы: 368–713 guard, 374–667 guard
+  - engine/src/nemochonk/ncx/ncx_dmtp.inc: 711 строк [over-limit]
+  - engine/src/nemochonk/sycl/ncsy/xe2/xe2_core.hpp: 710 строк [over-limit]
+  - engine/src/nemochonk/ncx/ncx_cpu_expert.cpp: 708 строк [over-limit]
+    регионы: 10–701 include-gap
