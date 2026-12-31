@@ -1,11 +1,4 @@
 // ncx: ncx_main_experts_setup.cuh - part 04 of the ncx_main split. Engine::alloc_row_scratch, setup_experts
-                    g.w_in_parts[0] = up_q_row_slice(p + "attention.wq.weight", DQ, H, (int64_t)tp_rank * dq_l, dq_l);
-                    g.w_in_parts[1] = up_q_row_slice(p + "attention.wk.weight", DK, H, (int64_t)tp_rank * dk_l, dk_l);
-                    g.w_in_parts[2] = up_q_row_slice(p + "attention.wv.weight", DV, H, (int64_t)tp_rank * dv_l, dv_l);
-                    g.w_in_parts[3] = up_q_row_slice(p + "attention.wgate.weight", DG, H, (int64_t)tp_rank * dg_l, dg_l);
-                    g.w_in_parts[4] = up_q_row_slice(p + "attention.wdecay.weight", DD, H, (int64_t)tp_rank * dd_l, dd_l);
-                    g.w_in_parts[5] = up_q_row_slice(p + "attention.wbeta.weight", DB, H, (int64_t)tp_rank * db_l, db_l);
-                }
                 g.wo = up_q_col_slice(p + "attention.wo.weight", H, DG, (int64_t)tp_rank * dg_l, dg_l);
                 if (tp_on()) {
                     std::vector<std::pair<int64_t, int64_t>> crgs = {
@@ -462,7 +455,23 @@ void Engine::setup_experts() {
     }
     const double t0 = now_s();
     const size_t total_experts = pack.experts.size();
-    const uint64_t n4 = pack.sec_len[4];
+    // Layer split: this stage holds only its own blocks' experts. They are one contiguous range of Section 4 (the directory is ordered by MoE layer).
+    std::vector<char> own(total_experts, split_on() ? 0 : 1);
+    uint64_t own_off = 0, n4 = pack.sec_len[4];
+    if (split_on()) {
+        uint64_t lo = n4, hi = 0;
+        for (const auto& l : L) {
+            if (l.ffn != 2) continue;
+            for (size_t g = (size_t)l.moe_slot * NEXP; g < std::min(total_experts, (size_t)(l.moe_slot + 1) * NEXP); ++g) {
+                const uint64_t o = pack.experts[g].off - pack.sec_off[4];
+                own[g] = 1;
+                lo = std::min<uint64_t>(lo, o);
+                hi = std::max<uint64_t>(hi, o + pack.experts[g].bytes);
+            }
+        }
+        own_off = std::min(lo, hi);
+        n4 = hi - own_off;
+    }
     size_t fb = 0, tb = 0;
     ncx_mem_info(&fb, &tb);
     const size_t used_now = tb - fb;
@@ -535,3 +544,4 @@ void Engine::setup_experts() {
         tab[i].c2 = x.c2;
         tab[i].flags = fix_flags(x);
     }
+

@@ -1438,6 +1438,64 @@ bool Engine::encode_image_elastic(NcxVision& vis, const float* chw, int h, int w
     }
     return false;
 }
+void Engine::clear_slot(int slot) {
+    const size_t dq6 = (size_t)gdp_dq() * 6;
+    const size_t dk6 = (size_t)gdp_dk() * 6;
+    const size_t dv6 = (size_t)gdp_dv() * 6;
+    const size_t ssm_b = (size_t)gdp_heads() * GDP_V * GDP_QK * 4;
+    for (auto& l : L) {
+        if (l.mixer == 1) {
+            const auto state = l.gdp.state(slot);
+            CK(cudaMemsetAsync(state.q_conv, 0, dq6, st));
+            CK(cudaMemsetAsync(state.k_conv, 0, dk6, st));
+            CK(cudaMemsetAsync(state.v_conv, 0, dv6, st));
+            CK(cudaMemsetAsync(state.ssm, 0, ssm_b, st));
+        } else if (l.mixer == 2 && kv_stream_on && l.dsa.kv_stream.h_kc) {
+            l.dsa.kv_stream.reset_hot_cache(st);
+        }
+    }
+}
+void Engine::trim_slot(int i, int keep, bool restore) {
+    if (!kv_elastic) return;
+    auto& arena = slot_kv(i);
+    const size_t before = arena.mapped_bytes();
+    if (!before) return;
+    // A cancelled prefill can still have queued writes to this slot.
+    CK(cudaStreamSynchronize(st));
+    if (pool_elastic && tier.nhot_active < tier.nhot && pool_arena.chunk_size() == pool_arena.granule()) {
+        arena.shrink_with(keep, [&](auto h) { return pool_arena.give_chunk(h); });
+    } else {
+        arena.shrink(keep);
+    }
+#if defined(STRATA_USE_HIP)
+    if (keep == 0 && arena.rotate_vas()) {
+        const bool use_planar = sm120_kv_planar && (kv_type == NcKvType::Q8_0 || kv_type == NcKvType::FP8);
+        size_t ridx = 0;
+        for (auto& ly : L) {
+            if (ly.mixer != 2) continue;
+            Dsa& d = ly.dsa;
+            d.kc = arena.region_va(ridx++);
+            d.vc = arena.region_va(ridx++);
+            if (use_planar) {
+                d.ks = arena.region_va(ridx++);
+                d.vs = arena.region_va(ridx++);
+            }
+            d.ikc = (bf16*)arena.region_va(ridx++);
+            if (sm120_idx_on) d.ikc_f16 = arena.region_va(ridx++);
+        }
+        // Invalidate any captured hipGraphs that may have baked old KV pointers.
+        for (auto& g : seg_graphs) (void)cudaGraphExecDestroy(g.second);
+        seg_graphs.clear();
+    }
+#endif
+    const size_t after = arena.mapped_bytes();
+    if (after == before) return;
+    kv_logged = 0;
+    if (restore) restore_hot_pool_after_kv();
+    if (sm120_overlap_on) refresh_sm120_overlap_tables();
+    std::fprintf(stderr, "[kv] slot %d: unmapped %.3f GiB (mapped now %.3f GiB), hot slots %d\n",
+                 i, (before - after) / 1073741824.0, after / 1073741824.0, tier.nhot_active);
+}
 size_t Engine::trim_kv_for(int keep_tokens) {
     if (!kv_elastic || pp_on || kv_arena.granule() == 0) return 0;
     const size_t raw_keep = (size_t)std::max(pos, std::max(0, keep_tokens));

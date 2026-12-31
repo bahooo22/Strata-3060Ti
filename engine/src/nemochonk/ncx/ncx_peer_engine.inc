@@ -177,3 +177,97 @@ void Engine::setup_experts_peer() {
                  pp.share0, share0, peer_dev, peer->shard_bytes(1) / 1073741824.0, cap[0] / 1073741824.0, cap[1] / 1073741824.0, now_s() - t0);
     try_init_peer_head();
 }
+
+bool Engine::setup_experts_tp2_full(const std::vector<uint8_t>& own) {
+    CK(cudaSetDevice(dev));
+    CK(ncx::reserve_expert_verify() ? cudaSuccess : cudaErrorMemoryAllocation);
+    const double t0 = now_s();
+    const size_t total_experts = pack.experts.size();
+    tp_own = own;
+    auto fix_flags = [&](const ncx::Expert& x) {
+        uint16_t fl = x.flags;
+        if (x.c1 == ncx::C_MXFP4) fl &= (uint16_t)~1u;
+        if (x.c2 == ncx::C_MXFP4) fl &= (uint16_t)~2u;
+        return fl;
+    };
+    std::vector<int64_t> loff(total_experts, -1);
+    uint64_t local_bytes = 0;
+    size_t local_cnt = 0;
+    for (size_t g = 0; g < total_experts; ++g) {
+        if (own[g] != (uint8_t)tp_rank) continue;
+        loff[g] = (int64_t)local_bytes;
+        local_bytes += (pack.experts[g].bytes + 255ull) & ~255ull;
+        ++local_cnt;
+    }
+    d_sec4 = dalloc<uint8_t>((size_t)std::max<uint64_t>(local_bytes, 256ull), &bytes_experts);
+    // 4-thread parallel read + async H2D upload in ~64 MiB chunks (works for BOTH .strata and .gguf!)
+    struct Blk { size_t first, last; uint64_t lo, hi; };
+    std::vector<Blk> blks;
+    size_t first = 0;
+    bool open = false;
+    uint64_t lo = 0;
+    for (size_t g = 0; g < total_experts; ++g) {
+        if (own[g] != (uint8_t)tp_rank) continue;
+        if (!open) { first = g; lo = (uint64_t)loff[g]; open = true; }
+        const uint64_t end = (uint64_t)loff[g] + pack.experts[g].bytes;
+        if (end - lo >= (64ull << 20)) { blks.push_back({first, g, lo, end}); open = false; }
+    }
+    if (open) {
+        size_t lastg = first;
+        for (size_t g = first; g < total_experts; ++g) if (own[g] == (uint8_t)tp_rank) lastg = g;
+        blks.push_back({first, lastg, lo, (uint64_t)loff[lastg] + pack.experts[lastg].bytes});
+    }
+    std::atomic<size_t> next{0};
+    std::atomic<bool> failed{false};
+    std::vector<std::thread> th;
+    const int NT = 4;
+    for (int t = 0; t < NT; ++t) {
+        th.emplace_back([&]() {
+            CK(cudaSetDevice(dev));
+            uint8_t* hb = nullptr;
+            cudaStream_t s2 = nullptr;
+            const size_t HB = 128ull << 20;
+            if (cudaMallocHost(&hb, HB) != cudaSuccess) { failed = true; return; }
+            cudaStreamCreateWithFlags(&s2, cudaStreamNonBlocking);
+            while (!failed) {
+                const size_t bi = next.fetch_add(1);
+                if (bi >= blks.size()) break;
+                const Blk& b = blks[bi];
+                if (b.hi - b.lo > HB) { failed = true; break; }
+                for (size_t g = b.first; g <= b.last; ++g) {
+                    if (own[g] != (uint8_t)tp_rank) continue;
+                    if (!pack.pread_expert(pack.experts[g], hb + ((uint64_t)loff[g] - b.lo))) { failed = true; break; }
+                }
+                if (failed) break;
+                cudaMemcpyAsync(d_sec4 + b.lo, hb, b.hi - b.lo, cudaMemcpyHostToDevice, s2);
+                cudaStreamSynchronize(s2);
+            }
+            cudaStreamDestroy(s2);
+            cudaFreeHost(hb);
+        });
+    }
+    for (auto& x : th) x.join();
+    if (failed) return false;
+    std::vector<ncx::ExpDesc> tab(total_experts, ncx::ExpDesc{nullptr, 0, 0, 0, 0});
+    for (size_t g = 0; g < total_experts; ++g) {
+        if (own[g] != (uint8_t)tp_rank) continue;
+        const ncx::Expert& x = pack.experts[g];
+        tab[g] = {d_sec4 + loff[g], x.w2off, x.c1, x.c2, fix_flags(x)};
+    }
+    d_exp = dalloc<ncx::ExpDesc>(tab.size());
+    CK(cudaMemcpy(d_exp, tab.data(), tab.size() * sizeof(ncx::ExpDesc), cudaMemcpyHostToDevice));
+    d_tp_own = dalloc<uint8_t>(total_experts);
+    CK(cudaMemcpy(d_tp_own, own.data(), total_experts, cudaMemcpyHostToDevice));
+    tier.full = true;
+    tier.slot_bytes = 0;
+    std::fprintf(stderr, "[ncx-tp2] rank %d (GPU %d): FULL disjoint EP-2 experts, %zu/%zu slabs (%.2f GiB in VRAM, %.1fs)\n",
+                 tp_rank, dev, local_cnt, total_experts, local_bytes / 1073741824.0, now_s() - t0);
+    return true;
+}
+void Engine::setup_experts_tp2_pool(const std::vector<uint8_t>& own) {
+    CK(cudaSetDevice(dev));
+    tp_own = own;
+    d_tp_own = dalloc<uint8_t>(own.size());
+    CK(cudaMemcpy(d_tp_own, own.data(), own.size(), cudaMemcpyHostToDevice));
+    setup_experts();
+}

@@ -736,7 +736,7 @@ void Engine::run_dsa(Dsa& d, int p0, int T, bool skip_wo, bool x_prequant) {
     qlin(d.wq, d_normed, T, d_dsa_q, x_prequant);
     DsaCache& dcache = d.cache(prefill_slot);
     const auto drow = [&](int r) -> DsaCache& { return d.cache(batch_decode ? row_slot[r] : prefill_slot); };
-    const auto dpos = [&](int t0) { return batch_decode ? row_pos[t0] : dpos(t0); };
+    const auto dpos = [&](int t0) { return batch_decode ? row_pos[t0] : p0 + t0; };
     bf16_linear(d_normed, d.wk, d_dsa_k, T, ATT_HD, H);
     bf16_linear(d_normed, d.wv, d_dsa_v, T, ATT_HD, H);
     bf16_linear(d_normed, d.idx_wk, d_idx_k, T, IDX_HD, H);

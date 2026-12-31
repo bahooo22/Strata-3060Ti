@@ -2,7 +2,7 @@
 // ncx_peer.cu - two-GPU routed experts for ncx (see ncx_peer.hpp)
 #include "ncx_peer.hpp"
 #include "ncx_sm120.hpp"
-#include "nc_kernels.cuh"
+#include "kernels/kernels.hpp"
 
 #include <cublas_v2.h>
 

@@ -41,16 +41,63 @@
     cudaEvent_t ev_rd = nullptr;  // the routed branch has read the wide streams (the mixer branch may update them)
     bool use_fuse2 = std::getenv("NCX_FUSE2") != nullptr && std::atoi(std::getenv("NCX_FUSE2")) != 0;  // fused route/up/epilogue kernels: off by default (tokens differ from the unfused path, gain < 1%)
     bool fuse_decode_ok(int T) const { return T == 1 && use_fuse2 && !sub_cb && !peer && !acfg.trunk_dp; }
-    void qlin_write(const QLin& w, bf16* x, int T, bool act, const float* wp, const float* rp, bf16* ybuf, const bf16* extra) {
+    void qlin_write(const QLin& w, bf16* x, int T, bool act, const float* wp, const float* rp, bf16* ybuf, const bf16* extra, bool x_prequant = false) {
         if (!pack.is_gguf && !w.bf && !w.is_qsub() && !w.is_iq() && fuse_decode_ok(T) && use_fused && ncx::gemv_fused_supported(w.K) && w.N == H) {
             ncx::WrArgs wr;
             wr.streams = d_streams; wr.wp = wp; wr.rp = rp; wr.extra = extra; wr.mf = MAX_FORGET;
             ncx::launch_gemv_q8f_write(w.q, w.sc, x, w.N, w.K, w.fwht, act, CLAMP, wr, st);
             return;
         }
-        if (act) qlin_act(w, x, T, ybuf); else qlin(w, x, T, ybuf);
+        if (act) qlin_act(w, x, T, ybuf); else qlin(w, x, T, ybuf, x_prequant);
         if (extra) nc_wide_write(d_streams, extra, ybuf, wp, rp, MAX_FORGET, T, H, R, st, pack.is_gguf);
         else nc_wide_write(d_streams, ybuf, nullptr, wp, rp, MAX_FORGET, T, H, R, st, pack.is_gguf);
+    }
+    // y[M,N] (float) = W relu2(x[M,K]): FP32 partial output for TP=2 column-sharded d_w2 / sh_w2
+    void qlin_act_f32(const QLin& w, bf16* x, int M, float* y) {
+        if (record_hist && M > 8) {
+#if !defined(STRATA_USE_HIP)
+            if (w.is_iq() && !w.bf) {
+                for (int r0 = 0; r0 < M; r0 += 16) {
+                    const int mm = std::min(16, M - r0);
+                    ncx::launch_gemv_iq_f32(w.code, w.raw, x + (size_t)r0 * w.K, mm, w.N, w.K, y + (size_t)r0 * w.N, st, true, CLAMP);
+                }
+                return;
+            }
+#endif
+            for (int r0 = 0; r0 < M; r0 += 8) {
+                const int mm = std::min(8, M - r0);
+                qlin_act_f32(w, x + (size_t)r0 * w.K, mm, y + (size_t)r0 * w.N);
+            }
+            return;
+        }
+        if (M <= 8) {
+            if (w.bf) {
+                nc_clamped_relu2_inplace(x, (int64_t)M * w.K, CLAMP, st);
+                bf16_linear(x, w.bf, y, M, w.N, w.K);
+                return;
+            }
+            if (w.is_iq()) {
+                ncx::launch_gemv_iq_f32(w.code, w.raw, x, M, w.N, w.K, y, st, true, CLAMP);
+                return;
+            }
+            if (w.is_qsub()) {
+                ncx::launch_gemv_qsub_f32(w.code, w.raw, w.hi, w.sd, w.su, x, M, w.N, w.K, w.fwht, y, st, true, CLAMP);
+                return;
+            }
+            if (ncx::gemv_dm_supported(w.K)) {
+                ncx::launch_gemv_dm_f32(w.q, w.sc, x, M, w.N, w.K, w.fwht, y, st, true, CLAMP);
+                return;
+            }
+            if (M == 1 && use_fused && ncx::gemv_fused_supported(w.K)) {
+                ncx::launch_gemv_q8f_f32(w.q, w.sc, x, w.N, w.K, w.fwht, y, st, true, CLAMP);
+                return;
+            }
+            ncx::launch_xprep_act(x, M, w.K, w.fwht, CLAMP, d_xh, st);
+            ncx::launch_gemv_q8_f32(w.q, w.sc, d_xh, M, w.N, w.K, y, st);
+            return;
+        }
+        nc_clamped_relu2_inplace(x, (int64_t)M * w.K, CLAMP, st);
+        qlin_f32(w, x, M, y);
     }
     // y[M,N] (float) = W x[M,K]
     void qlin_f32(const QLin& w, const bf16* x, int M, float* y) {
@@ -366,6 +413,10 @@
         static constexpr int PROXY_PROMPT = 384;
         static constexpr int PROXY_ROWS = PROXY_BASE + PROXY_CTX;  // 33280
         static constexpr int PROXY_TILES = PROXY_ROWS / 32;        // 1040
+        int proxy_ctx = 512;
+        int proxy_prompt = 384;
+        int proxy_rows = PROXY_BASE + 512;
+        int proxy_tiles = (PROXY_BASE + 512) / 32;
         int32_t* d_dvocab = nullptr;          // [PROXY_ROWS] global Tekken token IDs (-1 = masked)
         uint4* d_proxy_codes = nullptr;       // [PROXY_TILES * 48 * 32] packed 2-bit codes (12.375 MiB)
         __half2* d_proxy_scales = nullptr;    // [PROXY_TILES * 48 * 32] unshrunk FP16 scales (3.094 MiB)
@@ -768,3 +819,11 @@ bool Engine::load(const std::string& path, int ctx, int tmax) {
                     }
                 } else {
                     g.split_in = true;
+                    g.w_in_parts[0] = up_q_row_slice(p + "attention.wq.weight", DQ, H, (int64_t)tp_rank * dq_l, dq_l);
+                    g.w_in_parts[1] = up_q_row_slice(p + "attention.wk.weight", DK, H, (int64_t)tp_rank * dk_l, dk_l);
+                    g.w_in_parts[2] = up_q_row_slice(p + "attention.wv.weight", DV, H, (int64_t)tp_rank * dv_l, dv_l);
+                    g.w_in_parts[3] = up_q_row_slice(p + "attention.wgate.weight", DG, H, (int64_t)tp_rank * dg_l, dg_l);
+                    g.w_in_parts[4] = up_q_row_slice(p + "attention.wdecay.weight", DD, H, (int64_t)tp_rank * dd_l, dd_l);
+                    g.w_in_parts[5] = up_q_row_slice(p + "attention.wbeta.weight", DB, H, (int64_t)tp_rank * db_l, db_l);
+                }
+

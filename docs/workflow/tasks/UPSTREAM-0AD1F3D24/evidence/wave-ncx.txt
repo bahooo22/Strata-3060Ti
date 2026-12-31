@@ -1,0 +1,55 @@
+wave-ncx.txt - пост-мерж волна 0ad1f3d24 (v0.2.48), снята 2026-12-31
+candidate до волны: 20e4b83c81a30d3311f37940d0038d8c2b63f7a9
+
+A. Побайтовое равенство доносимых регионов апстримному монолиту
+   метод: git show 0ad1f3d24:.../ncx_main.cu -> выделение региона по скобкам,
+          strip пустых строк, сравнение списков строк
+   ncx_peer_engine.inc        bool Engine::setup_experts_tp2_fu  строк= 86 EQUAL
+   ncx_peer_engine.inc        void Engine::setup_experts_tp2_po  строк=  7 EQUAL
+   ncx_main_kv_pool.cuh       void Engine::clear_slot\(          строк= 17 EQUAL
+   ncx_main_kv_pool.cuh       void Engine::trim_slot\(           строк= 41 EQUAL
+   ncx_main_experts_setup.cuh     std::vector<char> own\(total_  строк= 16 EQUAL
+
+B. Объяснимость добавленных строк diff'а волны
+   метод: Counter(new)-Counter(old) по strip'нутым непустым строкам; строка объяснена,
+          если входит в апстримный ncx_main.cu или в HEAD-версии файлов волны
+   ncx_main_common.cuh              +   5 необъяснённых=0
+   ncx_main_experts_setup.cuh       +  17 необъяснённых=0
+   ncx_main_forward.cuh             +   4 необъяснённых=3
+      ? } else if (!(mqa_wr && kv_type == NcKvType::BF16 && T > 8 && ncx::launch_mqa_prefill_whole_row(d
+      ? if (!normed_ready) nc_wide_read_rmsnorm(d_streams, l.a_read, l.attn_norm, d_normed, T, H, R, EPS
+      ? if (!ffn_in_ready) nc_wide_read_rmsnorm(d_streams, l.f_read, l.ffn_norm, d_ffn_in, T, H, R, EPS,
+   ncx_main_kv_pool.cuh             +  58 необъяснённых=0
+   ncx_main_layers.cuh              +   1 необъяснённых=1
+      ? const auto dpos = [&](int t0) { return batch_decode ? row_pos[t0] : p0 + t0; };
+   ncx_main_load.cuh                +  61 необъяснённых=0
+   ncx_peer.cu                      +   1 необъяснённых=0
+   ncx_peer_engine.inc              +  94 необъяснённых=0
+   итого: +241 строк, необъяснённых 4
+
+C. Сборка затронутой цели ncx
+   команда: bash build_0ad1.sh ncx   (ninja -j 6, MSVC 14.51.36231 + CUDA 13.3.33, sm_86)
+   лог: E:/eXample/Documents/Source/Github/_work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24/logs/wave-build-ncx-5.log
+   финал: [31/31] Linking CXX executable nemochonk\ncx.exe / RC=0
+
+D. Прогон ncx_batch_test (463 строки) против merge-эталона
+   эталон (до волны): E:/eXample/Documents/Source/Github/_work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24/logs/gate-check-ncx.txt md5=23b8c50a75967ed439c0f35394b219fd
+   волна  (после волны): E:/eXample/Documents/Source/Github/_work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24/logs/wave-parity-ncx.txt md5=23b8c50a75967ed439c0f35394b219fd
+   cmp: IDENTICAL (463 строк)
+   оговорка: см. раздел F - цель не зависит от файлов волны, поэтому равенство ожидаемо;
+   он подтверждает лишь отсутствие побочных изменений в сборочном графе
+
+E. nc_unit_test.exe
+   строк 89 против 89; вердикт: ALL UNIT TESTS: PASS
+   сверка PASS/FAIL-строк после нормализации мс-таймингов: IDENTICAL (87 строк против 87)
+   расхождение сырых логов - только wall-clock [BENCH]/мс в строках PASS
+
+F. Зависимость целей от файлов волны (ninja, тот же build-граф F:/tmp/build-0ad1-1231)
+   команда: bash build_0ad1.sh nc_unit_test ncx_batch_test
+   вывод  : ninja: no work to do. - цели не перечитывались, т.е. ни один изменённый файл
+            волны не входит в их граф зависимостей; ncx_main_layers.cuh включается только
+            из ncx_main.cu (git grep), а он - в цели ncx
+   следствие: единственная затронутая цель - ncx.exe (пересобран, раздел C).
+   Принятый остаток: бит-в-бит паритет ответов ncx.exe 4096/32768 не снят - на стенде нет
+   ни GGUF, ни .strata pack (см. correctness.txt п.3); мерка волны - побайтовое равенство
+   доносимых регионов апстриму (A) + объяснимость diff (B) + сборка (C)
