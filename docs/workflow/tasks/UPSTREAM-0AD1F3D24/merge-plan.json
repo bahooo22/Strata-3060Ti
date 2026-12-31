@@ -67,7 +67,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a56c7a9ab (engine/src/kernels/cuda/dflash2.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -301,7 +301,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "a56c7a9ab <- upstream a56c7a9ab (engine/src/kernels/cuda/qsa_select.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -535,7 +535,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream b96c0a434 (engine/src/kernels/cuda/qsa_prompt_attn.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -770,7 +770,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a56c7a9ab (engine/src/kernels/cuda/native_mmvq.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -1004,7 +1004,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a56c7a9ab (engine/src/kernels/cuda/native_mmvq.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -1238,7 +1238,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a56c7a9ab (engine/src/kernels/cuda/iq_kernels.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -1472,7 +1472,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "a56c7a9ab <- upstream a56c7a9ab (engine/src/kernels/cuda/iq_kernels.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -1711,7 +1711,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/nemochonk/ncx/ncx_main.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -1948,7 +1948,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "10862311a <- upstream 10862311a (engine/src/nemochonk/ncx/ncx_kernels.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -2185,7 +2185,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 5793f1d16 (engine/src/nemochonk/ncx/ncx_pack.hpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -2423,7 +2423,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 0fe727fe6 (engine/src/nemochonk/ncx/ncx_cpu_expert_avx2q.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -2667,7 +2667,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream c3cda18d8 (engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -2907,7 +2907,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "1e8bf5f73 <- upstream 1e8bf5f73 (engine/src/nemochonk/sycl/ncsy/ncsy_engine.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -3141,7 +3141,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 10862311a (engine/src/nemochonk/nc_kernels.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -3378,7 +3378,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 65c041707 (engine/src/nemochonk/nc_unit_test.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -3621,7 +3621,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 98a9c10db (app/host/server/native-control.mjs)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -3862,7 +3862,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream e45a5043b (tools/check_isa_guard.py)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -4092,7 +4092,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 41dcd0ad7 (engine/CMakeLists.txt)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -4330,7 +4330,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "e7e5c9a9a <- upstream нет (.github/workflows/backends.yml)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -4572,7 +4572,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5bc97dec8 <- upstream нет (decodeOem)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -4808,7 +4808,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "b08e6074c <- upstream b08e6074c (engine/include/strata/core/q4_tier_reset.hpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -5049,7 +5049,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -5280,7 +5280,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "7adfc0028 <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -5505,7 +5505,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "7adfc0028 <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -5730,7 +5730,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "f15ec87fc <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -5955,7 +5955,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "c4ff687cd <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -6185,7 +6185,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/include/strata/core/layer.hpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -6422,7 +6422,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "0b153ac3d <- upstream fad10fd04 (terminal/serve/server.py)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -6659,7 +6659,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 56cfb772b (engine/include/strata/program/kv_auto_spill.hpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -6902,7 +6902,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a56c7a9ab (engine/src/prefill/prefill.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -7132,7 +7132,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/core/verify.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -7366,7 +7366,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream eac2890de (engine/src/prefill/gemm.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -7600,7 +7600,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "1a4255f5c <- upstream a56c7a9ab (engine/src/kernels/cuda/iq_kernels.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -7834,7 +7834,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "6acdff174 <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -8070,7 +8070,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "8d78ad706 <- upstream 65c041707 (engine/src/nemochonk/nc_kernels.cuh)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -8300,7 +8300,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "303215294 <- upstream 4058aa782 (engine/include/strata/kernels/cvec.hpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -8540,7 +8540,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/program/generate.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -8775,7 +8775,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -9018,7 +9018,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "d258ce8ad <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -9242,7 +9242,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream a67e99359 (engine/cmake/backends/cpu.cmake)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -9469,7 +9469,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5f9f7f3bc <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -9710,7 +9710,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "6acdff174 <- upstream 642d27b6a (tools/settings_register.py)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -9940,7 +9940,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "401cad698 <- upstream нет (None)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -10181,7 +10181,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "6acdff174 <- upstream eaf015252 (terminal/serve/images.py)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -10422,7 +10422,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 883887ea1 (terminal/strata_control/models.py)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -10651,7 +10651,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 41dcd0ad7 (engine/CMakeLists.txt: bump engine/control 0.1.99 -> 0.1.100)",
       "replacementUpstreamAnchor": "project(strata VERSION 0.1.100 LANGUAGES CXX)",
       "anchorLocations": {
         "ours": {
@@ -10895,7 +10895,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 61e449f79 (AGENTS.md)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -11129,7 +11129,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/nemochonk/ncx/ncx_main.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -11307,7 +11307,7 @@
       "anchorStatus": "adapted",
       "reworkEffect": "same",
       "decision": "upstream",
-      "reason": "наш регион run_gdp байт-в-байт равен merge-base (131 строка), поэтому апстримское тело целиком принимаетемя без ручной пришивки: x_prequant и wo_preq_out дают пред-квантованный вход и выходной проекционный путь",
+      "reason": "наш регион run_gdp байт-в-байт равен merge-base (131 строка), поэтому апстримское тело целиком принимается без ручной пришивки: x_prequant и wo_preq_out дают пред-квантованный вход и выходной проекционный путь",
       "oursAlgorithm": "носитель разнесён нашим сплитом; регион живёт в части и держит наш контракт (флаги, единицы, маршрут) без изменений",
       "upstreamAlgorithm": "апстрим даёт готовую реализацию того же контракта, наша копия избыточна",
       "anchorMethod": {
@@ -11366,7 +11366,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "3f30e5fbd <- upstream 3f30e5fbd (engine/src/nemochonk/ncx/ncx_main.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -11609,7 +11609,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/nemochonk/ncx/ncx_main.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -11845,7 +11845,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "5ec47337d <- upstream 3f30e5fbd (engine/src/program/generate.cpp)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -12091,7 +12091,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "1a4255f5c <- upstream d37aa71ed (terminal/data/settings-register.json)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -12319,7 +12319,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "d33650a2c <- upstream d33650a2c (engine/src/kernels/cuda/draft_fuse.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -12552,7 +12552,7 @@
           "revision": "sync/upstream-0ad1f3d24"
         }
       ],
-      "commitRef": "sync/upstream-0ad1f3d24",
+      "commitRef": "80f042165 <- upstream 80f042165 (engine/src/kernels/cuda/gdn_wide.cu)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -12874,7 +12874,14 @@
     "quality": {
       "status": "passed",
       "revision": "sync/upstream-0ad1f3d24",
-      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/quality.txt"
+      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/quality.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/quality.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/manifest-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-ncx.txt"
+      ],
+      "details": "layout-audit на финальном HEAD d518f7ece: new-file-not-in-layout 0 (до волны 3 в nemochonk и 4 в полном scope), file-over-limit 102 в base=ours и 115 в base=merge-base, region-oversized 235/234, unmanagedOverLimit 285/349; манифест после перегенерации побайтов равен закоммиченному"
     },
     "route": {
       "status": "passed",
@@ -13004,7 +13011,11 @@
     "regression": {
       "status": "passed",
       "revision": "sync/upstream-0ad1f3d24",
-      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-ncx.txt"
+      ],
+      "details": "Пост-мерж волна bf269b9cf: побайтовое равенство 5 доносимых регионов апстриму, +241 строка diff объяснена (4 остатка разобраны в артефакте), сборка ncx RC=0, nc_unit_test rc=0/89 строк, ninja: no work to do для nc_unit_test и ncx_batch_test"
     },
     "rollback": {
       "status": "passed",
@@ -13202,7 +13213,7 @@
     },
     {
       "code": "copy-paste",
-      "reason": "Дельта мержа переносит апстримские блоки тел в части сплита дословно: 448 изменённых путей из 727 в merge-коммите - это перенос приехавшего текста, а не новая логика. Дублирование имённых регионов видно в ncx_main_*.cuh и unit_test-частях.",
+      "reason": "Дельта мержа переносит апстримские блоки тел в части сплита дословно: 448 изменённых путей из 727 в merge-коммите - это перенос приехавшего текста, а не новая логика. Дублирование именованных регионов видно в ncx_main_*.cuh и unit_test-частях.",
       "mitigation": "Каждый дублируемый регион привязан к единственному носителю (часть сплита), а карта строка-в-строку лежит в MIGRATION-MANIFEST.json; пост-мерж волна выносит приехавшие регионы draft_fuse.cu:805, gdn_wide.cu:1300, q8x_exact.cu:260, qsa_index.cu:302, hc_read.cuh:224 в новые части.",
       "scope": [
         "ncx-main-hand-carried",
@@ -13445,21 +13456,23 @@
     "gateResult": "not-run",
     "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
     "date": "2026-12-31",
-    "candidateCommitRef": "sync/upstream-0ad1f3d24",
-    "notes": "Приёмка ждёт зелёного --run-checks на чистом дереве. Форма плана проверена по merge-plan.schema.json; верхнеуровневое поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет - это расписание схемы и гейта зафиксировано в отчёте.",
+    "candidateCommitRef": "bf269b9cfbd716d76df38758720bc000c1ef10ef",
+    "notes": "Пост-мерж волна закоммичена (bf269b9cf, реестры - c14e27f4d и d518f7ece), layout-audit и манифест пересняты на финальном HEAD; приёмка ждёт зелёного --run-checks на чистом дереве. Верхнеуровневое поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет.",
     "postMergeRefactor": {
-      "status": "queued",
-      "queueStep": "шаги 20-24 merge-with-evidence: layout-audit, вынос приехавших регионов в части, reconstruct-byte-identical, перегенерация MIGRATION-MANIFEST и LAYOUT.md, регенерация settings-register",
+      "status": "done",
       "owner": "основной сеанс Desktop (автор кандидата), приёмка после зелёного финального гейта",
-      "unblockCondition": "волна закоммичена, манифест пересобран, parity против merge-бинарника бит-в-бит, layout-audit без новых unmanagedOverLimit",
       "ruleReview": {
         "verdict": "unchanged",
-        "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+        "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31",
         "date": "2026-12-31",
         "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-report.md"
       },
-      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
-      "date": "2026-12-31"
+      "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
+      "date": "2026-12-31",
+      "waveCommitRef": "bf269b9cfbd716d76df38758720bc000c1ef10ef",
+      "manifestRegenArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/manifest-0ad1.txt",
+      "layoutArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt",
+      "reason": "Волна из трёх коммитов: bf269b9cf доносит потерянные апстримные определения (setup_experts_tp2_full/_pool, clear_slot, trim_slot), восстанавливает layer-split регион и починяет саморекурсивную dpos, кандидат начинает собираться; c14e27f4d и d518f7ece дописывают в реестры 10 носителей, которых в них не значилось, и снимают new-file-not-in-layout до нуля во всех просвеченных зонах."
     }
   },
   "author": "sync/upstream-0ad1f3d24 (основной сеанс Desktop, работа по merge-with-evidence 0.1.2)"

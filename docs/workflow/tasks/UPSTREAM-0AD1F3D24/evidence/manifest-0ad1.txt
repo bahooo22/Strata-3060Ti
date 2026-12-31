@@ -1,0 +1,27 @@
+# manifest-0ad1.txt - перегенерация MIGRATION-MANIFEST.json на candidate bf269b9cf (снято 2026-12-31)
+
+1) генератор
+   команда: python -X utf8 <storage>/scripts/build_split_manifest.py <worktree> E:/tmp/mf-0ad1.json \
+            engine/src/kernels/cuda/MIGRATION-MANIFEST.json
+   финал  : MANIFEST OK: 13 features, 19 monoliths, 247 parts, 154 reanchored
+   Валидация покрытия внутри генератора пройдена (падения <90% нет); строки KEEP-LOWCOVER -
+   части прежних волн с покрытием ниже порога, генератор оставляет их как есть.
+
+2) сверка с закоммиченным манифестом (нормализация: удалены generated_utc, head_commit, branch;
+   канонический JSON sort_keys=True)
+   repo ec14c15da862814da26d5a2022f269cd
+   new  ec14c15da862814da26d5a2022f269cd   -> EQUAL
+   Вывод: волна не изменила ни одного cuda-сплита, пересборка карты строк не требует правок в репозитории.
+
+3) drift-мера
+   команда: python -X utf8 <skill>/scripts/verify_drift.py <worktree> engine/src/kernels/cuda/MIGRATION-MANIFEST.json
+   вывод  : VERIFY DRIFT: 166 ok, 81 drift/missing, 247 parts total
+   Толкование: 81 часть правилась после раскола (апстримные ханки мержа ложились прямо в части) -
+   это ожидание, а не регресс; доверять спану такой части можно только после git log по файлу.
+
+4) nemochonk/ncx вне манифеста
+   Проверка: grep по содержимому манифеста - 0 упоминаний "nemochonk" и 0 "ncx_main"
+   (git ls-files | grep -i MIGRATION-MANIFEST даёт единственный путь engine/src/kernels/cuda).
+   Карта строк ncx не ведётся: split-layout nemochonk описан только в
+   engine/src/nemochonk/LAYOUT.md, а побайтовая сверка доносимых регионов волны снята
+   отдельной меркой в evidence/wave-ncx.txt (раздел A).

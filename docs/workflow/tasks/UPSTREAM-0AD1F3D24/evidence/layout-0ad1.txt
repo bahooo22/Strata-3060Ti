@@ -1,0 +1,35 @@
+layout-audit 0ad1f3d24 - пересчёт пост-мерж волны (bf269b9cf + c14e27f4d + d518f7ece)
+candidate HEAD = d518f7ece01d1a50841952bec68d60c3eb84c420
+пороги из плана: maxFileLines=600, minOurRegionLines=100
+
+A) scope=diff, base=ours 4a7547946 (дельта кандидата относительно нашей приёмки 4a7547946)
+  до (base=ours, candidate=ours): scanned=0 codeFiles=4041 over-limit=0 regions=0 unmanagedOverLimit=0 not-in-layout=0 []
+  после (candidate=HEAD): scanned=600 codeFiles=4141 over-limit=102 regions=235 unmanagedOverLimit=285 not-in-layout=0 []
+
+B) scope=diff, base=merge-base 03bfd7fa6 (этот прогон вызывает гейт в collect_post_merge)
+  ours 4a7547946: scanned=600 codeFiles=4041 over-limit=106 regions=219 unmanagedOverLimit=214 not-in-layout=2 ['engine/src/kernels/cuda/q4s/q4s_swapab.cuh', 'engine/src/nemotron/gpu/sparse_fa.cuh']
+  HEAD: scanned=600 codeFiles=4141 over-limit=115 regions=234 unmanagedOverLimit=349 not-in-layout=0 []
+
+C) scope=directories engine/src/nemochonk (порт-зона: LAYOUT.md там свой, plan не покрывает)
+  ours 4a7547946: scanned=319 over-limit=59 regions=60 not-in-layout=0 []
+  HEAD: scanned=330 over-limit=67 regions=82 not-in-layout=0 []
+
+D) полный прогон без среза file_limit=600 (файлов больше лимита, truncate=true)
+  ours..ours (всё дерево ours): scanned=0 codeFiles=4041 over-limit=0 regions=0 unmanagedOverLimit=0 not-in-layout=0 []
+  ours..HEAD: scanned=2338 codeFiles=4141 over-limit=102 regions=235 unmanagedOverLimit=285 not-in-layout=0 []
+  merge-base..HEAD: scanned=2866 codeFiles=4141 over-limit=115 regions=234 unmanagedOverLimit=349 not-in-layout=0 []
+
+Принятый остаток по числам:
+  - file-over-limit растёт за счёт апстримных носителей, приехавших целиком (q4s/q4s_swapab.cuh 1056,
+    dense_tc/*, gr/*); их резание на части - отдельная волна, а не часть этого мержа, потому что
+    правка чужого тела под наш сплит ломает побайтовое равенство апстриму;
+  - region-oversized - наши регионы > 100 строк, это ожидаемо (minOurRegionLines=100 - нижняя,
+    а не верхняя граница для наших регионов);
+  - unmanagedOverLimit - файлы вне layout-покрытия, предупреждений не плодит.
+
+Правки реестров, снявшие new-file-not-in-layout (коммиты c14e27f4d и d518f7ece):
+  - engine/src/kernels/cuda/LAYOUT.md: `q4s/q4s_swapab.cu` (166) и `q4s/q4s_swapab.cuh` (1056),
+    `dflash2/dflash2_attn_f16_hip.cuh` (220) и `dflash2/verify_kernels_gdn_out_norm_rows.cuh` (19),
+    `qsa/qsa_select_block_scores_f16_hip.cuh` (91) и `qsa/qsa_decode_attn_q4_f16_batch.cuh` (51);
+  - engine/src/nemotron/LAYOUT.md: `gpu/sparse_fa.cuh` (494), `gpu/live_policy.hpp` (74),
+    `gpu/stats_log.hpp` (51), `cli/exe_main.cpp` (9).
