@@ -1,0 +1,87 @@
+layout-ack-classes.txt - классы layout-нарушений гейта UPSTREAM-03BFD7FA6
+Дата: 2026-12-31
+
+Мера (все вызовы read-only, в C:/Projects/Strata-3060Ti/tmp/wt-merge-03bfd):
+- коды предупреждений: 40 layout-строк из отчёта прогона
+  python -X utf8 gate_env_03bfd.py --run-checks --format json  (HEAD=88d10d635, E:/tmp/gate-run-checks2.log:
+  result=review, exitCode=3, blockers=[], notRun=[], dirtyTree=False, четыре checks ok);
+- длины файлов: git cat-file -e и git show <ref>:<path> | len(splitlines) для de6e712b9, 03bfd7fa6, 88d10d635;
+- границы регионов: merge-gate.py layout-audit --candidate 88d10d635 --plan <план, oursRef=233fe3b3d>
+  --format json, то же основание, что считает гейт (base=mergeBase, пороги плана 600/100, scanned=600 из 4039,
+  truncated=true, files=99, warnings=324: 99 file-over-limit + 219 region-oversized + 6 new-file-not-in-layout).
+
+Почему эти 40 нельзя закрыть warningAcknowledgments:
+- гейт матчит код предупреждения буквально (gate.py:232 acknowledgments.get(code)), layout-коды несут путь
+  и номер строки региона: file-over-limit:<путь>, region-oversized:<путь>:<старт>;
+- $defs.warningAcknowledgment.code в схеме 0.1.2 ограничен паттерном ^[a-z0-9]+(?:-[a-z0-9]+)*(?::[a-z0-9-]+)?$
+  слеши и точки в путь не проходят - проверка валидатором на сгенерированном плане: 40 ошибок SCHEMA;
+- вывод: нарушения снимает только пост-мерж волна (шаги очереди), а не acknowledgment. Поэтому acceptance остаётся
+  status=pending при gateResult=pass на measure 1589bb2a2: перевод в accepted включает layout-блок гейта
+  (gate.py:60-62) и превращает pass в review.
+
+Классы:
+- inherited-untouched: наш файл, мерж не добавил ни строки (дельта 0) - превышение унаследовано от принятого раскола
+- inherited-extended: наш файл уже был >600 в ours, мерж добавил апстримные строки внутрь существующего региона
+- upstream-byte-identical: файл в кандидате побитов равен апстриму (upstream == HEAD) - размер задаёт апстрим
+- upstream-carried: файл приехал апстримом и отличается от него одной нашей строкой - размер задаёт апстрим
+
+файлы file-over-limit (22):
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: ours=1388 upstream=None HEAD=1397 дельта_мержа=+9 [inherited-extended]
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh: ours=1372 upstream=None HEAD=1372 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: ours=1465 upstream=None HEAD=1465 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/gr/fused_gr.cu: ours=4867 upstream=None HEAD=4867 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/gr/gr_r97_wmma.cuh: ours=1585 upstream=None HEAD=1585 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/gr/gr_wide.cuh: ours=1912 upstream=None HEAD=1912 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/iq/iq_amd.cuh: ours=3242 upstream=None HEAD=3242 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/iq/iq_kernels.cu: ours=1354 upstream=None HEAD=1413 дельта_мержа=+59 [inherited-extended]
+  engine/src/kernels/cuda/iq/iq_mmvq.cuh: ours=1489 upstream=None HEAD=1489 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: ours=2899 upstream=None HEAD=2899 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/mmvq/native_mmvq.cu: ours=2341 upstream=None HEAD=2438 дельта_мержа=+97 [inherited-extended]
+  engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: ours=3222 upstream=None HEAD=3222 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: ours=1711 upstream=None HEAD=1711 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: ours=1130 upstream=None HEAD=1468 дельта_мержа=+338 [inherited-extended]
+  engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: ours=3806 upstream=None HEAD=4343 дельта_мержа=+537 [inherited-extended]
+  engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: ours=2192 upstream=None HEAD=2192 дельта_мержа=+0 [inherited-untouched]
+  engine/src/kernels/cuda/qsa/qsa_select_ward.cuh: ours=1357 upstream=None HEAD=1357 дельта_мержа=+0 [inherited-untouched]
+  engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: ours=1626 upstream=2173 HEAD=2173 дельта_мержа=+547 [upstream-byte-identical]
+  engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: ours=1433 upstream=1783 HEAD=1783 дельта_мержа=+350 [upstream-byte-identical]
+  engine/src/nemochonk/ncx/ncx_hip_iq.cuh: ours=2218 upstream=2414 HEAD=2414 дельта_мержа=+196 [upstream-byte-identical]
+  engine/src/nemochonk/ncx/ncx_serve.inc: ours=1369 upstream=1439 HEAD=1440 дельта_мержа=+71 [upstream-carried]
+  engine/src/nemochonk/sycl/ncsy/ncsy_iq_esimd.cpp: ours=1888 upstream=1930 HEAD=1930 дельта_мержа=+42 [upstream-byte-identical]
+
+регионы region-oversized (18):
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1..203 include-gap = 203 строк; файл ours=1388 HEAD=1397 (+9) [inherited-extended]
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh:1..987 include-gap = 987 строк; файл ours=1372 HEAD=1372 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh:1..1461 include-gap = 1461 строк; файл ours=1465 HEAD=1465 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/gr/fused_gr.cu:89..3377 include-gap = 3289 строк; файл ours=4867 HEAD=4867 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/gr/gr_r97_wmma.cuh:6..1585 guard = 1580 строк; файл ours=1585 HEAD=1585 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/gr/gr_wide.cuh:64..205 guard = 142 строк; файл ours=1912 HEAD=1912 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/iq/iq_amd.cuh:5..1601 guard = 1597 строк; файл ours=3242 HEAD=3242 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/iq/iq_kernels.cu:148..550 include-gap = 403 строк; файл ours=1354 HEAD=1413 (+59) [inherited-extended]
+  engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh:20..2899 guard = 2880 строк; файл ours=2899 HEAD=2899 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/mmvq/native_mmvq.cu:106..966 include-gap = 861 строк; файл ours=2341 HEAD=2438 (+97) [inherited-extended]
+  engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh:1..2060 include-gap = 2060 строк; файл ours=3222 HEAD=3222 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448..680 guard = 233 строк; файл ours=1711 HEAD=1711 (+0) [inherited-untouched]
+  engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5..350 guard = 346 строк; файл ours=1130 HEAD=1468 (+338) [inherited-extended]
+  engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:5..2110 guard = 2106 строк; файл ours=3806 HEAD=4343 (+537) [inherited-extended]
+  engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh:12..2192 guard = 2181 строк; файл ours=2192 HEAD=2192 (+0) [inherited-untouched]
+  engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh:1..2033 include-gap = 2033 строк; файл ours=1626 HEAD=2173 (+547) [upstream-byte-identical]
+  engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh:1..1359 include-gap = 1359 строк; файл ours=1433 HEAD=1783 (+350) [upstream-byte-identical]
+  engine/src/nemochonk/ncx/ncx_hip_iq.cuh:1..2049 include-gap = 2049 строк; файл ours=2218 HEAD=2414 (+196) [upstream-byte-identical]
+
+Сводка мер:
+- всего предупреждений в списке: 40 (22 файла + 18 регионов); классы: inherited-untouched=22, inherited-extended=10, upstream-byte-identical=7, upstream-carried=1
+- из 22 файлов дельта мержа равна нулю у 12;
+- из пяти nemochonk-файлов четыре побитов совпадают с 03bfd7fa6 (ncx_dsa_prefill 2173, ncx_gdp_prefill 1783,
+  ncx_hip_iq 2414, ncsy_iq_esimd 1930), у ncx_serve.inc апстрим=1439 против HEAD=1440 - одна наша строка сверху;
+- ни один из 22 файлов не появился этим мержем: 17 существовали в ours,
+  5 приехали апстримом.
+
+КАК ЭТО ЧИТАТЬ
+Превышение 600 строк в нашей зоне - долг раскола, а не регрессия мержа: файл либо не менялся вовсе, либо
+получил апстримные строки внутрь уже принятого региона. Волна (шаги 1-6 очереди) выносит регионы в части
+и добавляет nemochonk в LAYOUT.md; после неё layout-audit переснимается той же мерой, и только тогда
+acceptance переходит в accepted с gateResult=pass на коммите волны. Отдельно учти эффект усечения:
+файловый срез аудита - топ-600 по длине, поэтому починка 22 файлов откроет в следующем прогоне другие
+файлы >600 из форка (99 в merge-base-скоупе); это аргумент перенести порог в LAYOUT-политику на зону
+изменения мержа, а не на всё дерево, - правка MERGE_RULE.md требует ruleReview verdict=changed.

@@ -4340,6 +4340,21 @@
       ],
       "date": "2026-12-31",
       "outcome": "accepted"
+    },
+    {
+      "code": "post-merge-wave-queued",
+      "reason": "Пост-мерж волна осознанно стоит в очереди (acceptance.postMergeRefactor.status=queued): merge-коммит 5ec47337d и три сервисных коммита уже в ветке, а вынос регионов, LAYOUT.md для nemochonk, regen MIGRATION-MANIFEST.json и GPU parity 4096/32768 требуют полной сборки и замера на стенде, что невозможно в одном ходе с приёмкой.",
+      "reviewer": "self (owner-approved 2026-12-31: роли A+H+N в этом сеансе по разрешению владельца, внешний N-сеанс не задействован; мера машинная - merge-gate и layout-audit)",
+      "scope": [
+        "global"
+      ],
+      "mitigation": "Очередь зафиксирована в плане: queueStep с шагами 1-6, owner, unblockCondition (гейт --run-checks с blockers=[] и снятый layout-audit - выполнено, evidence/gate-run-checks.txt и evidence/layout-audit.txt); каждый шаг коммитится ритуалом, ruleReview переснимается после волны.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/gate-run-checks.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-audit.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "deferred"
     }
   ],
   "evidence": {
@@ -4554,7 +4569,8 @@
       "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt",
       "artifacts": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-audit.txt"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-audit.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/layout-ack-classes.txt"
       ],
       "targets": {
         "models": [
@@ -4789,12 +4805,12 @@
     "signature": "merge-report://UPSTREAM-03BFD7FA6/architecture-review#2026-12-31 - separate dialogue 9ba7a8a6-9973-4bce-8a66-93acde030932 (read-only method), verdict APPROVED_WITH_CONDITIONS; условия 1-2 (правка матрицы по находкам A-N-1/A-N-2) закрыты до merge-коммита, условия 3-4 (пост-мерж волна и merge-gate --run-checks с GPU parity) - в acceptance.postMergeRefactor. Дополнение того же ревьюера (evidence/architectureReview-addendum.txt): вердикт APPROVED по теме host-ps-encoding-oem, блоку checks и переснятым числам; найдено и закрыто расхождение строки якоря decodeOem (73 -> 82)."
   },
   "acceptance": {
-    "status": "accepted",
+    "status": "pending",
     "gateResult": "pass",
     "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
     "date": "2026-12-31",
     "candidateCommitRef": "1589bb2a2",
-    "notes": "Гейт зелёный на HEAD=1589bb2a2: merge-gate check --run-checks даёт result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False; четыре checks исполнены (cuda-compile rc=0, nc_unit_test ALL UNIT TESTS: PASS, host-tests 170/167/0/3 за 44.6 s, isa-guard Ran 14 tests / OK) - протокол в evidence/gate-run-checks.txt. Пост-мерж аудит layout снят обоими scope'ами - evidence/layout-audit.txt (diff: 85 over-limit, 5 вне LAYOUT, 184 oversized региона при scanned=600 из 4039; nemochonk: 59/26/60 при scanned=317 без усечения). Не закрыто и остаётся условием: GPU parity 4096/32768 бит-в-бит и smoke ответов (на стенде нет весов), компиляция SYCL/ncsy, HIP/RDNA и Metal (oneAPI отсутствует), regen MIGRATION-MANIFEST.json, verify_drift.py и LAYOUT.md, перевод main через --ff-only. Combo-прогоны ncx сняты на чистых git-archive-деревьях; ours-only выявил предсуществующий дефект нашей тестовой цели (unit_test_split_serve.cuh:758), который кандидат устраняет. candidateCommitRef - коммит, на котором исполнены четыре checks; следующий коммит кандидата добавляет только протоколы приёмки (gate-run-checks.txt, layout-audit.txt) и этот блок, не трогая код.",
+    "notes": "Гейт зелёный на HEAD=1589bb2a2: merge-gate check --run-checks даёт result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False; четыре checks исполнены (cuda-compile rc=0, nc_unit_test ALL UNIT TESTS: PASS, host-tests 170/167/0/3 за 44.6 s, isa-guard Ran 14 tests / OK) - протокол в evidence/gate-run-checks.txt. Пост-мерж аудит layout снят обоими scope'ами - evidence/layout-audit.txt (diff: 85 over-limit, 5 вне LAYOUT, 184 oversized региона при scanned=600 из 4039; nemochonk: 59/26/60 при scanned=317 без усечения). Почему status=pending, а не accepted: контрольный прогон --run-checks на HEAD=88d10d635 (тот же код, acceptance уже accepted) дал result=review при blockers=[] и всех четырёх ok checks - переход в accepted включает в гейте layout-нарушения дельты (gate.py:62), а их 40: 22 file-over-limit и 18 region-oversized. Признать их acknowledgment'ом схема 0.1.2 не может: pattern $defs.warningAcknowledgment.code запрещает путь в коде (проверено валидатором - 40 ошибок SCHEMA), а гейт матчит код буквально. Значит gateResult=pass держится на measure при pending (прогон 1589bb2a2), а accepted ставится только после пост-мерж волны, снимающей превышения. Классы нарушений и меры - evidence/layout-ack-classes.txt; из 22 файлов 17 существовали в ours уже выше 600 строк (у 12 из них дельта мержа равна нулю), 5 приехали апстримом (у четырёх HEAD побитов равен 03bfd7fa6). Не закрыто и остаётся условием: GPU parity 4096/32768 бит-в-бит и smoke ответов (на стенде нет весов), компиляция SYCL/ncsy, HIP/RDNA и Metal (oneAPI отсутствует), regen MIGRATION-MANIFEST.json, verify_drift.py и LAYOUT.md, перевод main через --ff-only. Combo-прогоны ncx сняты на чистых git-archive-деревьях; ours-only выявил предсуществующий дефект нашей тестовой цели (unit_test_split_serve.cuh:758), который кандидат устраняет. candidateCommitRef - коммит, на котором исполнены четыре checks; следующий коммит кандидата добавляет только протоколы приёмки (gate-run-checks.txt, layout-audit.txt) и этот блок, не трогая код.",
     "postMergeRefactor": {
       "status": "queued",
       "queueStep": "1) regenerate MIGRATION-MANIFEST.json (EXTRA_PARTS для ncsy_serve_dual/_multi, tests/unit_test_mqa_tc, ncx-частей); 2) verify_drift.py; 3) вынести оставшиеся разрывы функций в тестах (core->kquant, mqa_prefix->sampling); 4) обновить LAYOUT.md, включая устаревший список sycl/ncsy; 5) сборка + GPU parity 4096/32768 + smoke; 6) main через --ff-only.",
