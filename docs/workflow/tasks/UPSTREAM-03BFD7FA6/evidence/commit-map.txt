@@ -1,0 +1,52 @@
+commitRef для matrix[] плана UPSTREAM-03BFD7FA6 (снято 2026-12-31)
+носитель = 5ec47337d (merge-коммит sync/upstream-03bfd7fa6); источник = тематический коммит той стороны, чей код взят
+база 233fe3b3d / ours de6e712b9 / upstream 03bfd7fa6
+меры: `git show --numstat --diff-merges=first-parent 5ec47337d -- <якорь>` для дельты носителя;
+`git log --no-merges -1 --format=%h [-S<якорь>] 233fe3b3d..03bfd7fa6 -- <путь>` для источника;
+для пяти тем источник уточнён вручную (log по пути даёт последний по времени коммит, а не тот,
+что принёс регион): cuda-qsa-k8v4-attn, cuda-mmvq-il75-tables, cuda-mmvq-il75-env,
+cuda-iq-null-expert-guard, backends-workflow-reject.
+Отступление от шага 12: 27 конфликтов разрешены одним merge-коммитом, отдельных коммитов
+«сняли/взяли/адаптировали» по теме нет - поэтому commitRef несёт носителя merge и источник;
+раздел темы в MERGE-COMPARE.md остаётся текстовым описанием того же стыка.
+
+cuda-dflash2-tree16-calibrated   upstream 5ec47337d <- upstream b2f155e9c (delta none: регион уже равен)
+                                 delta: none (merge не трогал якорь)
+cuda-qsa-select-lsa              upstream 5ec47337d <- upstream 3a0641e4f (+537/-0 qsa_select_lsa.cuh)
+                                 delta: qsa_select_lsa.cuh +537/-0
+cuda-qsa-k8v4-attn               upstream 5ec47337d <- upstream 43a8c2095 (+338/-0 qsa_prompt_attn_v3_k8v4.cuh)
+                                 delta: qsa_prompt_attn_v3_k8v4.cuh +338/-0
+cuda-mmvq-il75-tables            upstream 5ec47337d <- upstream 0f4d27fd2 (delta none: таблицы уже в части)
+                                 delta: none (merge не трогал якорь)
+cuda-mmvq-il75-env               upstream 5ec47337d <- upstream 0f4d27fd2 (delta none; инвариант il-pf-lazy-static)
+                                 delta: none (merge не трогал якорь)
+cuda-iq-null-expert-guard        ours     5ec47337d kept ours 5f9f7f3bc (у апстрима counterpart отсутствует)
+                                 delta: none (merge не трогал якорь)
+cuda-iq-hits-take-mapped         upstream 5ec47337d <- upstream 3c6f02830 (delta none)
+                                 delta: none (merge не трогал якорь)
+ncx-main-run-dsa                 hybrid   5ec47337d = upstream 4e7a133a1 + ours 30c92a453 (гибрид; sm86-no-cpasync-host)
+                                 delta: none (merge не трогал якорь)
+ncx-kernels-m16-kv-hot           upstream 5ec47337d <- upstream e8c6d7dcd (+60/-2 ncx_kernels.cu)
+                                 delta: ncx_kernels.cu +60/-2
+ncx-pack-gguf-parts              upstream 5ec47337d <- upstream ea83a03d6 (delta none)
+                                 delta: none (merge не трогал якорь)
+ncx-avx2q-rows-split             upstream 5ec47337d <- upstream 0fe727fe6 (+38/-110 ncx_cpu_expert_avx2q.cpp)
+                                 delta: ncx_cpu_expert_avx2q.cpp +38/-110
+ncsy-serve-dual-multi            upstream 5ec47337d <- upstream 59142cc9f (+247/-13 ncsy_serve.cpp)
+                                 delta: ncsy_serve.cpp +247/-13
+ncsy-engine-multislot-heat       upstream 5ec47337d <- upstream 6c8bef56e (+119/-0 ncsy_engine.cpp)
+                                 delta: ncsy_engine.cpp +119/-0
+nc-kernels-fmaf-determinism      upstream 5ec47337d <- upstream 45ea81fe1 (+6/-6 kernels_gdp_conv.cuh)
+                                 delta: kernels_gdp_conv.cuh +6/-6
+unit-test-kv-ssd                 hybrid   5ec47337d = upstream e8c6d7dcd + ours 30c92a453 (+2/-92 unit_test_split_serve.cuh)
+                                 delta: unit_test_split_serve.cuh +2/-92
+native-control-kv-policy         hybrid   5ec47337d <- upstream d0bee5f55 (+120/-13 native-control.mjs)
+                                 delta: native-control.mjs +120/-13
+check-isa-guard-sk-tier          hybrid   5ec47337d <- upstream e45a5043b (+36/-9 check_isa_guard.py)
+                                 delta: check_isa_guard.py +36/-9
+cmake-nemochonk-build-layer      ours     5ec47337d kept ours e3ecf5e02 over upstream 98199f731 (+1/-1; +26/-2 CMakeLists)
+                                 delta: CMakeLists.txt +1/-1; CMakeLists.txt +26/-2
+backends-workflow-reject         ours     5ec47337d kept ours dde1e40f6 over upstream 8251b4bfa (файл удалён в форке)
+                                 delta: none (merge не трогал якорь)
+host-ps-encoding-oem             upstream 5ec47337d <- upstream 5bc97dec8 (+8/-8 custom-command-run.mjs)
+                                 delta: custom-command-run.mjs +8/-8; custom-command-run.mjs +8/-8
