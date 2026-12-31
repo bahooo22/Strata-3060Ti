@@ -1,0 +1,13 @@
+ours (main)                            = 4a7547946e48868ca89815e7bed743cc1dc82d99
+upstream (v0.2.48)                     = 0ad1f3d24c201765f14a0946cff9b4547b2c0daf
+merge-base                             = 03bfd7fa6b43cb5cde8f060b01ffb526eda0d7b3
+candidate HEAD (merge in progress)     = 4a7547946e48868ca89815e7bed743cc1dc82d99
+MERGE_HEAD                             = 0ad1f3d24c201765f14a0946cff9b4547b2c0daf
+our commits since merge-base      = 1121
+upstream commits since merge-base = 277
+rev-list left-right ours...upstream = 11	277
+upstream delta 03bfd7fa6..0ad1f3d24: 732 files changed, 123731 insertions(+), 9338 deletions(-)
+our delta 03bfd7fa6..4a7547946: 2877 files changed, 2597966 insertions(+), 201749 deletions(-)
+upstream files = 732, our files = 2877, both sides = 90
+
+cmd: git -C C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24 rev-parse/merge-base/rev-list/diff as listed above (taken 2026-12-31)

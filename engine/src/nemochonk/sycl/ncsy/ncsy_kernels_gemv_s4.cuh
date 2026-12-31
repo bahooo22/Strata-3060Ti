@@ -288,6 +288,46 @@ inline void gemv(sycl::queue& q, int code, const uint8_t* W, int N, int K, const
 //   tile: weights of one expert matrix, rows [row0, row0+nrows) of the expert-sorted activation buffer X[., K]
 //   Y row = ymap ? ymap[row] : row ; Y[(row)*N + n] = W[n] . X[row]
 // ---------------------------------------------------------------------------------------------
+// Private device tags. Neither value is a wire format.
+constexpr int C_E8P4 = 32, C_S3K4 = 33;
+// Native routed projections are [4096,768] and [768,4096]. In the
+// BMG working copy of E8P and S3K, one group holds the same 256 K
+// positions for four consecutive output channels. Keep the low words,
+// optional S3K high words, FP16 multipliers and byte scales in separate
+// planes. This is a permutation of the original 70 or 102 bytes/block.
+struct ExpertRows4 {
+    static constexpr int blocks = 768 * 4096 / 256;
+    static constexpr int groups = blocks / 4;
+    static constexpr int lo_bytes = 64 * blocks;
+    static int multipliers(int code) { return (code == C_S3K ? 96 : 64) * blocks; }
+    static int group(int n, int K, int i) { return (n / 4) * (K / 256) + i; }
+    static int word(int g, int l, int r) { return (g * 16 + l) * 4 + r; }
+    static int scale(int g, int s, int r) { return (g * 4 + s) * 4 + r; }
+
+    static void pack(const uint8_t* src, uint8_t* dst, int K, int code, int g, int l) {
+        const bool s3 = code == C_S3K;
+        const int step = K / 256;
+        const int first = (g / step) * 4 * step + g % step;
+        uint8_t* mult = dst + multipliers(code);
+#pragma unroll
+        for (int r = 0; r < 4; ++r) {
+            const uint8_t* p = src + (first + r * step) * (s3 ? 102 : 70);
+            const int idx = word(g, l, r);
+            const auto* pair = reinterpret_cast<const uint16_t*>(p + 6 + 4 * l);
+            reinterpret_cast<uint32_t*>(dst)[idx] = uint32_t(pair[0]) | (uint32_t(pair[1]) << 16);
+            if (s3) reinterpret_cast<uint16_t*>(dst + lo_bytes)[idx] = reinterpret_cast<const uint16_t*>(p + 70)[l];
+            if (!l) reinterpret_cast<uint16_t*>(mult)[g * 4 + r] = *reinterpret_cast<const uint16_t*>(p);
+            if (l < 4) mult[2 * blocks + scale(g, l, r)] = p[2 + l];
+        }
+    }
+
+    static float factor(const uint8_t* W, int code, int g, int s, int r) {
+        const auto* mult = W + multipliers(code);
+        return rd_half(mult + (4 * g + r) * 2) * div255(mult[2 * blocks + scale(g, s, r)]);
+    }
+};
+
+
 struct Tile {
     const uint8_t* W;
     int32_t code;
@@ -298,7 +338,31 @@ struct Tile {
 
 template <int CODE, int MB>
 inline void tile_body(const uint8_t* W, int N, int K, int n, const float* const* xp, float* acc, int l, const uint8_t* e8p) {
-    if constexpr (CODE >= 2 && CODE <= 8) {
+    if constexpr (CODE == C_E8P4 || CODE == C_S3K4) {
+        constexpr int base = CODE == C_E8P4 ? C_E8P : C_S3K;
+        const int r = n & 3;
+        for (int i = 0; i < K / 256; ++i) {
+            const int g = ExpertRows4::group(n, K, i);
+#pragma unroll
+            for (int j = 0; j < 16; ++j) {
+                const int index = ExpertRows4::word(g, j, r);
+                const uint32_t lo = reinterpret_cast<const uint32_t*>(W)[index];
+                const float scale = ExpertRows4::factor(W, base, g, j / 4, r);
+                float weight;
+                if constexpr (CODE == C_E8P4) {
+                    const uint32_t enc = lo >> ((l >> 3) * 16);
+                    const float mag = e8p[8 * (enc & 255) + (l & 7)];
+                    weight = ((enc >> (8 + (l & 7))) & 1 ? -mag : mag) * scale;
+                } else {
+                    const uint32_t hi = reinterpret_cast<const uint16_t*>(W + ExpertRows4::lo_bytes)[index];
+                    const uint32_t v = ((lo >> (2 * l)) & 3u) | (((hi >> l) & 1u) << 2);
+                    weight = (static_cast<float>(v) - 3.5f) * scale;
+                }
+#pragma unroll
+                for (int m = 0; m < MB; ++m) acc[m] += weight * xp[m][i * 256 + 16 * j + l];
+            }
+        }
+    } else if constexpr (CODE >= 2 && CODE <= 8) {
         constexpr int BS = (CODE == 2) ? 70 : (CODE == 3) ? 102 : (CODE == 4) ? 134 : (CODE == 5) ? 166 : (CODE == 6) ? 198 : (CODE == 7) ? 70 : 262;
         const int nsb = K >> 8;
         const uint8_t* rp = W + static_cast<size_t>(n) * nsb * BS;
@@ -352,10 +416,12 @@ inline void gemm_grouped(sycl::queue& q, const Tile* tiles, int ntiles, int N, i
                 switch (tl.code) {
                     case C_S2K: tile_body<C_S2K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_S3K: tile_body<C_S3K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
+                    case C_S3K4: tile_body<C_S3K4, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_S4K: tile_body<C_S4K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_S5K: tile_body<C_S5K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_S6K: tile_body<C_S6K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_E8P: tile_body<C_E8P, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
+                    case C_E8P4: tile_body<C_E8P4, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     case C_S8K: tile_body<C_S8K, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                     default: tile_body<C_MXFP4, 4>(tl.W, N, K, n, xp, acc, l, e8p); break;
                 }

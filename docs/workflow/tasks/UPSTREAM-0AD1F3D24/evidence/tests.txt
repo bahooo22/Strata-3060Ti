@@ -1,0 +1,45 @@
+# tests.txt - тест-поверхность кандидата (argv и exit code на каждую цель)
+tests.txt - тест-поверхность кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31, 1x RTX 3060 Ti, sm_86, CUDA 13.3.33, сборка F:/tmp/build-0ad1-1231 rc=0)
+
+$ nemochonk/nc_unit_test.exe   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ kv_fp8_test.exe   rc=0   lines=1
+    kv_fp8_test: PASS (worst relative error 0.05882)
+
+$ ncx_batch_test.exe   rc=0   lines=463
+    PP 1 1 0.00 1000000000.00
+    T 51
+    DONE 1 1 0.00 0.00 continue 0 0 0 1 2
+    BADM 1 1 turn=0
+    ERR context_memory
+    BT 1 52
+
+$ ncx_cpu_grouping_test.exe   rc=0   lines=12
+    W2 codec job 0: 0/768 mismatches
+    W2 codec job 1: 0/768 mismatches
+    W2 rotation job 0: 0/768 mismatches
+    W2 rotation job 1: 0/768 mismatches
+    W2 pointer job 0: 0/768 mismatches
+    W2 pointer job 1: 0/768 mismatches
+
+$ ncx_ram_policy_test.exe   rc=0   lines=17
+    PASS: 64 GB Windows CUDA keeps full 28 GiB sliced cap
+    PASS: WDDM stop error recognizes OOM (2), ALREADY_MAPPED (208), AlreadyRegistered (712)
+    PASS: cudaSuccess is not a WDDM stop error
+    PASS: Linux auto pinned keeps avail - keep
+    PASS: Linux auto pageable keeps avail - pg_keep
+    ncx_ram_policy_test: PASS (0 failures)
+
+$ side_hold_cap_test.exe   rc=0   lines=1
+    side_hold_cap_test: 9 passed, 0 failed
+
+$ warmup_thread_test.exe   rc=77   lines=1
+    warmup_thread_test: the child run is POSIX-only here; skipped
+
+

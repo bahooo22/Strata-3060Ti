@@ -1,0 +1,5 @@
+# rollback.txt - откат кандидата sync/upstream-0ad1f3d24
+
+один revert merge-коммита: git revert -m 1 <sha> (parent 1 = 4a7547946); либо git reset --hard 4a7547946 в worktree
+C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24. main не тронут до зелёного гейта, sync-ветка изолирована,
+стенд сборки F:/tmp/build-0ad1-1231 separable - его удаление не влияет на main-стенд F:/tmp/build-main-1226.

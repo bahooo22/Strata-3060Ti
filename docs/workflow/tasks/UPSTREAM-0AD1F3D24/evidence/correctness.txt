@@ -1,0 +1,23 @@
+# correctness.txt - численная корректность кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры:
+#   F:/tmp/build-0ad1-1231/nemochonk/nc_unit_test.exe, PATH=F:/CUDA/cuda-13.3/bin;bin/x64;lib/x64, rc=0, 89 строк
+#   python -X utf8 collect_evidence_0ad1.py -> anchors-scan.txt (живой символ на каждую строку матрицы)
+
+1) числовые строки прогона кандидата:
+   [PASS/CHECK] MQA Tiled MMA TC (sparse-H16, T=64, kv=4160): cos=1.0000000 max=0.00012 | ref=1.148ms tc=0.574ms (2.00x)
+   [PASS/CHECK] Q8_1 ActImg Subnormal (1e-38f -> finite 0): bad=0
+   [PASS/CHECK] Q8_1_G64 FWHT64 Subnormal (1e-38f -> finite 0): bad=0
+   [PASS/CHECK] MXFP4 W1 Grouped (inter_dim=100, non-mult16): err=0 cos=1.0000000 max_abs=0.000000
+   [PASS/CHECK] GPU Sampling (V=262144): c100=55 c200=45 bad=0 filtered_cnt=2
+   [PASS/CHECK] MXFP4 Grouped WMMA TC (T=32, L=768, I=768): cos=1.0000000 | 64x32-tok (L=3072,I=1024): ref=13.796ms tc=3.200ms (4.31x)
+   [PASS/CHECK] DSA Indexer WMMA TC (T=256, kv=32768, K=2048): mismatch=0 | ref=5.184ms tc=1.976ms (2.62x)
+   [PASS/CHECK] DSA KV quant parity (dense: Q8_0 cos=0.999990, Q4_0 cos=0.997781 | sparse: Q8_0 cos=0.999990, Q4_0 cos=0.997791)
+   [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+   [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+   [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+   [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+2) сверка с baseline: nc_unit_test.exe, собранный на main (F:/tmp/build-main-1226/nemochonk), даёт тот же набор
+   проверок и те же числа: k_gdp_recurrence_block (#11642) max_o=1.526e-05 max_s=3.725e-08, IQ1_S max_err=5.66e-06,
+   E12 DSA cold-KV SSD spill bad=0 writes=7168 reads=96 pread_runs=6, seed uniqueness 64/64.
+3) GPU-паритет ответов 4096/32768 против merge-бинарника НЕ снят: на стенде нет ни одного GGUF-файла
+   (ls /c/m /c/Strata/models /c/d/models /f/models пусто). Это принятый остаток приёмки, а не пройденная проверка.

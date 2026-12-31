@@ -1,0 +1,16 @@
+# implementationCombinations.txt - отдельные прогоны четырёх реализаций (мерж v0.2.48)
+# Стенды: F:/tmp/combo-0ad1/{upstream,ours,delta} (git archive + standalone cmake engine/src/nemochonk);
+# гибрид - merge-worktree C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24, build F:/tmp/build-0ad1-1231.
+
+| реализация | revision | nc_unit_test | артефакт |
+|---|---|---|---|
+| upstream-only | 0ad1f3d24 | rc=0, 75 строк, 73 PASS-строк / 0 FAIL / 1 SKIP | combo-ncx-upstream.txt |
+| ours-only | 4a7547946 | rc=0, 87 строк, 85 PASS-строк / 0 FAIL / 1 SKIP | combo-ncx-ours.txt |
+| hybrid | sync/upstream-0ad1f3d24 | rc=0, 89 строк, 85 PASS-строк / 0 FAIL / 1 SKIP + 7 combo-режимов rc=0 | combo-ncx-hybrid.txt |
+| delta | 0ad1f3d24 + наш run_dsa (22/13 строк, +20/-11) | rc=0, 75 строк, 73 PASS-строк / 0 FAIL / 1 SKIP | combo-run-dsa-delta.txt |
+
+Вывод: гибрид даёт надстройку над обеими половинами - в нём одновременно живут апстримский x_prequant-контракт
+(41 вхождение в upstream против 19 в ours) и наш однопроходный run_dsa с det_topk/record_hist/idx_fast.
+Delta-прогон отдельно доказывает, что наш регион влезает в чистый апстрим без правок соседних символов;
+ours-only и upstream-only зелёные по сборке, значит ни одна из половин не была битой до мержа.
+Не снято на этих стендах: GPU-паритет ответов 4096/32768 (нет GGUF-весов) - зафиксировано в correctness.txt.

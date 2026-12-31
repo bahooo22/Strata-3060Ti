@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "revision": "sync/upstream-0ad1f3d24",
+  "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/implementationCombinations.txt",
+  "artifacts": [
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/implementationCombinations.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-upstream.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-ours.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-hybrid.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-run-dsa-delta.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx.txt",
+    "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/tests.txt"
+  ],
+  "combinations": [
+    {
+      "implementation": "upstream-only",
+      "revision": "0ad1f3d24c201765f14a0946cff9b4547b2c0daf",
+      "status": "passed",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-upstream.txt"
+      ]
+    },
+    {
+      "implementation": "ours-only",
+      "revision": "4a7547946e48868ca89815e7bed743cc1dc82d99",
+      "status": "passed",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-ours.txt"
+      ]
+    },
+    {
+      "implementation": "hybrid",
+      "revision": "sync/upstream-0ad1f3d24",
+      "status": "passed",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx-hybrid.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/tests.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-ncx.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-tier.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-kv.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-nc.txt"
+      ]
+    },
+    {
+      "implementation": "delta",
+      "revision": "0ad1f3d24c201765f14a0946cff9b4547b2c0daf+ours-run_dsa",
+      "status": "passed",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/combo-run-dsa-delta.txt"
+      ]
+    }
+  ]
+}

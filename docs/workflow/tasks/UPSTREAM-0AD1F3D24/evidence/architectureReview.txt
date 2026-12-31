@@ -1,0 +1,32 @@
+# architectureReview.txt - архитектурное ревью кандидата sync/upstream-0ad1f3d24 (2026-12-31)
+# автор кандидата: основной сеанс Desktop; reviewer: self (owner-approved: WORKFLOW-PAID режим A+H+N в одном сеансе,
+#   разрешение хозяйки 2026-12-31; independent=false), машинный гейт merge-gate.py заменяет самопроверку.
+
+Q1. Держит ли гибрид единственного владельца символа после пришивки апстримского run_gdp и нашего run_dsa?
+    Да: декларация в ncx_main_load.cuh:425-426 обновлена вместе с определениями; линковка strata-nemotron.exe
+    даёт 0 ошибок LNK, nc_unit_test rc=0 - дублей нет (иначе был бы multiple definition).
+Q2. Теряет ли det_topk 0-ULP совпадение T=1 против T=9..32 при принятом x_prequant?
+    Нет: x_prequant меняет только форму входа qlin, det_topk/record_hist (dyn_tile<=8 при record_hist) не тронуты;
+    прогон NCX_TOPK_MB=0/1 и NCX_TOPK_FAST=0 даёт rc=0 (combo-ncx.txt).
+Q3. Корректен ли rebase_tier_snap при elastic-resize и --kv-grow?
+    Да: снапшот привязан к tier_slots0/tier_kvg_lo0/tier_kvg_top0; заполнение запрещено для слотов вне [0,slots),
+    в [kvg.lo,kvg.top) и при slot_mapped=false; blob читается по одному слоту через fill_slot_blocking, поэтому
+    staging-кольцо Q4sExpertSource (kStageSlots=64) не перематывается.
+Q4. Совместима ли апстримская политика keep_gib с нашим host-pinned каркасом?
+    Да: NCX_RAM_KEEP_GIB остаётся override'ом, апстримский commit-aware headroom задан как дефолт 5.0/2.0;
+    ncx_ram_policy_test.exe (17 строк вывода, rc=0) проверяет обе ветки.
+Q5. Не ломает ли 3-way мерж settings-register порядок, от которого зависит terminal-UI?
+    Нет: порядок = апстримный плюс наши-only в конце; records=2932, уникальность name подтверждена (unique True),
+    регенерация через terminal/tools/settings_register.py запланирована пост-мерж волной и сверит reads[].line.
+Q6. Что осталось непроверенным и почему?
+    GPU-паритет ответов 4096/32768 (на стенде нет GGUF-весов), HIP/SYCL-прогоны (нет hipcc/clang++),
+    MXFP4 peer-direct (1 GPU). Всё три зафиксированы как принятый остаток, а не как пройденные проверки.
+
+альтернативы, которые были отвергнуты:
+  - upstream целиком по ncx_main.cu: теряет det_topk/record_hist и наш host-pinned каркас; attend-региона апстрима
+    в ours нет, перенос стал бы новой архитектурой вместо мержа;
+  - ours целиком по generate.cpp: теряет guard-переменные tier_slots0/kvg_lo0/kvg_top0, закрывающие elastic-resize
+    и VMM-дыру --kv-grow;
+  - defer по settings-register: машинный identity-мерж доказуем, defer заблокировал бы приёмку без причины.
+
+вердикт: approved-with-remainder (три непроверенные поверхности выше), дата 2026-12-31.

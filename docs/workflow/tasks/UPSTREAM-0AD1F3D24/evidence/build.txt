@@ -1,0 +1,32 @@
+# build.txt - сборка кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Стенд: 1x RTX 3060 Ti (sm_86), MSVC 14.51.36231, Windows Kits 10.0.28000.0, CUDA 13.3.33 (F:/CUDA/cuda-13.3),
+#         TMP=F:/tmp/nvcc-tmp, ninja -j 6; окружение задаёт build_0ad1.sh (сеансовый каталог glm).
+# Команды:
+#   cmake -S C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24/engine -B F:/tmp/build-0ad1-1231 -G Ninja
+#         -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DSTRATA_ENABLE_CUDA=ON
+#         -DSTRATA_BUILD_NEMOCHONK=ON -DSTRATA_BUILD_NEMOTRON=ON -DSTRATA_BUILD_INKLING=ON
+#         -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_OWN_CPU_QUANT=ON -DSTRATA_ENABLE_MOE_PROVIDER=ON
+#         -DSTRATA_AMD_COMMUNITY_TUNING=ON -DSTRATA_GEOMETRY=q4_lite -DSTRATA_WERROR=OFF
+#   ninja -j 6 strata-nemotron.exe nemochonk/nc_unit_test.exe
+#   ninja -j 6 strata.exe ncx_cpu_grouping_test.exe ncx_ram_policy_test.exe ncx_batch_test.exe
+#          warmup_thread_test.exe side_hold_cap_test.exe kv_fp8_test.exe
+
+configure: Configuring done (31.7s) / Generating done (1.3s); ggml 0.24.0; strata-nemochonk: CUDA 13.3.33 arch=86.
+nemochonk-прогон: строк FAILED=11, финал: [5/5] Linking CXX executable strata-nemotron.exe
+cuda-прогон:     строк FAILED=0, финал: [2/2] Linking CXX executable strata.exe
+
+артефакты сборки:
+  strata.exe                       119279104 bytes @ 19:40
+  strata-nemotron.exe              55810048 bytes @ 19:37
+  nemochonk/nc_unit_test.exe       8360448 bytes @ 19:21
+  ncx_batch_test.exe               80384 bytes @ 19:38
+  ncx_cpu_grouping_test.exe        130560 bytes @ 19:38
+  ncx_ram_policy_test.exe          11264 bytes @ 19:38
+  warmup_thread_test.exe           10240 bytes @ 19:38
+  side_hold_cap_test.exe           13312 bytes @ 19:38
+  kv_fp8_test.exe                  13312 bytes @ 19:38
+
+две первичные ошибки, закрытые в этом же кандидате (логи сохранены в сеансовом каталоге):
+  iq/iq_kernels.cu(661) C1083 expert_fast.cuh - апстримский include по голому имени, починен на ../expert_fast.cuh;
+  q8x_exact.cu(27) и draft_fuse.cu(15) C1083 s26_tsum.cuh - fix_local_includes.py перевёл 5 носителей на
+  common/s26_tsum.cuh. После правок финальные прогоны дают 0 FAILED и rc=0.

@@ -1,0 +1,57 @@
+Anchor rescan: first hit line of SYMBOL per ref (git grep -n SYMBOL REF -- PATH). candidate = working
+tree of C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24 with the merge resolved but not yet committed.
+
+cuda-dflash2-tree16-calibrated     df2_build_prob_lattice_kernel  ours=33/1  up=4647/3  cand=33/1
+cuda-qsa-select-lsa                pooled_to_f16_cuda_kernel  ours=3243/3  up=11343/3  cand=3243/3
+cuda-qsa-k8v4-attn                 prompt_attn_i8v3_q4_kernel  ours=727/5  up=2362/5  cand=727/5
+cuda-mmvq-il75-tables              kIlPf58_75  ours=1908/5  up=6956/5  cand=1938/5
+cuda-mmvq-il75-env                 sm75_il_pf_on  ours=2155/2  up=7203/2  cand=2185/2
+cuda-iq-null-expert-guard          iq_record_null_expert  ours=-/0  up=89/31  cand=-/0
+cuda-iq-hits-take-mapped           native_expert_null_hits_mapped  ours=568/1  up=10482/1  cand=621/1
+ncx-main-run-dsa                   eff_ikc_is_host  ours=-/0  up=9165/4  cand=-/0
+ncx-main-run-gdp                   run_gdp  ours=1/2  up=3043/7  cand=1/2
+ncx-main-ram-policy                NCX_RAM_KEEP_GIB  ours=2/2  up=5111/2  cand=2/2
+ncx-kernels-m16-kv-hot             k_kv_hot_plan  ours=294/3  up=2800/3  cand=307/3
+ncx-pack-gguf-parts                iq_experts  ours=149/1  up=148/1  cand=149/1
+ncsy-serve-dual-multi              run_serve_dual  ours=-/0  up=883/1  cand=-/0
+ncsy-engine-multislot-heat         exp_heat  ours=-/0  up=2583/7  cand=-/0
+nc-kernels-fmaf-determinism        k_gdp_o_norm_gated  ours=5/2  up=2657/6  cand=5/2
+nc-kernels-gemv-dual               gemv_dual_bf16  ours=-/0  up=-/0  cand=-/0
+unit-test-kv-ssd                   test_kv_ssd_spill_e12  ours=129/1  up=3418/2  cand=129/1
+native-control-kv-policy           withKv  ours=56/2  up=56/2  cand=56/2
+check-isa-guard-sk-tier            object_source  ours=94/4  up=89/4  cand=94/4
+cmake-nemochonk-build-layer        STRATA_BUILD_NEMOCHONK  ours=1442/6  up=1426/6  cand=1460/6
+host-ps-encoding-oem               decodeOem  ours=82/3  up=82/3  cand=82/3
+backends-workflow-reject           expert-support  ours=-/0  up=236/3  cand=-/0
+our-q4-tier-reset-carrier          TierResetFill  ours=31674/3  up=15/3  cand=34378/4
+our-q4-tier-trace                  STRATA_TIER_TRACE  ours=31636/2  up=-/0  cand=34327/2
+our-q4-tier-save                   STRATA_Q4_TIER_SAVE  ours=31656/1  up=-/0  cand=34360/1
+our-kv-grow-guard                  slot_mapped  ours=-/0  up=34281/1  cand=34393/1
+our-nemotron-cpu-lane-reset        STRATA_NEMO_CPU_LANE  ours=1/3  up=-/0  cand=1/3
+our-nemotron-lane-trunc            LANE_TRUNC  ours=17/6  up=-/0  cand=17/6
+our-nemotron-dynk                  STRATA_NEMO_DYNK  ours=17/7  up=-/0  cand=17/7
+our-nemotron-kv-mix-default        kv_mix_plan  ours=-/0  up=-/0  cand=-/0
+our-s1-kv-layer-dtype              kv_dtype  ours=-/0  up=-/0  cand=-/0
+our-kv-policy-server               kv_policy  ours=417/34  up=-/0  cand=418/34
+our-auto-kv-spill-optin            kv_auto_spill  ours=4/3  up=4/3  cand=4/3
+our-fp8-wiring-pools               x_prequant  ours=-/0  up=-/0  cand=-/0
+our-q4s-swapab                     swapab  ours=64/8  up=-/0  cand=67/8
+our-w8a8-v2                        up_expert  ours=-/0  up=-/0  cand=-/0
+our-down-sub8-optout               STRATA_DOWN_SUB8  ours=-/0  up=-/0  cand=-/0
+our-routed-expert-contract         routed_launch  ours=-/0  up=-/0  cand=-/0
+our-nemochonk-sm86-rewrite         nc_device_sm_version  ours=-/0  up=21/1  cand=-/0
+our-ncv1-cvec                      cvec  ours=1/13  up=1/13  cand=1/13
+our-resident-headroom-flag         RESIDENT_HEADROOM  ours=1475/14  up=1502/12  cand=1508/14
+our-pf-lm-reserve                  pf_lm_reserve  ours=-/0  up=-/0  cand=-/0
+our-feature-map                    feature_map  ours=17/4  up=-/0  cand=17/4
+our-sk-codecs-tier                 STRATA_SK_X86_TIERS  ours=474/1  up=-/0  cand=479/1
+our-q4-arch-switches-restore       q4_arch_switches  ours=-/0  up=-/0  cand=-/0
+our-settings-register-hybrid       settings_register  ours=-/0  up=-/0  cand=-/0
+our-split-layout-registry          MIGRATION-MANIFEST  ours=-/0  up=-/0  cand=-/0
+our-terminal-images                images  ours=1/30  up=1/28  cand=1/30
+our-configurator                   models  ours=12/28  up=12/28  cand=12/28
+our-version-bump                   project(strata VERSION  ours=13/1  up=13/1  cand=13/1
+our-docs-surface                   STRATA  ours=118/1  up=76/4  cand=76/4
+ncx-head-lora-include              head_lora  ours=-/0  up=16/12  cand=29/5
+ncx-tp2-weight-slicing             tp2_active  ours=-/0  up=-/0  cand=-/0
+cuda-s26-tsum-carriers             s26_tsum  ours=-/0  up=13/25  cand=-/0

@@ -76,6 +76,30 @@ inline float dot_lc(const uint8_t* W, int N, int K, int n, const float* x, int l
     return acc;
 }
 
+inline float e8p_step(uint32_t b0, uint32_t b1, const float* xv, const uint8_t* e8p, float eff) {
+    const uint64_t m0 = *reinterpret_cast<const uint64_t*>(e8p + (b0 & 255u) * 8), m1 = *reinterpret_cast<const uint64_t*>(e8p + (b1 & 255u) * 8);
+    const uint32_t s0 = b0 >> 8, s1 = b1 >> 8;
+    float s = 0.f;
+#pragma unroll
+    for (int k = 0; k < 8; ++k) {
+        s += static_cast<float>(static_cast<uint32_t>(m0 >> (8 * k)) & 255u) * xsign(xv[k], (s0 >> k) & 1u);
+        s += static_cast<float>(static_cast<uint32_t>(m1 >> (8 * k)) & 255u) * xsign(xv[8 + k], (s1 >> k) & 1u);
+    }
+    return s * eff;
+}
+
+inline float s3k_step(uint32_t L, uint32_t H, const float* xv, float eff) {
+    float s = 0.f, sx = 0.f;
+#pragma unroll
+    for (int m = 0; m < 16; ++m) {
+        const uint32_t q = ((L >> (2 * m)) & 3u) | (((H >> m) & 1u) << 2);
+        s += static_cast<float>(q) * xv[m];
+        sx += xv[m];
+    }
+    return (s - 3.5f * sx) * eff;
+}
+
+
 // One 256-weight step (superblock `i`) of row n for lane l, with the lane's 16 activations xv already loaded; returns the lane's partial sum.
 template <int CODE>
 inline float step_lc(const uint8_t* W, int N, int K, int n, int i, const float* xv, int l, const uint8_t* e8p) {
@@ -138,6 +162,33 @@ inline void dot_lc_rows(const uint8_t* W, int N, int K, int n0, const float* x, 
     }
 }
 
+// Read 16 weights for each of the four channels with a single
+// aligned load.
+template <int Code>
+inline void dot_rows4(const MultiItem& a, int K, int n, int l, const uint8_t* e8p, float* acc) {
+    const auto* scales = a.W + ExpertRows4::multipliers(Code);
+    for (int i = 0; i < K / 256; ++i) {
+        const int g = ExpertRows4::group(n, K, i);
+        const auto lo = reinterpret_cast<const sycl::uint4*>(a.W)[g * 16 + l];
+        sycl::ushort4 hi;
+        if constexpr (Code == C_S3K) hi = reinterpret_cast<const sycl::ushort4*>(a.W + ExpertRows4::lo_bytes)[g * 16 + l];
+        const auto d = reinterpret_cast<const sycl::half4*>(scales)[g];
+        const auto sc = reinterpret_cast<const sycl::uchar4*>(scales + 2 * ExpertRows4::blocks)[g * 4 + (l >> 2)];
+        float x[16];
+        ld_x16(a.x + i * 256 + 16 * l, x);
+#pragma unroll
+        for (int r = 0; r < 4; ++r) {
+            const float eff = static_cast<float>(d[r]) * div255(sc[r]);
+            // Keep the rounded, scaled dot separate from accumulation.
+            if constexpr (Code == C_E8P) {
+                acc[r] += e8p_step(lo[r] & 65535u, lo[r] >> 16, x, e8p, eff);
+            } else {
+                acc[r] += s3k_step(lo[r], hi[r], x, eff);
+            }
+        }
+    }
+}
+
 template <int R>
 inline void gemv_multi_lcr(sycl::queue& q, const MultiItem* it_, int nitems, int N, int K, const uint8_t* e8p) {
     const size_t groups_per_item = static_cast<size_t>(N) / R;
@@ -152,8 +203,10 @@ inline void gemv_multi_lcr(sycl::queue& q, const MultiItem* it_, int nitems, int
             const int idx = static_cast<int>(g / groups_per_item);
             const int n0 = static_cast<int>(g % groups_per_item) * R;
             const MultiItem& m = it_[idx];
-            float acc[R];
+            float acc[R] = {};
             switch (m.code) {
+                case C_E8P4: if constexpr (R == 4) dot_rows4<C_E8P>(m, K, n0, l, e8p, acc); break;
+                case C_S3K4: if constexpr (R == 4) dot_rows4<C_S3K>(m, K, n0, l, e8p, acc); break;
                 case C_E8P: dot_lc_rows<C_E8P, R>(m.W, N, K, n0, m.x, l, e8p, acc); break;
                 case C_S3K: dot_lc_rows<C_S3K, R>(m.W, N, K, n0, m.x, l, e8p, acc); break;
                 case C_MXFP4: dot_lc_rows<C_MXFP4, R>(m.W, N, K, n0, m.x, l, e8p, acc); break;
@@ -425,6 +478,21 @@ inline void gemv_multi_batch_launch(sycl::queue& q, const BatchMultiItem* it_, i
             if (d_nitems && idx >= d_nitems[0]) return;
             const int n0 = static_cast<int>(g % groups_per_item) * R;
             const BatchMultiItem m = it_[idx];
+            if (m.code == C_E8P4 || m.code == C_S3K4) {
+                static_assert(R == 4);
+                for (int c = 0; c < m.cnt; ++c) {
+                    const MultiItem row{m.W, m.x[c], m.y[c], m.code, 0};
+                    float acc[4] = {};
+                    if (m.code == C_E8P4) dot_rows4<C_E8P>(row, K, n0, l, e8p, acc);
+                    else dot_rows4<C_S3K>(row, K, n0, l, e8p, acc);
+#pragma unroll
+                    for (int r = 0; r < 4; ++r) {
+                        const float sum = sycl::reduce_over_group(sg, acc[r], sycl::plus<float>());
+                        if (!l) m.y[c][n0 + r] = sum;
+                    }
+                }
+                return;
+            }
             if (m.cnt <= 1) {
                 float acc[R];
                 switch (m.code) {

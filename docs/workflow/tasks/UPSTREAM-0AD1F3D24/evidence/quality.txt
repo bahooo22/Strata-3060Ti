@@ -1,0 +1,12 @@
+# quality.txt - качество диффа кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры:
+#   git -C WT diff --cached --numstat
+#   git -C WT diff --cached -U0 -- engine/src (подсчёт строк '+', содержащих '#if')
+#   git -C WT grep -Iln -e '^<<<<<<< '        (свайп маркеров по всему дереву)
+#   python -X utf8 audit_unmapped.py          (незакрытые ханки после сплит-маппера)
+
+застейджено путей: 722, строк: +138766 / -28522
+новые conditional-строки ('+...#if') в engine/src: 871
+конфликтных маркеров в дереве кандидата: 0
+незакрытые ханки до ручных групп (unmapped-audit.txt): ncx_main 19/187, nc_unit_test 3/5, nc_kernels 8/8, ncsy 0, cuda 0;
+после apply_ncx_tail.py / resolve_build_system.py / resolve_generate.py / resolve_settings_register.py - 0.

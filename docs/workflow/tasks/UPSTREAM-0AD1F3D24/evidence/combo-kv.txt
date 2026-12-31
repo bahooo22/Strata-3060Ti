@@ -1,0 +1,12 @@
+# artifact of python -X utf8 run_tests_0ad1.py on candidate sync/upstream-0ad1f3d24
+combo-kv.txt - прогоны KV-слоя: fp8-пулы, opt-out флаг, side-hold cap (строки our-s1-kv-layer-dtype, our-auto-kv-spill-optin, our-fp8-wiring-pools)
+
+$ kv_fp8_test.exe   rc=0   lines=1
+    kv_fp8_test: PASS (worst relative error 0.05882)
+
+$ kv_fp8_test.exe STRATA_KV_FP8=0   rc=0   lines=1
+    kv_fp8_test: PASS (worst relative error 0.05882)
+
+$ side_hold_cap_test.exe GEN=8   rc=0   lines=1
+    side_hold_cap_test: 9 passed, 0 failed
+

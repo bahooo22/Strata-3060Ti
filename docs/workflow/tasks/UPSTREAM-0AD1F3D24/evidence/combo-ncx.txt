@@ -1,0 +1,59 @@
+# artifact of python -X utf8 run_tests_0ad1.py on candidate sync/upstream-0ad1f3d24
+combo-ncx.txt - прогоны комбинаций флагов для строк ncx-* (hybrid/delta): TP-расщепление, pinned-бюджет #12479, det/mb topk маршруты
+
+$ nemochonk/nc_unit_test.exe NCX_TOPK_MB=1   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ nemochonk/nc_unit_test.exe NCX_TOPK_MB=0   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ nemochonk/nc_unit_test.exe NCX_IDX_FAST=0   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ nemochonk/nc_unit_test.exe NCX_TOPK_FAST=0   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ nemochonk/nc_unit_test.exe NCX_RAM_KEEP_GIB=1.0   rc=0   lines=89
+    [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+    [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+    [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+    [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+    [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+    ALL UNIT TESTS: PASS
+
+$ ncx_ram_policy_test.exe NCX_RAM_KEEP_GIB=1.0   rc=0   lines=17
+    PASS: 64 GB Windows CUDA keeps full 28 GiB sliced cap
+    PASS: WDDM stop error recognizes OOM (2), ALREADY_MAPPED (208), AlreadyRegistered (712)
+    PASS: cudaSuccess is not a WDDM stop error
+    PASS: Linux auto pinned keeps avail - keep
+    PASS: Linux auto pageable keeps avail - pg_keep
+    ncx_ram_policy_test: PASS (0 failures)
+
+$ ncx_cpu_grouping_test.exe NCX_TP2=1   rc=0   lines=12
+    W2 codec job 0: 0/768 mismatches
+    W2 codec job 1: 0/768 mismatches
+    W2 rotation job 0: 0/768 mismatches
+    W2 rotation job 1: 0/768 mismatches
+    W2 pointer job 0: 0/768 mismatches
+    W2 pointer job 1: 0/768 mismatches
+

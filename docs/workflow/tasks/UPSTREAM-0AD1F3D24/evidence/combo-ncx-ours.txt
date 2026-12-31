@@ -1,0 +1,22 @@
+# combo-ncx-ours.txt - ours-only: наша база main (4a7547946)
+# Стенд: F:/tmp/combo-0ad1/ours (git archive 4a7547946), standalone CMake engine/src/nemochonk,
+# -G Ninja, Release, sm_86, CUDA F:/CUDA/cuda-13.3. Команда снятия - combo_0ad1.sh ours + run_stand_tests.py ours.
+
+## Сборка (хвост лога)
+   |             instantiation of "void strata::nemochonk::sm86::decode::launch<T,Q,Stream,Up,Down,Fuse,Threads,Local,Separate,Mode>(const strata::nemochonk::sm86::mx::B *, strata::nemochonk::sm86::mx::Pool, const int *, const float *, strata::nemochonk::sm86::mx::Work, float *, cudaStream_t, float) [with T=4, Q=false, Stream=false, Up=8, Down=16, Fuse=false, Threads=128, Local=true, Separate=false, Mode=0]" at line 213
+   | engine.cu
+   | tmpxft_00004028_00000000-10_engine.cudafe1.cpp
+   | [11/12] Linking CXX static library nemochonk_core.lib
+   | [12/12] Linking CXX executable nc_unit_test.exe
+   | BUILD_OK ours nc_unit_test
+
+## Прогон
+   # combo stand run: variant=ours build=F:\tmp\combo-0ad1\ours\build
+   $ nc_unit_test.exe   rc=0   lines=87
+      PASS=85 FAIL=0 SKIP=1
+      | [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+      | [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+      | [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+      | ALL UNIT TESTS: PASS
+
+Вывод: ours-only собирается и даёт 85 PASS / 0 FAIL / 1 SKIP - регрессия сборки нашей ветки, найденная в мерже v0.2.47, закрыта; в ours нет x_prequant-контракта апстрима (41 вхождение только в upstream).

@@ -1,0 +1,18 @@
+# route.txt - фактический маршрут кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры: git grep -I -n <токен> [ref] -- <путь> для ours=4a7547946, upstream=0ad1f3d24 и дерева кандидата
+# формат ячейки: число_хитов@первая_строка
+
+  eff_ikc_is_host        ours=0@- up=4@9165 cand=0@-
+  kIlPf58_75             ours=5@1908 up=5@6956 cand=5@1938
+  x_prequant             ours=19@704 up=41@866 cand=39@866
+  NCX_RAM_KEEP_GIB       ours=2@2 up=2@5111 cand=2@2
+  tier_reset_on          ours=2@31634 up=2@34246 cand=2@34325
+  STRATA_Q4_TIER_SAVE    ours=1@31656 up=0@- cand=1@34360
+  run_serve_dual         ours=4@155 up=3@1152 cand=4@158
+  withKv                 ours=2@56 up=2@56 cand=2@56
+  swapab                 ours=8@64 up=0@- cand=8@67
+  head_lora              ours=0@- up=15@16 cand=13@29
+
+вывод: ни один наш маршрут не сменил владельца - det_topk/record_hist (ncx), tier reset/save/trace (generate.cpp),
+multi-serve (ncsy), q4s swapab (verify.cpp) и withKv (native-control) читаются в дереве кандидата там же, где в ours;
+приехавшие символы x_prequant, NCX_RAM_KEEP_GIB и head_lora добавлены в существующий маршрут, а не заменили его.

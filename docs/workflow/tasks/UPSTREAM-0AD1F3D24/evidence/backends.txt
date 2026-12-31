@@ -1,0 +1,16 @@
+# backends.txt - бэкэнды кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры: git diff --cached --numstat OURS -- <зона> (ours -> кандидат), git diff --numstat UP -- <зона> (кандидат -> upstream)
+#       command -v hipcc / clang++ (тулчейны на стенде)
+
+  engine/src/kernels/cuda  ours->cand    22 путей | cand->upstream   326 путей
+  engine/src/nemochonk     ours->cand    68 путей | cand->upstream   256 путей
+  engine/src/nemotron      ours->cand     0 путей | cand->upstream    50 путей
+  engine/src/program       ours->cand     3 путей | cand->upstream     2 путей
+  engine/src/core          ours->cand    30 путей | cand->upstream     8 путей
+  app/host                 ours->cand    54 путей | cand->upstream    23 путей
+  terminal                 ours->cand   122 путей | cand->upstream    38 путей
+  tools                    ours->cand     8 путей | cand->upstream    52 путей
+
+собрано и прогонено: CUDA sm_86 (strata.exe, strata-nemotron.exe, nc_unit_test.exe, ncx-тесты) - см. build.txt/tests.txt.
+hipcc=none, clang++=none: HIP и SYCL на этом стенде не собираются; их строки матрицы (ncsy-*, hip-части) подтверждены
+машинным переносом ханков и grep-мерами, прогон отложен на стенд с тулчейном - принято как остаток приёмки.

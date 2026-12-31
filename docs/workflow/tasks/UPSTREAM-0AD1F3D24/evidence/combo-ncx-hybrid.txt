@@ -1,0 +1,30 @@
+# combo-ncx-hybrid.txt - hybrid: кандидат sync/upstream-0ad1f3d24 (наш split-layout + апстрим v0.2.48)
+# Стенд: C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24, build F:/tmp/build-0ad1-1231 (Ninja Release, sm_86).
+
+## Базовые цели (tests.txt)
+   # tests.txt - тест-поверхность кандидата (argv и exit code на каждую цель)
+   tests.txt - тест-поверхность кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31, 1x RTX 3060 Ti, sm_86, CUDA 13.3.33, сборка F:/tmp/build-0ad1-1231 rc=0)
+   $ nemochonk/nc_unit_test.exe   rc=0   lines=89
+       [PASS/CHECK] Random default seed per serve/HTTP request (64 consecutive draws): unique=64/64
+       [PASS/CHECK] ncx clamped Tmax prefill chunking (#11238): OK
+       [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+       [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+       [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+       ALL UNIT TESTS: PASS
+   $ kv_fp8_test.exe   rc=0   lines=1
+       kv_fp8_test: PASS (worst relative error 0.05882)
+   $ ncx_batch_test.exe   rc=0   lines=463
+       PP 1 1 0.00 1000000000.00
+       T 51
+
+## Комбинации флагов на кандидате (combo-ncx.txt)
+   $ nemochonk/nc_unit_test.exe NCX_TOPK_MB=1   rc=0   lines=89
+   $ nemochonk/nc_unit_test.exe NCX_TOPK_MB=0   rc=0   lines=89
+   $ nemochonk/nc_unit_test.exe NCX_IDX_FAST=0   rc=0   lines=89
+   $ nemochonk/nc_unit_test.exe NCX_TOPK_FAST=0   rc=0   lines=89
+   $ nemochonk/nc_unit_test.exe NCX_RAM_KEEP_GIB=1.0   rc=0   lines=89
+   $ ncx_ram_policy_test.exe NCX_RAM_KEEP_GIB=1.0   rc=0   lines=17
+   $ ncx_cpu_grouping_test.exe NCX_TP2=1   rc=0   lines=12
+
+Вывод: гибрид держит обе половины - апстримские E12/#11642 и наши det_topk/record_hist/idx_fast живут вместе,
+все 7 базовых прогонов и 7 combo-режимов дают rc=0.

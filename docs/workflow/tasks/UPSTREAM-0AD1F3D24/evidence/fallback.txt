@@ -1,0 +1,13 @@
+# fallback.txt - пути отступления кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры: git grep -I -l -e <токен> -- engine (дерево кандидата) + прогоны combo-ncx/tier/kv/nc.txt
+
+1. pinned-бюджет #12479: NCX_RAM_KEEP_GIB переопределяет апстримский keep_gib (5.0 при CPU-vision, иначе 2.0);
+   ncx_ram_policy_test.exe с NCX_RAM_KEEP_GIB=1.0 - rc=0 (combo-ncx.txt), то есть политика отключаема без пересборки.
+2. детерминизм topk: NCX_TOPK_FAST=0 -> det_topk=false, маршрут уходит в nc_dsa_indexer_topk + launch_sort_topk_rows;
+   NCX_TOPK_MB=0 и NCX_IDX_FAST=0 прогнаны тем же тестом - скрытого default, который нельзя выключить, нет.
+3. tier reset: STRATA_Q4_TIER_RESET=0 выключает блок целиком, STRATA_Q4_TIER_SAVE дампит снапшот, STRATA_TIER_TRACE
+   печатает трассу; непроверенный слот (вне [0,slots), в [kvg.lo,kvg.top) или slot_mapped=false) откатывает снапшот
+   через rebase_tier_snap() вместо записи, а tfail!=0 печатает предупреждение и не объявляет результат идентичным.
+4. KV fp8: kv_fp8_test.exe с STRATA_KV_FP8=0 (combo-kv.txt) подтверждает опциональность fp8-пулов.
+5. откат мержа: git revert -m 1 <merge-commit> либо git reset --hard 4a7547946 в этой worktree; sync-ветка не трогает
+   main, main переводится только --ff-only после зелёного гейта.

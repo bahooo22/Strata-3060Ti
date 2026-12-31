@@ -65,6 +65,7 @@ Engine::Engine(const sycl::device& dev, int dev_idx_, int layer_begin_, int laye
 
 Engine::~Engine() {
     try { q.wait(); qc.wait(); } catch (...) {}
+    if (stage_host) { try { sycl::free(stage_host, q); } catch (...) {} stage_host = nullptr; }
     kv_stage.release(q);
     for (auto& ks : kv_stream) ks.release(q);
     kv_stream.clear();
@@ -167,6 +168,16 @@ void Engine::load(const Opts& op) {
         layer_end = op.layer_end;
     }
     CH = o.chunk;
+    if (!o.vision.empty()) {
+        if (o.vision_gpu) std::fprintf(stderr, "[ncsy] --vision-mode gpu is not implemented in ncsy yet; using CPU vision\n");
+        ncx::Pack vp;
+        std::string verr;
+        if (!vp.open(o.vision, verr)) throw std::runtime_error("vision pack: " + verr);
+        vis = std::make_unique<ncxv::CpuVision>();
+        if (!vis->load(vp, verr)) throw std::runtime_error("vision: " + verr);
+        std::fprintf(stderr, "[ncsy] CPU vision loaded from %s (%.0f MiB RAM)\n", o.vision.c_str(),
+                     (double)vis->ram_bytes() / (1024.0 * 1024.0));
+    }
     // Open pack via ncx::Pack when --idx is not given (supports both .strata v3.1 and GGUF GSQ-RCO!)
     if (o.idx.empty()) {
         auto pk = std::make_unique<ncx::Pack>();
@@ -605,6 +616,11 @@ void Engine::load(const Opts& op) {
                          o.dmtp5.c_str(), mtp_err.c_str());
             mtp.loaded = false;
             if (hfin_raw) { sycl::free(hfin_raw, q); hfin_raw = nullptr; }
+        }
+    } else if (o.alloc_rb) {
+        if (mtp_init_rollback(*this)) {
+            std::fprintf(stderr, "[ncsy] GPU%d GDP rollback buffers ready (%d tensors, %d slots)\n",
+                         dev_idx, mtp.n_rb, MtpState::HIST_SLOTS);
         }
     }
     {

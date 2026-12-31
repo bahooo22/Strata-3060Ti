@@ -103,7 +103,7 @@ void Engine::gdp_layer(int lid, int Tn) {
             }
             tick("gdp_scan", tt); tt = now_s();
         } else {
-            const bool rec = record_hist && mtp.loaded && Tn <= MtpState::HIST_SLOTS;
+            const bool rec = record_hist && mtp.rb_ready && Tn <= MtpState::HIST_SLOTS;
             if (rec) {
                 if (wc.code == C_F32) gdp_conv_hist_f32(q, proj, 18528, gdp_prev[gi], mtp.gdp_prev_hist[gi], reinterpret_cast<const float*>(wc.dev), co, Tn, 16896);
                 else gdp_conv_hist(q, proj, 18528, gdp_prev[gi], mtp.gdp_prev_hist[gi], reinterpret_cast<const uint16_t*>(wc.dev), co, Tn, 16896);
@@ -514,6 +514,8 @@ void Engine::pick_swaps(std::vector<int>& cands, size_t max_n, bool idle, std::v
         for (size_t s = 0; s < vec.size(); ++s) {
             const int o = vec[s].owner;
             if (!vec[s].ptr || o < 0 || (is_gguf && !backed(o))) continue;
+            const ExpertEntry& oe = ents[static_cast<size_t>(o)];
+            if (oe.w1_code == C_E8P4 || oe.w1_code == C_S3K4 || oe.w2_code == C_E8P4 || oe.w2_code == C_S3K4) continue;
             if (!idle && vec[s].last_use + 1 >= cache_tick) continue;
             vic.push_back({exp_heat[o], static_cast<int>(s)});
         }
@@ -652,7 +654,7 @@ void Engine::launch_pending_promos() {
         }
         auto& vec = it->second;
         // Protect the hottest 75% prior-seeded head; only evict truly cold victims from the bottom 25% tail!
-        const size_t tail_beg = (vec.size() * 3) / 4;
+        const size_t tail_beg = fixed_slots(vec.size());
         const size_t tail_len = vec.size() - tail_beg;
         if (tail_len < 4) {
             exp_in_promo[req.cand] = 0;
@@ -845,6 +847,29 @@ void Engine::gather_embed(const int32_t* ids, int n, float* dst_emb) {
         embed_rows(q, te.code, emb_raw_d, nullptr, dst_emb, n, D, e8p);
     }
     if (te.fwht) fwht128(q, dst_emb, static_cast<size_t>(n) * (D / 128));
+    if (img_rows && img_next < img_total) {
+        // Splice Pixtral image embeddings over the [IMG] (token 10) placeholder rows, in order.
+        // Runs after the FWHT above: encoder rows are plain embeddings, not FWHT-coded.
+        // Copies are issued per contiguous run from the persistent img_stage buffer, then the
+        // queue is waited on: async memcpy sources must stay alive until the copies complete
+        // (a stack/heap temporary freed at return faults on the copy engine).
+        size_t i = 0;
+        while (i < static_cast<size_t>(n) && img_next < img_total) {
+            if (ids[i] != 10) { ++i; continue; }
+            const size_t run_start = i;
+            const size_t row0 = img_next;
+            while (i < static_cast<size_t>(n) && ids[i] == 10 && img_next < img_total) { ++i; ++img_next; }
+            const size_t run = i - run_start;
+            img_stage.resize(run * static_cast<size_t>(D));
+            for (size_t r = 0; r < run; ++r) {
+                const uint16_t* row = img_rows + (row0 + r) * static_cast<size_t>(D);
+                float* dst = img_stage.data() + r * static_cast<size_t>(D);
+                for (int j = 0; j < D; ++j) dst[j] = bf16f(row[j]);
+            }
+            q.memcpy(dst_emb + run_start * static_cast<size_t>(D), img_stage.data(), run * static_cast<size_t>(D) * sizeof(float));
+        }
+        q.wait();
+    }
 }
 
 void Engine::run_block_pre_dsa(int bi, int Tn) {
@@ -995,7 +1020,7 @@ void Engine::prefill_chunk(const int32_t* ids, int n, bool want_logits, int nlog
     alt = st_b;
     st_m = st_m_base;
     static const bool trace = std::getenv("NCSY_TRACE") != nullptr;
-    if (async_ok && trunk_graph_on && !o.prof && !trace && !all_cb && !g_abl && want_logits && nlog == n && n >= 1 && n <= 8) {
+    if (async_ok && trunk_graph_on && !o.prof && !trace && !all_cb && !g_abl && img_next >= img_total && want_logits && nlog == n && n >= 1 && n <= 8) {
         if (prefill_chunk_graphed(ids, n)) return;
         cur = st_a;
         alt = st_b;

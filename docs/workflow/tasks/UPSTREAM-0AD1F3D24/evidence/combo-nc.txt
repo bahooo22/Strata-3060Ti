@@ -1,0 +1,27 @@
+# artifact of python -X utf8 run_tests_0ad1.py on candidate sync/upstream-0ad1f3d24
+combo-nc.txt - batch/cpu-grouping маршруты nc-слоя (строки nc-kernels-fmaf-determinism, our-nemochonk-sm86-rewrite)
+
+$ ncx_batch_test.exe   rc=0   lines=463
+    PP 1 1 0.00 1000000000.00
+    T 51
+    DONE 1 1 0.00 0.00 continue 0 0 0 1 2
+    BADM 1 1 turn=0
+    ERR context_memory
+    BT 1 52
+
+$ ncx_batch_test.exe NCX_BATCH_FAST=0   rc=0   lines=463
+    PP 1 1 0.00 1000000000.00
+    T 51
+    DONE 1 1 0.00 0.00 continue 0 0 0 1 2
+    BADM 1 1 turn=0
+    ERR context_memory
+    BT 1 52
+
+$ ncx_cpu_grouping_test.exe   rc=0   lines=12
+    W2 codec job 0: 0/768 mismatches
+    W2 codec job 1: 0/768 mismatches
+    W2 rotation job 0: 0/768 mismatches
+    W2 rotation job 1: 0/768 mismatches
+    W2 pointer job 0: 0/768 mismatches
+    W2 pointer job 1: 0/768 mismatches
+

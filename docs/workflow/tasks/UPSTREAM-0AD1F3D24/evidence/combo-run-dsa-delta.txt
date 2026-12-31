@@ -1,0 +1,22 @@
+# combo-run-dsa-delta.txt - delta: чистый апстрим v0.2.48 + только наш регион Engine::run_dsa
+# Стенд: F:/tmp/combo-0ad1/delta (git archive 0ad1f3d24), standalone CMake engine/src/nemochonk,
+# -G Ninja, Release, sm_86, CUDA F:/CUDA/cuda-13.3. Команда снятия - combo_0ad1.sh delta + run_stand_tests.py delta.
+
+## Сборка (хвост лога)
+   |             ^
+   | nc_engine.cu
+   | tmpxft_000025e4_00000000-10_nc_engine.cudafe1.cpp
+   | [11/12] Linking CXX static library nemochonk_core.lib
+   | [12/12] Linking CXX executable nc_unit_test.exe
+   | BUILD_OK delta nc_unit_test
+
+## Прогон
+   # combo stand run: variant=delta build=F:\tmp\combo-0ad1\delta\build
+   $ nc_unit_test.exe   rc=0   lines=75
+      PASS=73 FAIL=0 SKIP=1
+      | [PASS/CHECK] IQ1_S (type 19) host dequant+dot parity: max_err=5.66e-06
+      | [PASS/CHECK] k_gdp_recurrence_block (#11642) 8-tok Gram parity (T=8,13,64 x 4 modes): max_o=1.526e-05 max_s=3.725e-08
+      | [PASS/CHECK] E12 DSA cold-KV SSD spill (ram=1024 ssd=7168): bad=0 writes=7168 reads=96 pread_runs=6 (16x coalesced)
+      | ALL UNIT TESTS: PASS
+
+Вывод: минимальная вставка (22 строки нашего run_dsa вместо 13 апстримных, +20/-11) компилируется против апстримных заголовков без правок ABI и проходит nc_unit_test на 73 PASS - дельта самодостаточна на апстримной базе.

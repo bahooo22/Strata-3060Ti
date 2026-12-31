@@ -1,0 +1,10 @@
+# regression.txt - регрессии кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
+# Меры: nc_unit_test (89 строк), combo-*.txt, anchors-scan.txt, audit_unmapped.py
+
+1) nc_unit_test: rc=0, FAIL=0; единственный SKIP - Peer Direct Signal MXFP4 (>=2 GPU) - тот же, что на main.
+2) живость наших якорей в дереве кандидата (anchors-scan.txt, колонка cand): eff_ikc_is_host, kIlPf58_86,
+   iq_record_null_expert, run_serve_dual, swapab, STRATA_TIER_TRACE, NCX_TOPK_MB - ни один не исчез при переносе.
+3) новые апстримные цели собраны и проходят: ncx_cpu_grouping_test, ncx_ram_policy_test, warmup_thread_test,
+   side_hold_cap_test, kv_fp8_test, ncx_batch_test - rc=0 (tests.txt).
+4) незакрытых ханков после всех групп разрешения: 0 (до ручных групп: ncx_main 19, nc_unit_test 3, nc_kernels 8).
+5) не проверено: ответы на реальном GGUF, HIP/SYCL - см. backends.txt и targetCoverage.txt.

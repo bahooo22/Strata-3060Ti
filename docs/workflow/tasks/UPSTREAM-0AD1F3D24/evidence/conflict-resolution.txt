@@ -1,0 +1,47 @@
+unmerged after resolution: 0
+staged entries: 727, by status: A=279 M=448
+staged line delta: +139281 / -28522
+
+The seven conflicted paths and the script that resolved each one (all scripts live in
+_work_with_llm/glm/2026-12-31_session/merge-0ad1f3d24):
+  engine/src/kernels/cuda/**  (54 DU + 12 manual hunks)                    apply_manual_hunks.py      our split parts kept, upstream hunks mapped through MIGRATION-MANIFEST line map
+  engine/src/nemochonk/nc_kernels.cu                                       apply_nemo_hunks.py        hybrid: pack + out_xq/out_xsc, new part kernels/kernels_gemv_dual_bf16.cuh, n_splits=16 for TP=2 in nc_mqa
+  engine/src/nemochonk/ncx/ncx_kernels.cu                                  apply_nemo_hunks.py        19 hunks applied through the split mapper, unmapped=0
+  engine/src/nemochonk/ncx/ncx_vision.cu                                   apply_nemo_hunks.py        3 hunks, unmapped=0
+  engine/src/nemochonk/sycl/ncsy/**  (47 hunks)                            apply_ncx_manual.py / merge_ncx_regions.py SYCL carriers merged into the split parts
+  engine/src/nemochonk/ncx/ncx_main.cu  (187 hunks, 19 hand-carried)       apply_ncx_tail.py          h53 hybrid TP weight slicing; h76 upstream #12479 pinned budget; run_gdp = upstream body; run_dsa = delta x_prequant only; h116/h128 unique_ptr spelling
+  engine/CMakeLists.txt                                                    resolve_build_system.py    hybrid: upstream header/version 0.1.100 + our targets (ncx_batch_test, warmup_thread_test, side_hold_cap_test, kv_fp8_test, ncx_cpu_grouping_test, ncx_ram_policy_test)
+  engine/src/core/verify.cpp                                               resolve_build_system.py    hybrid: our q4s_swapab block + upstream grouped(tp2_on() ? hit_out : parts_out)
+  engine/src/program/generate.cpp                                          resolve_generate.py        hybrid: 8 spans - upstream Q4_LITE fencing + VMM/slot validation, our tier trace and STRATA_Q4_TIER_SAVE block re-anchored
+  terminal/data/settings-register.json                                     resolve_settings_register.py 3-way merge by identity name: records=2932 (ours=241, theirs=77, mixed=1131, addO=113, addT=103, delO=188, delT=0)
+  engine/src/kernels/cuda (5 new upstream carriers)                        fix_local_includes.py      bare includes of our moved header repaired to common/s26_tsum.cuh
+
+unmapped-hunk audit after the split mapper ran (authoritative measure of hand-carried hunks):
+--- dense_i8_tc.cu.diff
+UNMAPPED 0/1 hunks in dense_i8_tc.cu.diff
+--- dflash2.cu.diff
+UNMAPPED 0/10 hunks in dflash2.cu.diff
+--- fused_gr.cu.diff
+UNMAPPED 0/4 hunks in fused_gr.cu.diff
+--- iq_kernels.cu.diff
+UNMAPPED 0/11 hunks in iq_kernels.cu.diff
+--- native_mmvq.cu.diff
+UNMAPPED 0/12 hunks in native_mmvq.cu.diff
+--- nc_kernels.cu.diff
+UNMAPPED 8/8 hunks in nc_kernels.cu.diff
+  hunk  1 @@ -231,7 +231,9 @@ __global__ void k_wide_read_rmsnorm_v4(const float* __restrict__ streams, probes 0/3
+  hunk  2 @@ -304,6 +306,25 @@ __global__ void k_wide_read_rmsnorm_v4(const float* __restrict__ streams, probes 0/19
+  hunk  3 @@ -358,14 +379,17 @@ __global__ void k_wide_read_rmsnorm(const float* __restrict__ streams, probes 0/5
+--- nc_unit_test.cpp.diff
+UNMAPPED 3/5 hunks in nc_unit_test.cpp.diff
+  hunk  1 @@ -110,6 +110,60 @@ static bool test_mxfp4_cpu_gpu_parity() { probes 2/44
+  hunk  2 @@ -1890,6 +1944,71 @@ static bool test_mmproj_gguf() { probes 2/48
+  hunk  3 @@ -3099,6 +3218,18 @@ static bool test_ncx_tmax_clamp_11238() { probes 0/9
+--- qsa_decode_attn.cu.diff
+UNMAPPED 0/3 hunks in qsa_decode_attn.cu.diff
+--- qsa_select.cu.diff
+UNMAPPED 0/4 hunks in qsa_select.cu.diff
+--- verify_kernels.cu.diff
+UNMAPPED 0/7 hunks in verify_kernels.cu.diff
+
+tree-wide conflict marker sweep: git grep -Iln -e '^<<<<<<< ' -> 0 files

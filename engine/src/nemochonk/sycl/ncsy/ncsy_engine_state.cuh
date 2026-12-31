@@ -388,6 +388,65 @@
         }
         exp_host_soa = true;
     }
+    // Only immutable device slots can change layout. In particular,
+    // CPU workers, the promotion clock and the borrowed arena all read
+    // the ordinary pack layout. Do not change any of their inputs.
+    bool bmg = false;
+    try {
+        const auto arch = q.get_device().get_info<sycl::ext::oneapi::experimental::info::device::architecture>();
+        bmg = arch == sycl::ext::oneapi::experimental::architecture::intel_gpu_bmg_g21 ||
+              arch == sycl::ext::oneapi::experimental::architecture::intel_gpu_bmg_g31;
+    } catch (...) {
+        const std::string dn = q.get_device().get_info<sycl::info::device::name>();
+        bmg = dn.find("B70") != std::string::npos || dn.find("B60") != std::string::npos ||
+              dn.find("B580") != std::string::npos || dn.find("B570") != std::string::npos ||
+              dn.find("Battlemage") != std::string::npos;
+    }
+    pinned_grid = bmg && i8pf && !no_xmx && uniform_flags && g_multi_lc && !ents.empty() &&
+                  !std::getenv("NCSY_SIMPLE_MOE") && !std::getenv("NCSY_LCR1") && !std::getenv("NCSY_LCR2") &&
+                  !std::getenv("NCSY_FAKE_STAGE") && !std::getenv("NCSY_ABL") && !n_file && !n_page;
+    if (pinned_grid) {
+        auto supported = [](int code) { return code == C_E8P || code == C_S3K || code == C_MXFP4; };
+        for (size_t i = 0; i < ents.size(); ++i) {
+            const auto& e = ents[i];
+            if (!supported(e.w1_code) || !supported(e.w2_code) ||
+                (!exp_dev[i] && !exp_host[i]) || ((e.w2_off | e.body_bytes) & 15u) ||
+                e.w2_off < mat_bytes(e.w1_code, 4096, 768) || e.w2_off > e.body_bytes ||
+                e.body_bytes - e.w2_off < mat_bytes(e.w2_code, 768, 4096)) {
+                pinned_grid = false;
+                break;
+            }
+        }
+    }
+    if (pinned_grid) {
+        unsigned count = 0;
+        auto pack = [&](uint8_t* weight, uint8_t& tag, int k) {
+            if (tag == C_MXFP4) return;
+            const int code = tag;
+            auto* from = scratch[0];
+            q.memcpy(from, weight, ExpertRows4::blocks * sb_bytes(code));
+            q.parallel_for(sycl::range<1>(ExpertRows4::groups * 16), [=](sycl::id<1> i) {
+                ExpertRows4::pack(from, weight, k, code, i[0] / 16, i[0] % 16);
+            });
+            tag = code == C_E8P ? C_E8P4 : C_S3K4;
+            ++count;
+        };
+        for (const auto& cls : vram_classes) {
+            const auto& slots = cls.second;
+            for (size_t j = 0; j < fixed_slots(slots.size()); ++j) {
+                const auto& slot = slots[j];
+                if (pp_arena && slot.ptr >= pp_arena && slot.ptr < pp_arena + pp_arena_bytes) continue;
+                auto& e = ents[slot.owner];
+                pack(slot.ptr, e.w1_code, 768);
+                pack(slot.ptr + e.w2_off, e.w2_code, 4096);
+            }
+        }
+        q.wait_and_throw();
+        stage_list = dalloc<StageCopy>(kScratch);
+        stage_host = sycl::malloc_host<StageCopy>(kScratch, q);
+        std::fprintf(stderr, "[ncsy] BMG four-channel resident matrices: %u, pinned grid: %s\n",
+                     count, stage_host ? "enabled" : "off");
+    }
     if (async_ok) {
         std::vector<ExpDev> h(ents.size());
         for (size_t i = 0; i < ents.size(); ++i) {
@@ -639,6 +698,7 @@ void Engine::alloc_extra_slots() {
     if (num_slots < want) {
         std::fprintf(stderr, "[ncsy] --parallel %d: reduce --ctx to fit more concurrent slots\n", want);
     }
+    if (mtp.rb_ready) mtp_refresh_rollback_slots(*this);
 }
 
 void Engine::bind_slot(int s) {
@@ -689,6 +749,11 @@ bool Engine::trim_one_expert_chunk() {
                     const int owner = vs.owner;
                     c.saved_slots.push_back(SavedVramSlot{cls_key, static_cast<int>(si), static_cast<size_t>(vs.ptr - lo), owner});
                     if (owner >= 0) {
+                        ExpertEntry& oe = ents[static_cast<size_t>(owner)];
+                        if (oe.w1_code == C_E8P4) oe.w1_code = C_E8P;
+                        if (oe.w1_code == C_S3K4) oe.w1_code = C_S3K;
+                        if (oe.w2_code == C_E8P4) oe.w2_code = C_E8P;
+                        if (oe.w2_code == C_S3K4) oe.w2_code = C_S3K;
                         exp_dev[static_cast<size_t>(owner)] = nullptr;
                         exp_slot_idx[static_cast<size_t>(owner)] = -1;
                         exp_miss_cnt[static_cast<size_t>(owner)] = 0;
