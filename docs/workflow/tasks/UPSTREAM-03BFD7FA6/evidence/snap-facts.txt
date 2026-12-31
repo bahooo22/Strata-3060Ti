@@ -206,9 +206,9 @@ $ git diff --cached --shortstat de6e712b9
 790 files changed, 127021 insertions(+), 6269 deletions(-)
 # --- пересъёмка 2026-12-31 08:40 финальная, после benchmarksResources.txt, host-ps-encoding.txt и сборки плана ---
 $ git diff --cached --name-only de6e712b9 | wc -l
-изменённых путей против ours: 792
+изменённых путей против ours: 793
 $ git diff --cached --shortstat de6e712b9
-792 files changed, 127554 insertions(+), 6269 deletions(-)
+793 files changed, 127571 insertions(+), 6269 deletions(-)
 
 === 1. rollback-точки ===
 $ git-batch: git tag --list pre-*

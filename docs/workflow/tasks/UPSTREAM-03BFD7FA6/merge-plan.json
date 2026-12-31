@@ -63,7 +63,7 @@
         "fallback": "при отсутствии решётки путь вырождается в прежний top-1",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -92,7 +92,7 @@
         },
         "comparison": "апстрим дороже по smem и launch'ам, экономия идёт за счёт меньшего числа reject-шагов",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -163,7 +163,7 @@
           "прогон tree-draft на стенде не снимался в этом мерже"
         ],
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "compatibility": {
@@ -202,7 +202,7 @@
       "decision": "upstream",
       "reason": "дельта апстрима перенесена побайтно; старый путь не пересекается, а решётка даёт меньше reject-шагов при том же потолке узлов",
       "evidence": [
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt"
       ],
@@ -270,7 +270,7 @@
         "fallback": "при выходе за окно - прежняя битоник-сортировка",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -300,7 +300,7 @@
         },
         "comparison": "апстрим читает вчетверо меньше; прирост скорости, ULP не затронут",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -368,7 +368,7 @@
           "SM-специфичный occupancy не проверялся профайлером"
         ],
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "compatibility": {
@@ -409,7 +409,7 @@
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -470,7 +470,7 @@
         "fallback": "FP16 mode-4",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -499,7 +499,7 @@
         },
         "comparison": "апстрим должен быть быстрее, замер не снимался",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -567,7 +567,7 @@
           "sm_86 SASS i8-пути на стенде не запускался"
         ],
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "compatibility": {
@@ -605,7 +605,7 @@
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -670,7 +670,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -700,7 +700,7 @@
         },
         "comparison": "на 3060 Ti эффект нулевой, размер const-массива +~1.5 KiB",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -803,7 +803,7 @@
       "reason": "мёртвые для sm_86 данные, приём бесплатен и держит наше расхождение с апстримом по файлу равной нулю",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -862,7 +862,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -892,7 +892,7 @@
         },
         "comparison": "апстрим дешевле по вызовам",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -954,7 +954,7 @@
           "ветка sm_75 не запускалась"
         ],
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "compatibility": {
@@ -991,7 +991,7 @@
       "reason": "текст региона идентичен нашему, различие только в cc-константе; ленивый static снимает повторные getenv",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -1053,7 +1053,7 @@
         "verified": false,
         "evidence": [
           "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -1094,7 +1094,7 @@
         },
         "comparison": "апстрим дороже на 1 host-аллокацию, дешевле для CPU-читателя",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -1208,7 +1208,7 @@
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -1268,7 +1268,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt",
           "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/check-cuda-merge.json"
         ]
       },
@@ -1300,7 +1300,7 @@
         },
         "comparison": "апстрим дешевле",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -1395,7 +1395,7 @@
       "reason": "в HEAD символа не было; перенос в нашу часть без правок убирает cudaMemcpy из цикла проверки",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/anchors-scan.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -1689,7 +1689,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -1720,7 +1720,7 @@
         },
         "comparison": "апстрим дороже на малых M, даёт M<=16",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -1832,7 +1832,7 @@
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -1892,7 +1892,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -1921,7 +1921,7 @@
         },
         "comparison": "поиск O(log N) на доступ, пренебрежимо",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -2104,7 +2104,7 @@
         "target": "CPU 3060Ti-хоста (x86-64, AVX2)",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -2133,7 +2133,7 @@
         },
         "comparison": "меньше дублированного кода, одинаковый бинарь",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -2713,7 +2713,7 @@
         "target": "RTX 3060 Ti 8 GiB, sm_86, CUDA 13.x, MSVC, q4lite abiray IQ4_XS",
         "verified": false,
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -2742,7 +2742,7 @@
         },
         "comparison": "ресурсы идентичны",
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -2810,7 +2810,7 @@
           "HIP/SYCL-ветки nc_kernels не собирались"
         ],
         "evidence": [
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt",
           "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/targetCoverage.txt"
         ]
       },
@@ -2851,7 +2851,7 @@
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/manual-nemochonk.md",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/conflicts-resolved.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
     },
@@ -3538,7 +3538,7 @@
         "verified": true,
         "evidence": [
           "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "invariants": [
@@ -3569,7 +3569,7 @@
         "comparison": "сборка 1927 s (гейт) с нашими target'ами",
         "evidence": [
           "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
-          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt"
         ]
       },
       "coverage": {
@@ -3897,7 +3897,7 @@
         "notes": "апстрим 5bc97dec8 (#12270) удалил весь наш PowerShell-слой: powershell-utf8.mjs, windows-poll.mjs, tests/helpers/shell-judge.ps1 и tests/powershell-utf8.test.mjs помечены D в staged; grep по *.mjs/*.js/*.ps1/*.json/*.py кандидата даёт 0 ссылок на снятые модули. В CAND файл custom-command-run.mjs байт-в-байт апстримный: наша дельта против апстрима в app/ - только native-control.mjs, native-settings.mjs, NativeSettings.tsx и 20 файлов локалей; символ UTF8-преамбулы в CAND отсутствует, decodeOem присутствует"
       },
       "anchorEvidence": [
-        "host-ps-encoding.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/presence-checks.txt"
       ],
       "upstreamStatus": "full",
@@ -3924,7 +3924,7 @@
         "target": "Windows-хост форка, Windows PowerShell 5.1",
         "verified": true,
         "evidence": [
-          "host-ps-encoding.txt"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
         ]
       },
       "invariants": [
@@ -3936,7 +3936,7 @@
           "candidate": "preserved",
           "changed": true,
           "evidence": [
-            "host-ps-encoding.txt"
+            "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
           ]
         }
       ],
@@ -3953,7 +3953,7 @@
         },
         "comparison": "расход памяти одинаков; апстрим убирает один внешний setEncoding-путь",
         "evidence": [
-          "host-ps-encoding.txt"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
         ]
       },
       "coverage": {
@@ -4032,7 +4032,7 @@
           "запала-символы на CP866-стенде не проверяются физически"
         ],
         "evidence": [
-          "host-ps-encoding.txt"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
         ]
       },
       "compatibility": {
@@ -4056,7 +4056,7 @@
           "не проходит и не может пройти"
         ],
         "evidence": [
-          "host-ps-encoding.txt"
+          "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt"
         ]
       },
       "adaptationCost": {
@@ -4073,7 +4073,7 @@
       "decision": "upstream",
       "reason": "апстрим 5bc97dec8 (#12270) снял весь наш PowerShell-слой и заменил его native Win32 bridge плюс decodeOem; наш UTF8-преамбульный обход ломал кириллический вывод PowerShell 5.1 (символы OEM-страницы читались как UTF-8); апстрим #12270 заменил его на честное OEM-декодирование и PYTHONUTF8=1, что для русскоязычного стенда является исправлением. Падение апстримного теста «umlauts arrive whole» на кандидате разобрано и объяснено страницей CP866 (chcp=866, [Console]::OutputEncoding=cp866, чистый powershell печатает 'Kästé' как 'Kaste'), а не мержем: ours проходил только за счёт форса cp65001; регрессии по содержательным хост-тестам нет - из 27 затронутых файлов 21 совпадает или у кандидата лучше",
       "evidence": [
-        "host-ps-encoding.txt",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/host-ps-encoding.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/regression.txt"
       ],
       "commitRef": "sync/upstream-03bfd7fa6"
@@ -4172,7 +4172,7 @@
   "warningAcknowledgments": [
     {
       "code": "large-diff-files",
-      "reason": "Мерж за один проход: 791 изменённый путь против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
+      "reason": "Мерж за один проход: 792 изменённых пути против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
       "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
       "scope": [
         "engine/src/kernels/cuda",
@@ -4349,7 +4349,7 @@
       "artifact": "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
       "artifacts": [
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/build.txt",
-        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.log",
+        "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/cuda-compile.txt",
         "docs/workflow/tasks/UPSTREAM-03BFD7FA6/evidence/check-cuda-merge.json"
       ]
     },

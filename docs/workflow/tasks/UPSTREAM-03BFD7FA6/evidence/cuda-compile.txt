@@ -1,0 +1,16 @@
+cuda-compile.txt - сводка шага сборки кандидата (merge 03bfd7fa6)
+Снято 2026-12-31 04:40-05:12, стенд 3060 Ti, Windows 11 22631.
+Команда: python tools/check --only cuda-compile --keep --scratch engine/build/check-merge03bfd
+Расширение .log в репозитории игнорируется (.gitignore:11 *.log), поэтому вывод шага сохранён здесь;
+машиночитаемая копия - check-cuda-merge.json, полный stdout компиляции остаётся в scratch-дереве.
+
+tools/check: 2026-12-31 04:40:17, python 3.12.9, scratch C:\Projects\Strata-3060Ti\tmp\wt-merge-03bfd\engine\build\check-merge03bfd
+... cuda-compile
+    cuda-compile passed
+
+step          status  passed  failed  skipped    time
+------------  ------  ------  ------  -------  ------
+cuda-compile  passed       1       0        0  32m06s
+
+check: 1 passed, 0 failed, 0 not run (of 1 steps)
+scratch kept: C:\Projects\Strata-3060Ti\tmp\wt-merge-03bfd\engine\build\check-merge03bfd

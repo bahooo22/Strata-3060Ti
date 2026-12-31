@@ -46,7 +46,7 @@
 - эффект переработки: better
 - **почему такое решение:** дельта апстрима перенесена побайтно; старый путь не пересекается, а решётка даёт меньше reject-шагов при том же потолке узлов
 - инварианты: `tree16-node-cap` ours=preserved upstream=preserved cand=preserved
-- доказательства: `cuda-compile.log`, `presence-checks.txt`, `anchors-scan.txt`
+- доказательства: `cuda-compile.txt`, `presence-checks.txt`, `anchors-scan.txt`
 
 ## 2. `cuda-qsa-select-lsa` - решение **upstream**
 
@@ -65,7 +65,7 @@
 - эффект переработки: same
 - **почему такое решение:** апстримный путь структурно новый (histogram + TC), наш алгоритм его не покрывает; перенос побайтный, дублей символов нет
 - инварианты: `qsa-window-640` ours=not-applicable upstream=preserved cand=preserved
-- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.txt`
 
 ## 3. `cuda-qsa-k8v4-attn` - решение **upstream**
 
@@ -84,7 +84,7 @@
 - эффект переработки: same
 - **почему такое решение:** K1 - opt-in путь (STRATA_QSA_Q4_I8V3 по умолчанию выключен, 2640) и не пересекается с нашим k8v4: тела разные (q4-ядро читает V через Smem3Q4), поэтому брать апстрим целиком дешевле, чем писать свою версию того же контракта
 - инварианты: `q4-i8v3-opt-in` ours=not-applicable upstream=preserved cand=preserved
-- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.txt`
 
 ## 4. `cuda-mmvq-il75-tables` - решение **upstream**
 
@@ -103,7 +103,7 @@
 - эффект переработки: same
 - **почему такое решение:** мёртвые для sm_86 данные, приём бесплатен и держит наше расхождение с апстримом по файлу равной нулю
 - инварианты: `mmvq-zero-ulp` ours=preserved upstream=preserved cand=preserved
-- доказательства: `anchors-scan.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `cuda-compile.txt`
 
 ## 5. `cuda-mmvq-il75-env` - решение **upstream**
 
@@ -122,7 +122,7 @@
 - эффект переработки: same
 - **почему такое решение:** текст региона идентичен нашему, различие только в cc-константе; ленивый static снимает повторные getenv
 - инварианты: `il-pf-lazy-static` ours=changed upstream=preserved cand=preserved **изменён**
-- доказательства: `anchors-scan.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `cuda-compile.txt`
 
 ## 6. `cuda-iq-null-expert-guard` - решение **ours**
 
@@ -141,7 +141,7 @@
 - эффект переработки: worse
 - **почему такое решение:** апстрим не содержит I8P-путь, поэтому гард может быть только наш; в HEAD он был потерян и восстановлен этим мержем
 - инварианты: `null-expert-observable` ours=preserved upstream=preserved cand=preserved; `i8p-not-lost` ours=preserved upstream=not-applicable cand=preserved
-- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `presence-checks.txt`, `cuda-compile.txt`
 
 ## 7. `cuda-iq-hits-take-mapped` - решение **upstream**
 
@@ -160,7 +160,7 @@
 - эффект переработки: better
 - **почему такое решение:** в HEAD символа не было; перенос в нашу часть без правок убирает cudaMemcpy из цикла проверки
 - инварианты: `verify-reads-hits` ours=preserved upstream=preserved cand=preserved
-- доказательства: `anchors-scan.txt`, `cuda-compile.log`
+- доказательства: `anchors-scan.txt`, `cuda-compile.txt`
 
 ## 8. `ncx-main-run-dsa` - решение **hybrid**
 
@@ -198,7 +198,7 @@
 - эффект переработки: same
 - **почему такое решение:** наш слой не добавлял ничего кроме layout-обёртки; дубль части дал бы redefinition, поэтому принято тело апстрима
 - инварианты: `epoch-pin-no-evict` ours=not-applicable upstream=preserved cand=preserved
-- доказательства: `conflicts-resolved.txt`, `manual-nemochonk.md`, `cuda-compile.log`
+- доказательства: `conflicts-resolved.txt`, `manual-nemochonk.md`, `cuda-compile.txt`
 
 ## 10. `ncx-pack-gguf-parts` - решение **upstream**
 
@@ -293,7 +293,7 @@
 - эффект переработки: better
 - **почему такое решение:** детерминизм важнее нашей случайной развязки: правка убирает вариабельность логов при тех же значениях
 - инварианты: `fmaf-order` ours=changed upstream=preserved cand=preserved **изменён**
-- доказательства: `manual-nemochonk.md`, `conflicts-resolved.txt`, `cuda-compile.log`
+- доказательства: `manual-nemochonk.md`, `conflicts-resolved.txt`, `cuda-compile.txt`
 
 ## 15. `unit-test-kv-ssd` - решение **hybrid**
 
