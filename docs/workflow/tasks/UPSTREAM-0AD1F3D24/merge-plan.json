@@ -13309,6 +13309,606 @@
           "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
         }
       ]
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: 1397 стр. при maxFileLines=600; дельта от merge-base +1397/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: 1465 стр. при maxFileLines=600; дельта от merge-base +1465/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/fused_gr.cu",
+      "reason": "engine/src/kernels/cuda/gr/fused_gr.cu: 4893 стр. при maxFileLines=600; дельта от merge-base +4894/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/fused_gr.cu"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh",
+      "reason": "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh: 1585 стр. при maxFileLines=600; дельта от merge-base +1585/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_wide.cuh",
+      "reason": "engine/src/kernels/cuda/gr/gr_wide.cuh: 1911 стр. при maxFileLines=600; дельта от merge-base +1912/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/gr_wide.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_amd.cuh",
+      "reason": "engine/src/kernels/cuda/iq/iq_amd.cuh: 3267 стр. при maxFileLines=600; дельта от merge-base +3268/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/iq_amd.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu",
+      "reason": "engine/src/kernels/cuda/iq/iq_kernels.cu: 1469 стр. при maxFileLines=600; дельта от merge-base +1469/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/iq_kernels.cu"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh",
+      "reason": "engine/src/kernels/cuda/iq/iq_mmvq.cuh: 1494 стр. при maxFileLines=600; дельта от merge-base +1495/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/iq_mmvq.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh",
+      "reason": "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: 2899 стр. при maxFileLines=600; дельта от merge-base +2899/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq.cu: 2490 стр. при maxFileLines=600; дельта от merge-base +2490/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/mmvq/native_mmvq.cu"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: 3242 стр. при maxFileLines=600; дельта от merge-base +3243/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc",
+      "reason": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: 1711 стр. при maxFileLines=600; дельта от merge-base +1711/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: 1467 стр. при maxFileLines=600; дельта от merge-base +1468/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: 4343 стр. при maxFileLines=600; дельта от merge-base +4343/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: 2192 стр. при maxFileLines=600; дельта от merge-base +2192/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh",
+      "reason": "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: 3153 стр. при maxFileLines=600; дельта от merge-base +1197/-217, в merge-base 2173, в upstream 3153. Апстримный носитель, выросший у нас с 2173 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh",
+      "reason": "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: 2142 стр. при maxFileLines=600; дельта от merge-base +462/-103, в merge-base 1783, в upstream 2142. Апстримный носитель, выросший у нас с 1783 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_hip_iq.cuh",
+      "reason": "engine/src/nemochonk/ncx/ncx_hip_iq.cuh: 3091 стр. при maxFileLines=600; дельта от merge-base +854/-177, в merge-base 2414, в upstream 3091. Апстримный носитель, выросший у нас с 2414 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_hip_iq.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh",
+      "reason": "engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: 1526 стр. при maxFileLines=600; дельта от merge-base +1526/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh",
+      "reason": "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: 2116 стр. при maxFileLines=600; дельта от merge-base +2116/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_serve.inc",
+      "reason": "engine/src/nemochonk/ncx/ncx_serve.inc: 1935 стр. при maxFileLines=600; дельта от merge-base +623/-127, в merge-base 1439, в upstream 1934. Апстримный носитель, выросший у нас с 1439 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_serve.inc"
+      ],
+      "mitigation": "Пороги плана не ослаблены (600/100). Перенос в часть идёт отдельной волной с гейтами reconstruct-byte-identical, сборки затронутого backend'а и бит-в-бит parity против merge-бинарника; замеры до/после волны - в evidence/layout-0ad1.txt.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "mitigated"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: регион include-gap 1-203 (203 стр.) при minOurRegionLines=100; файл 1397 стр. (дельта от merge-base +1397/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (203 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh:1",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: регион include-gap 1-1461 (1461 стр.) при minOurRegionLines=100; файл 1465 стр. (дельта от merge-base +1465/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (1461 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/fused_gr.cu:93",
+      "reason": "engine/src/kernels/cuda/gr/fused_gr.cu: регион include-gap 93-3394 (3302 стр.) при minOurRegionLines=100; файл 4893 стр. (дельта от merge-base +4894/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (3302 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/fused_gr.cu"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh:6",
+      "reason": "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh: регион guard 6-1585 (1580 стр.) при minOurRegionLines=100; файл 1585 стр. (дельта от merge-base +1585/-0, в merge-base пути нет, в upstream пути нет). Внешний include-guard носителя: перенос внутрь части меняет защиту и ломает include-цепочку entry, поэтому регион остаётся в носителе.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/gr/gr_wide.cuh:64",
+      "reason": "engine/src/kernels/cuda/gr/gr_wide.cuh: регион guard 64-205 (142 стр.) при minOurRegionLines=100; файл 1911 стр. (дельта от merge-base +1912/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (142 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/gr_wide.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/iq_amd.cuh:5",
+      "reason": "engine/src/kernels/cuda/iq/iq_amd.cuh: регион guard 5-1624 (1620 стр.) при minOurRegionLines=100; файл 3267 стр. (дельта от merge-base +3268/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (1620 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/iq_amd.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/iq_kernels.cu:152",
+      "reason": "engine/src/kernels/cuda/iq/iq_kernels.cu: регион include-gap 152-603 (452 стр.) при minOurRegionLines=100; файл 1469 стр. (дельта от merge-base +1469/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (452 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/iq_kernels.cu"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh:20",
+      "reason": "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: регион guard 20-2899 (2880 стр.) при minOurRegionLines=100; файл 2899 стр. (дельта от merge-base +2899/-0, в merge-base пути нет, в upstream пути нет). Внешний include-guard носителя: перенос внутрь части меняет защиту и ломает include-цепочку entry, поэтому регион остаётся в носителе.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq.cu:109",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq.cu: регион include-gap 109-977 (869 стр.) при minOurRegionLines=100; файл 2490 стр. (дельта от merge-base +2490/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (869 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/mmvq/native_mmvq.cu"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh:1",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: регион include-gap 1-2081 (2081 стр.) при minOurRegionLines=100; файл 3242 стр. (дельта от merge-base +3243/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (2081 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448",
+      "reason": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: регион guard 448-680 (233 стр.) при minOurRegionLines=100; файл 1711 стр. (дельта от merge-base +1711/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (233 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: регион guard 5-350 (346 стр.) при minOurRegionLines=100; файл 1467 стр. (дельта от merge-base +1468/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (346 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:5",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: регион guard 5-2110 (2106 стр.) при minOurRegionLines=100; файл 4343 стр. (дельта от merge-base +4343/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (2106 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh:12",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: регион guard 12-2192 (2181 стр.) при minOurRegionLines=100; файл 2192 стр. (дельта от merge-base +2192/-0, в merge-base пути нет, в upstream пути нет). Внешний include-guard носителя: перенос внутрь части меняет защиту и ломает include-цепочку entry, поэтому регион остаётся в носителе.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh:1",
+      "reason": "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: регион include-gap 1-2964 (2964 стр.) при minOurRegionLines=100; файл 3153 стр. (дельта от merge-base +1197/-217, в merge-base 2173, в upstream 3153). Локальный блок условной компиляции либо непрерывный участок без разрыва include (2964 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh:1",
+      "reason": "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: регион include-gap 1-1639 (1639 стр.) при minOurRegionLines=100; файл 2142 стр. (дельта от merge-base +462/-103, в merge-base 1783, в upstream 2142). Локальный блок условной компиляции либо непрерывный участок без разрыва include (1639 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_hip_iq.cuh:1",
+      "reason": "engine/src/nemochonk/ncx/ncx_hip_iq.cuh: регион include-gap 1-2302 (2302 стр.) при minOurRegionLines=100; файл 3091 стр. (дельта от merge-base +854/-177, в merge-base 2414, в upstream 3091). Локальный блок условной компиляции либо непрерывный участок без разрыва include (2302 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_hip_iq.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh:62",
+      "reason": "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: регион guard 62-199 (138 стр.) при minOurRegionLines=100; файл 2116 стр. (дельта от merge-base +2116/-0, в merge-base пути нет, в upstream пути нет). Локальный блок условной компиляции либо непрерывный участок без разрыва include (138 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
+    },
+    {
+      "code": "region-oversized:engine/src/nemochonk/ncx/ncx_serve.inc:1",
+      "reason": "engine/src/nemochonk/ncx/ncx_serve.inc: регион include-gap 1-892 (892 стр.) при minOurRegionLines=100; файл 1935 стр. (дельта от merge-base +623/-127, в merge-base 1439, в upstream 1934). Локальный блок условной компиляции либо непрерывный участок без разрыва include (892 стр.): деление требует правки текста региона, то есть выходит за рамки чистого переноса.",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_serve.inc"
+      ],
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
+      ],
+      "date": "2026-12-31",
+      "outcome": "accepted"
     }
   ],
   "architectureReview": {

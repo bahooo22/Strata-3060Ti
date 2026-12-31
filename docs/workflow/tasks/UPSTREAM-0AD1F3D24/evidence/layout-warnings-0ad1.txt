@@ -1,0 +1,57 @@
+layout-warnings 0ad1f3d24 - ручной вердикт по структурным предупреждениям layout-audit
+candidate HEAD = 4f279d08ff9512b7e4d27f85a65eba73e266ed3b; base = 03bfd7fa6b43cb5cde8f060b01ffb526eda0d7b3 (merge-base); пороги maxFileLines=600, minOurRegionLines=100
+команда: merge-gate.py check --repo <wt> --plan <merge-plan.json> --run-checks --format both; логи E:/tmp/gate-final-1.txt, E:/tmp/gate-final-2.txt
+предупреждений после пост-мерж волны bf269b9cf и реестров LAYOUT c14e27f4d, d518f7ece: 40 (file-over-limit 21, region-oversized 19); scope аудита = diff 03bfd7fa6..HEAD, как вызывает гейт (base=merge-base, file_limit=600 - поэтому просвечено 600 путей)
+
+Столбцы: код | строк в candidate | строк в merge-base | строк в upstream | дельта merge-base..HEAD (+/-) | регион (kind, границы)
+Прочерк в столбце ревизии - пути в этой ревизии нет.
+
+file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu | 1397 | - | - | +1397/-0
+file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh | 1465 | - | - | +1465/-0
+file-over-limit:engine/src/kernels/cuda/gr/fused_gr.cu | 4893 | - | - | +4894/-0
+file-over-limit:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh | 1585 | - | - | +1585/-0
+file-over-limit:engine/src/kernels/cuda/gr/gr_wide.cuh | 1911 | - | - | +1912/-0
+file-over-limit:engine/src/kernels/cuda/iq/iq_amd.cuh | 3267 | - | - | +3268/-0
+file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu | 1469 | - | - | +1469/-0
+file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh | 1494 | - | - | +1495/-0
+file-over-limit:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh | 2899 | - | - | +2899/-0
+file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq.cu | 2490 | - | - | +2490/-0
+file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh | 3242 | - | - | +3243/-0
+file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc | 1711 | - | - | +1711/-0
+file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh | 1467 | - | - | +1468/-0
+file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh | 4343 | - | - | +4343/-0
+file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh | 2192 | - | - | +2192/-0
+file-over-limit:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh | 3153 | 2173 | 3153 | +1197/-217
+file-over-limit:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh | 2142 | 1783 | 2142 | +462/-103
+file-over-limit:engine/src/nemochonk/ncx/ncx_hip_iq.cuh | 3091 | 2414 | 3091 | +854/-177
+file-over-limit:engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh | 1526 | - | - | +1526/-0
+file-over-limit:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh | 2116 | - | - | +2116/-0
+file-over-limit:engine/src/nemochonk/ncx/ncx_serve.inc | 1935 | 1439 | 1934 | +623/-127
+region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1 | 1397 | - | - | +1397/-0 | include-gap 1-203 (203 стр.)
+region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh:1 | 1465 | - | - | +1465/-0 | include-gap 1-1461 (1461 стр.)
+region-oversized:engine/src/kernels/cuda/gr/fused_gr.cu:93 | 4893 | - | - | +4894/-0 | include-gap 93-3394 (3302 стр.)
+region-oversized:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh:6 | 1585 | - | - | +1585/-0 | guard 6-1585 (1580 стр.)
+region-oversized:engine/src/kernels/cuda/gr/gr_wide.cuh:64 | 1911 | - | - | +1912/-0 | guard 64-205 (142 стр.)
+region-oversized:engine/src/kernels/cuda/iq/iq_amd.cuh:5 | 3267 | - | - | +3268/-0 | guard 5-1624 (1620 стр.)
+region-oversized:engine/src/kernels/cuda/iq/iq_kernels.cu:152 | 1469 | - | - | +1469/-0 | include-gap 152-603 (452 стр.)
+region-oversized:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh:20 | 2899 | - | - | +2899/-0 | guard 20-2899 (2880 стр.)
+region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq.cu:109 | 2490 | - | - | +2490/-0 | include-gap 109-977 (869 стр.)
+region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh:1 | 3242 | - | - | +3243/-0 | include-gap 1-2081 (2081 стр.)
+region-oversized:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448 | 1711 | - | - | +1711/-0 | guard 448-680 (233 стр.)
+region-oversized:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5 | 1467 | - | - | +1468/-0 | guard 5-350 (346 стр.)
+region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:5 | 4343 | - | - | +4343/-0 | guard 5-2110 (2106 стр.)
+region-oversized:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh:12 | 2192 | - | - | +2192/-0 | guard 12-2192 (2181 стр.)
+region-oversized:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh:1 | 3153 | 2173 | 3153 | +1197/-217 | include-gap 1-2964 (2964 стр.)
+region-oversized:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh:1 | 2142 | 1783 | 2142 | +462/-103 | include-gap 1-1639 (1639 стр.)
+region-oversized:engine/src/nemochonk/ncx/ncx_hip_iq.cuh:1 | 3091 | 2414 | 3091 | +854/-177 | include-gap 1-2302 (2302 стр.)
+region-oversized:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh:62 | 2116 | - | - | +2116/-0 | guard 62-199 (138 стр.)
+region-oversized:engine/src/nemochonk/ncx/ncx_serve.inc:1 | 1935 | 1439 | 1934 | +623/-127 | include-gap 1-892 (892 стр.)
+
+Разбор принятого остатка:
+- Пути без строки в merge-base созданы нашей веткой после 03bfd7fa6 (раскол entry на части) либо приехали из апстрима целиком; их длина в candidate - следствие выбранного layout, а не результат доводки мержа. Столбец upstream показывает, сколько тот же путь занимает в 0ad1f3d24.
+- Файлы, которые есть в upstream и росли от merge-base (nemochonk/ncx, q4s, qsa): превышение приносит апстримный монолитный носитель. Разнести его в части можно только с гейтом reconstruct-byte-identical и бит-в-бит GPU-parity 4096/32768 против merge-бинарника; на целевом 3060 Ti parity для этих зон не снималась (не проверено), поэтому вынос перенесён в отдельную волну после GPU-прогона.
+- Регионы kind=guard, доходящие до конца файла, - внешние include-guard обёртки носителя: перенос такого региона внутрь части меняет семантику защиты и ломает include-цепочку entry.
+- Регионы kind=guard меньшей длины и kind=include-gap - локальные блоки компиляции и непрерывные участки без разрыва include; их деление требует правки текста региона, то есть выходит за рамки чистого переноса и тоже уходит в GPU-parity волну.
+- Все 40 кодов отнесены к принятому остатку; пороги плана (maxFileLines=600, minOurRegionLines=100) не ослаблены, thresholdRequests пуст.
+
+Вердикт: предупреждения принимаются как принятый остаток с тем же условием разблокировки, что и в merge-report.md (секция «Принятый остаток»): отдельная волна выноса после снятия GPU-parity на 4096 и 32768.
