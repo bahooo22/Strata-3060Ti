@@ -565,35 +565,3 @@ static bool test_fp8_block32_linear() {
     return (max_d1 / (std::sqrt(norm1) + 1e-12) < 1e-4) && (cos6 > 0.99999) && (cos8 > 0.99999) && (cos8b > 0.9999);
 }
 
-static bool test_grouped_cpu_mxfp4() {
-    // Verify grouped 5-token AVX2 MXFP4 matches 5 independent single-token calls bit-for-bit!
-    std::mt19937 rng(31415);
-    const int T = 5, L = 768, I = 4096;
-    std::vector<uint8_t> w1p(I * (L/2)), w1s(I * (L/32)), w2p(L * (I/2)), w2s(L * (I/32));
-    for (auto& b : w1p) b = (uint8_t)(rng() & 0xFF);
-    for (auto& b : w1s) b = (uint8_t)(122 + (rng() % 6));
-    for (auto& b : w2p) b = (uint8_t)(rng() & 0xFF);
-    for (auto& b : w2s) b = (uint8_t)(122 + (rng() % 6));
-    std::normal_distribution<float> nd(0.0f, 0.25f);
-    std::vector<float> lat(T * L);
-    for (auto& x : lat) x = nd(rng);
-
-    CpuMxfp4Pool pool(4);
-    std::vector<float> out_single(T * L, 0.0f), out_grp(T * L, 0.0f);
-    std::vector<CpuExpertTask> tasks(T);
-    CpuExpertGroup grp;
-    grp.fmt = ExpertFmt::MXFP4;
-    grp.w1_packed = w1p.data(); grp.w1_scale = w1s.data();
-    grp.w2_packed = w2p.data(); grp.w2_scale = w2s.data();
-    grp.count = T;
-    for (int t = 0; t < T; ++t) {
-        float w = 0.2f * (t + 1);
-        tasks[t] = {w1p.data(), w1s.data(), w2p.data(), w2s.data(), lat.data() + t * L, w, t};
-        grp.token_idx[t] = t;
-        grp.weight[t] = w;
-    }
-    pool.run_tasks(tasks.data(), T, out_single.data(), T, L, I, 16.0f);
-    pool.run_groups(&grp, 1, lat.data(), out_grp.data(), T, L, I, 16.0f);
-
-    double max_d = 0, nrm = 0;
-    for (int i = 0; i < T * L; ++i) { max_d = std::max(max_d, (double)std::abs(out_single[i] - out_grp[i])); nrm += out_single[i]*out_single[i]; }

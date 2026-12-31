@@ -1,7 +1,9 @@
 // tests: unit_test.cpp
 #include "unit_test_core.cuh"
+#include "unit_test_grouped_mxfp4.cuh"
 #include "unit_test_kquant.cuh"
 #include "unit_test_mqa_prefix.cuh"
+#include "unit_test_elastic_vmm.cuh"
 #include "unit_test_sampling.cuh"
 #include "unit_test_mtp_tekken.cuh"
 #include "unit_test_mqa_tc.cuh"
