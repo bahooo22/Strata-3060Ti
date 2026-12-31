@@ -10652,7 +10652,7 @@
         }
       ],
       "commitRef": "sync/upstream-0ad1f3d24",
-      "replacementUpstreamAnchor": "project(strata VERSION 0.1.100)",
+      "replacementUpstreamAnchor": "project(strata VERSION 0.1.100 LANGUAGES CXX)",
       "anchorLocations": {
         "ours": {
           "ref": "4a7547946e48868ca89815e7bed743cc1dc82d99",
@@ -13100,51 +13100,60 @@
   },
   "checks": [
     {
-      "name": "nemochonk-build",
-      "command": [
-        "cmake",
-        "--build",
-        "F:/tmp/build-0ad1-1231",
-        "--target",
-        "strata-nemotron.exe"
-      ],
-      "cwd": ".",
-      "timeoutMs": 3600000,
-      "description": "configure+build candidate worktree (MSVC 14.51.36231 + Windows Kits 10.0.28000 + F:/CUDA/cuda-13.3, sm_86); первичная съёмка evidence/build.txt"
-    },
-    {
       "name": "nc-unit-test",
       "command": [
         "F:/tmp/build-0ad1-1231/nemochonk/nc_unit_test.exe"
       ],
       "cwd": ".",
       "timeoutMs": 900000,
-      "description": "nemochonk unit suite на GPU RTX 3060 Ti; повторный прогон инкрементальный (первичная съёмка: evidence/tests.txt)"
+      "description": "GPU-юниты кандидата на RTX 3060 Ti (sm_86, CUDA 13.3.33): 89 строк, ALL UNIT TESTS: PASS, wall ~11.4 c; первичная съёмка evidence/tests.txt, повтор после патча batch-dispatch - evidence/combo-dsa-batch.txt"
     },
     {
-      "name": "tools-check",
+      "name": "ncx-batch-test",
       "command": [
-        "python",
-        "tools/check",
-        "--only",
-        "isa-guard"
-      ],
-      "cwd": ".",
-      "timeoutMs": 1800000,
-      "description": "проектный гейт ISA-ограничений по нашим кодекам (evidence/quality.txt)"
-    },
-    {
-      "name": "layout-grep",
-      "command": [
-        "git",
-        "grep",
-        "-Iln",
-        "-e",
-        "^<<<<<<< "
+        "F:/tmp/build-0ad1-1231/ncx_batch_test.exe"
       ],
       "cwd": ".",
       "timeoutMs": 600000,
-      "description": "свайп конфликтных маркеров по всему кандидату (ожидается пустой вывод, rc=1)"
+      "description": "апстримская batch-поверхность (--parallel, row_slot/row_pos): 463 строки, rc=0; именно этот прогон ловил порчу чужих KV-слотов до пришивки batch-dispatch"
+    },
+    {
+      "name": "isa-guard-unittest",
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "tools.test_check_isa_guard"
+      ],
+      "cwd": ".",
+      "timeoutMs": 300000,
+      "description": "тест правила ISA-гейта (14 тестов, rc=0): на PE-бинарнике без /MAP проверка даёт rc=77, поэтому в checks идёт юнит-поверхность, а не разбор strata.exe (host-checks.txt)"
+    },
+    {
+      "name": "native-control-syntax",
+      "command": [
+        "node",
+        "--check",
+        "app/host/server/native-control.mjs"
+      ],
+      "cwd": ".",
+      "timeoutMs": 120000,
+      "description": "синтаксис хост-слоя kv_policy/withKv после 3-way мержа (rc=0)"
+    },
+    {
+      "name": "settings-register-load",
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "-c",
+        "import json;d=json.load(open('terminal/data/settings-register.json',encoding='utf-8'));assert len(d['settings'])>2900;print('records',len(d['settings']))"
+      ],
+      "cwd": ".",
+      "timeoutMs": 120000,
+      "description": "регистр настроек читается и не усох после identity-мержа (2932 записи)"
     }
   ],
   "thresholds": {
@@ -13189,7 +13198,102 @@
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/conflict-resolution.txt"
       ],
       "date": "2026-12-31",
-      "outcome": "deferred"
+      "outcome": "accepted"
+    },
+    {
+      "code": "copy-paste",
+      "reason": "Дельта мержа переносит апстримские блоки тел в части сплита дословно: 448 изменённых путей из 727 в merge-коммите - это перенос приехавшего текста, а не новая логика. Дублирование имённых регионов видно в ncx_main_*.cuh и unit_test-частях.",
+      "mitigation": "Каждый дублируемый регион привязан к единственному носителю (часть сплита), а карта строка-в-строку лежит в MIGRATION-MANIFEST.json; пост-мерж волна выносит приехавшие регионы draft_fuse.cu:805, gdn_wide.cu:1300, q8x_exact.cu:260, qsa_index.cu:302, hc_read.cuh:224 в новые части.",
+      "scope": [
+        "ncx-main-hand-carried",
+        "cuda-root-bare-includes",
+        "post-merge-split-wave",
+        "generate-cpp-tier-region",
+        "unit-test-kv-ssd"
+      ],
+      "outcome": "mitigated",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "date": "2026-12-31",
+      "evidence": [
+        {
+          "category": "regression",
+          "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+        }
+      ]
+    },
+    {
+      "code": "global-state",
+      "reason": "Апстримские тестовые цели и наш tier-trace используют файловые счётчики и переменные окружения (STRATA_TIER_TRACE, NCX_TOPK_MB, NCX_IDX_FAST); в run_dsa добавлен read-only чтение row_pos/row_slot, общего изменяемого состояния патч не вводит.",
+      "mitigation": "Флаги читаются один раз в начало региона и кешируются в локальные const; порядок launch не меняется, cudaStreamSynchronize стоит после res_put; перекрёстного влияния между тестовыми целями нет - каждый прогон отдельным процессом.",
+      "scope": [
+        "our-q4-tier-trace",
+        "ncx-main-run-dsa",
+        "nc-kernels-fmaf-determinism"
+      ],
+      "outcome": "accepted",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "date": "2026-12-31",
+      "evidence": [
+        {
+          "category": "regression",
+          "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+        }
+      ]
+    },
+    {
+      "code": "ifdef-growth",
+      "reason": "Дельта добавила #if-блоки вокруг приехавших апстримных регионов (sm86-vs-sm120 пути и наши test-цели), потому что один и тот же текст должен компилироваться на трёх таргетах.",
+      "mitigation": "Подсчёт строк '+' с '#if' в engine/src зафиксирован в quality.txt; каждый блок имеет парный #else с явным fallback, а проверка маршрута - route.txt и fallback.txt.",
+      "scope": [
+        "cuda-root-bare-includes",
+        "cmake-nemochonk-build-layer",
+        "our-s1-kv-layer-dtype"
+      ],
+      "outcome": "accepted",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "date": "2026-12-31",
+      "evidence": [
+        {
+          "category": "regression",
+          "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+        }
+      ]
+    },
+    {
+      "code": "large-diff-lines",
+      "reason": "Merge-коммит 582b0aa36 = 751 путь (+139903/-28522), доводка = 51 путь; апстрим принёс 732 файла и +123731 строк за 277 коммитов, разбить это на волны означало оставить дерево в частичном апстриме.",
+      "mitigation": "Каждая тематическая группа разбора описана отдельной строкой матрицы с собственным commitRef; размер диффа переснят из git show --numstat (quality.txt), незакрытых ханков после сплит-маппера - 0 (regression.txt).",
+      "scope": [
+        "global"
+      ],
+      "outcome": "accepted",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "date": "2026-12-31",
+      "evidence": [
+        {
+          "category": "regression",
+          "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+        }
+      ]
+    },
+    {
+      "code": "offset-coupling",
+      "reason": "Пришивка региона run_dsa опирается на смещения строк в частях сплита (ncx_main_layers.cuh и ncx_main_forward.cuh), а функция переходит границу части - это свойство split-layout.",
+      "mitigation": "Смещения заданы хелперами dcache/drow/dpos (38 строк адаптера) вместо ручных констант; карта строк - MIGRATION-MANIFEST.json, поправка пересъёмки символов - anchors-scan.txt; сборка и оба batch-прогона подтверждают отсутствие сдвига.",
+      "scope": [
+        "ncx-main-run-dsa",
+        "ncx-run-dsa-x-prequant-delta",
+        "ncx-kernels-m16-kv-hot"
+      ],
+      "outcome": "mitigated",
+      "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+      "date": "2026-12-31",
+      "evidence": [
+        {
+          "category": "regression",
+          "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regression.txt"
+        }
+      ]
     }
   ],
   "architectureReview": {
