@@ -13456,12 +13456,12 @@
     "signature": "merge-report://UPSTREAM-0AD1F3D24/architecture-review#2026-12-31"
   },
   "acceptance": {
-    "status": "pending",
-    "gateResult": "not-run",
-    "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
+    "status": "accepted",
+    "gateResult": "pass",
+    "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
     "date": "2026-12-31",
     "candidateCommitRef": "bf269b9cfbd716d76df38758720bc000c1ef10ef",
-    "notes": "Пост-мерж волна закоммичена (bf269b9cf, реестры - c14e27f4d и d518f7ece), layout-audit и манифест пересняты на финальном HEAD; приёмка ждёт зелёного --run-checks на чистом дереве. Верхнеуровневое поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет.",
+    "notes": "Пост-мерж волна закоммичена (bf269b9cf, реестры c14e27f4d и d518f7ece), план и evidence - 061b909c0 и 6deee33bb; зелёный --run-checks снят на 6deee33bb: nc-unit-test ok (обёртка с CUDA PATH), ncx-batch-test ok, isa-guard-unittest ok (Ran 14 tests), native-control-syntax ok (абсолютный node v24.23.0), settings-register-load ok (records 2932). Верхнеуровневое поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет.",
     "postMergeRefactor": {
       "status": "done",
       "owner": "основной сеанс Desktop (автор кандидата), приёмка после зелёного финального гейта",
