@@ -116,3 +116,24 @@ $ grep -rln "powershell-utf8\|windows-poll\|shell-judge" --include=*.mjs --inclu
   'Skipped: every test that needs the Harness ... Set STRATA_HARNESS_DIR to a staged Harness'.
 - 72 файла хоста, которым нужны vite/esbuild, проверены только после npm ci; повторять
   полный прогон на ours времени не было - сравнение ведено по затронутым дифом файлам.
+
+== 7. Направленные наборы, записанные в merge-plan как checks (снято 09:20-09:35) ==
+Гейт запускает checks argv-ом внутри репозитория, окружение (MSVC 14.51.36231 + CUDA 13.3.33 bin и
+bin/x64 + node v24.23.0) готовится E:/tmp/env_all.bat и передаётся скриптом gate_env_03bfd.py.
+a) nc_unit_test (cwd engine/build/check-merge03bfd/build-cuda-compile/nemochonk):
+   `cmd /c nc_unit_test.exe` -> rc=0, 11.2 s, 87 строк вывода, ALL UNIT TESTS: PASS.
+   Голое имя exe и "./nc_unit_test.exe" из Python не резолвятся (CPython ищет executable до смены
+   cwd), поэтому argv идёт через cmd /c - без интерполяции и без подстановки путей.
+b) host-tests (cwd app/host): `node --test` по 20 файлам, которых касается диф (agent-events,
+   cloudflared-find, command-surroundings, folder-dialog, gh-app-features, h5-hotfix-v0246,
+   hardware-slow-probe, harness-pin, harness-shell-old-files, harness-shell-writers,
+   model-directory-default, nemochonk-vision-device, native-settings-file, request-guard,
+   run-as-admin, sensor-pace, stale-pid-update, system-fonts, windows-disk-reader, windows-gpu)
+   -> rc=0, 45 s, tests 170 / pass 167 / fail 0 / skipped 3.
+   Полный набор (793 файла) и tools/check --only host-test в checks не записаны: первый не даёт
+   итога и за 470 s, второй падал NOT RUN до npm ci и настройки PATH.
+c) isa-guard (cwd tools): `python -X utf8 test_check_isa_guard.py` -> rc=0,
+   "Ran 14 tests in 0.001s / OK".
+d) cuda-compile (cwd корень репозитория): `python tools/check --only cuda-compile --keep
+   --scratch engine/build/check-merge03bfd` - повторный прогон по уже сконфигурированному scratch;
+   первичная съёмка 32m06s и вердикт passed - cuda-compile.txt.

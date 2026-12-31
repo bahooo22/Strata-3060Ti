@@ -208,7 +208,7 @@ $ git diff --cached --shortstat de6e712b9
 $ git diff --cached --name-only de6e712b9 | wc -l
 изменённых путей против ours: 793
 $ git diff --cached --shortstat de6e712b9
-793 files changed, 127571 insertions(+), 6269 deletions(-)
+793 files changed, 127612 insertions(+), 6269 deletions(-)
 
 === 1. rollback-точки ===
 $ git-batch: git tag --list pre-*

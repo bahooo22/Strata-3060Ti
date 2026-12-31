@@ -5,7 +5,7 @@
 #   git diff --cached --shortstat de6e712b9   -> 747 путей, +119237/-6168 (съёмка до добавления тестов)
 #   git diff --cached --shortstat de6e712b9   -> 790 путей, +127021/-6269 (пересъёмка 06:55 после git add)
 #   git diff --cached --shortstat de6e712b9   -> 792 путей, +127554/-6269 (съёмка перед merge-коммитом)
-#   git diff --cached --shortstat de6e712b9   -> 793 путей, +127571/-6269 (пересъёмка 09:05 после cuda-compile.txt)
+#   git diff --cached --shortstat de6e712b9   -> 793 путей, +127612/-6269 (пересъёмка 09:05 после cuda-compile.txt)
 #   E:/tmp/snap-03bfd-facts.txt секции 0, 2
 
 Бисект не требуется, и вот почему это проверяемо, а не «на глаз»:

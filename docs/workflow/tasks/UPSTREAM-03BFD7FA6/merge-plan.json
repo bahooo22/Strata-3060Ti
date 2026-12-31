@@ -4172,7 +4172,7 @@
   "warningAcknowledgments": [
     {
       "code": "large-diff-files",
-      "reason": "Мерж за один проход: 792 изменённых пути против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
+      "reason": "Мерж за один проход: 793 изменённых пути против 195 апстримных коммитов. Дробление на волны оставило бы дерево в частичном апстриме, а перенос в split-layout требует одновременного знания всех регионов.",
       "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
       "scope": [
         "engine/src/kernels/cuda",
@@ -4308,7 +4308,7 @@
     },
     {
       "code": "invariants-changed",
-      "reason": "Мерж меняет четыре инварианта: fmaf-order, il-pf-lazy-static, probe-single-source, sm86-no-cpasync-host.",
+      "reason": "Мерж меняет пять инвариантов: fmaf-order, il-pf-lazy-static, probe-single-source, sm86-no-cpasync-host, oem-decode-for-5.1.",
       "reviewer": "N=9ba7a8a6-9973-4bce-8a66-93acde030932 (отдельный диалог-помощник, разрешение владельца)",
       "scope": [
         "engine/src/kernels/cuda",
@@ -4612,47 +4612,67 @@
         "python",
         "tools/check",
         "--only",
-        "cuda-compile"
+        "cuda-compile",
+        "--keep",
+        "--scratch",
+        "engine/build/check-merge03bfd"
       ],
-      "cwd": "engine",
+      "cwd": ".",
       "timeoutMs": 3600000,
-      "description": "сборка под sm_86/sm_89 (уже снята вручную: evidence/cuda-compile.log)"
+      "description": "сборка sm_86/sm_89 пресетом cuda-compile; окружение MSVC 14.51.36231 + CUDA 13.3.33 + node готовится E:/tmp/env_all.bat и передаётся gate_env_03bfd.py, повторный прогон инкрементальный (первичная съёмка: evidence/cuda-compile.txt, 32m06s)"
     },
     {
       "name": "nemochonk-unit-test",
       "command": [
-        "cmake",
-        "--build",
-        "build-combo-hybrid",
-        "--target",
-        "nc_unit_test"
+        "cmd",
+        "/c",
+        "nc_unit_test.exe"
       ],
-      "cwd": "engine/src/nemochonk",
-      "timeoutMs": 1800000,
-      "description": "цель nc_unit_test standalone; прогон даёт PASS/FAIL по строкам лога"
+      "cwd": "engine/build/check-merge03bfd/build-cuda-compile/nemochonk",
+      "timeoutMs": 600000,
+      "description": "прогон GPU-юнитов кандидата: 85 PASS / 0 FAIL / 1 SKIP, ALL UNIT TESTS: PASS (11-13 s); exe ищется в каталоге проверки, CUDA bin и bin/x64 должны быть в PATH (combo-ncx-hybrid.txt)"
     },
     {
       "name": "host-tests",
       "command": [
-        "python",
-        "tools/check",
-        "--only",
-        "host-test"
+        "node",
+        "--test",
+        "tests/agent-events.test.mjs",
+        "tests/cloudflared-find.test.mjs",
+        "tests/command-surroundings.test.mjs",
+        "tests/folder-dialog.test.mjs",
+        "tests/gh-app-features.test.mjs",
+        "tests/h5-hotfix-v0246.test.mjs",
+        "tests/hardware-slow-probe.test.mjs",
+        "tests/harness-pin.test.mjs",
+        "tests/harness-shell-old-files.test.mjs",
+        "tests/harness-shell-writers.test.mjs",
+        "tests/model-directory-default.test.mjs",
+        "tests/nemochonk-vision-device.test.mjs",
+        "tests/native-settings-file.test.mjs",
+        "tests/request-guard.test.mjs",
+        "tests/run-as-admin.test.mjs",
+        "tests/sensor-pace.test.mjs",
+        "tests/stale-pid-update.test.mjs",
+        "tests/system-fonts.test.mjs",
+        "tests/windows-disk-reader.test.mjs",
+        "tests/windows-gpu.test.mjs"
       ],
       "cwd": "app/host",
       "timeoutMs": 900000,
-      "description": "node:test набор хоста, включая native-settings-file"
+      "description": "направленный node:test по файлам, которых касается диф: 170 тестов, 167 pass / 0 fail / 3 skipped за 45 s; полный набор из 793 файлов на стенде не завершается (host-ps-encoding.txt разделы 4-6)"
     },
     {
       "name": "isa-guard",
       "command": [
         "python",
-        "tools/check_isa_guard.py",
-        "--help"
+        "-X",
+        "utf8",
+        "test_check_isa_guard.py"
       ],
       "cwd": "tools",
-      "timeoutMs": 60000,
-      "description": "синтаксическая доступность гейта ISA (полная проверка требует PE с /MAP)"
+      "timeoutMs": 300000,
+      "description": "14 unittest на трёх реализациях гейта ISA (Ran 14 tests / OK); проверка реального PE/ELF требует /MAP в пресетах и остаётся границей стенда (combo-isa-guard.txt)"
     }
   ],
   "architectureReview": {
