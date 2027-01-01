@@ -527,7 +527,8 @@ HIP/ROCm-код, 2-GPU TP, `host-typecheck`/`app-gate` (нет Node ≥ 24.12), 
   (`evidence/gate-wave1-s7.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
 - Пост-мерж: волна `bf269b9cf` + реестры `c14e27f4d`/`d518f7ece` (см. «Пост-мерж волна»), затем волна 1
-  `layout/zero-warn-1` (`be3d1f119 … 18c81defd`, см. «Пост-мерж волна 1»); узел `postMergeRefactor` —
+  `layout/zero-warn-1` (`be3d1f119 … 18c81defd`, layout-мера снята на приёмочном `967955416`, финальные
+  прогоны гейта — на `a0b68ae83`/`810708d9e`, см. «Пост-мерж волна 1»); узел `postMergeRefactor` —
   `queued`, потому что 14 носителей волны 2 не разложены легально
 - `main` = `5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d`: в цикле волны 1 он не двигался, ключ
   `acceptance.mainFastForwardRef` приведён к нему (прежнее значение `839044fc6` устарело)
