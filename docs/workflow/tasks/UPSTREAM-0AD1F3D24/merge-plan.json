@@ -4,7 +4,7 @@
   "upstreamRef": "0ad1f3d24c201765f14a0946cff9b4547b2c0daf",
   "candidateRef": "sync/upstream-0ad1f3d24",
   "decision": "hybrid",
-  "rationale": "Мерж v0.2.48 (0ad1f3d24, engine 0.1.100) поверх main=4a7547946 (engine 0.1.99) при merge-base 03bfd7fa6: апстрим +123731/-9338 в 732 файлах против наших +2597966/-201749 в 2877, реальных коллизий 90 путей, из них 7 файлов разрешились руками (spplit-носители), 722 пути попали в индекс целиком из апстрима. Верхний уровень - гибрид: приехавшие алгоритмы берутся апстримом (политика pinned-бюджета #12479, x_prequant-путь GDP, guard-переменные под tier-reset), наши уникальные регионы остаются в частях (I8P-слой iq, det_topk/record_hist в run_dsa, multi-serve в ncsy, tier trace и STRATA_Q4_TIER_SAVE в generate.cpp, settings-register по identity name). Никаких defer: всё, что не удалось доказать машинно, вынесено в принятый остаток с явной причиной (GPU-паритет ответов 4096/32768 на этом стенде сняться не может - на стенде нет ни одного GGUF-файла).",
+  "rationale": "Мерж v0.2.48 (0ad1f3d24, engine 0.1.100) поверх main=4a7547946 (engine 0.1.99) при merge-base 03bfd7fa6: апстрим +123731/-9338 в 732 файлах против наших +2597966/-201749 в 2877, реальных коллизий 90 путей, из них 7 файлов разрешились руками (spplit-носители), 722 пути попали в индекс целиком из апстрима. Верхний уровень - гибрид: приехавшие алгоритмы берутся апстримом (политика pinned-бюджета #12479, x_prequant-путь GDP, guard-переменные под tier-reset), наши уникальные регионы остаются в частях (I8P-слой iq, det_topk/record_hist в run_dsa, multi-serve в ncsy, tier trace и STRATA_Q4_TIER_SAVE в generate.cpp, settings-register по identity name). Никаких defer: всё, что не удалось доказать машинно, вынесено в принятый остаток с явной причиной (nemochonk 95B-A7B не размещается на 8 GiB, HIP/SYCL и TP=2 на этом стенде недоступны; GPU-паритет ответов 4096/32768 снят 2027-01-01: четыре клетки бит-в-бит, evidence/gpu-parity.txt).",
   "matrix": [
     {
       "id": "cuda-dflash2-tree16-calibrated",
@@ -13119,7 +13119,7 @@
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/make_evidence_0ad1.py",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/make_ids_0ad1.py"
       ],
-      "details": "Ответы движка, а не числовые чеки: 4 клетки {KAT-Coder-V2.5-35B-A3B (strata-q36), Qwen4-35B-A3B (trunk+PLE+pack, strata.exe)} x {4096, 32768}, руки A = F:/tmp/build-main-1226 (ours 4a7547946) и B = F:/tmp/build-0ad1-1231 (candidate 48c36cbec). Мера - stdin-протокол GEN -> T -> DONE, паритет = sha256 последовательности token ids совпадает буквально; каждая клетка подтверждена повторным прогоном той же руки (4 REPEAT PASS). Детерминированный маршрут клетки Qwen4: --expert-cache 1900 --lookup-max-t 12, STRATA_PREFILL_CPU_SHARE=0, STRATA_ARENA_PIN_GIB=6; без фиксации arena-ppingа руки расходятся и каждая рука не воспроизводит саму себя, что доказано прогонами A3/A4 и зафиксировано в артефакте. Весов на стенде хватало: прежняя строка 'GGUF нет' ошибалась, потому что обход не покрыл D:/Strata/models."
+      "details": "Ответы движка, а не числовые чеки: 4 клетки {KAT-Coder-V2.5-35B-A3B (strata-q36), Qwen4-35B-A3B (trunk+PLE+pack, strata.exe)} x {4096, 32768}, руки A = F:/tmp/build-main-1226 (ours 4a7547946) и B = F:/tmp/build-0ad1-1231 (candidate 48c36cbec). Мера - stdin-протокол GEN -> T -> DONE, паритет = sha256 последовательности token ids совпадает буквально; каждая клетка подтверждена повторным прогоном той же руки (4 REPEAT PASS). Детерминированный маршрут клетки Qwen4: --expert-cache 1900 --lookup-max-t 12, STRATA_PREFILL_CPU_SHARE=0, STRATA_ARENA_PIN_GIB=6; без фиксации pin-лимита host-арены руки расходятся и каждая рука не воспроизводит саму себя, что доказано прогонами A3/A4 и зафиксировано в артефакте. Весов на стенде хватало: прежняя строка 'GGUF нет' ошибалась, потому что обход не покрыл D:/Strata/models."
     }
   },
   "checks": [
@@ -13645,7 +13645,7 @@
       "scope": [
         "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13660,7 +13660,7 @@
       "scope": [
         "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13675,7 +13675,7 @@
       "scope": [
         "engine/src/kernels/cuda/gr/fused_gr.cu"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13690,7 +13690,7 @@
       "scope": [
         "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13705,7 +13705,7 @@
       "scope": [
         "engine/src/kernels/cuda/gr/gr_wide.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13720,7 +13720,7 @@
       "scope": [
         "engine/src/kernels/cuda/iq/iq_amd.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13735,7 +13735,7 @@
       "scope": [
         "engine/src/kernels/cuda/iq/iq_kernels.cu"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13750,7 +13750,7 @@
       "scope": [
         "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13765,7 +13765,7 @@
       "scope": [
         "engine/src/kernels/cuda/mmvq/native_mmvq.cu"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13780,7 +13780,7 @@
       "scope": [
         "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13795,7 +13795,7 @@
       "scope": [
         "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13810,7 +13810,7 @@
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13825,7 +13825,7 @@
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13840,7 +13840,7 @@
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13855,7 +13855,7 @@
       "scope": [
         "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13870,7 +13870,7 @@
       "scope": [
         "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13885,7 +13885,7 @@
       "scope": [
         "engine/src/nemochonk/ncx/ncx_hip_iq.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13900,7 +13900,7 @@
       "scope": [
         "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
@@ -13915,7 +13915,7 @@
       "scope": [
         "engine/src/nemochonk/ncx/ncx_serve.inc"
       ],
-      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; условие разблокировки - волна выноса после GPU-parity 4096/32768.",
+      "mitigation": "Зафиксировано как принятый остаток в evidence/layout-warnings-0ad1.txt и в merge-report.md; волна выноса возвращается отдельным приказом; GPU-parity 4096/32768 снят 2027-01-01, и волна обязана сохранить совпадение его четырёх gen_sha256 (evidence/gpu-parity.txt).",
       "evidence": [
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
         "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt"
