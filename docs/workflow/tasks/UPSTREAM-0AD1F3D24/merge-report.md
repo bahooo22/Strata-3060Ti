@@ -454,7 +454,8 @@ sync-веткой `layout/zero-warn-1` (worktree `tmp/wt-wave1-layout`, база
 `18c81defd` манифест и карта носителей. Семь носителей разнесены на 25 частей, снято 12 кодов меры.
 
 Гейты волны — артефакт `evidence/wave-0ad1-b.txt`, карта регионов `evidence/regions-0ad1-b.txt`,
-мера кодов `evidence/layout-0ad1-b.txt`, манифест `evidence/manifest-0ad1-b.txt`:
+мера кодов `evidence/layout-0ad1-b.txt`, манифест `evidence/manifest-0ad1-b.txt`, финальные прогоны
+приёмки `evidence/gate-wave1-s7.txt`:
 
 - **A** — побайтовое равенство реконструкции `entry + части` ↔ носитель в обе стороны (LF-нормализация);
   ни одного изменённого байта внутри региона, каждый `#include` остался в том же лексическом контексте
@@ -477,6 +478,18 @@ sync-веткой `layout/zero-warn-1` (worktree `tmp/wt-wave1-layout`, база
   база волны (дельта волны 0); `host-typecheck` и `app-gate` непроходимы (Node ≥ 24.12 на стенде нет),
   `hip-compile` непроходим (HIP-тулчейна нет), `py-tests` упёрся в собственный таймаут шага 1200 с —
   всё записано как «не проверено», а не как провал волны
+- **И** — финальные прогоны приёмки (`evidence/gate-wave1-s7.txt`): обновлённый план с `--run-checks` на
+  candidate-дереве (`5e4cb4bf0`) даёт `result=pass`, `exitCode=0`, `blockers=[]`, `notRun=[]`, пять
+  `check … returncode=0`, 47 предупреждений гейта при 48 записях `warningAcknowledgments`,
+  `manifestRegenArtifactCheck` и `layoutArtifactCheck` — `candidate-object`; тот же план read-only на финале
+  волны (`967955416`) остаётся `blocked` ровно одним блокером `checks-not-run`, потому что `--run-checks`
+  требует `HEAD = candidateRef`, а перевод candidate (и `main`) на ветку волны — стоп-точка
+- справочный полный `layout-audit` (cli, пороги 600/100 из плана, `base=oursRef 4a7547946`) снят одним кодом
+  на базе волны `d518f7ece` и на финале `967955416` (таблица — в `evidence/layout-0ad1-b.txt`):
+  `scope=diff` — file-over-limit 102 → 99, region-oversized 235 → 223, `new-file-not-in-layout` 0 → 0,
+  `unmanagedOverLimit` 285 → 285 (переснят честно, не обнулён), `regionsSkipped` 307 → 304;
+  `--directories engine/src/nemochonk` — file-over-limit 67 → 65, region-oversized 82 → 80,
+  `new-file-not-in-layout` 0 → 0, `scanned` 330 → 338 (+8 файлов — новые части nemochonk)
 
 Детерминизм бинарника (Р1): две линковки одной ревизии дают разные md5; PE-разбор показывает, что
 отличаются только `TimeDateStamp` (смещение `e_lfanew+8`) и отладочный идентификатор. Поэтому md5 exe
@@ -507,6 +520,8 @@ HIP/ROCm-код, 2-GPU TP, `host-typecheck`/`app-gate` (нет Node ≥ 24.12), 
 
 - Решение: принять v0.2.48 в `sync/upstream-0ad1f3d24`, `main` переводить `--ff-only`
 - Финальный gate: `--run-checks` на `fcd9a15aa` → `result=pass`, `exitCode=0`, `blockers=[]`, пять checks rc=0 (`gate-final-3.txt`)
+- Финальный gate после волны 1: тот же план, `--run-checks` на `5e4cb4bf0` → `result=pass`, `blockers=[]`,
+  пять checks rc=0, `notRun=[]`; read-only на `967955416` → только `checks-not-run` (`evidence/gate-wave1-s7.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
 - Пост-мерж: волна `bf269b9cf` + реестры `c14e27f4d`/`d518f7ece` (см. «Пост-мерж волна»), затем волна 1
   `layout/zero-warn-1` (`be3d1f119 … 18c81defd`, см. «Пост-мерж волна 1»); узел `postMergeRefactor` —

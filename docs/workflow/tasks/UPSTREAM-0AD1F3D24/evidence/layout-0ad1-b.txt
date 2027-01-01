@@ -4,7 +4,7 @@ layout-0ad1-b.txt - мера layout-кодов для финала волны в
        тот же код, что у приёмочного гейта merge_gate.collect_post_merge; скрипт layout_delta.py
  WT = C:\Projects\Strata-3060Ti\tmp\wt-wave1-layout
  база волны 5e4cb4bf0: 154 кодов по 102 файлам
- финал волны 18c81defd: 146 кодов по 95 файлам (file-over-limit 95, region-oversized 51)
+ финал волны 967955416: 146 кодов по 95 файлам (file-over-limit 95, region-oversized 51)
  дельта: -8 кода = -12 (семь носителей волны 1) +4 (файлы, вошедшие в топ-600 после освобождения строк)
  цель «0 кодов» этой волной не достигнута; состав остатка:
    14 носителей волны 2 (status=queued, body-split запрещён): 28 кодов
@@ -180,3 +180,19 @@ layout-0ad1-b.txt - мера layout-кодов для финала волны в
   region-oversized:engine/src/kernels/cuda/q4s/q4s_api.cuh:526
   region-oversized:engine/src/kernels/cuda/q4s/q4s_kernels.cuh:178
   region-oversized:engine/src/nemochonk/ncx/ncx_kernels_prep.cuh:1
+
+СПРАВОЧНЫЙ ПОЛНЫЙ layout-audit (cli merge-gate.py layout-audit --format json, пороги 600/100)
+Мера выше (base=merge-base) считает только touched-пути; прогоны ниже дают полную картину
+по зонам layout и сняты одним кодом на базе волны и на её финале, а не взяты из отчёта.
+scope=diff, base=oursRef 4a7547946, candidate d518f7ece (база волны):
+   file-over-limit 102, region-oversized 235, new-file-not-in-layout 0 (всего кодов 337); scanned 600, truncated True, unmanagedOverLimit 285, regionsSkipped 307
+scope=diff, base=oursRef 4a7547946, candidate 967955416 (финал волны):
+   file-over-limit 99, region-oversized 223, new-file-not-in-layout 0 (всего кодов 322); scanned 600, truncated True, unmanagedOverLimit 285, regionsSkipped 304
+   дельта: file-over-limit 102 -> 99, region-oversized 235 -> 223, new-file-not-in-layout 0 -> 0, unmanagedOverLimit 285 -> 285, regionsSkipped 307 -> 304
+scope=directories engine/src/nemochonk:
+   база волны d518f7ece: file-over-limit 67, region-oversized 82, new-file-not-in-layout 0 (всего кодов 149); scanned 330, truncated False, unmanagedOverLimit 0, regionsSkipped 0
+   финал волны 967955416: file-over-limit 65, region-oversized 80, new-file-not-in-layout 0 (всего кодов 145); scanned 338, truncated False, unmanagedOverLimit 0, regionsSkipped 0
+   дельта: file-over-limit 67 -> 65, region-oversized 82 -> 80, new-file-not-in-layout 0 -> 0, scanned 330 -> 338 (+8 файла - новые части nemochonk)
+Прочие классы кодов в обоих прогонах отсутствуют; unmanagedOverLimit в scope=diff не
+изменился: перерасход вне layout-покрытия волной 1 не трогался, он переснят честно,
+а не обнулён.

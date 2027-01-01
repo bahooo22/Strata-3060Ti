@@ -1,7 +1,7 @@
 wave-0ad1-b.txt - волна выноса layout 1 поверх мержа v0.2.48, снята 2027-01-01
 база волны : 5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d (main)
-финал волны: 18c81defd6863b508a0e3edb9f9901b881dbf0f8 (layout/zero-warn-1)
-коммитов в волне: 9 (носителей кода 7, далее реестры и манифест)
+финал волны: 967955416130c139a471b1e7bf3fd8cd25bc6913 (layout/zero-warn-1)
+коммитов в волне: 10 (носителей кода 7, далее реестры, манифест и приёмка)
 мере layout подлежит: 95 файлов дают 146 кодов после волны
 
 A. Побайтовое равенство реконструкции носителя (оба направления)
@@ -37,7 +37,7 @@ B. Объяснимость diff носителя (база волны -> HEAD)
 C. Мера layout-кодов (тот же код, что у приёмочного гейта)
    вызов: audit_layout(WT, REV, base=03bfd7fa6, 600/100) + _delta_layout_warnings(touched, limit=10000)
    база волны 5e4cb4bf0: 154 кодов
-   финал волны 18c81defd: 146 кодов = file-over-limit 95 + region-oversized 51
+   финал волны 967955416: 146 кодов = file-over-limit 95 + region-oversized 51
    уникальных файлов: 95; по зонам: engine/src/nemochonk 51, engine/src/kernels 41, engine/src/nemotron 3
    из них 14 носителей карты (волна 2, отложена): 14; кодов на них: 28
    путей вне карты 21 носителя: 81 (71 путь появился между merge-base и
@@ -51,6 +51,9 @@ C. Мера layout-кодов (тот же код, что у приёмочно�
    строк в верхней части окна впускает ранее невидимые файлы), а не регресс волны
    итог: 154 -> 146 кода; ни одного кода не добавлено своей частью (25 частей, самая длинная 519 строк);
    остаток 146 кодов вне scope этой волны - см. раздел «Принятый остаток».
+   справочный полный layout-audit (cli, base=oursRef) на финале волны: числа и дельта к базе
+   волны сняты в layout-0ad1-b.txt, раздел «СПРАВОЧНЫЙ ПОЛНЫЙ layout-audit»; дельта по
+   scope=diff: file-over-limit 102 -> 99, region-oversized 235 -> 223, new-file-not-in-layout 0 -> 0.
 
 D. Сборка затронутых целей (bash build_wave1.sh <цели>, MSVC + CUDA 13.3, sm_86, ninja -j 6)
    cuda-зона (объекты + strata_kernels.lib): финал `[1/1] Building CUDA object CMakeFiles\strata_kernels.dir\src\kernels\cuda\iq\iq_kernels.cu.obj`

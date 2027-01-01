@@ -1,0 +1,35 @@
+gate-wave1-s7.txt - финальные прогоны merge-gate для волны выноса 1, снято 2027-01-01
+
+План один и тот же: merge-plan.json дерева layout/zero-warn-1 (пост-мерж волна 1, статус queued).
+Прогоны различаются деревом и флагом --run-checks, потому что гейт требует HEAD=candidateRef для
+запуска checks, а candidateRef этого мержа остаётся sync/upstream-0ad1f3d24 = 5e4cb4bf0.
+
+ПРОГОН 1 - приёмка мержа с обновлённым планом (candidate-дерево, --run-checks)
+  команда: python C:/Users/eXample/.qoder/plugins/cache/local/strata-merge-policy/0.1.2/skills/merge-with-evidence/scripts/merge-gate.py check --repo C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24 \
+           --plan C:/Projects/Strata-3060Ti/tmp/wt-wave1-layout/docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-plan.json --run-checks --format json
+  дерево: HEAD 5e4cb4bf0 = candidateRef, до и после прогона одинаково
+  result=pass, exitCode=0, blockers=[], notRun=[], dirtyTree=False, dirtyTreeAfter=False
+  check nc-unit-test: returncode=0
+  check ncx-batch-test: returncode=0
+  check isa-guard-unittest: returncode=0
+  check native-control-syntax: returncode=0
+  check settings-register-load: returncode=0
+  предупреждений гейта: 47, записей warningAcknowledgments в плане: 48
+  postMerge: required=True, status=queued, manifestRegenArtifactCheck=candidate-object, layoutArtifactCheck=candidate-object
+  layoutAudit внутри гейта (base=merge-base 03bfd7fa6, scope=diff, candidate 5e4cb4bf0): scanned 600, truncated True, counters: fileOverLimit 115, notInLayout 0, regions 234; список кодов в выводе ограничен 200 записями, полная дельта-мера по дереву волны - в layout-0ad1-b.txt (154 -> 146)
+  замечание: гейт считает layoutAudit на candidateRef, поэтому counters относятся к мержу без
+  волны 1; числа волны 1 (99/223 и 65/80) сняты отдельными прогонами cli layout-audit.
+
+ПРОГОН 2 - то же состояние плана на финале волны, read-only (без --run-checks)
+  дерево: HEAD 967955416 = финал волны 1, candidateRef при этом 5e4cb4bf0
+  команда: python C:/Users/eXample/.qoder/plugins/cache/local/strata-merge-policy/0.1.2/skills/merge-with-evidence/scripts/merge-gate.py check --repo C:/Projects/Strata-3060Ti/tmp/wt-wave1-layout \
+           --plan docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-plan.json --format json
+  result=blocked, exitCode=1, blockers=['checks-not-run'], notRun=5
+  предупреждений гейта: 47, записей acknowledgment в плане: 48
+  postMerge: status=queued, очередь и владелец названы в узле плана; артефакты волны в нём перечислены текстом (queueStep), а не ключами, которые гейт проверяет на candidate
+
+ВЫВОД
+  1. Приёмка мержа v0.2.48 с планом, дополненным волной 1, остаётся зелёной: pass при blockers=[] и пяти выполненных checks.
+  2. На финале волны единственный блокер - checks-not-run: он ожидаем и снимается только переводом candidateRef на ветку волны, а это стоп-точка (перевод main).
+  3. Незакрытым остаётся layout-долг 14 носителей волны 2 (status=queued), а не форма приёмки.
+
