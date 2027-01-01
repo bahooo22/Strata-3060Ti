@@ -433,7 +433,7 @@ Delta-контракты (минимальная наша вставка пов�
 
 - `status`: `done`; `waveCommitRef`: `bf269b9cfbd716d76df38758720bc000c1ef10ef` — потомок `candidateRef`: да; реестровые коммиты `c14e27f4d` (6 носителей kernels/cuda) и `d518f7ece` (4 файла nemotron) идут после неё
 - Гейты выноса: побайтовое равенство доносимых регионов апстриму — да (5 регионов, `evidence/wave-ncx.txt` раздел A); сборка `ncx` — да (`[31/31] Linking CXX executable nemochonk\ncx.exe`, `RC=0`); parity — `ncx_batch_test.exe` 463 строки md5 `23b8c50a75967ed439c0f35394b219fd` идентичен merge-эталону, `nc_unit_test.exe` rc=0 / 89 строк / 87 PASS-строк идентичны после нормализации мс
-- `ninja: no work to do.` для `nc_unit_test` и `ncx_batch_test` — обе цели вне графа волны, затронута только `ncx`; поэтому бит-в-бит паритет ответов `ncx.exe` на 4096/32768 снять нельзя: на стенде нет ни GGUF, ни `.strata` pack (`evidence/correctness.txt` п.3)
+- `ninja: no work to do.` для `nc_unit_test` и `ncx_batch_test` — обе цели вне графа волны, затронута только `ncx`; поэтому бит-в-бит паритет ответов `ncx.exe` на 4096/32768 не снят: GGUF и `.strata` pack на стенде есть (см. раздел «GPU-паритет ответов» ниже), но nemochonk 95B-A7B на 8 GiB не размещается, так что ncx-зона остаётся покрытой только стендовыми числовыми чеками (`evidence/correctness.txt` п.1-2)
 - Перегенерация манифеста: `build_split_manifest.py` → `MANIFEST OK: 13 features, 19 monoliths, 247 parts, 154 reanchored`; после нормализации md5 совпадает с закоммиченным (`ec14c15da862814da26d5a2022f269cd`) — `evidence/manifest-0ad1.txt`; новые `EXTRA_PARTS` не потребовались; `verify_drift.py` → 166 ok, 81 drift/missing (части правилась мержем, ожидание)
 - `LAYOUT.md`: обновлены строки `ncx/`, `pack/metal/`, `hip/`, `kernels/`, итог 351 файл; формулировка про `ncx_tp2.cuh` переведена с «not yet included» на фактический wiring
 - Остаток в entry `ncx_main.cu`: 12 строк — структурные include'ы частей, кода нет
@@ -445,5 +445,34 @@ Delta-контракты (минимальная наша вставка пов�
 - Решение: принять v0.2.48 в `sync/upstream-0ad1f3d24`, `main` переводить `--ff-only`
 - Финальный gate: `--run-checks` на `fcd9a15aa` → `result=pass`, `exitCode=0`, `blockers=[]`, пять checks rc=0 (`gate-final-3.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
-- Не проверено: GPU-паритет ответов на модели, HIP/ROCm-сборка, 2-GPU TP, sm_120/sm_75 цели
+- Не проверено: паритет ответов `ncx.exe` (nemochonk не влезает в 8 GiB), HIP/ROCm-сборка, 2-GPU TP, sm_120/sm_75 цели
+
+## GPU-паритет ответов (2027-01-01)
+
+Принятый остаток приёмки 2026-12-31 («GPU-паритет не снят: на стенде нет ни одного GGUF-файла») закрыт:
+обход весов тогда не покрыл `D:/Strata/models`, где лежат восемь боевых GGUF, так что качать ничего не
+пришлось. Мера — `evidence/gpu-parity.txt` (запись клеток `evidence/gpu-parity-runs.jsonl`, оболочка
+`evidence/parity_q36_0ad1.py`, генератор артефакта `evidence/make_evidence_0ad1.py`): детерминированный
+stdin-протокол движка `GEN <max_new> <ids>` → `T <id>` → `DONE`, паритет = буквальное совпадение
+`sha256` последовательности token ids.
+
+| клетка | рука A `4a7547946` | рука B `48c36cbec` | gen_sha256 (первые 16) |
+| --- | --- | --- | --- |
+| KAT-Coder 4096 | 64 токена | 64 токена | `d8737a3db8fc05b2` |
+| KAT-Coder 32768 | 64 токена | 64 токена | `d318f0784ff892ad` |
+| Qwen4-35B 4096 | 64 токена | 64 токена | `4ed5f024ea737cae` |
+| Qwen4-35B 32768 | 64 токена | 64 токена | `93b6703367697ec9` |
+
+Четыре повторных прогона той же руки дали те же хэши (в том числе ABBA-повтор KAT/32k), поэтому мера
+стабильна и паритет считается пройденной проверкой, а не остатком.
+
+Клетки Qwen4 сняты с зафиксированным маршрутом, и это задокументировано, а не спрятано: на дефолтных
+флагах руки разошлись, но причиной оказался не мерж, а состояние стенда в момент старта. Слоты
+`--expert-cache auto` считаются из свободного VRAM (на 32k вышло 1775 против 1774), закрепление host-арены
+`STRATA_ARENA_PIN_GIB=auto` — из свободного Windows commit (13.4 GiB у руки A против 12.2 GiB у руки B),
+а `STRATA_ADAPT_FETCH=2` по умолчанию включён на карте до 16 GiB, и сам движок говорит про него:
+`src/core/nv_defaults.cpp:681` — «it does not give bit-for-bit the same text». Закрепление только кэша
+помогло не полностью: при `ADAPT_FETCH=0` первая пара рук совпала (`773ca5bd80b9af20`), а второй прогон той же руки
+нет. Фиксация `STRATA_ARENA_PIN_GIB=6` делает маршрут воспроизводимым, и тогда сборки совпадают бит-в-бит.
+
 

@@ -1,9 +1,10 @@
 # targetCoverage.txt - покрытие кандидата sync/upstream-0ad1f3d24 (снято 2026-12-31)
 
-модели: фикстуры nc_unit_test и ncx-тестов; реальный GGUF на стенде отсутствует
+модели: фикстуры nc_unit_test и ncx-тестов; боевые GGUF на стенде есть (D:/Strata/models, D:/Strata/packs) - по ним снят GPU-паритет ответов (gpu-parity.txt)
 backend: CUDA sm_86 на реальном железе; sm_75/sm_120 только в коде; HIP/SYCL без тулчейна
 кванты: q4_lite geometry, IQ1_S/IQ4_XS parity, Q8_0 shared-эксперт; MXFP4 peer-direct - SKIP (нужно >=2 GPU)
 флаги: NCX_TOPK_MB, NCX_TOPK_FAST, NCX_IDX_FAST, NCX_RAM_KEEP_GIB, NCX_TP2, STRATA_Q4_TIER_RESET,
         STRATA_Q4_TIER_SAVE, STRATA_TIER_TRACE, STRATA_KV_FP8, GEN=8 - все прогнаны (combo-*.txt)
 граничные случаи: T=1 против T=9..32 при record_hist (<=8 строк среза), kv=32768, p0+T<=8192, E12 spill 7168
-пропуски: GPU-паритет ответов 4096/32768 (нет весов), HIP/SYCL (нет тулчейна), MXFP4 peer-direct (1 GPU)
+пропуски: HIP/SYCL (нет тулчейна), MXFP4 peer-direct (1 GPU), nemochonk 95B-A7B на 8 GiB (не грузится)
+снято: GPU-паритет ответов 4096/32768 на двух моделях (gpu-parity.txt, 2027-01-01)

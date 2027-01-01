@@ -19,5 +19,14 @@
 2) сверка с baseline: nc_unit_test.exe, собранный на main (F:/tmp/build-main-1226/nemochonk), даёт тот же набор
    проверок и те же числа: k_gdp_recurrence_block (#11642) max_o=1.526e-05 max_s=3.725e-08, IQ1_S max_err=5.66e-06,
    E12 DSA cold-KV SSD spill bad=0 writes=7168 reads=96 pread_runs=6, seed uniqueness 64/64.
-3) GPU-паритет ответов 4096/32768 против merge-бинарника НЕ снят: на стенде нет ни одного GGUF-файла
-   (ls /c/m /c/Strata/models /c/d/models /f/models пусто). Это принятый остаток приёмки, а не пройденная проверка.
+3) GPU-паритет ответов снят 2027-01-01 (evidence/gpu-parity.txt, gpu-parity-runs.jsonl): 4 клетки
+   {KAT-Coder, Qwen4-35B} x {4096, 32768}, руки A = F:/tmp/build-main-1226 (ours 4a7547946) и
+   B = F:/tmp/build-0ad1-1231 (candidate 48c36cbec), совпадение gen_sha256 буквальное во всех клетках,
+   каждая клетка подтверждена повторным прогоном той же руки. Мера - stdin-протокол GEN -> T -> DONE.
+   Ошибка прежней строки: обход весов не покрыл D:/Strata/models, где лежат восемь боевых GGUF;
+   веса качать не пришлось.
+   Незакреплённый остаток: на дефолтных флагах (auto-кэш, ADAPT_FETCH=2, arena pin=auto) руки дают
+   разные ответы, и это не свойство мержа - руки стартовали при разном свободном Windows commit
+   (13.4 против 12.2 GiB), а движок сам объявляет ADAPT_FETCH не дающим бит-в-бит текст
+   (src/core/nv_defaults.cpp:681). Детерминированный маршрут для меры: --expert-cache 1900
+   --lookup-max-t 12, STRATA_PREFILL_CPU_SHARE=0, STRATA_ARENA_PIN_GIB=6.

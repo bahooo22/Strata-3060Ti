@@ -1,0 +1,250 @@
+# gpu-parity.txt - паритет ответов: baseline (main до мержа) против candidate (sync/upstream-0ad1f3d24)
+# Снято 2027-01-01. Стенд: RTX 3060 Ti 8 GiB, RAM 32 GB, Windows 11 22631, CUDA 13.3 (sm_86).
+#
+# Мера: детерминированный stdin-протокол движка 'GEN <max_new> <id,id,...>' -> поток 'T <id>' -> 'DONE ...';
+#       gen_sha256 = sha256("\n".join(gen_ids)); паритет = буквальное совпадение последовательности token ids.
+# Протокол подтверждён в коде кандидата: engine/src/qwen35/q36_engine.cu:5546 ('GEN ' фильтр),
+#       :5733/:5768 ('T %d'), :5709/:5739/:5806 ('DONE ...').
+# Оболочка меры: E:\eXample\Documents\Source\Github\_work_with_llm\glm\2027-01-01_session\gpu-parity-0ad1\parity_q36_0ad1.py (переиспользует w13_full_parity.py),
+#       запись клеток: E:\eXample\Documents\Source\Github\_work_with_llm\glm\2027-01-01_session\gpu-parity-0ad1\runs\runs.jsonl, логи: E:\eXample\Documents\Source\Github\_work_with_llm\glm\2027-01-01_session\gpu-parity-0ad1\runs.
+# Корпус ids: склейка docs/**/*.md кандидата (первые 400 000 символов), закодированная
+#       engine/terminal/tools/strata_tokenizer.py против словаря каждой модели; путь корпуса: C:/Projects/Strata-3060Ti/tmp/wt-merge-0ad1f3d24/docs/**/*.md
+# Руки: A = F:/tmp/build-main-1226 (main до мержа, ours 4a7547946),
+#        B = F:/tmp/build-0ad1-1231 (merge, candidateRef sync/upstream-0ad1f3d24 = 48c36cbec, upstream 0ad1f3d24).
+
+[клетка kat-4k] маршрут: q36-рутина меры
+  A-kat-4k-nat    rc=0 n_gen=64 wall=85.5s
+      exe          F:/tmp/build-main-1226/strata-q36.exe
+      exe_sha256   6f35b7e3d4747ae7f1be836bb997a381e0e9fa3a7ef46a9615a7082b69f43b7f
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-4k.txt sha256=c6d17055a54175b89f359b5406032e96f688d3a8a913fd48d34496a1c6465b13 prompt=4032 ctx=4096
+      argv         
+      gen_sha256   d8737a3db8fc05b25113caf2458c9708de277ab512359be6ce423be05b18592b
+      gen_head     [2600, 13, 271, 550, 5374, 6129, 220, 22]
+      DONE         ['64', '4032', '3636.5', '2803.3', 'length'] pp_tok_s=1108.8 tg_tok_s=22.83
+      ignored      [] err=-
+  B-kat-4k-nat    rc=0 n_gen=64 wall=84.7s
+      exe          F:/tmp/build-0ad1-1231/strata-q36.exe
+      exe_sha256   aa77f9374afa209ab41e217ef7fddd8e8a606a089403269111d696cc96f01ff9
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-4k.txt sha256=c6d17055a54175b89f359b5406032e96f688d3a8a913fd48d34496a1c6465b13 prompt=4032 ctx=4096
+      argv         
+      gen_sha256   d8737a3db8fc05b25113caf2458c9708de277ab512359be6ce423be05b18592b
+      gen_head     [2600, 13, 271, 550, 5374, 6129, 220, 22]
+      DONE         ['64', '4032', '3597.3', '2762.7', 'length'] pp_tok_s=1120.8 tg_tok_s=23.17
+      ignored      [] err=-
+  -> PARITY PASS: gen_sha256 d8737a3db8fc05b2… совпадает (A A-kat-4k-nat vs B B-kat-4k-nat)
+
+[клетка kat-32k] маршрут: q36-рутина меры
+  A-kat-32k-nat   rc=0 n_gen=64 wall=114.6s
+      exe          F:/tmp/build-main-1226/strata-q36.exe
+      exe_sha256   6f35b7e3d4747ae7f1be836bb997a381e0e9fa3a7ef46a9615a7082b69f43b7f
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-32k.txt sha256=7cbfb1a76b4d6d17e9af88ef1c5d69b960bd63fcb97ca2c77e987da4df3768b4 prompt=32704 ctx=32768
+      argv         
+      gen_sha256   d318f0784ff892ad555bb46bc4e2081506b44c164c83581ba54655fa9487e6da
+      gen_head     [12, 2972, 63, 6457, 4337, 1971, 3191, 34122]
+      DONE         ['64', '32704', '25612.5', '3469.3', 'length'] pp_tok_s=1276.9 tg_tok_s=18.45
+      ignored      [] err=-
+  B-kat-32k-nat   rc=0 n_gen=64 wall=108.4s
+      exe          F:/tmp/build-0ad1-1231/strata-q36.exe
+      exe_sha256   aa77f9374afa209ab41e217ef7fddd8e8a606a089403269111d696cc96f01ff9
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-32k.txt sha256=7cbfb1a76b4d6d17e9af88ef1c5d69b960bd63fcb97ca2c77e987da4df3768b4 prompt=32704 ctx=32768
+      argv         
+      gen_sha256   d318f0784ff892ad555bb46bc4e2081506b44c164c83581ba54655fa9487e6da
+      gen_head     [12, 2972, 63, 6457, 4337, 1971, 3191, 34122]
+      DONE         ['64', '32704', '25585.4', '3336.9', 'length'] pp_tok_s=1278.2 tg_tok_s=19.18
+      ignored      [] err=-
+  -> PARITY PASS: gen_sha256 d318f0784ff892ad… совпадает (A A-kat-32k-nat vs B B-kat-32k-nat)
+
+[клетка q4-4k] маршрут: --expert-cache 1900 --lookup-max-t 12, env STRATA_PREFILL_CPU_SHARE=0 STRATA_ARENA_PIN_GIB=6
+  A5-q4-4k-pin6   rc=0 n_gen=64 wall=52.7s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4041.0', '1516.8', 'length'] pp_tok_s=981.9 tg_tok_s=42.19
+      ignored      [] err=-
+  B5-q4-4k-pin6   rc=0 n_gen=64 wall=54.4s
+      exe          F:/tmp/build-0ad1-1231/strata.exe
+      exe_sha256   353f3eb90e8dcad761d220bd11f02ef769a97ae4b34f846cbe9ee83512f624f0
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4136.6', '1587.5', 'length'] pp_tok_s=959.2 tg_tok_s=40.31
+      ignored      [] err=-
+  -> PARITY PASS: gen_sha256 4ed5f024ea737cae… совпадает (A A5-q4-4k-pin6/A6-q4-4k-pin6b vs B B5-q4-4k-pin6/B6-q4-4k-pin6b)
+
+[клетка q4-32k] маршрут: --expert-cache 1900 --lookup-max-t 12, env STRATA_PREFILL_CPU_SHARE=0 STRATA_ARENA_PIN_GIB=6
+  A-q4-32k-pin6   rc=0 n_gen=64 wall=69.7s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-32k.txt sha256=79b7b1e9d2054dd34654c0c1356cafd3173cf4baa20ee4a5fa77f689c4cadbf2 prompt=32640 ctx=32768
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 32768 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   93b6703367697ec9a28f6421652bc2701baecb3e6b5c05ce52a727f5539e2800
+      gen_head     [38171, 16, 16, 15, 15, 1132, 553, 198]
+      DONE         ['64', '32640', '23410.7', '1698.3', 'length'] pp_tok_s=1394.2 tg_tok_s=37.68
+      ignored      [] err=-
+  B-q4-32k-pin6   rc=0 n_gen=64 wall=70.0s
+      exe          F:/tmp/build-0ad1-1231/strata.exe
+      exe_sha256   353f3eb90e8dcad761d220bd11f02ef769a97ae4b34f846cbe9ee83512f624f0
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-32k.txt sha256=79b7b1e9d2054dd34654c0c1356cafd3173cf4baa20ee4a5fa77f689c4cadbf2 prompt=32640 ctx=32768
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 32768 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   93b6703367697ec9a28f6421652bc2701baecb3e6b5c05ce52a727f5539e2800
+      gen_head     [38171, 16, 16, 15, 15, 1132, 553, 198]
+      DONE         ['64', '32640', '23401.5', '1694.4', 'length'] pp_tok_s=1394.8 tg_tok_s=37.77
+      ignored      [] err=-
+  -> PARITY PASS: gen_sha256 93b6703367697ec9… совпадает (A A-q4-32k-pin6/A7-q4-32k-pin6 vs B B-q4-32k-pin6)
+
+[воспроизводимость меры: одна рука, один exe, один ids, повторный прогон]
+  мера, KAT/32k рука B: B-kat-32k-nat -> R2-kat-32k-nat
+  B-kat-32k-nat   rc=0 n_gen=64 wall=108.4s
+      exe          F:/tmp/build-0ad1-1231/strata-q36.exe
+      exe_sha256   aa77f9374afa209ab41e217ef7fddd8e8a606a089403269111d696cc96f01ff9
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-32k.txt sha256=7cbfb1a76b4d6d17e9af88ef1c5d69b960bd63fcb97ca2c77e987da4df3768b4 prompt=32704 ctx=32768
+      argv         
+      gen_sha256   d318f0784ff892ad555bb46bc4e2081506b44c164c83581ba54655fa9487e6da
+      gen_head     [12, 2972, 63, 6457, 4337, 1971, 3191, 34122]
+      DONE         ['64', '32704', '25585.4', '3336.9', 'length'] pp_tok_s=1278.2 tg_tok_s=19.18
+      ignored      [] err=-
+  R2-kat-32k-nat  rc=0 n_gen=64 wall=110.7s
+      exe          F:/tmp/build-0ad1-1231/strata-q36.exe
+      exe_sha256   aa77f9374afa209ab41e217ef7fddd8e8a606a089403269111d696cc96f01ff9
+      model        D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf (19179522752 B)
+      ids          ids-kat-32k.txt sha256=7cbfb1a76b4d6d17e9af88ef1c5d69b960bd63fcb97ca2c77e987da4df3768b4 prompt=32704 ctx=32768
+      argv         --model D:/Strata/models/katcoder/KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS.gguf --max-context 32768 --kv q4_0 --chunk 128 --batch 1 --prefill 2048 --super-chunk 8 --att-mb 256 --vram-reserve-mib 512 --mtp 0 --serve
+      gen_sha256   d318f0784ff892ad555bb46bc4e2081506b44c164c83581ba54655fa9487e6da
+      gen_head     [12, 2972, 63, 6457, 4337, 1971, 3191, 34122]
+      DONE         ['64', '32704', '25697.3', '3050.7', 'length'] pp_tok_s=1272.7 tg_tok_s=20.98
+      ignored      [] err=-
+    -> REPEAT PASS: d318f0784ff892ad… тот же хэш
+
+  мера, q4/4k рука A: A5-q4-4k-pin6 -> A6-q4-4k-pin6b
+  A5-q4-4k-pin6   rc=0 n_gen=64 wall=52.7s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4041.0', '1516.8', 'length'] pp_tok_s=981.9 tg_tok_s=42.19
+      ignored      [] err=-
+  A6-q4-4k-pin6b  rc=0 n_gen=64 wall=50.1s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4028.5', '1511.6', 'length'] pp_tok_s=985.0 tg_tok_s=42.34
+      ignored      [] err=-
+    -> REPEAT PASS: 4ed5f024ea737cae… тот же хэш
+
+  мера, q4/4k рука B: B5-q4-4k-pin6 -> B6-q4-4k-pin6b
+  B5-q4-4k-pin6   rc=0 n_gen=64 wall=54.4s
+      exe          F:/tmp/build-0ad1-1231/strata.exe
+      exe_sha256   353f3eb90e8dcad761d220bd11f02ef769a97ae4b34f846cbe9ee83512f624f0
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4136.6', '1587.5', 'length'] pp_tok_s=959.2 tg_tok_s=40.31
+      ignored      [] err=-
+  B6-q4-4k-pin6b  rc=0 n_gen=64 wall=50.4s
+      exe          F:/tmp/build-0ad1-1231/strata.exe
+      exe_sha256   353f3eb90e8dcad761d220bd11f02ef769a97ae4b34f846cbe9ee83512f624f0
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-4k.txt sha256=58bf98422f0771e6de54d4592c817be01e1d2bc1a077c42f9136c633f058ae86 prompt=3968 ctx=4096
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 4096 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   4ed5f024ea737cae2b7d2e83651746fdcc4c46028e5c380a2c03d0f8511c7fe3
+      gen_head     [59794, 2538, 318, 2186, 220, 23, 1786, 681]
+      DONE         ['64', '3968', '4121.0', '1515.9', 'length'] pp_tok_s=962.9 tg_tok_s=42.22
+      ignored      [] err=-
+    -> REPEAT PASS: 4ed5f024ea737cae… тот же хэш
+
+  мера, q4/32k рука A: A-q4-32k-pin6 -> A7-q4-32k-pin6
+  A-q4-32k-pin6   rc=0 n_gen=64 wall=69.7s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-32k.txt sha256=79b7b1e9d2054dd34654c0c1356cafd3173cf4baa20ee4a5fa77f689c4cadbf2 prompt=32640 ctx=32768
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 32768 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   93b6703367697ec9a28f6421652bc2701baecb3e6b5c05ce52a727f5539e2800
+      gen_head     [38171, 16, 16, 15, 15, 1132, 553, 198]
+      DONE         ['64', '32640', '23410.7', '1698.3', 'length'] pp_tok_s=1394.2 tg_tok_s=37.68
+      ignored      [] err=-
+  A7-q4-32k-pin6  rc=0 n_gen=64 wall=69.6s
+      exe          F:/tmp/build-main-1226/strata.exe
+      exe_sha256   1f626125d2ea6c102f4be33901d92e06749834ba165a6e80feccdc0389343c62
+      model        D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf (30998860640 B)
+      ids          ids-q4-32k.txt sha256=79b7b1e9d2054dd34654c0c1356cafd3173cf4baa20ee4a5fa77f689c4cadbf2 prompt=32640 ctx=32768
+      argv         --pack D:/Strata/packs/qwen4-abiray-iq4 --native D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --native-dense-gguf D:/Strata/models/Abiray/trunk-abiray-iq4.gguf --ple-gguf D:/Strata/models/Abiray/Qwen4-35B-A3B-Uncensored-i1-IQ4_XS.gguf --expert-profile C:/Projects/Strata-3060Ti/tmp/qwen4-profile.bin --expert-cache 1900 --spec 2 --prefill 4096 --ple-io direct --max-context 32768 --kv fp16 --vram-reserve-mib 256 --lookup-max-t 12 --serve
+      gen_sha256   93b6703367697ec9a28f6421652bc2701baecb3e6b5c05ce52a727f5539e2800
+      gen_head     [38171, 16, 16, 15, 15, 1132, 553, 198]
+      DONE         ['64', '32640', '23439.0', '1694.0', 'length'] pp_tok_s=1392.6 tg_tok_s=37.78
+      ignored      [] err=-
+    -> REPEAT PASS: 93b6703367697ec9… тот же хэш
+
+[почему q4-клетки сняты с зафиксированным маршрутом, а не на дефолтных флагах]
+  На дефолтных флагах руки разошлись, и причина оказалась не в сборке, а в трёх переменных
+  состояния стенда в момент старта прогона:
+  1) --expert-cache auto считает слоты из свободного VRAM (слот = 1.64 MiB): на 32k руки
+     получили 1775 и 1774 слота, то есть разное множество экспертов на карте;
+  2) STRATA_ARENA_PIN_GIB=auto закрепляет slice'ы host-арены по свободному Windows commit:
+     у руки A это 9.4 GiB / 23 slice, у руки B 8.2 GiB / 20 (строка 'slices capped at' в логах,
+     см. таблицу состояний ниже), то есть руки жили в разном состоянии памяти;
+  3) STRATA_ADAPT_FETCH=2 включён на карте до 16 GiB, и движок сам о нём говорит:
+     src/core/nv_defaults.cpp:681 'ADAPT_FETCH is on because this card has 16 GiB of memory or
+     less, it does not give bit-for-bit the same text, STRATA_ADAPT_FETCH=0 turns it off'.
+  Фиксация (1) и (3) меры не спасла: A3 и B3 совпали (773ca5bd80b9af20), но второй прогон тех же
+  рук дал A4 229d056812c71da6 и B4 4ed5f024ea737cae - пока не зафиксировано (2), рука не
+  воспроизводит саму себя, и сравнивать сборки не на чём. Фиксация (2) значением 6 GiB даёт
+  устойчивый маршрут, и тогда единственная разница между руками остаётся сборка.
+  Набор клеток: --expert-cache 1900 --lookup-max-t 12, env STRATA_PREFILL_CPU_SHARE=0 и
+  STRATA_ARENA_PIN_GIB=6; обработка обоих env в обеих ревизиях идентична, так что фиксация
+  честна по отношению к рукам. KV streaming на 32k не мешает: --kv-resident по умолчанию 16384.
+  Уточнение к прежней редакции этого файла: счётчик cpu_experts= в строке DONE - это
+  dec_pcie_cpu_experts decode-фазы (src/hy4flash/run/hy4_serve.hip.h:499), а не prefill-довесок;
+  по нему вооружённость довеска судить нельзя.
+  Состояние памяти на старте (из логов, строка 'expert arena'):
+    A-q4-4k          pin = auto: cap 9.6 GiB, commit 13.6 GiB, 24 slice
+    B-q4-4k          pin = auto: cap 8.3 GiB, commit 12.3 GiB, 20 slice
+    A-q4-4k-sh0      pin = auto: cap 9.4 GiB, commit 13.4 GiB, 23 slice
+    B-q4-4k-sh0      pin = auto: cap 8.2 GiB, commit 12.2 GiB, 20 slice
+    A3-q4-4k-af0     pin = auto без капа (весь arena закрепился)
+    A4-q4-4k-af0     pin = auto: cap 8.8 GiB, commit 12.8 GiB, 22 slice
+    A5-q4-4k-pin6    pin = явный лимит 6 GiB
+    B5-q4-4k-pin6    pin = явный лимит 6 GiB
+    A-q4-32k-pin6    pin = явный лимит 6 GiB
+    B-q4-32k-pin6    pin = явный лимит 6 GiB
+  Ниже - незакреплённые варианты как доказательство того, что на них паритет не измеряется:
+    q4-4k без фиксации кэша: A-q4-4k 453b7bb58807d000… vs B-q4-4k 89d4170221d5f3c3…
+    q4-4k кэш+довесок, pin свободный: A-q4-4k-sh0 5cc2991896f29b37… vs B-q4-4k-sh0 423553890e553626…
+    q4-4k то же + ADAPT_FETCH=0: A3-q4-4k-af0 773ca5bd80b9af20… vs B3-q4-4k-af0 773ca5bd80b9af20…
+    q4-4k одна рука дважды, pin свободный: A3-q4-4k-af0 773ca5bd80b9af20… vs A4-q4-4k-af0 229d056812c71da6…
+    q4-32k без фиксации кэша: A-q4-32k 0f3b803ad497a7ae… vs B-q4-32k 7e99cc3bde578d4f…
+
+[брак предыдущей обоймы, оставлен для истории]
+  A-kat-4k: rc=0 n_gen=64 gen_sha256=228d7c4b74274637 - случайные ids, ответ вырожден (64 x id 12050) - в зачёт не идёт
+  A-q4-4k-nat: rc=1 n_gen=0 gen_sha256= - rc=1: strata-q36 грузит только qwen35moe, qwen4exp меряется strata.exe
+  Окно промпта в q4-клетках = ctx-128, а не ctx-64: при --spec 2 движок отвечает
+  'ERR prompt (4032 tokens) + max_new (64) exceeds the context (4096)', потому что окна MTP резервируют место.
+
+[чем это НЕ является]
+  Паритет меряется на strata-q36.exe (KAT) и strata.exe (Qwen4). Движок nemochonk (ncx.exe)
+  не замерен: nemochonk 95B-A7B не размещается на 8 GiB, поэтому ncx-зона по-прежнему покрыта
+  только стендовыми числовыми чеками nc_unit_test / ncx_batch_test (correctness.txt п.1-2).
+
+ВЕРДИКТ: GPU-PARITY PASS (4 клетки)

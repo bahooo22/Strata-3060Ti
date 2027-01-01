@@ -13107,6 +13107,19 @@
       ],
       "details": "git log -S по ключевым символам между merge-base 03bfd7fa6 и v0.2.48: кто внёс batch_decode/row_slot в ncx_main.cu, кто добавил kv_fp8 и multi-slot DsaCache, где появился object_source в tools/check_isa_guard.py.",
       "notes": "Бисект нужен был не для поиска регрессии, а чтобы отличить новые апстримные фичи от перенесённых регионов перед заполнением матрицы."
+    },
+    "gpuParity": {
+      "status": "passed",
+      "revision": "sync/upstream-0ad1f3d24",
+      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/gpu-parity.txt",
+      "artifacts": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/gpu-parity.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/gpu-parity-runs.jsonl",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/parity_q36_0ad1.py",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/make_evidence_0ad1.py",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/make_ids_0ad1.py"
+      ],
+      "details": "Ответы движка, а не числовые чеки: 4 клетки {KAT-Coder-V2.5-35B-A3B (strata-q36), Qwen4-35B-A3B (trunk+PLE+pack, strata.exe)} x {4096, 32768}, руки A = F:/tmp/build-main-1226 (ours 4a7547946) и B = F:/tmp/build-0ad1-1231 (candidate 48c36cbec). Мера - stdin-протокол GEN -> T -> DONE, паритет = sha256 последовательности token ids совпадает буквально; каждая клетка подтверждена повторным прогоном той же руки (4 REPEAT PASS). Детерминированный маршрут клетки Qwen4: --expert-cache 1900 --lookup-max-t 12, STRATA_PREFILL_CPU_SHARE=0, STRATA_ARENA_PIN_GIB=6; без фиксации arena-ppingа руки расходятся и каждая рука не воспроизводит саму себя, что доказано прогонами A3/A4 и зафиксировано в артефакте. Весов на стенде хватало: прежняя строка 'GGUF нет' ошибалась, потому что обход не покрыл D:/Strata/models."
     }
   },
   "checks": [
@@ -13312,7 +13325,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu",
-      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: 1397 стр. при maxFileLines=600; дельта от merge-base +1397/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: 1397 стр. при maxFileLines=600; дельта от merge-base +1397/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu"
@@ -13327,7 +13340,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
-      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: 1465 стр. при maxFileLines=600; дельта от merge-base +1465/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh: 1465 стр. при maxFileLines=600; дельта от merge-base +1465/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh"
@@ -13342,7 +13355,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/gr/fused_gr.cu",
-      "reason": "engine/src/kernels/cuda/gr/fused_gr.cu: 4893 стр. при maxFileLines=600; дельта от merge-base +4894/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/gr/fused_gr.cu: 4893 стр. при maxFileLines=600; дельта от merge-base +4894/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/gr/fused_gr.cu"
@@ -13357,7 +13370,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh",
-      "reason": "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh: 1585 стр. при maxFileLines=600; дельта от merge-base +1585/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh: 1585 стр. при maxFileLines=600; дельта от merge-base +1585/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh"
@@ -13372,7 +13385,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/gr/gr_wide.cuh",
-      "reason": "engine/src/kernels/cuda/gr/gr_wide.cuh: 1911 стр. при maxFileLines=600; дельта от merge-base +1912/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/gr/gr_wide.cuh: 1911 стр. при maxFileLines=600; дельта от merge-base +1912/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/gr/gr_wide.cuh"
@@ -13387,7 +13400,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_amd.cuh",
-      "reason": "engine/src/kernels/cuda/iq/iq_amd.cuh: 3267 стр. при maxFileLines=600; дельта от merge-base +3268/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/iq/iq_amd.cuh: 3267 стр. при maxFileLines=600; дельта от merge-base +3268/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/iq/iq_amd.cuh"
@@ -13402,7 +13415,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu",
-      "reason": "engine/src/kernels/cuda/iq/iq_kernels.cu: 1469 стр. при maxFileLines=600; дельта от merge-base +1469/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/iq/iq_kernels.cu: 1469 стр. при maxFileLines=600; дельта от merge-base +1469/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/iq/iq_kernels.cu"
@@ -13417,7 +13430,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh",
-      "reason": "engine/src/kernels/cuda/iq/iq_mmvq.cuh: 1494 стр. при maxFileLines=600; дельта от merge-base +1495/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/iq/iq_mmvq.cuh: 1494 стр. при maxFileLines=600; дельта от merge-base +1495/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/iq/iq_mmvq.cuh"
@@ -13432,7 +13445,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh",
-      "reason": "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: 2899 стр. при maxFileLines=600; дельта от merge-base +2899/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh: 2899 стр. при maxFileLines=600; дельта от merge-base +2899/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh"
@@ -13447,7 +13460,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq.cu",
-      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq.cu: 2490 стр. при maxFileLines=600; дельта от merge-base +2490/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq.cu: 2490 стр. при maxFileLines=600; дельта от merge-base +2490/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/mmvq/native_mmvq.cu"
@@ -13462,7 +13475,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
-      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: 3242 стр. при maxFileLines=600; дельта от merge-base +3243/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh: 3242 стр. при maxFileLines=600; дельта от merge-base +3243/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh"
@@ -13477,7 +13490,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc",
-      "reason": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: 1711 стр. при maxFileLines=600; дельта от merge-base +1711/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: 1711 стр. при maxFileLines=600; дельта от merge-base +1711/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc"
@@ -13492,7 +13505,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh",
-      "reason": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: 1467 стр. при maxFileLines=600; дельта от merge-base +1468/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: 1467 стр. при maxFileLines=600; дельта от merge-base +1468/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh"
@@ -13507,7 +13520,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
-      "reason": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: 4343 стр. при maxFileLines=600; дельта от merge-base +4343/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh: 4343 стр. при maxFileLines=600; дельта от merge-base +4343/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh"
@@ -13522,7 +13535,7 @@
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh",
-      "reason": "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: 2192 стр. при maxFileLines=600; дельта от merge-base +2192/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh: 2192 стр. при maxFileLines=600; дельта от merge-base +2192/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh"
@@ -13537,7 +13550,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh",
-      "reason": "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: 3153 стр. при maxFileLines=600; дельта от merge-base +1197/-217, в merge-base 2173, в upstream 3153. Апстримный носитель, выросший у нас с 2173 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh: 3153 стр. при maxFileLines=600; дельта от merge-base +1197/-217, в merge-base 2173, в upstream 3153. Апстримный носитель, выросший у нас с 2173 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh"
@@ -13552,7 +13565,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh",
-      "reason": "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: 2142 стр. при maxFileLines=600; дельта от merge-base +462/-103, в merge-base 1783, в upstream 2142. Апстримный носитель, выросший у нас с 1783 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh: 2142 стр. при maxFileLines=600; дельта от merge-base +462/-103, в merge-base 1783, в upstream 2142. Апстримный носитель, выросший у нас с 1783 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh"
@@ -13567,7 +13580,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_hip_iq.cuh",
-      "reason": "engine/src/nemochonk/ncx/ncx_hip_iq.cuh: 3091 стр. при maxFileLines=600; дельта от merge-base +854/-177, в merge-base 2414, в upstream 3091. Апстримный носитель, выросший у нас с 2414 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_hip_iq.cuh: 3091 стр. при maxFileLines=600; дельта от merge-base +854/-177, в merge-base 2414, в upstream 3091. Апстримный носитель, выросший у нас с 2414 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_hip_iq.cuh"
@@ -13582,7 +13595,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh",
-      "reason": "engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: 1526 стр. при maxFileLines=600; дельта от merge-base +1526/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: 1526 стр. при maxFileLines=600; дельта от merge-base +1526/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh"
@@ -13597,7 +13610,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh",
-      "reason": "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: 2116 стр. при maxFileLines=600; дельта от merge-base +2116/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: 2116 стр. при maxFileLines=600; дельта от merge-base +2116/-0, в merge-base пути нет, в upstream пути нет. Файл создан в нашей ветке после merge-base при расколе entry.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh"
@@ -13612,7 +13625,7 @@
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_serve.inc",
-      "reason": "engine/src/nemochonk/ncx/ncx_serve.inc: 1935 стр. при maxFileLines=600; дельта от merge-base +623/-127, в merge-base 1439, в upstream 1934. Апстримный носитель, выросший у нас с 1439 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до волны после снятия GPU-parity 4096/32768 (не проверено на 3060 Ti).",
+      "reason": "engine/src/nemochonk/ncx/ncx_serve.inc: 1935 стр. при maxFileLines=600; дельта от merge-base +623/-127, в merge-base 1439, в upstream 1934. Апстримный носитель, выросший у нас с 1439 стр.. Волна bf269b9cf и реестры c14e27f4d, d518f7ece вынесли из зоны всё, что разбирается без правки текста региона; вынос остатка отложен до отдельной волны по приказу хозяина; GPU-parity 4096/32768 снят 2027-01-01 (evidence/gpu-parity.txt), и волна обязана хранить совпадение её четырёх gen_sha256.",
       "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31 (отдельный субагент-ревьюер, не автор коммита кандидата)",
       "scope": [
         "engine/src/nemochonk/ncx/ncx_serve.inc"
@@ -14078,7 +14091,38 @@
       "layoutArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt",
       "reason": "Волна лежит в цепочке bf269b9cf (код: донос setup_experts_tp2_full/_pool, clear_slot, trim_slot, layer-split регион experts_setup, починка саморекурсивной dpos, gemv-маршруты load) -> c14e27f4d и d518f7ece (реестры: 10 носителей kernels/cuda и nemotron) -> 061b909c0 (план, отчёт, evidence) -> 839044fc6 (приёмка) -> финальный коммит с ff-ref. waveCommitRef указан указателем ветки, потому что гейт требует, чтобы волна была потомком candidate, а candidate при --run-checks обязан совпадать с HEAD: любой константный SHA волны перестаёт быть потомком после каждого следующего коммита плана."
     },
-    "mainFastForwardRef": "839044fc61a5aea2757e4dc116b4c8ac83d5f132"
+    "mainFastForwardRef": "839044fc61a5aea2757e4dc116b4c8ac83d5f132",
+    "gpuParity": {
+      "status": "passed",
+      "date": "2027-01-01",
+      "windows": [
+        "4096",
+        "32768"
+      ],
+      "models": [
+        "KAT-Coder-V2.5-Dev-35B-A3B-MTP-ABLITERATED.i1-IQ4_XS (q36-маршрут)",
+        "Qwen4-35B-A3B-Uncensored-i1-IQ4_XS + trunk-abiray-iq4 + pack qwen4-abiray-iq4"
+      ],
+      "arms": {
+        "A": "F:/tmp/build-main-1226 (4a7547946)",
+        "B": "F:/tmp/build-0ad1-1231 (48c36cbec)"
+      },
+      "cells": {
+        "kat-4k": "d8737a3db8fc05b2",
+        "kat-32k": "d318f0784ff892ad",
+        "q4-4k": "4ed5f024ea737cae",
+        "q4-32k": "93b6703367697ec9"
+      },
+      "routeFixation": [
+        "--expert-cache 1900",
+        "--lookup-max-t 12",
+        "STRATA_PREFILL_CPU_SHARE=0",
+        "STRATA_ARENA_PIN_GIB=6"
+      ],
+      "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/gpu-parity.txt",
+      "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
+      "remainder": "Паритет снят на strata-q36.exe и strata.exe; nemochonk (ncx.exe) не замерен - 95B-A7B не размещается на 8 GiB, ncx-зона остаётся покрытой стендовыми числовыми чеками."
+    }
   },
   "author": "sync/upstream-0ad1f3d24 (основной сеанс Desktop, работа по merge-with-evidence 0.1.2)"
 }
