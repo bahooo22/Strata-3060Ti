@@ -17,7 +17,7 @@ __device__ __forceinline__ float subwarp_sum(float v) {
 #endif
 }
 
-#include "iq_mmvq_split.cuh"
-#include "iq_mmvq_split2.cuh"
+#include "iq_mmvq_split_helpers.cuh"
+#include "iq_mmvq_split_cases.cuh"
 #include "iq_mmvq_row_dot_40.cuh"
 

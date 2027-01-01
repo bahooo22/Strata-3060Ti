@@ -1,4 +1,4 @@
-// iq: iq_mmvq_split.cuh - split
+// iq: iq_mmvq_split_helpers.cuh - split warp-sync helpers and the Split<16..29> cases
 
 #pragma once
 

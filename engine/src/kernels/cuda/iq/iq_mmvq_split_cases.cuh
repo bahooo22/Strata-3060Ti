@@ -1,4 +1,4 @@
-// iq: iq_mmvq_split2.cuh - split
+// iq: iq_mmvq_split_cases.cuh - the remaining Split<8..14>, Split<40/42> and Split<144..149> cases
 
 #pragma once
 
