@@ -481,9 +481,11 @@ sync-веткой `layout/zero-warn-1` (worktree `tmp/wt-wave1-layout`, база
 - **И** — финальные прогоны приёмки (`evidence/gate-wave1-s7.txt`): обновлённый план с `--run-checks` на
   candidate-дереве (`5e4cb4bf0`) даёт `result=pass`, `exitCode=0`, `blockers=[]`, `notRun=[]`, пять
   `check … returncode=0`, 47 предупреждений гейта при 48 записях `warningAcknowledgments`,
-  `manifestRegenArtifactCheck` и `layoutArtifactCheck` — `candidate-object`; тот же план read-only на финале
-  волны (`967955416`) остаётся `blocked` ровно одним блокером `checks-not-run`, потому что `--run-checks`
-  требует `HEAD = candidateRef`, а перевод candidate (и `main`) на ветку волны — стоп-точка
+  `manifestRegenArtifactCheck` и `layoutArtifactCheck` — `candidate-object`; тот же план read-only на чистом
+  дереве волны (`a0b68ae83`, `dirtyTree=False`) остаётся `blocked` ровно одним блокером `checks-not-run`,
+  потому что `--run-checks` требует `HEAD = candidateRef`, а перевод candidate (и `main`) на ветку волны —
+  стоп-точка. Документальные коммиты приёмки layout-меру не двигают: delta-layout даёт 146 кодов и на
+  `967955416`, и на `a0b68ae83` (составы идентичны), а `touched` вырос с 3588 до 3591 путями документов
 - справочный полный `layout-audit` (cli, пороги 600/100 из плана, `base=oursRef 4a7547946`) снят одним кодом
   на базе волны `d518f7ece` и на финале `967955416` (таблица — в `evidence/layout-0ad1-b.txt`):
   `scope=diff` — file-over-limit 102 → 99, region-oversized 235 → 223, `new-file-not-in-layout` 0 → 0,
@@ -521,7 +523,8 @@ HIP/ROCm-код, 2-GPU TP, `host-typecheck`/`app-gate` (нет Node ≥ 24.12), 
 - Решение: принять v0.2.48 в `sync/upstream-0ad1f3d24`, `main` переводить `--ff-only`
 - Финальный gate: `--run-checks` на `fcd9a15aa` → `result=pass`, `exitCode=0`, `blockers=[]`, пять checks rc=0 (`gate-final-3.txt`)
 - Финальный gate после волны 1: тот же план, `--run-checks` на `5e4cb4bf0` → `result=pass`, `blockers=[]`,
-  пять checks rc=0, `notRun=[]`; read-only на `967955416` → только `checks-not-run` (`evidence/gate-wave1-s7.txt`)
+  пять checks rc=0, `notRun=[]`; read-only на чистом дереве волны `a0b68ae83` → только `checks-not-run`
+  (`evidence/gate-wave1-s7.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
 - Пост-мерж: волна `bf269b9cf` + реестры `c14e27f4d`/`d518f7ece` (см. «Пост-мерж волна»), затем волна 1
   `layout/zero-warn-1` (`be3d1f119 … 18c81defd`, см. «Пост-мерж волна 1»); узел `postMergeRefactor` —

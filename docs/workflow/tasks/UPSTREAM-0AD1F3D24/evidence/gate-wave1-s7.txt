@@ -21,15 +21,19 @@ gate-wave1-s7.txt - финальные прогоны merge-gate для волн
   волны 1; числа волны 1 (99/223 и 65/80) сняты отдельными прогонами cli layout-audit.
 
 ПРОГОН 2 - то же состояние плана на финале волны, read-only (без --run-checks)
-  дерево: HEAD 967955416 = финал волны 1, candidateRef при этом 5e4cb4bf0
+  дерево: HEAD a0b68ae83 (коммит приёмки S7), candidateRef при этом 5e4cb4bf0 = sync/upstream-0ad1f3d24
   команда: python C:/Users/eXample/.qoder/plugins/cache/local/strata-merge-policy/0.1.2/skills/merge-with-evidence/scripts/merge-gate.py check --repo C:/Projects/Strata-3060Ti/tmp/wt-wave1-layout \
            --plan docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-plan.json --format json
-  result=blocked, exitCode=1, blockers=['checks-not-run'], notRun=5
+  result=blocked, exitCode=1, blockers=['checks-not-run'], notRun=5, dirtyTree=False
   предупреждений гейта: 47, записей acknowledgment в плане: 48
   postMerge: status=queued, очередь и владелец названы в узле плана; артефакты волны в нём перечислены текстом (queueStep), а не ключами, которые гейт проверяет на candidate
 
 ВЫВОД
   1. Приёмка мержа v0.2.48 с планом, дополненным волной 1, остаётся зелёной: pass при blockers=[] и пяти выполненных checks.
-  2. На финале волны единственный блокер - checks-not-run: он ожидаем и снимается только переводом candidateRef на ветку волны, а это стоп-точка (перевод main).
-  3. Незакрытым остаётся layout-долг 14 носителей волны 2 (status=queued), а не форма приёмки.
+  2. На чистом дереве волны единственный блокер - checks-not-run: он ожидаем и
+     снимается только переводом candidateRef на ветку волны, а это стоп-точка (перевод main).
+  3. Документальные коммиты приёмки layout-меру не меняют: delta-layout даёт 146 кодов на
+     967955416 и 146 кодов на a0b68ae83, симметрическая разность составов 0;
+     touched 3588 -> 3591: добавилось 3 документальных путей, ни одного кода меры.
+  4. Незакрытым остаётся layout-долг 14 носителей волны 2 (status=queued), а не форма приёмки.
 
