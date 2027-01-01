@@ -1,8 +1,8 @@
 {
  "format": "strata-split-manifest-v1",
- "generated_utc": "2026-12-31T11:00:44Z",
- "branch": "sync/upstream-03bfd7fa6",
- "head_commit": "401cad698",
+ "generated_utc": "2027-01-01T10:15:17Z",
+ "branch": "layout/zero-warn-1",
+ "head_commit": "e88bdb4ef",
  "line_ending_note": "spans and hashes are over LF-normalized lines (repo blobs)",
  "line_map": "for a run with part_lines [a,b] and mono_span [s,e]: upstream monolith line L in [s,e] maps to part file line a + (L - s); inverse: L = part_line - a + s. A monolith line outside every run of every part has no direct mapping - locate its content by searching the feature directory.",
  "reordered_note": "reordered=true means the part was regrouped from several monolith chunks (B-wave); such parts are not pure in-place moves and upstream hunks inside their gaps must be checked against all parts of the feature.",
@@ -429,6 +429,54 @@
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
        "include_line_in_entry": 229,
        "reanchored": "2026-12-19 layout normalization after upstream v0.2.34 merge"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_q81block.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 50,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 282,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "3cd39170bd46ccdf82a6152514d1fd71b7742415adc84a879f39dea44fab31c3",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu lines 50-331 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_q8_k512_body.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 51,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 263,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "d7a6695a68992e70b0c56720c0c8d063cf412f657e478f3e089d09d3a11aa1a4",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu lines 332-594 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_mmvq.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 52,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 423,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f2c0a6ce24a96d2ec433762950529fb77c3af26a5049299f21797f0240514a64",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu lines 595-1017 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_q8_multi_mmvq.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 53,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 380,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a825ab813ac1f53be1fa111ee927cf88959c9634d87155d9d9679bea67bc787b",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu lines 1018-1397 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
       },
       {
        "file": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_kqp_exact.cuh",
@@ -3792,6 +3840,78 @@
        "include_line_in_entry": 639,
        "reanchored": "re-anchored against the upstream v0.2.40 (715c2c3b1) monolith after post-split edits (manifest regeneration)",
        "mono_ref": "upstream 715c2c3b1"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_mmvq_split.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 20,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 515,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a6a88f76b8bb47530a6271608c977d1bc38527132557d8668bef5af41fdf522d",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_mmvq.cuh lines 20-534 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_mmvq_split2.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 21,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 478,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "71d72524f1f94c99f1042a0d041b091018d55736ac1f896322938e6b2654d488",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_mmvq.cuh lines 535-1012 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_mmvq_row_dot_40.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 22,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 482,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "0f641d10d321de1a95d77f999471ab4ea5b105a719fd5321b57906bd28f9e2cf",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_mmvq.cuh lines 1013-1494 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_kernels_iq_record_null.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 82,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 508,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "8c9c12590934b9ad180c6050f75925c33b367d0ea3c52c0e83394f66a4fb7be6",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_kernels.cu lines 82-589 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_kernels_decides.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 83,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 413,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "f05fc0529eab019b5055594bf2223dcbf9ab5a28dfd21a373b3443a71e316020",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_kernels.cu lines 590-1002 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/iq/iq_kernels_w2_traits.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 84,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 467,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "1f98a1cc6499f756c78bea58d080ca3d9d423b55d3dc32d07fd644ab8eb0b620",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/iq/iq_kernels.cu lines 1003-1469 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
       }
      ]
     },
@@ -4691,6 +4811,54 @@
        "include_line_in_entry": 58,
        "reanchored": "re-anchored against the upstream v0.2.40 (715c2c3b1) monolith after post-split edits (manifest regeneration)",
        "mono_ref": "upstream 715c2c3b1"
+      },
+      {
+       "file": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma_q4s_hw_load.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 24,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 408,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "a5cf872f87c8e43705adeb164cce907bda18cf9bbcea7faa6a7bc24b94552d69",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc lines 24-431 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma_kwsb.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 25,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 516,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "bd11c7968837dce894aa130e5a58df1f559b849734e6fc2d74db44f790d9b0cb",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc lines 432-947 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma_warp.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 26,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 512,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "29cb14a5f5e76b640a7fcce620cd7d609c0443fc38298e44d8d35278d44ca8a8",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc lines 948-1459 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma_lane.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 27,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 252,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "85a386b622b2ff570fca907236722bda0534ecaeeaa614f9500a5086c4306d4f",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc lines 1460-1711 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
       }
      ]
     }
@@ -6022,6 +6190,42 @@
        "include_line_in_entry": 415,
        "reanchored": "re-anchored against the upstream v0.2.40 (715c2c3b1) monolith after post-split edits (manifest regeneration)",
        "mono_ref": "upstream 715c2c3b1"
+      },
+      {
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4_smem3k8v4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 384,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 327,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "2e58845ebff8b4e90594772a822545fb327a51f04b089ac3f37e34c17570b7cc",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh lines 384-710 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4_smem3q4.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 385,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 338,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "6739830dbd7a396efa4cf61f676363227ba4bb8eb58761671551ede82f9c2136",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh lines 711-1048 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
+      },
+      {
+       "file": "engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4_smem3tr.cuh",
+       "header_lines": 4,
+       "include_line_in_entry": 386,
+       "runs": [],
+       "mapped_lines": 0,
+       "segment_lines": 417,
+       "reordered": false,
+       "out_of_order": false,
+       "segment_sha256": "ddc052dee7d9c452ea7e2b85d03e8fe3acd5788adb0098cc0838242cd3f35831",
+       "origin": "post-merge layout wave 1 (v0.2.48): carved from the carrier engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh lines 1049-1465 on 2027-01-01; the span in this note refers to the carrier, not to the fork-point monolith"
       }
      ]
     },

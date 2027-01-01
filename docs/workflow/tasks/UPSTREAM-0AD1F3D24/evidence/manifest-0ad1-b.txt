@@ -1,0 +1,58 @@
+Перегенерация MIGRATION-MANIFEST.json после волны выноса 1 (шаг 23 навыка merge-with-evidence).
+
+Снято 2027-01-01 в дереве C:/Projects/Strata-3060Ti/tmp/wt-wave1-layout, HEAD = e88bdb4ef (ветка
+layout/zero-warn-1, база волны 5e4cb4bf0).
+
+Команда
+  python -X utf8 E:/eXample/Documents/Source/Github/_work_with_llm/glm/scripts/build_split_manifest.py \
+      <WT> F:/tmp/mf-wave1.json engine/src/kernels/cuda/MIGRATION-MANIFEST.json
+  вывод: `MANIFEST OK: 13 features, 19 monoliths, 264 parts, 154 reanchored -> F:/tmp/mf-wave1.json`
+  REANCHOR остался e865a16fe, UPSTREAM_REV 715c2c3b1, HEADER_LINES 4, ANCHOR_MIN 3, ENTRIES 19 - пороги и
+  якоря не менялись.
+
+Состав новой волны в манифесте
+  17 частей cuda-зоны (4 dense_tc, 6 iq, 4 q4s, 3 qsa) добавлены через `EXTRA_PARTS` с полями
+  `{"feature","monolith","file","rev":"HEAD","origin":"post-merge layout wave 1 (v0.2.48): ..."}`.
+  Форма записи `origin` выбрана потому, что содержимое этих носителей приехало из апстрима v0.2.48 и не имеет
+  форк-поинтного монолит-спана - тот же приём, что у прежних `dense_i8_tc_kqp_exact.cuh` и
+  `dense_i8_tc_w8a8_row.cuh`. Координаты указываются на носитель и его блок (например
+  `carved from the carrier engine/src/kernels/cuda/iq/iq_mmvq.cuh lines 20-534`), а не на монолит: строка
+  монолита -> строка новой части через этот манифест не ищется, ищется строка носителя -> строка части по
+  спану в `origin`.
+  8 частей `engine/src/nemochonk/ncx/` в манифест НЕ внесены: расширение области манифеста на ncx-зону -
+  отдельная стоп-точка хозяина, они зарегистрированы только в `engine/src/nemochonk/LAYOUT.md`.
+
+Сверка со старым манифестом (та же мера: множество `file` и кортеж `segment_sha256`, число runs,
+`include_line_in_entry`)
+  было частей 247, стало 264, добавлено 17, удалено 0, изменено существующих 0.
+  В метаданных изменились только `branch` (`sync/upstream-03bfd7fa6` -> `layout/zero-warn-1`),
+  `head_commit` (`401cad698` -> `e88bdb4ef`) и `generated_utc`.
+
+Происшествие при правке генератора (зафиксировано, потому что оно трогало приёмку)
+  Первый пропуск точечной правки `EXTRA_PARTS` срезал вместе с новыми записями четыре прежние:
+  `dense_i8_tc_r97_exact.cuh`, `dense_i8_tc_kqp_exact.cuh`, `dense_i8_tc_k256_cpasync.cuh`,
+  `dense_i8_tc_w8a8_row.cuh` - они исчезли из манифеста (проверка показала `удалено 4`). Записи
+  восстановлены из скомпилированной копии генератора
+  (`glm/scripts/__pycache__/build_split_manifest.cpython-312.pyc`, marshal-чтение модуля), после чего
+  сравнение дало `удалено 0`. Мера, а не осмотр: список файлов старого и нового манифестов.
+  Попутно `extra_records` расширен полем `rev`: раньше часть-экстра читалась только из дерева REANCHOR,
+  поэтому часть, вырезанная после REANCHOR, физически не могла попасть в манифест.
+
+Дрейф (второй гейт шага 23)
+  python -X utf8 C:/Users/eXample/.qoder/skills/strata-split-manifest/scripts/verify_drift.py \
+      <WT> engine/src/kernels/cuda/MIGRATION-MANIFEST.json
+    => `VERIFY DRIFT: 183 ok, 81 drift/missing, 264 parts total`
+  тот же прогон по прежнему манифесту (247 частей) => `VERIFY DRIFT: 166 ok, 81 drift/missing, 247 parts total`
+  То есть число дрейфующих записей не изменилось (81 -> 81): все 81 - пост-мерж правки апстрима в прежних
+  частях, ни одна из 17 волновых частей в список дрейфа не попала (сверка имён).
+
+map_line (третья мера шага 23)
+  python -X utf8 .../map_line.py engine/src/kernels/cuda/MIGRATION-MANIFEST.json <монолит> <строка>
+    iq_kernels.cu 9000     -> iq/iq_i8_sh9.cuh:152            (run [5,320] <-> mono [8853,9168], pure)
+    dense_i8_tc.cu 4000    -> dense_tc/dense_i8_tc_r97_exact.cuh:343 (run [5,902] <-> mono [3662,4559], pure)
+    qsa_prompt_attn.cu 700 -> qsa/qsa_prompt_attn_v2.cuh:179  (run [5,318] <-> mono [526,839], pure)
+    iq_kernels.cu 5000     -> NO direct mapping (и до волны по старому манифесту - то же самое, регресса нет)
+
+Что этим артефактом не доказывается
+  Побайтовая идентичность выносов, сборка и GPU-parity - в wave-0ad1-b.txt; здесь только состояние
+  манифеста и его совпадение со старым содержимым.
