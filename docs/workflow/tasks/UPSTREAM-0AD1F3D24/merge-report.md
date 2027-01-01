@@ -419,7 +419,9 @@ Delta-контракты (минимальная наша вставка пов�
 - `layout-audit --directories engine/src/nemochonk` на `d518f7ece` → rc=0: file-over-limit 67, region-oversized 82, new-file-not-in-layout 0
 - `layout-audit` scope=diff (base=merge-base, прогон гейта) на ours → 2 файла вне реестра, на `d518f7ece` → **0** в срезе `file_limit=600`; file-over-limit 115, region-oversized 234, unmanagedOverLimit 349
 - Происхождение дельты: upstream v0.2.48 (277 коммитов) — волна обязательна
-- Ручной вердикт по оставшимся структурным предупреждениям — `evidence/layout-warnings-0ad1.txt`: 40 кодов, по каждому длина в candidate, длина того же пути в merge-base и в upstream, дельта `+/-` и границы региона с kind; 21 `file-over-limit` → `outcome=mitigated`, 19 `region-oversized` → `outcome=accepted`. Пороги (`maxFileLines=600`, `minOurRegionLines=100`) не ослаблены, `thresholdRequests` пуст. Разделение природы: у `ncx_dsa_prefill.cuh`, `ncx_gdp_prefill.cuh`, `ncx_hip_iq.cuh`, `ncx_serve.inc` длина в upstream равна длине в candidate (3153, 2142, 3091, 1934 против 2173, 1783, 2414, 1439 в merge-base) — превышение приносит апстримный носитель; у 15 файлов `kernels/cuda` и двух `ncx_main_engine_decl.cuh`/`ncx_main_kv_pool.cuh` пути нет ни в merge-base, ни в upstream — это наши части, появившиеся при расколе entry
+- Ручной вердикт по оставшимся структурным предупреждениям — `evidence/layout-warnings-0ad1.txt`: 40 кодов, по каждому длина в candidate, длина того же пути в merge-base и в upstream, дельта `+/-` и границы региона с kind; 21 `file-over-limit` → `outcome=mitigated`, 19 `region-oversized` → `outcome=accepted`. Пороги (`maxFileLines=600`, `minOurRegionLines=100`) не ослаблены, `thresholdRequests` пуст. Разделение природы: у `ncx_dsa_prefill.cuh`, `ncx_gdp_prefill.cuh`, `ncx_hip_iq.cuh`, `ncx_serve.inc` длина в upstream равна длине в candidate (3153, 2142, 3091, 1934 против 2173, 1783, 2414, 1439 в merge-base) — превышение приносит апстримный носитель; у 15 файлов `kernels/cuda` и двух `ncx_main_engine_decl.cuh`/`ncx_main_kv_pool.cuh` пути нет ни в merge-base, ни в upstream — это наши части, появившиеся при расколе entry. Колонка `fixed-in <sha>` в том же артефакте (добавлена 2027-01-01)
+ставит каждому из снятых 12 кодов коммит волны 1, который его снял, и называет четыре кода, которые
+появились в мере впервые — ни один из них не принадлежит части волны
 
 | Регион | Файл-часть | Объём | Тип |
 |---|---|---|---|
@@ -431,21 +433,87 @@ Delta-контракты (минимальная наша вставка пов�
 | gemv-маршруты iq/qsub/dm/q8f + `launch_xprep_act` | `ncx/ncx_main_load.cuh` | 61 | CUDA-only под `#if !STRATA_USE_HIP` |
 | wiring `ncx_tp2.cuh`, `ncx_sm120.hpp`, `ncx_kv_stream.hpp`, `vram_guard*` | `ncx/ncx_main_common.cuh` | 5 | новый include-слой |
 
-- `status`: `done`; `waveCommitRef`: `bf269b9cfbd716d76df38758720bc000c1ef10ef` — потомок `candidateRef`: да; реестровые коммиты `c14e27f4d` (6 носителей kernels/cuda) и `d518f7ece` (4 файла nemotron) идут после неё
+- `status`: `done` для этой волны; `waveCommitRef`: `bf269b9cfbd716d76df38758720bc000c1ef10ef` — потомок `candidateRef`: да; реестровые коммиты `c14e27f4d` (6 носителей kernels/cuda) и `d518f7ece` (4 файла nemotron) идут после неё. С 2027-01-01 весь узел `acceptance.postMergeRefactor` переведён в `queued`: после неё легально разложен ещё один слой носителей (раздел «Пост-мерж волна 1» ниже), а 14 носителей волны 2 остались в очереди
 - Гейты выноса: побайтовое равенство доносимых регионов апстриму — да (5 регионов, `evidence/wave-ncx.txt` раздел A); сборка `ncx` — да (`[31/31] Linking CXX executable nemochonk\ncx.exe`, `RC=0`); parity — `ncx_batch_test.exe` 463 строки md5 `23b8c50a75967ed439c0f35394b219fd` идентичен merge-эталону, `nc_unit_test.exe` rc=0 / 89 строк / 87 PASS-строк идентичны после нормализации мс
-- `ninja: no work to do.` для `nc_unit_test` и `ncx_batch_test` — обе цели вне графа волны, затронута только `ncx`; поэтому бит-в-бит паритет ответов `ncx.exe` на 4096/32768 не снят: GGUF и `.strata` pack на стенде есть (см. раздел «GPU-паритет ответов» ниже), но nemochonk 95B-A7B на 8 GiB не размещается, так что ncx-зона остаётся покрытой только стендовыми числовыми чеками (`evidence/correctness.txt` п.1-2)
+- `ninja: no work to do.` для `nc_unit_test` и `ncx_batch_test` — обе цели вне графа волны, затронута только `ncx`; поэтому бит-в-бит паритет ответов `ncx.exe` на 4096/32768 не снят. Причина не в отсутствии весов на стенде: восемь боевых GGUF лежат в `D:/Strata/models` (два языковых участвуют в GPU-паритете), а `.strata` pack — в `D:/Strata/packs` (`qwen36-iq4xs`, `qwen4-abiray-iq4`, 760 МБ). Не снят он потому, что весового набора модели ncx на стенде нет: каталог `D:/Strata/models/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE` пуст (0 файлов). Так что ncx-зона остаётся покрытой только стендовыми числовыми чеками (`evidence/correctness.txt` п.1-2) и мерками A/B/C
 - Перегенерация манифеста: `build_split_manifest.py` → `MANIFEST OK: 13 features, 19 monoliths, 247 parts, 154 reanchored`; после нормализации md5 совпадает с закоммиченным (`ec14c15da862814da26d5a2022f269cd`) — `evidence/manifest-0ad1.txt`; новые `EXTRA_PARTS` не потребовались; `verify_drift.py` → 166 ok, 81 drift/missing (части правилась мержем, ожидание)
 - `LAYOUT.md`: обновлены строки `ncx/`, `pack/metal/`, `hip/`, `kernels/`, итог 351 файл; формулировка про `ncx_tp2.cuh` переведена с «not yet included» на фактический wiring
 - Остаток в entry `ncx_main.cu`: 12 строк — структурные include'ы частей, кода нет
-- Не проверено в волне: HIP-блоки под `STRATA_USE_HIP` (стенд CUDA), 2-GPU TP путь (`ncx_tp2.cuh` требует вторую карту), паритет ответов `ncx.exe` без модели
-- Пересмотр политики `ruleReview`: дата 2026-12-31, `verdict=unchanged`, reviewer — тот же ревьюер; правка `MERGE_RULE.md` не потребовалась: волна добавила проектные мерки (ninja-проверка графа целей), а не новый шаг процедуры
+- Не проверено в волне: HIP-блоки под `STRATA_USE_HIP` (стенд CUDA), 2-GPU TP путь (`ncx_tp2.cuh` требует вторую карту), паритет ответов `ncx.exe` — весовой набор модели ncx на стенде отсутствует (каталог пуст), а не «не влезает в 8 GiB»
+- Пересмотр политики `ruleReview`: прежняя запись 2026-12-31 (`verdict=unchanged`, reviewer — внешний review-агент) заменена на 2027-01-01 с reviewer `основной сеанс Desktop (author-approved, independent=false, owner-approved по хуку WORKFLOW-PAID)`; правка `MERGE_RULE.md` не потребовалась: обе волны добавили проектные мерки (ninja-проверка графа целей, pp-баланс частей), а не новый шаг процедуры
+
+## Пост-мерж волна 1 (2027-01-01) и очередь волны 2
+
+Приказ хозяина включает волну выноса layout в этот же цикл, поэтому волна легла отдельной
+sync-веткой `layout/zero-warn-1` (worktree `tmp/wt-wave1-layout`, база `5e4cb4bf0` = текущий `main`),
+а `main` в этом цикле не двигался — его перевод на ветку волны остаётся стоп-точкой.
+
+Цепочка (снизу вверх): `be3d1f119` `iq_mmvq.cuh` → `d60903b61` `qsa_prompt_attn_v3_k8v4.cuh` →
+`887fe90fe` `dense_i8_tc.cu` → `9a3473bad` `iq_kernels.cu` → `36594f211` `q4s_expert_hip_wmma.inc` →
+`c6f305f5b` `ncx_main_engine_decl.cuh` → `896a17a32` `ncx_main_kv_pool.cuh` → `e88bdb4ef` реестры →
+`18c81defd` манифест и карта носителей. Семь носителей разнесены на 25 частей, снято 12 кодов меры.
+
+Гейты волны — артефакт `evidence/wave-0ad1-b.txt`, карта регионов `evidence/regions-0ad1-b.txt`,
+мера кодов `evidence/layout-0ad1-b.txt`, манифест `evidence/manifest-0ad1-b.txt`:
+
+- **A** — побайтовое равенство реконструкции `entry + части` ↔ носитель в обе стороны (LF-нормализация);
+  ни одного изменённого байта внутри региона, каждый `#include` остался в том же лексическом контексте
+- **A-pp** — баланс условной компиляции: `PP-GATE OK`, частей 25, самая длинная 519 строк,
+  разбалансированных 0 (разрыв пары `#if..#endif` через границу файла дал бы MSVC `C1070`/`C1004`)
+- **B** — объяснимость diff: добавлены только `#include` в существующую часть носителя,
+  `EXPLAIN-GATE OK`, необъяснённых строк 0, битых путей 0, имена частей сверены множеством
+- **C** — мера кодов `154 → 146` (тот же код, что у приёмочного гейта: `audit_layout(base=03bfd7fa6)` +
+  `_delta_layout_warnings`); дельта `−8 = −12 снятых + 4 новых`, и все четыре новых — файлы, вошедшие в
+  топ-600 после освобождения строк (свойство меры), а не части волны
+- **D** — сборка: объекты cuda-зон, `strata_kernels.lib`, `strata-q36.exe`, `strata.exe`, `RC=0`
+- **E** — run-output parity: `nc_unit_test` и `ncx_batch_test` совпадают с merge-эталоном после
+  нормализации мс-таймингов (`E-GATE OK`)
+- **F** — повторный `ninja` по пяти целям даёт `no work to do`, при том что `strata.exe` был пересобран
+  ранее в этом же графе (то есть `no work to do` — не подмена)
+- **G** — GPU-parity: 13 прогонов, четыре клетки 4096/32768, руки A (база `main`), B (прежняя сборка
+  мержа) и W (волна); четыре прежних `gen_sha256` воспроизведены, каждая клетка REPEAT PASS, `rc=0`,
+  `n_gen=64`, `err` пуст во всех; корпуса ids не перегенерировались (sha256 ids-файлов совпали с эталоном)
+- **H** — `tools/check` чанками: `docs`, `links`, `settings-register`, `no_ggml` дают ту же меру, что и
+  база волны (дельта волны 0); `host-typecheck` и `app-gate` непроходимы (Node ≥ 24.12 на стенде нет),
+  `hip-compile` непроходим (HIP-тулчейна нет), `py-tests` упёрся в собственный таймаут шага 1200 с —
+  всё записано как «не проверено», а не как провал волны
+
+Детерминизм бинарника (Р1): две линковки одной ревизии дают разные md5; PE-разбор показывает, что
+отличаются только `TimeDateStamp` (смещение `e_lfanew+8`) и отладочный идентификатор. Поэтому md5 exe
+не заявлен меркой, а первичными остались E (вывод прогонов), F (граф целей) и G (четыре `gen_sha256`).
+
+Реестры: `e88bdb4ef` прописал 25 частей в `LAYOUT.md` двух зон (после волны `engine/src/nemochonk/LAYOUT.md`
+итог — `18 feature directories, 359 files`), `18c81defd` добавил 17 cuda-частей в `MIGRATION-MANIFEST.json`
+через `EXTRA_PARTS` → `MANIFEST OK: 13 features, 19 monoliths, 264 parts, 154 reanchored` (было 247,
+добавлено 17, удалено 0); `verify_drift.py` — 17 волновых частей в список дрейфа не попали. Восемь
+ncx-частей в манифест не внесены: расширение его области на ncx-зону — отдельное решение хозяина.
+
+Принятый остаток и очередь. Из 146 кодов 28 дают 14 носителей карты волны 2 (`dense_i8_tc_r97.cuh`,
+`native_mmvq_variants.cuh`, `gr_wide.cuh`, `gr_r97_wmma.cuh`, `qsa_select_lsa.cuh`,
+`qsa_select_two_pass.cuh`, `moe_tc_kq_w64.cuh`, `iq_amd.cuh`, `native_mmvq.cu`, `fused_gr.cu`,
+`ncx_serve.inc`, `ncx_gdp_prefill.cuh`, `ncx_dsa_prefill.cuh`, `ncx_hip_iq.cuh`) — их содержимое живёт
+внутри одной col-0 пары `#if..#endif`, а рез внутри тела `__global__`/функции запрещён ответом хозяина
+на R8, поэтому они идут в план как `status=queued` с `queueStep`, `owner` и `unblockCondition`.
+Остальные 118 кодов на 81 путь — прежние наши части, выросшие >600, и файлы, бывшие >600 уже в
+merge-base: долг layout вне приказа. Цель «0 кодов» в этом цикле не достигнута и в плане не заявляется;
+пороги `maxFileLines=600` и `minOurRegionLines=100` не ослаблены, `thresholdRequests` пуст.
+
+Не проверено этой волной: GPU-parity `ncx.exe` (весовой набор модели ncx на стенде отсутствует),
+HIP/ROCm-код, 2-GPU TP, `host-typecheck`/`app-gate` (нет Node ≥ 24.12), шаги `tools/check`
+`cuda-compile`/`cmake-cpu`/`host-test`/`snapshot`/`py-tests`, а также md5-эквивалент бинарников
+(выбор эквивалента — решение хозяина).
 
 ## Итог
 
 - Решение: принять v0.2.48 в `sync/upstream-0ad1f3d24`, `main` переводить `--ff-only`
 - Финальный gate: `--run-checks` на `fcd9a15aa` → `result=pass`, `exitCode=0`, `blockers=[]`, пять checks rc=0 (`gate-final-3.txt`)
 - Выполненные проверки: `nc-unit-test`, `ncx-batch-test`, `isa-guard-unittest`, `native-control-syntax`, `settings-register-load`
-- Не проверено: паритет ответов `ncx.exe` (nemochonk не влезает в 8 GiB), HIP/ROCm-сборка, 2-GPU TP, sm_120/sm_75 цели
+- Пост-мерж: волна `bf269b9cf` + реестры `c14e27f4d`/`d518f7ece` (см. «Пост-мерж волна»), затем волна 1
+  `layout/zero-warn-1` (`be3d1f119 … 18c81defd`, см. «Пост-мерж волна 1»); узел `postMergeRefactor` —
+  `queued`, потому что 14 носителей волны 2 не разложены легально
+- `main` = `5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d`: в цикле волны 1 он не двигался, ключ
+  `acceptance.mainFastForwardRef` приведён к нему (прежнее значение `839044fc6` устарело)
+- Не проверено: паритет ответов `ncx.exe` (весовой набор модели ncx на стенде отсутствует — каталог пуст), HIP/ROCm-сборка, 2-GPU TP, sm_120/sm_75 цели
 
 ## GPU-паритет ответов (2027-01-01)
 

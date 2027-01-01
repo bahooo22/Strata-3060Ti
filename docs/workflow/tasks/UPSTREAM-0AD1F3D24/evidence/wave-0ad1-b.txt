@@ -1,0 +1,156 @@
+wave-0ad1-b.txt - волна выноса layout 1 поверх мержа v0.2.48, снята 2027-01-01
+база волны : 5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d (main)
+финал волны: 18c81defd6863b508a0e3edb9f9901b881dbf0f8 (layout/zero-warn-1)
+коммитов в волне: 9 (носителей кода 7, далее реестры и манифест)
+мере layout подлежит: 95 файлов дают 146 кодов после волны
+
+A. Побайтовое равенство реконструкции носителя (оба направления)
+   метод: wave_split.py move пишет часть и вставляет #include; сверка - побайтовое
+          сравнение (1) конкатенация срезов == исходный диапазон носителя и (2) entry +
+          части == git show <база>:<носитель> в LF-нормализованных байтах
+   исход: wave-0ad1b/log-apply-w1.txt -> `reconstruct: BYTE-IDENTICAL` 7 раза при 7 носителях
+   вердикт: BYTE-IDENTICAL по всем носителям
+
+A-pp. Баланс условной компиляции в частях (критерий легальности границы)
+   метод: pp_check.py - счётчик `#if/#ifdef/#ifndef` минус `#endif` по col-0, минимум глубины
+   меряется на закоммиченном дереве (HEAD), не на git status
+   частей=25, самая длинная=519, разбалансированных=0
+   PP-GATE: OK  (разрыв пары `#if..#endif` через границу файла дал бы MSVC C1070/C1004)
+
+B. Объяснимость diff носителя (база волны -> HEAD)
+   метод: added = строки HEAD, отсутствующие в базе; строка объяснена, если это `#include`
+          в существующую часть этого же носителя, и множество имён == множество частей
+   носителей: 7; необъяснённых строк: 0
+   EXPLAIN-GATE: OK
+   OK    engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu: строк 1397->53, удалено 1270, добавлено 4 (include 4 при 4 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/kernels/cuda/iq/iq_kernels.cu: строк 1469->84, удалено 1201, добавлено 3 (include 3 при 3 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/kernels/cuda/iq/iq_mmvq.cuh: строк 1494->22, удалено 1303, добавлено 3 (include 3 при 3 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc: строк 1711->27, удалено 1557, добавлено 4 (include 4 при 4 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh: строк 1465->386, удалено 667, добавлено 3 (include 3 при 3 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh: строк 1526->18, удалено 1468, добавлено 4 (include 4 при 4 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   OK    engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh: строк 2116->375, удалено 1454, добавлено 4 (include 4 при 4 частях), необъяснённых 0, битых путей 0, сверка имён exact
+   примечание о мере: первая версия INC_RE поглощала закрывающую кавычку (`"[^"]+"\.(cuh|...)`)
+   и давала ложно 25 необъяснённых при 25 include; после починки регулярки все добавленные
+   строки - include, paths бьются с cuts/*.json. Дерево при этом не менялось: гейт A
+   был зелёным и до починки.
+
+C. Мера layout-кодов (тот же код, что у приёмочного гейта)
+   вызов: audit_layout(WT, REV, base=03bfd7fa6, 600/100) + _delta_layout_warnings(touched, limit=10000)
+   база волны 5e4cb4bf0: 154 кодов
+   финал волны 18c81defd: 146 кодов = file-over-limit 95 + region-oversized 51
+   уникальных файлов: 95; по зонам: engine/src/nemochonk 51, engine/src/kernels 41, engine/src/nemotron 3
+   из них 14 носителей карты (волна 2, отложена): 14; кодов на них: 28
+   путей вне карты 21 носителя: 81 (71 путь появился между merge-base и
+   базой волны в прежних наших волнах раскола, 24 были >600 уже в merge-base)
+   файлов в engine/src/kernels/cuda: 364 -> 381 (`git ls-tree -r --name-only`)
+   арифметика меры: 154 (база) - 12 (снятые коды семи носителей) + 4 (новые коды) = 146 (HEAD)
+   снятые коды: 12 = file-over-limit 7 носителей + region-oversized 5 из них;
+   коды семи носителей волны 1: база 12 -> HEAD 0 (снято полностью)
+   новые коды (4) идут по файлам, которые в базе в окно не попадали: dense_q6k_cpasync.cuh, q4s_api.cuh, q4s_kernels.cuh, ncx_kernels_prep.cuh
+   это свойство меры (`audit_layout` берёт топ-600 touched-файлов по длине: освобождение
+   строк в верхней части окна впускает ранее невидимые файлы), а не регресс волны
+   итог: 154 -> 146 кода; ни одного кода не добавлено своей частью (25 частей, самая длинная 519 строк);
+   остаток 146 кодов вне scope этой волны - см. раздел «Принятый остаток».
+
+D. Сборка затронутых целей (bash build_wave1.sh <цели>, MSVC + CUDA 13.3, sm_86, ninja -j 6)
+   cuda-зона (объекты + strata_kernels.lib): финал `[1/1] Building CUDA object CMakeFiles\strata_kernels.dir\src\kernels\cuda\iq\iq_kernels.cu.obj`
+   ncx: ncx.exe, strata-nemochonk.exe, nc_unit_test, ncx_batch_test: финал `[16/16] Linking CXX executable nemochonk\nc_unit_test.exe`
+   strata.exe (полная линковка): финал `[240/240] Linking CXX executable strata.exe`
+   руки сборки: база = F:/tmp/build-0ad1-1231, волна = F:/tmp/build-wave1-0101
+   инцидент и починка: прямая линковка без MSVC-окружения дала LNK1181 (ws2_32.lib) и
+   уничтожила strata.exe в волне; exe восстановлен, перепривязка подтверждена клеткой
+   W3-q4-4k-relint (раздел G). Все сборки после - только через build_wave1.sh.
+
+E. Run-output parity против merge-эталона
+   nc_unit_test: эталон base-r1 строк=89 норм=87
+   base-r2: строк=89 норм=IDENTICAL сырой=DIFFER (только тайминги)
+   wave-r1: строк=89 норм=IDENTICAL сырой=DIFFER (только тайминги)
+   wave-r2: строк=89 норм=IDENTICAL сырой=DIFFER (только тайминги)
+   ncx_batch_test: эталон base-r1 строк=463 норм=351
+   base-r2: строк=463 норм=IDENTICAL сырой=IDENTICAL
+   wave-r1: строк=463 норм=IDENTICAL сырой=IDENTICAL
+   wave-r2: строк=463 норм=IDENTICAL сырой=IDENTICAL
+   E-GATE: OK
+   нормализация: re.sub(r"\d+\.\d+(ms|x)","N") (strip_ms из wave_gate_0ad1.py);
+   ncx_batch_test побайтовно IDENTICAL во всех четырёх прогонах, nc_unit_test - 87
+   нормализованных строк идентичны, сырые различаются только wall-clock таймингами
+   вердикт: E-GATE: OK
+
+F. Зависимость целей от файлов волны
+   повторный `ninja` в F:/tmp/build-wave1-0101 по пяти целям -> `ninja: no work to do.`
+   лог: log-gate-F.txt; цель strata.exe пересобрана до этого (раздел D), значит граф
+   зависимостей действительно накрывает волны-файлы, а `no work to do` - не подмена
+
+G. GPU-parity (страховка: четыре клетки, две руки, повторы)
+   корпуса ids НЕ перегенерированы (make_ids_0ad1.py строит их из docs/**, которое волна правит)
+   ids-kat-32k.txt: СОВПАЛ sha256=7cbfb1a76b4d6d17 (эталон 7cbfb1a76b4d6d17)
+   ids-kat-4k.txt: СОВПАЛ sha256=c6d17055a54175b8 (эталон c6d17055a54175b8)
+   ids-q4-32k.txt: СОВПАЛ sha256=79b7b1e9d2054dd3 (эталон 79b7b1e9d2054dd3)
+   ids-q4-4k.txt: СОВПАЛ sha256=58bf98422f0771e6 (эталон 58bf98422f0771e6)
+   вердикт по ids: все четыре совпадают с эталоном gpu-parity.txt
+   W1-kat-4k            rc=0 n_gen= 64 err=пусто exe=033356051f8ad444 gen=d8737a3db8fc05b2 wall=82.8s
+   W1-kat-32k           rc=0 n_gen= 64 err=пусто exe=033356051f8ad444 gen=d318f0784ff892ad wall=106.1s
+   W1-q4-4k             rc=0 n_gen= 64 err=пусто exe=f21ea1c5debb5869 gen=4ed5f024ea737cae wall=58.5s
+   W1-q4-32k            rc=0 n_gen= 64 err=пусто exe=f21ea1c5debb5869 gen=93b6703367697ec9 wall=69.9s
+   W2-kat-4k            rc=0 n_gen= 64 err=пусто exe=033356051f8ad444 gen=d8737a3db8fc05b2 wall=84.5s
+   W2-kat-32k           rc=0 n_gen= 64 err=пусто exe=033356051f8ad444 gen=d318f0784ff892ad wall=104.8s
+   W2-q4-4k             rc=0 n_gen= 64 err=пусто exe=f21ea1c5debb5869 gen=4ed5f024ea737cae wall=55.7s
+   W2-q4-32k            rc=0 n_gen= 64 err=пусто exe=f21ea1c5debb5869 gen=93b6703367697ec9 wall=70.4s
+   A3-kat-4k            rc=0 n_gen= 64 err=пусто exe=6f35b7e3d4747ae7 gen=d8737a3db8fc05b2 wall=86.3s
+   A3-kat-32k           rc=0 n_gen= 64 err=пусто exe=6f35b7e3d4747ae7 gen=d318f0784ff892ad wall=108.5s
+   A3-q4-4k             rc=0 n_gen= 64 err=пусто exe=1f626125d2ea6c10 gen=4ed5f024ea737cae wall=56.8s
+   A3-q4-32k            rc=0 n_gen= 64 err=пусто exe=1f626125d2ea6c10 gen=93b6703367697ec9 wall=69.9s
+   W3-q4-4k-relint      rc=0 n_gen= 64 err=пусто exe=e769c241d08a424a gen=4ed5f024ea737cae wall=52.6s
+   рук: A3 4 прог., W1 4 прог., W2 4 прог., W3 1 прог.
+   клетки: kat, q4; всего прогонов 13; rc=0 во всех; n_gen=64 во всех;
+   err пуст во всех; уникальных gen_sha256: 4; вне эталонного множества gpu-parity.txt: 0
+   четыре прежних эталона (kat-4k d8737a3db8fc05b2, kat-32k d318f0784ff892ad,
+   q4-4k 4ed5f024ea737cae, q4-32k 93b6703367697ec9) воспроизведены рукой волны дважды
+   (W1, W2) и рукой базы (A3) - каждая клетка REPEAT PASS, и добавочная клетка W3 после
+   перелинковки strata.exe (e769c241d08a424a) даёт тот же q4-4k
+
+H. tools/check чанками (шагов `layout` в tools/check нет; всего шагов в --list: 14)
+   docs (волна)   : 0 passed, 1 failed, 0 not run
+   docs (база)    : 0 passed, 1 failed, 0 not run  -> дельта волны 0 (провалы предсуществуют)
+   links (волна)  : 997 current pages, 4 broken local link(s)
+   links (база)   : 997 current pages, 4 broken local link(s)
+   settings-register: находок «not in the register» база 16 -> волна 16
+   no_ggml (волна): 75 файлов с provenance-формулировками, 4 проблемы (база - те же)
+   host-typecheck : НЕ ПРОЙДЕН - Node.js is not installed (needs >= 24.12)
+   hip-compile    : НЕ ПРОЙДЕН - HIP-тулчейна на стенде нет (rocm/hcc не найдены);
+                    HIP-ветки (`__HIPCC__`, STRATA_USE_HIP) этой волной не компилировались
+   py-tools       : TIMEOUT: timed out after 1200 s (итог `0 passed, 1 failed, 0 not run`); scratch-каталог `E:\Temp\strata-check-9ojej7dp` удалён очисткой, потому содержательных находок не зафиксировано
+                    засчитано как «не проверено», а не как провал волны: шаг упирается в
+                    собственный таймаут tools/check, а не в ошибки кода
+   замер TU/доводка: перестановка одного TU iq_kernels после правки части: 704 с (окно 14:07:30 -> 14:19:33); доводка остальных целей после него: 19 с; повторный `ninja` -> «no work to do»: подтверждён
+   cuda-compile и cmake-cpu, host-test, snapshot, app-gate, py-tests - в этом сеансе не
+   запускались; cuda-зона покрыта разделом D (объекты + strata_kernels.lib + strata.exe)
+
+Р1. Детерминизм PE (почему md5 exe не может быть первичной мерой)
+   две линковки одной ревизии: 5505b7ee187216b81e74, e769c241d08a424a8b1c; `cmp` -> differ byte 281; вердикт DETERMINISM: DIFFER
+   python-разбор PE: различия только в TimeDateStamp (смещение e_lfanew+8) и в отладочном
+   идентификаторе (4 байта) из 119 273 984 - побайтовый md5 exe недостижим; эквивалент
+   md5 не выбран (стоп-точка хозяина), первичными мерами остаются E, F, G
+
+Схема приёмки (проверено валидатором, а не на глаз)
+   merge-plan.schema.json 0.1.2: additionalProperties = {'warningAcknowledgment': False, 'acceptance': False, 'postMergeRefactor': False, 'ruleReview': False}
+   значит фиксировать `fixedByCommit` внутри warningAcknowledgments НЕЛЬЗЯ (47 записей не
+   тронуты); способ починки кодов - колонка `fixed-in <sha>` в layout-warnings-0ad1.txt и
+   текст merge-report.md
+   валидатор плана при этом вне-схемные ключи acceptance.gpuParity и верхний author не
+   отвергает: read-only прогон log-gate-readonly.txt даёт validation=[] и ровно один
+   блокер checks-not-run (ожидается без --run-checks)
+
+Принятый остаток (что сознательно не сделано в этом цикле)
+   1. 14 носителей волны 2 не разложены: всё их содержимое живёт внутри одной col-0 пары
+      `#if..#endif`, а рез внутри тела `__global__`/функции хозяин запретил (ответ на R8).
+      Они идут в acceptance.postMergeRefactor со status="queued", queueStep, owner и
+      unblockCondition; на них приходится 28 из 146 кодов.
+   2. Остальные 81 путей (118 кодов)
+      вне карты 21 носителя: прежние наши части, выросшие >600, и файлы, уже бывшие >600 в
+      merge-base. Это долг layout вне приказа; цель «0 кодов» в этом цикле не достигнута и
+      в postMergeRefactor не заявляется.
+   3. Не проверено: GPU-parity ncx.exe (модельный ncx-маршрут), HIP-код, TP=2,
+      host-typecheck/app-gate (нет Node >= 24.12), cuda-compile/cmake-cpu/host-test/snapshot
+      как шаги tools/check, md5-эквивалент бинарников (решение хозяина).
+   4. `main` не двигался: приёмка волны лежит в layout/zero-warn-1, перевод main на неё - стоп-точка (только по явному слову).

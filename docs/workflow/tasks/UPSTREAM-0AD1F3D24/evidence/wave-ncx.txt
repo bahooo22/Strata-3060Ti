@@ -50,6 +50,15 @@ F. Зависимость целей от файлов волны (ninja, тот
             волны не входит в их граф зависимостей; ncx_main_layers.cuh включается только
             из ncx_main.cu (git grep), а он - в цели ncx
    следствие: единственная затронутая цель - ncx.exe (пересобран, раздел C).
-   Принятый остаток: бит-в-бит паритет ответов ncx.exe 4096/32768 не снят - на стенде нет
-   ни GGUF, ни .strata pack (см. correctness.txt п.3); мерка волны - побайтовое равенство
+   Принятый остаток: бит-в-бит паритет ответов ncx.exe 4096/32768 не снят. Прежняя формулировка
+   «на стенде нет ни GGUF, ни .strata pack» была ложной и заменена снятой мерой: восемь .gguf-файлов
+   лежат в D:/Strata/models (find -maxdepth 3 -name '*.gguf'), из них два языковых участвуют в
+   GPU-parity (Qwen4-35B-A3B IQ4_XS и KAT-Coder-V2.5-35B-A3B IQ4_XS), а .strata pack - в D:/Strata/packs
+   (qwen36-iq4xs, qwen4-abiray-iq4, 760 МБ). Не снят паритет ncx.exe по другой причине: весового набора
+   NemoChonk-Nano-95B-A7B на стенде нет - каталог
+   D:/Strata/models/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE пуст (0 файлов),
+   и на 8 GiB VRAM он не размещается. Поэтому ncx-зона покрыта мерками A/B/C, числовыми чеками
+   стенда (correctness.txt п.1-2) и прогонами nc_unit_test / ncx_batch_test (разделы D/E артефакта
+   wave-0ad1-b.txt).
+   Мерка волны - побайтовое равенство
    доносимых регионов апстриму (A) + объяснимость diff (B) + сборка (C)

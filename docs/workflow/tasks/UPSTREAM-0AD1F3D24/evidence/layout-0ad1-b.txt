@@ -1,0 +1,182 @@
+layout-0ad1-b.txt - мера layout-кодов для финала волны выноса 1, снята 2027-01-01
+вызов: audit_layout(WT, REV, base=03bfd7fa6, maxFileLines=600, minOurRegionLines=100)
+       + _delta_layout_warnings(REV, git diff --name-only 03bfd7fa6..REV, limit=10000)
+       тот же код, что у приёмочного гейта merge_gate.collect_post_merge; скрипт layout_delta.py
+ WT = C:\Projects\Strata-3060Ti\tmp\wt-wave1-layout
+ база волны 5e4cb4bf0: 154 кодов по 102 файлам
+ финал волны 18c81defd: 146 кодов по 95 файлам (file-over-limit 95, region-oversized 51)
+ дельта: -8 кода = -12 (семь носителей волны 1) +4 (файлы, вошедшие в топ-600 после освобождения строк)
+ цель «0 кодов» этой волной не достигнута; состав остатка:
+   14 носителей волны 2 (status=queued, body-split запрещён): 28 кодов
+   81 путей вне карты 21 носителя: 118 кодов
+   из них 24 были >600 уже в merge-base, 71 появились между merge-base и базой волны
+   (прежние наши части, выросшие при доносе регионов); ни одна из 25 частей волны 1
+   в списке не значится - код не порождён ни одной новой частью
+
+КОДЫ ФИНАЛА ВОЛНЫ (HEAD)
+  file-over-limit:engine/src/kernels/cuda/bf16/dequant_bf16.cu
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_core.cuh
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_kqp_exact.cuh
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97_exact.cuh
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_q6k_cpasync.cuh
+  file-over-limit:engine/src/kernels/cuda/dflash2/verify_kernels_gdn_wrappers.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/fused_gr.cu
+  file-over-limit:engine/src/kernels/cuda/gr/gr_q8_fast.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/gr_q8_q4.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/gr_q8_tc.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/gr_soa128.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/gr_wide.cuh
+  file-over-limit:engine/src/kernels/cuda/gr/rdna_gr.cu
+  file-over-limit:engine/src/kernels/cuda/iq/iq_amd.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/iq_dequant.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/iq_experts.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/iq_grouped.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/iq_nibble.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/moe_sh9_q4.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh
+  file-over-limit:engine/src/kernels/cuda/iq/moe_wmma_kq_exact_hip.cuh
+  file-over-limit:engine/src/kernels/cuda/mla/mla_latent_attn_base.cuh
+  file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq.cu
+  file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_kernels_k.cuh
+  file-over-limit:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh
+  file-over-limit:engine/src/kernels/cuda/q4s/q4s_api.cuh
+  file-over-limit:engine/src/kernels/cuda/q4s/q4s_kernels.cuh
+  file-over-limit:engine/src/kernels/cuda/q4s/q4s_swapab.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa.cu
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_decode_attn_pre75.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn.cu
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_tc_scores.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_topk_wide.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh
+  file-over-limit:engine/src/nemochonk/cli/main_entry.cuh
+  file-over-limit:engine/src/nemochonk/cli/main_parse.cuh
+  file-over-limit:engine/src/nemochonk/engine/engine_reset_state.cuh
+  file-over-limit:engine/src/nemochonk/http/http_server.cuh
+  file-over-limit:engine/src/nemochonk/kernels/kernels_gdp_fused_kv.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_cpu_expert.cpp
+  file-over-limit:engine/src/nemochonk/ncx/ncx_cpu_expert_test.cpp
+  file-over-limit:engine/src/nemochonk/ncx/ncx_dmtp.inc
+  file-over-limit:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc
+  file-over-limit:engine/src/nemochonk/ncx/ncx_expert_grouped_i8.inc
+  file-over-limit:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_hip_gemm.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_hip_iq.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_iq_experts.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_kernels_experts.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_kernels_gdp_topk.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_kernels_prep.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_kv_stream.hpp
+  file-over-limit:engine/src/nemochonk/ncx/ncx_kvarena.hpp
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_common.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_entry.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_forward.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_layers.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_load.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_prefill.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_oldtc_experts.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_pack.cpp
+  file-over-limit:engine/src/nemochonk/ncx/ncx_peer.cu
+  file-over-limit:engine/src/nemochonk/ncx/ncx_qsub_trunk.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_serve.inc
+  file-over-limit:engine/src/nemochonk/ncx/ncx_spec2.inc
+  file-over-limit:engine/src/nemochonk/ncx/ncx_tp2.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_vision.cu
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine.hpp
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine_gguf.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_kernels_gemv_s4.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_kernels_lc_dot.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_main_benches.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_moe_layer.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_serve_multi.cuh
+  file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_xmx_i8.hpp
+  file-over-limit:engine/src/nemochonk/tests/unit_test_core.cuh
+  file-over-limit:engine/src/nemochonk/tests/unit_test_sampling.cuh
+  file-over-limit:engine/src/nemochonk/tests/unit_test_split_serve.cuh
+  file-over-limit:engine/src/nemotron/gpu/fa.cuh
+  file-over-limit:engine/src/nemotron/gpu/init.cu
+  file-over-limit:engine/src/nemotron/http/server.cpp
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_core.cuh:14
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh:1
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_kqp_exact.cuh:5
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh:1
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97_exact.cuh:1
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_q6k_cpasync.cuh:21
+  region-oversized:engine/src/kernels/cuda/gr/fused_gr.cu:93
+  region-oversized:engine/src/kernels/cuda/gr/gr_q8_q4.cuh:5
+  region-oversized:engine/src/kernels/cuda/gr/gr_r97_wmma.cuh:6
+  region-oversized:engine/src/kernels/cuda/gr/gr_soa128.cuh:13
+  region-oversized:engine/src/kernels/cuda/gr/gr_wide.cuh:64
+  region-oversized:engine/src/kernels/cuda/gr/rdna_gr.cu:30
+  region-oversized:engine/src/kernels/cuda/iq/iq_amd.cuh:5
+  region-oversized:engine/src/kernels/cuda/iq/iq_grouped.cuh:218
+  region-oversized:engine/src/kernels/cuda/iq/iq_nibble.cuh:1
+  region-oversized:engine/src/kernels/cuda/iq/moe_sh9_q4.cuh:21
+  region-oversized:engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh:20
+  region-oversized:engine/src/kernels/cuda/iq/moe_wmma_kq_exact_hip.cuh:89
+  region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq.cu:109
+  region-oversized:engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh:1
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_api.cuh:526
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_kernels.cuh:178
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_swapab.cuh:20
+  region-oversized:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu:52
+  region-oversized:engine/src/kernels/cuda/qsa/qsa.cu:65
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh:5
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_decode_attn_pre75.cuh:20
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:5
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_select_topk_wide.cuh:560
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh:12
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh:474
+  region-oversized:engine/src/nemochonk/ncx/ncx_cpu_expert.cpp:11
+  region-oversized:engine/src/nemochonk/ncx/ncx_cpu_expert_test.cpp:8
+  region-oversized:engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc:208
+  region-oversized:engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_hip_gemm.cuh:154
+  region-oversized:engine/src/nemochonk/ncx/ncx_hip_iq.cuh:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_kernels_prep.cuh:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_kvarena.hpp:10
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_common.cuh:35
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_entry.cuh:43
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_expert_tier.cuh:4
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_forward.cuh:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_peer.cu:126
+  region-oversized:engine/src/nemochonk/ncx/ncx_qsub_trunk.cuh:425
+  region-oversized:engine/src/nemochonk/ncx/ncx_serve.inc:1
+  region-oversized:engine/src/nemochonk/ncx/ncx_vision.cu:1
+  region-oversized:engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp:7
+  region-oversized:engine/src/nemochonk/sycl/ncsy/ncsy_serve.cpp:1
+  region-oversized:engine/src/nemotron/gpu/init.cu:6
+
+СНЯТЫЕ ВОЛНОЙ КОДЫ (были в базе, нет в финале)
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu
+  file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu
+  file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh
+  file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1
+  region-oversized:engine/src/kernels/cuda/iq/iq_kernels.cu:152
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh:62
+
+ДОБАВИЛИСЬ В МЕРУ (нет в базе, есть в финале)
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_q6k_cpasync.cuh:21
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_api.cuh:526
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_kernels.cuh:178
+  region-oversized:engine/src/nemochonk/ncx/ncx_kernels_prep.cuh:1

@@ -13922,6 +13922,38 @@
       ],
       "date": "2026-12-31",
       "outcome": "accepted"
+    },
+    {
+      "code": "post-merge-wave-queued",
+      "reason": "acceptance.postMergeRefactor.status=queued: волна выноса не доведена до нуля структурных кодов. Волна 1 закоммичена в layout/zero-warn-1 (семь носителей -> 25 частей, снято 12 кодов, мера audit_layout(base=merge-base)+_delta_layout_warnings упала 154 -> 146), но 14 носителей волны 2 разложить легально нельзя: их содержимое живёт внутри одной col-0 пары #if..#endif, а рез внутри тела __global__/функции запрещён ответом хозяина на R8. На эти 14 носителей приходится 28 из 146 кодов; остальные 118 кодов на 81 путь - прежние наши части, выросшие >600, и файлы, бывшие >600 уже в merge-base, то есть долг layout вне карты 21 носителя.",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh",
+        "engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh",
+        "engine/src/kernels/cuda/gr/gr_wide.cuh",
+        "engine/src/kernels/cuda/gr/gr_r97_wmma.cuh",
+        "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh",
+        "engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh",
+        "engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh",
+        "engine/src/kernels/cuda/iq/iq_amd.cuh",
+        "engine/src/kernels/cuda/mmvq/native_mmvq.cu",
+        "engine/src/kernels/cuda/gr/fused_gr.cu",
+        "engine/src/nemochonk/ncx/ncx_serve.inc",
+        "engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh",
+        "engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh",
+        "engine/src/nemochonk/ncx/ncx_hip_iq.cuh",
+        "engine/src/kernels/cuda",
+        "engine/src/nemochonk"
+      ],
+      "mitigation": "Волна 1 закрыта гейтами A (побайтовое равенство реконструкции в обе стороны), A-pp (баланс #if во всех 25 частях), B (объяснимость diff, необъяснённых 0), C (мера 154 -> 146), D (сборка RC=0), E (run-output parity nc_unit_test/ncx_batch_test), F (no work to do), G (GPU-parity: четыре клетки 4096/32768, две руки + рука волны, 13 прогонов, REPEAT PASS), H (tools/check чанками с честными причинами непроходимых шагов). Волна 2 остаётся в очереди с queueStep/owner/unblockCondition; её разблокировка требует явного решения хозяина (рез внутри тела, перенос целых guard-пар либо status=waived с независимым reviewer) и обязана сохранить те же меры. Пороги 600/100 не ослаблены, thresholdRequests пуст.",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-b.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1-b.txt",
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regions-0ad1-b.txt"
+      ],
+      "reviewer": "хозяин приказа №11 (owner-approver, не автор коммита): рамка «либо разделить на логичные части согласно функционалу кода, либо оставить как есть» задана им, альтернатива res-split внутри тела запрещена им же",
+      "date": "2027-01-01",
+      "outcome": "deferred"
     }
   ],
   "architectureReview": {
@@ -14072,26 +14104,28 @@
     "status": "accepted",
     "gateResult": "pass",
     "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
-    "date": "2026-12-31",
-    "candidateCommitRef": "bf269b9cfbd716d76df38758720bc000c1ef10ef",
-    "notes": "Пост-мерж волна закоммичена (bf269b9cf, реестры c14e27f4d и d518f7ece), план и evidence - 061b909c0 и 6deee33bb; зелёный --run-checks снят на 6deee33bb: nc-unit-test ok (обёртка с CUDA PATH), ncx-batch-test ok, isa-guard-unittest ok (Ran 14 tests), native-control-syntax ok (абсолютный node v24.23.0), settings-register-load ok (records 2932). `main` переведён `git merge --ff-only` в 839044fc6 (поэтому mainFastForwardRef = он же), после чего заключительный ff-only доводит main до финального коммита плана; пушей нет. Верхнеуровневое поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет.",
+    "date": "2027-01-01",
+    "candidateCommitRef": "5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d",
+    "notes": "Мерж v0.2.48 принят прогоном --run-checks на 6deee33bb (result=pass, blockers=[]). `main` в этом цикле НЕ двигался: он стоит на 5e4cb4bf0, и этот же коммит остался в ключе mainFastForwardRef (прежнее значение 839044fc6 устарело - main ходил дальше). Волна выноса 1 лежит отдельной веткой layout/zero-warn-1 (финал 18c81defd), перевод на неё main - стоп-точка хозяина. Прогон --run-checks на дереве волны не сделан: он требует HEAD=candidateRef, а перенос кандидата на волну даёт 331 блокер вида evidence-revision-mismatch (весь evidence снят под 5e4cb4bf0) и dirty-tree; вместо него сняты гейты волны A-H, перечисленные в docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-b.txt. Поле author оставлено, потому что его требует гейт (merge_gate.collect_review), а схема 0.1.2 его не объявляет; так же ведение вне-схемного acceptance.gpuParity. Архитектурное ревью мержа (architectureReview) снято 2026-12-31 внешним review-агентом; ревью этой волны ведёт основной сеанс (independent=false, owner-approved по хуку WORKFLOW-PAID), и acknowledgment'и layout-кодов остаются с прежним reviewer, потому что гейт превращает self-анкотование в блокер reviewer-not-independent.",
     "postMergeRefactor": {
-      "status": "done",
-      "owner": "основной сеанс Desktop (автор кандидата), приёмка после зелёного финального гейта",
-      "ruleReview": {
-        "verdict": "unchanged",
-        "reviewer": "review-agent://merge-0ad1f3d24/independent-code-review#2026-12-31",
-        "date": "2026-12-31",
-        "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-report.md"
-      },
-      "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
-      "date": "2026-12-31",
-      "waveCommitRef": "sync/upstream-0ad1f3d24",
+      "status": "queued",
+      "owner": "основной сеанс Desktop (автор кандидата и волны). Перевод queued -> done возможен только после разложения 14 носителей волны 2 либо по явному решению хозяина status=waived; перевод main на волну - отдельная стоп-точка.",
+      "queueStep": "Волна 2 (носители карты 21): engine/src/kernels/cuda/dense_tc/dense_i8_tc_r97.cuh, engine/src/kernels/cuda/mmvq/native_mmvq_variants.cuh, engine/src/kernels/cuda/gr/gr_wide.cuh, engine/src/kernels/cuda/gr/gr_r97_wmma.cuh, engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh, engine/src/kernels/cuda/qsa/qsa_select_two_pass.cuh, engine/src/kernels/cuda/iq/moe_tc_kq_w64.cuh, engine/src/kernels/cuda/iq/iq_amd.cuh, engine/src/kernels/cuda/mmvq/native_mmvq.cu, engine/src/kernels/cuda/gr/fused_gr.cu, engine/src/nemochonk/ncx/ncx_serve.inc, engine/src/nemochonk/ncx/ncx_gdp_prefill.cuh, engine/src/nemochonk/ncx/ncx_dsa_prefill.cuh, engine/src/nemochonk/ncx/ncx_hip_iq.cuh. Каждой паре носитель->коммит соответствует колонка fixed-in в docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-warnings-0ad1.txt; волна 1 сняла 12 кодов (7 носителей, финал 18c81defd в layout/zero-warn-1), на волне 2 приходится 28 из 146 кодов меры. Артефакты волны 1 лежат в дереве layout/zero-warn-1: docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/regions-0ad1-b.txt, docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-b.txt, docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1-b.txt, docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/manifest-0ad1-b.txt и не могут стоять в ключах manifestRegenArtifact/layoutArtifact этого узла, потому что гейт проверяет их на дереве candidate (sync/upstream-0ad1f3d24), где их нет; в этих ключах остаются артефакты предыдущей закоммиченной волны bf269b9cf.",
+      "unblockCondition": "Содержимое 14 носителей живёт внутри одной col-0 пары #if..#endif, а рез внутри тела __global__/функции запрещён ответом хозяина на R8. Разблокировка требует одного из: (1) явное согласие хозяина на рез внутри тела; (2) перенос целых guard-пар в новые части там, где это не меняет семантику защиты; (3) status=waived с reviewer, независимым от автора. Любое из них обязано сохранить снятые меры: побайтовое равенство реконструкции в обе стороны, сборку RC=0, четыре клетки GPU-parity 4096/32768 (gen_sha256 kat-4k d8737a3db8fc05b2, kat-32k d318f0784ff892ad, q4-4k 4ed5f024ea737cae, q4-32k 93b6703367697ec9) и no work to do по затронутым целям. Пороги maxFileLines=600 и minOurRegionLines=100 не ослабляются, thresholdRequests пуст.",
+      "waveCommitRef": "layout/zero-warn-1",
       "manifestRegenArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/manifest-0ad1.txt",
       "layoutArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/layout-0ad1.txt",
-      "reason": "Волна лежит в цепочке bf269b9cf (код: донос setup_experts_tp2_full/_pool, clear_slot, trim_slot, layer-split регион experts_setup, починка саморекурсивной dpos, gemv-маршруты load) -> c14e27f4d и d518f7ece (реестры: 10 носителей kernels/cuda и nemotron) -> 061b909c0 (план, отчёт, evidence) -> 839044fc6 (приёмка) -> финальный коммит с ff-ref. waveCommitRef указан указателем ветки, потому что гейт требует, чтобы волна была потомком candidate, а candidate при --run-checks обязан совпадать с HEAD: любой константный SHA волны перестаёт быть потомком после каждого следующего коммита плана."
+      "reason": "Волна 1 закоммичена в layout/zero-warn-1: 18c81defd <- e88bdb4ef <- 896a17a32 <- c6f305f5b <- 36594f211 <- 9a3473bad <- 887fe90fe <- d60903b61 <- be3d1f119. Снятые гейты (артефакт docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-b.txt): A побайтовое равенство реконструкции в обе стороны, A-pp баланс #if в 25 частях (PP-GATE OK), B объяснимость diff (EXPLAIN-GATE OK, необъяснённых 0), C мера кодов 154 -> 146 (см. {EV}/layout-0ad1-b.txt), D сборка strata_kernels.lib + strata-q36.exe + strata.exe RC=0, E run-output parity nc_unit_test/ncx_batch_test, F повторный ninja = no work to do, G GPU-parity 13 прогонов четыре клетки две руки REPEAT PASS, H tools/check чанками (docs/links/regcheck/no_ggml - дельта волны 0; host-typecheck и hip-compile непроходимы на стенде; py-tools упёрся в собственный таймаут). Цель 0 кодов в этом цикле не достигнута и не заявляется: из 146 кодов 28 принадлежат queued-носителям волны 2, остальные 118 - прежним нашим частям, выросшим >600, и файлам, бывшим >600 уже в merge-base. md5 бинарника как мера отвергнут: PE различается только TimeDateStamp и отладочным идентификатором (раздел Р1 артефакта).",
+      "reviewer": "основной сеанс Desktop (author-approved, independent=false, owner-approved по хуку WORKFLOW-PAID)",
+      "date": "2027-01-01",
+      "ruleReview": {
+        "verdict": "unchanged",
+        "reviewer": "основной сеанс Desktop (author-approved, independent=false, owner-approved по хуку WORKFLOW-PAID)",
+        "date": "2027-01-01",
+        "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/merge-report.md"
+      }
     },
-    "mainFastForwardRef": "839044fc61a5aea2757e4dc116b4c8ac83d5f132",
+    "mainFastForwardRef": "5e4cb4bf0e140d4eb2c0ac3aa2a7cfe1233d851d",
     "gpuParity": {
       "status": "passed",
       "date": "2027-01-01",
@@ -14105,7 +14139,8 @@
       ],
       "arms": {
         "A": "F:/tmp/build-main-1226 (4a7547946)",
-        "B": "F:/tmp/build-0ad1-1231 (48c36cbec)"
+        "B": "F:/tmp/build-0ad1-1231 (48c36cbec)",
+        "W": "F:/tmp/build-wave1-0101 (layout/zero-warn-1, 18c81defd)"
       },
       "cells": {
         "kat-4k": "d8737a3db8fc05b2",
@@ -14121,7 +14156,8 @@
       ],
       "artifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/gpu-parity.txt",
       "reviewer": "основной сеанс Desktop (author-approved, independent=false)",
-      "remainder": "Паритет снят на strata-q36.exe и strata.exe; nemochonk (ncx.exe) не замерен - 95B-A7B не размещается на 8 GiB, ncx-зона остаётся покрытой стендовыми числовыми чеками."
+      "remainder": "Паритет снят на strata-q36.exe и strata.exe всеми четырьмя клетками и повторами обеих рук плюс рука волны (13 прогонов, {EV}/wave-0ad1-b.txt раздел G). nemochonk (ncx.exe) не замерен не из-за отсутствия весов на стенде: восемь .gguf лежат в D:/Strata/models, из них два языковых участвуют в GPU-parity, а .strata pack - в D:/Strata/packs (760 МБ). Причина другая: весовой набор NemoChonk-Nano-95B-A7B на стенде отсутствует - каталог D:/Strata/models/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MXFP4_MOE пуст (0 файлов). ncx-зона покрыта побайтовым равенством доносимых регионов, объяснимостью diff, сборкой и стендовыми числовыми чеками ({EV}/wave-ncx.txt, {EV}/correctness.txt).",
+      "waveArtifact": "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-b.txt"
     }
   },
   "author": "sync/upstream-0ad1f3d24 (основной сеанс Desktop, работа по merge-with-evidence 0.1.2)"

@@ -55,3 +55,33 @@ region-oversized:engine/src/nemochonk/ncx/ncx_serve.inc:1 | 1935 | 1439 | 1934 |
 - Все 40 кодов отнесены к принятому остатку; пороги плана (maxFileLines=600, minOurRegionLines=100) не ослаблены, thresholdRequests пуст.
 
 Вердикт: предупреждения принимаются как принятый остаток. GPU-parity на 4096 и 32768 снят 2027-01-01 (evidence/gpu-parity.txt, 4 клетки + повторы), поэтому он больше не условие разблокировки: волна выноса возвращается отдельным приказом хозяина и обязана хранить совпадение тех же четырёх клеток (gen_sha256-страховка вместо одной сборки).
+
+Колонка fixed-in (волна выноса 1, снято 2027-01-01)
+  Таблица выше остаётся историческим протоколом вердикта по 40 кодам на candidate 4f279d08
+  (её печатал `_delta_layout_warnings` с limit=40). Полная мера той же функции на дереве волны:
+  база волны 5e4cb4bf0 - 154 кодов, финал волны - 146 кодов; список и разбор в
+  evidence/layout-0ad1-b.txt.
+
+  Снято волной 1 кодов: 12 (семь носителей разнесены по частям)
+  file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu  ->  fixed-in 887fe90fe
+  file-over-limit:engine/src/kernels/cuda/iq/iq_kernels.cu  ->  fixed-in 9a3473bad
+  file-over-limit:engine/src/kernels/cuda/iq/iq_mmvq.cuh  ->  fixed-in be3d1f119
+  file-over-limit:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc  ->  fixed-in 36594f211
+  file-over-limit:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh  ->  fixed-in d60903b61
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_engine_decl.cuh  ->  fixed-in c6f305f5b
+  file-over-limit:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh  ->  fixed-in 896a17a32
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc.cu:1  ->  fixed-in 887fe90fe
+  region-oversized:engine/src/kernels/cuda/iq/iq_kernels.cu:152  ->  fixed-in 9a3473bad
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_expert_hip_wmma.inc:448  ->  fixed-in 36594f211
+  region-oversized:engine/src/kernels/cuda/qsa/qsa_prompt_attn_v3_k8v4.cuh:5  ->  fixed-in d60903b61
+  region-oversized:engine/src/nemochonk/ncx/ncx_main_kv_pool.cuh:62  ->  fixed-in 896a17a32
+
+  Добавилось в меру кодов: 4 - ни один не принадлежит части волны 1:
+  region-oversized:engine/src/kernels/cuda/dense_tc/dense_q6k_cpasync.cuh:21
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_api.cuh:526
+  region-oversized:engine/src/kernels/cuda/q4s/q4s_kernels.cuh:178
+  region-oversized:engine/src/nemochonk/ncx/ncx_kernels_prep.cuh:1
+  Это файлы, вошедшие в топ-600 после освобождения строк (свойство меры).
+
+  Из 146 кодов остатка: 14 носителей карты волны 2 дают 28 кодов (status=queued, рез внутри
+  тела `__global__` запрещён хозяином), остальные 118 кодов - прежние наши части, выросшие >600, и файлы, бывшие >600 уже в merge-base.
