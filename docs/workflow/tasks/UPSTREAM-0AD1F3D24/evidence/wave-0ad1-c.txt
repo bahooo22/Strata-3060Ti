@@ -1,0 +1,51 @@
+wave-0ad1-c.txt - волна выноса layout 2 поверх мержа v0.2.48, снята 2027-01-02
+база волны  : 16af4ce0b (layout/zero-warn-1, финал волны 1)
+код         : 29cafb503 (13 носителей -> 71 часть)
+реестры     : 1fa6edafc (LAYOUT.md двух зон)
+манифест    : caac55ff5 (MIGRATION-MANIFEST.json, 55 частей cuda-зоны)
+
+A. Реконструкция носителя (оба направления)
+   метод: w2_apply.py пишет часть и вставляет #include; сверка - раскрытие include обратно
+          == git show <база>:<носитель> в LF-нормализованных байтах
+   исход: 13 носителей, reconstruct BYTE-IDENTICAL 13 раз (лог в glm/2027-01-02_session/wave2-0ad1)
+   вердикт: BYTE-IDENTICAL по всем носителям
+   Границы: только стыки уровня объявления (ns; member исключён - struct/class не разрезаются);
+   тела функций не разрезаны; сегмент обязан быть сбалансирован по #if/#endif/#else.
+
+A-pp. Баланс условной компиляции в частях
+   метод: счётчик #if/#ifdef/#ifndef минус #endif по всем 71 частям HEAD-блоба
+   частей=71, разбалансированных=0, самая длинная=1520 строк, >600: 8 частей
+   PP-GATE: OK (голые части внутри guard-пар носителя; носитель держит #if и namespace вокруг include)
+
+B. Объяснимость diff носителей (база 16af4ce0b -> HEAD)
+   added у 13 носителей - только строки #include "часть"; число include == числу частей; необъяснённых 0
+   EXPLAIN-GATE: OK (13/13)
+
+C. Мера layout-кодов (тот же код, что у приёмочного гейта)
+   было 146 (волна 1), стало 142 (layout-0ad1-c.txt)
+   Дельта мала, потому что часть крупных вынесенных блоков сама >600 (8 частей: 629..1520) и даёт свои
+   file-over-limit/region-oversized коды: 600 строк - ориентир, рез тел/guard-пар запрещён.
+
+D. Сборка
+   bash build_wave1.sh strata_kernels strata-q36.exe strata.exe -> RC=0; пересобраны 5 CUDA TU
+   (dense_i8_tc.cu, qsa_select.cu, fused_gr.cu, native_mmvq.cu, iq_kernels.cu); ncx.exe пересобран (31 шаг).
+
+E. Run-output parity (эталон волны 1, log-E-wave-*)
+   nc_unit_test: 89 строк, ALL UNIT TESTS: PASS, нормализованных 87 == эталон в r1 и r2;
+   ncx_batch_test: 463 строки, нормализованных 351 == эталон в r1 и r2.
+
+F. Повторный ninja: no work to do (strata_kernels, strata-q36.exe, strata.exe);
+   nemochonk/nc_unit_test.exe и ncx_batch_test.exe не пересобирались: их TU не включают изменённые
+   HIP-части (ncx_hip_iq/ncx_gdp_prefill/ncx_dsa_prefill - HIP-ветки); ncx.exe пересобран.
+
+G. GPU-parity 4 клетки на новом бинаре (parity_q36_0ad1.py, ids из gpu-parity-0ad1):
+   kat-4k  d8737a3db8fc05b2 == эталон W1-kat-4k
+   kat-32k d318f0784ff892ad == эталон W1-kat-32k
+   q4-4k   4ed5f024ea737cae == эталон W1-q4-4k
+   q4-32k  93b6703367697ec9 == эталон W1-q4-32k
+
+Остаток:
+   - ncx_serve.inc (1935 строк): не разнесён - одна функция ~1900 строк, стыков уровня объявления нет;
+   - qsa_select_lsa.cuh (2119) и native_mmvq.cu (1725) остаются >600: головы - фрагменты тел внешних
+     функций/HIP-guard-блоки; 600 - ориентир, рез запрещён;
+   - HIP/SYCL-компиляция не проверялась: тулчейна нет.

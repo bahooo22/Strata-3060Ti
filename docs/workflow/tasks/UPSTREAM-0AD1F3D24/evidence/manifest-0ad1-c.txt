@@ -1,0 +1,9 @@
+manifest-0ad1-c.txt - запись манифеста после волны выноса 2, снята 2027-01-02
+вызов: python -X utf8 build_split_manifest.py <WT> F:/tmp/mf-wave2.json <old MIGRATION-MANIFEST.json>
+вывод: MANIFEST OK: 13 features, 19 monoliths, 319 parts, 154 reanchored
+       (до волны 2: 264 parts)
+       в EXTRA_PARTS добавлены 55 частей cuda-зоны (origin: carved from the carrier ... 2027-01-02);
+       16 частей ncx-зоны в манифест не входят (манифест покрывает только engine/src/kernels/cuda)
+verify_drift.py <WT> engine/src/kernels/cuda/MIGRATION-MANIFEST.json:
+       236 ok, 83 drift/missing, 319 parts  (до волны 2: 181 ok, 83 drift/missing, 264 parts)
+       дрейф не вырос: все 55 новых частей ok
