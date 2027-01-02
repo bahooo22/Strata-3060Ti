@@ -13130,20 +13130,20 @@
         "-X",
         "utf8",
         "-c",
-        "import os,subprocess,sys; env=dict(os.environ); env['PATH']=r'F:\\CUDA\\cuda-13.3\\bin\\x64;F:\\CUDA\\cuda-13.3\\bin;'+env['PATH']; r=subprocess.run([r'F:\\tmp\\build-0ad1-1231\\nemochonk\\nc_unit_test.exe'],env=env,capture_output=True,text=True); sys.stdout.write(r.stdout[-2500:]); sys.stderr.write(r.stderr[-800:]); sys.exit(r.returncode)"
+        "import os,subprocess,sys; env=dict(os.environ); env['PATH']=r'F:\\CUDA\\cuda-13.3\\bin\\x64;F:\\CUDA\\cuda-13.3\\bin;'+env['PATH']; r=subprocess.run([r'F:\\tmp\\build-wave1-0101\\nemochonk\\nc_unit_test.exe'],env=env,capture_output=True,text=True); sys.stdout.write(r.stdout[-2500:]); sys.stderr.write(r.stderr[-800:]); sys.exit(r.returncode)"
       ],
       "cwd": ".",
       "timeoutMs": 900000,
-      "description": "GPU-юниты кандидата на RTX 3060 Ti (sm_86, CUDA 13.3.33): 89 строк, ALL UNIT TESTS: PASS, wall ~11.4 c; первичная съёмка evidence/tests.txt, повтор после патча batch-dispatch - evidence/combo-dsa-batch.txt; в гейт-процессе CUDA runtime не в PATH (rc=3221225781 = DLL_NOT_FOUND), поэтому запуск идёт обёрткой, добавляющей F:/CUDA/cuda-13.3/bin/x64 и F:/CUDA/cuda-13.3/bin - оба каталога нужны exe стенда"
+      "description": "GPU-юниты кандидата на RTX 3060 Ti (sm_86, CUDA 13.3.33): 89 строк, ALL UNIT TESTS: PASS, wall ~11.4 c; первичная съёмка evidence/tests.txt, повтор после патча batch-dispatch - evidence/combo-dsa-batch.txt; в гейт-процессе CUDA runtime не в PATH (rc=3221225781 = DLL_NOT_FOUND), поэтому запуск идёт обёрткой, добавляющей F:/CUDA/cuda-13.3/bin/x64 и F:/CUDA/cuda-13.3/bin - оба каталога нужны exe стенда 2027-01-02 (волна 2): каталог сборки build-0ad1-1231 удалён с диска; путь checks заменён на актуальную сборку волны F:/tmp/build-wave1-0101 (тот же бинарь nemochonk/nc_unit_test.exe, 89 строк PASS)."
     },
     {
       "name": "ncx-batch-test",
       "command": [
-        "F:/tmp/build-0ad1-1231/ncx_batch_test.exe"
+        "F:/tmp/build-wave1-0101/ncx_batch_test.exe"
       ],
       "cwd": ".",
       "timeoutMs": 600000,
-      "description": "апстримская batch-поверхность (--parallel, row_slot/row_pos): 463 строки, rc=0; именно этот прогон ловил порчу чужих KV-слотов до пришивки batch-dispatch"
+      "description": "апстримская batch-поверхность (--parallel, row_slot/row_pos): 463 строки, rc=0; именно этот прогон ловил порчу чужих KV-слотов до пришивки batch-dispatch 2027-01-02 (волна 2): путь заменён на сборку волны F:/tmp/build-wave1-0101/ncx_batch_test.exe (463 строки, тот же эталон)."
     },
     {
       "name": "isa-guard-unittest",
