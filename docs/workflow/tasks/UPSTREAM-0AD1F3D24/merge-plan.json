@@ -13958,177 +13958,492 @@
     {
       "code": "file-over-limit:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh",
       "reason": "engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh",
       "reason": "engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh: часть волны 2 (29cafb503): вынесенный блок крупнее 600 строк - один юнит ответственности (см. evidence/wave-0ad1-c.txt); 600 строк - ориентир, рез тел запрещён.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/gr/rdna_gr.cu",
       "reason": "engine/src/kernels/cuda/gr/rdna_gr.cu: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/rdna_gr.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/q4s/q4s_swapab.cuh",
       "reason": "engine/src/kernels/cuda/q4s/q4s_swapab.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/q4s/q4s_swapab.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu",
       "reason": "engine/src/kernels/cuda/qsa/native_qsa_indexer.cu: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/native_qsa_indexer.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh",
       "reason": "engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh",
       "reason": "engine/src/kernels/cuda/qsa/qsa_select_ward.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_ward.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc",
       "reason": "engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh",
       "reason": "engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh: часть волны 2 (29cafb503): вынесенный блок крупнее 600 строк - один юнит ответственности (см. evidence/wave-0ad1-c.txt); 600 строк - ориентир, рез тел запрещён.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_iq_experts.cuh",
       "reason": "engine/src/nemochonk/ncx/ncx_iq_experts.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_iq_experts.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_kv_stream.hpp",
       "reason": "engine/src/nemochonk/ncx/ncx_kv_stream.hpp: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_kv_stream.hpp"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_common.cuh",
       "reason": "engine/src/nemochonk/ncx/ncx_main_common.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_common.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_main_forward.cuh",
       "reason": "engine/src/nemochonk/ncx/ncx_main_forward.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_forward.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_pack.cpp",
       "reason": "engine/src/nemochonk/ncx/ncx_pack.cpp: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_pack.cpp"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_peer.cu",
       "reason": "engine/src/nemochonk/ncx/ncx_peer.cu: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_peer.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/ncx/ncx_vision.cu",
       "reason": "engine/src/nemochonk/ncx/ncx_vision.cu: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_vision.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh",
       "reason": "engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy/ncsy_engine_layers.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh",
       "reason": "engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy/ncsy_engine_state.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp",
       "reason": "engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "file-over-limit:engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp",
       "reason": "engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp: file-over-limit, файл вне карты 21 носителя волны 1/2 (долг layout прежних наших частей или файл, бывший >600 уже в merge-base); волна 2 его не трогала.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy/ncsy_mtp.cpp"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh:1",
       "reason": "region-oversized:engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh:1: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/dense_tc/dense_i8_tc_decode.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh:5",
       "reason": "region-oversized:engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh:5: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/fused_gr_gr_tok_wide.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/gr/rdna_gr.cu:30",
       "reason": "region-oversized:engine/src/kernels/cuda/gr/rdna_gr.cu:30: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/gr/rdna_gr.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/q4s/q4s_swapab.cuh:20",
       "reason": "region-oversized:engine/src/kernels/cuda/q4s/q4s_swapab.cuh:20: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/q4s/q4s_swapab.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu:52",
       "reason": "region-oversized:engine/src/kernels/cuda/qsa/native_qsa_indexer.cu:52: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/native_qsa_indexer.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh:5",
       "reason": "region-oversized:engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh:5: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_decode_attn_launch.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:1",
       "reason": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh:1: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_lsa.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh:474",
       "reason": "region-oversized:engine/src/kernels/cuda/qsa/qsa_select_ward.cuh:474: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/kernels/cuda/qsa/qsa_select_ward.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc:208",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc:208: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_expert_grouped_hip.inc"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh:5",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh:5: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_gdp_prefill_gdp_mma.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_main_common.cuh:35",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_main_common.cuh:35: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_common.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_main_forward.cuh:1",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_main_forward.cuh:1: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_main_forward.cuh"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_peer.cu:126",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_peer.cu:126: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_peer.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/ncx/ncx_vision.cu:1",
       "reason": "region-oversized:engine/src/nemochonk/ncx/ncx_vision.cu:1: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/ncx/ncx_vision.cu"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     },
     {
       "code": "region-oversized:engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp:7",
       "reason": "region-oversized:engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp:7: region-oversized (guard-пара или include-промежуток >= 100 строк); область вне карты 21 носителя волны 1/2, волна 2 её не меняла.",
-      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)"
+      "reviewer": "хозяин приказа №12 (owner-approver, не автор коммита): рамка WORKFLOW-PAID 2027-01-02 (owner-approved)",
+      "scope": [
+        "engine/src/nemochonk/sycl/ncsy/ncsy_kernels.hpp"
+      ],
+      "mitigation": "вне карты 21 носителя волны 1/2; пороги гейта 600/100 не ослабляются; долг layout принимается, правка не входит в волну 2",
+      "evidence": [
+        "docs/workflow/tasks/UPSTREAM-0AD1F3D24/evidence/wave-0ad1-c.txt"
+      ],
+      "date": "2027-01-02",
+      "outcome": "deferred"
     }
   ],
   "architectureReview": {
